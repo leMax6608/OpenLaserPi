@@ -1689,3 +1689,91 @@ test('Profile versions show differences and reject stale restoration without act
   expect(unexpected).toEqual([])
   expect((await (await page.request.get('/api/status')).json()).machine.profileId).toBe('simulator')
 })
+
+test('Changing the PWM scale invalidates a copied preset until the new profile is reviewed', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const status = async () => (await (await page.request.get('/api/status')).json()).machine
+  const p = { ...(await status()).profile, name: 'Virtual scale check' }
+  const copy = await page.request.post('/api/profiles', { headers, data: p })
+  expect(copy.ok()).toBe(true)
+  const id = (await copy.json()).id
+  const route = '/api/profiles/' + id
+  const name = 'Wood 4 mm'
+  const own = await page.request.post('/api/materials', {
+    headers,
+    data: {
+      name,
+      category: 'Wood',
+      version: 1,
+      thickness: 4,
+      personal: true,
+      status: 'tested',
+      notes: 'Simulator fixture. No material evidence.',
+      settings: {
+        operation: 'cut',
+        profileId: id,
+        unit: 'mm/min',
+        speed: 650,
+        power: 5,
+        passes: 2,
+      },
+    },
+  })
+  expect(own.ok()).toBe(true)
+  const row = await own.json()
+  expect(row.data.settings.profileRevision).toBe(1)
+  await page.goto('/#/materials')
+  await page.getByRole('button', { name: 'Edit · ' + name, exact: true }).click()
+  const modal = page.getByRole('dialog', { name: 'Edit preset' })
+  const save = modal.getByRole('button', { name: 'Save', exact: true })
+  await expect(save).toBeEnabled()
+  const requestedPower = modal.getByLabel('Power (%)', { exact: true })
+  await requestedPower.fill('16.15')
+  await expect(modal.getByText('Commanded PWM · 162 / 1000')).toBeVisible()
+  const slider = modal.getByRole('slider', { name: 'Commanded PWM' })
+  await expect(slider).toHaveValue('16.15')
+  await requestedPower.fill('101')
+  await expect(slider).toBeDisabled()
+  await expect(modal.getByText('Commanded PWM · —')).toBeVisible()
+  await requestedPower.fill('5')
+  await requestedPower.blur()
+  await expect(slider).toHaveValue('5')
+  expect(
+    (
+      await page.request.put(route + '?revision=1', { headers, data: { ...p, maxPower: 2000 } })
+    ).ok(),
+  ).toBe(true)
+  const bind = modal.getByRole('button', { name: 'Apply settings to version 2' })
+  await expect(bind).toBeVisible()
+  await expect(modal.getByText(/PWM range 0–2000/)).toBeVisible()
+  await expect(save).toBeDisabled()
+  await page.keyboard.press('Escape')
+  expect((await page.request.post(route + '/select?revision=2', { headers })).ok()).toBe(true)
+  const entry = page.locator('.library-line').filter({ hasText: name })
+  await expect(entry).toContainText('Profile changed · review settings')
+  await expect(entry.getByRole('button', { name: 'Material test · ' + name })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Edit · ' + name, exact: true }).click()
+  await expect(bind).toBeVisible()
+  await shot(page, 'material-recheck')
+  await scan(page)
+  await bind.click()
+  await expect(modal.getByRole('combobox', { name: 'State' })).toHaveValue('untested')
+  await expect(modal.getByText(/Changed material or process/)).toBeVisible()
+  await save.click()
+  await expect(modal).toHaveCount(0)
+  await expect(entry.getByRole('button', { name: 'Material test · ' + name })).toBeVisible()
+  const recipe = (await (await page.request.get('/api/materials')).json()).find(
+    (v: { id: string }) => v.id === row.id,
+  )
+  expect(recipe).toMatchObject({
+    revision: 2,
+    data: {
+      status: 'untested',
+      settings: { profileId: id, profileRevision: 2, speed: 650, power: 5 },
+    },
+  })
+  expect((await status()).state).toBe('idle')
+})

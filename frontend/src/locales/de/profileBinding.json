@@ -1,0 +1,11 @@
+{
+  "error.profileRecheck": "Das Maschinenprofil hat sich geändert. Prüfe das Verfahren vor dem Fortfahren mit dem aktuellen Profil.",
+  "processRevision": "Profilversion {number}",
+  "processOutdated": "Profil geändert · Werte prüfen",
+  "processMissing": "Das zugehörige Profil fehlt. Wähle ein anderes Profil und prüfe alle Werte.",
+  "processBind": "Werte für Version {number} übernehmen",
+  "processCheckNote": "Die Werte beziehen sich auf Version {older}. Prüfe Modul, Vorschubgrenze, Druckluft und Leistungsskala für Version {current}. Eine geänderte Vorlage gilt wieder als ungeprüft.",
+  "processProfileScale": "PWM-Bereich 0–{max}",
+  "processProfileFeed": "Vorschubgrenze {speed} mm/min",
+  "error.programProfileChanged": "Dieses Programm stammt aus einer älteren Profilversion. Prüfe das Projekt und erzeuge ein neues Programm."
+}

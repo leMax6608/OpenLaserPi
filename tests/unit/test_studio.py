@@ -228,3 +228,12 @@ def test_unitless_dxf_needs_explicit_choice():
     with pytest.raises(Problem, match="dxfUnits"):
         convert("test.dxf", raw)
     assert convert("test.dxf", raw, "mm")["width"] == 2
+
+
+def test_pwm_half_steps_match_the_editor():
+    for step in range(1000):
+        assert pwm((step + 0.5) / 10, 1000) == step + 1
+    assert pwm(16.15, 1000) == 162
+    assert pwm(16.149999999999995, 1000) == 161
+    assert pwm(1e-7, 65535) == 0
+    assert pwm(100, 65535) == 65535

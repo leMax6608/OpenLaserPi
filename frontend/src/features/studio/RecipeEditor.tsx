@@ -7,7 +7,7 @@ import { api } from '../../api/http'
 import type { Entry, Profile } from '../../api/types'
 import { useLang } from '../../locales'
 import { ProcessEditor } from './ProcessEditor'
-import type { Recipe } from './model'
+import { profileChanged, type Recipe } from './model'
 
 export function RecipeEditor({
   initial,
@@ -23,14 +23,21 @@ export function RecipeEditor({
   const { t } = useLang()
   const {
     action,
-    status: { machine: m },
+    status: { machine: m, profilesRevision, instance },
   } = useApp()
   const [data, set] = useState(initial)
   const [profiles, list] = useState<Entry<Profile>[]>([])
   const [busy, wait] = useState(false)
   useEffect(() => {
-    void action(async () => list(await api('/profiles')))
-  }, [action])
+    let current = true
+    void action(async () => {
+      const result = await api<Entry<Profile>[]>('/profiles')
+      if (current) list(result)
+    })
+    return () => {
+      current = false
+    }
+  }, [action, profilesRevision, instance])
   const patch = (p: Partial<Recipe>) => {
     const affectsTest = ['category', 'variant', 'thickness', 'supplier', 'settings'].some(
       (field) => field in p,
@@ -42,9 +49,12 @@ export function RecipeEditor({
     })
   }
   const settings = data.settings
-  const profile = profiles.find((r) => r.id === settings.profileId)?.data
+  const selected = profiles.find((r) => r.id === settings.profileId)
+  const profile = selected?.data
+  const stale =
+    !!settings.profileId && (!selected || profileChanged(settings, selected.id, selected.revision))
   const save = async () => {
-    if (busy) return
+    if (busy || stale) return
     wait(true)
     await action(async () => {
       const entry = await api<Entry<Recipe>>(
@@ -111,9 +121,23 @@ export function RecipeEditor({
             <Field label={t('compatible')}>
               <select
                 value={settings.profileId}
-                onChange={(e) => patch({ settings: { ...settings, profileId: e.target.value } })}
+                onChange={(e) =>
+                  patch({
+                    settings: {
+                      ...settings,
+                      profileId: e.target.value,
+                      profileRevision:
+                        profiles.find((r) => r.id === e.target.value)?.revision ?? null,
+                    },
+                  })
+                }
               >
                 <option value="">{t('compatibleAll')}</option>
+                {settings.profileId && !selected && (
+                  <option value={settings.profileId} disabled>
+                    {t('unknown')}
+                  </option>
+                )}
                 {profiles.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
@@ -187,6 +211,9 @@ export function RecipeEditor({
           </div>
           <div className="stack">
             <h3>{t('processing')}</h3>
+            {profiles.length > 0 && settings.profileId && !selected && (
+              <Notice tone="error">{t('processMissing')}</Notice>
+            )}
             {profile && (!profile.maxFeed || !profile.maxPower) && (
               <Notice>{t('stockMissing')}</Notice>
             )}
@@ -198,6 +225,7 @@ export function RecipeEditor({
               update={(settings) => patch({ settings })}
               machine={profile ?? m.profile}
               machineId={profile ? settings.profileId : m.profileId}
+              revision={selected?.revision}
             />
             <RecipeVisibility
               personal={!!data.personal}
@@ -216,7 +244,7 @@ export function RecipeEditor({
         </div>
         <div className="row end">
           <Button onClick={close}>{t('cancel')}</Button>
-          <Button disabled={busy} type="submit" variant="primary">
+          <Button disabled={busy || stale} type="submit" variant="primary">
             {t('save')}
           </Button>
         </div>

@@ -158,6 +158,20 @@
           "title": "Profileid",
           "type": "string"
         },
+        "profileRevision": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profilerevision"
+        },
         "protocol": {
           "anyOf": [
             {

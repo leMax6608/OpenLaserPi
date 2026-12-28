@@ -562,7 +562,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           remove={remove}
           group={group}
           recipes={recipes ?? []}
-          savePreset={(p) => savePreset(newRecipe(p, m.profileId))}
+          savePreset={(p) => savePreset(newRecipe(p, m.profileId, m.revision))}
           tab={tab}
           show={show}
         />

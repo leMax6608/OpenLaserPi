@@ -166,7 +166,12 @@ export function MaterialSet({
     online,
     status: { machine: m, instance },
   } = useApp()
-  const [target] = useState({ key: m.profileId, profile: m.profile, instance })
+  const [target] = useState({
+    key: m.profileId,
+    profile: m.profile,
+    revision: m.revision,
+    instance,
+  })
   const profile = target.profile
   const [category, material] = useState(''),
     [variant, grade] = useState(''),
@@ -185,7 +190,8 @@ export function MaterialSet({
     supplier: supplier.trim(),
   }
   const materialValid = !!stock.category && stock.thickness >= 0.001 && stock.thickness <= 500
-  const changed = target.key !== m.profileId || target.instance !== instance
+  const changed =
+    target.key !== m.profileId || target.revision !== m.revision || target.instance !== instance
   const options = { cut, engrave }
   const presets = (['cut', 'engrave'] as const)
     .filter((key) => options[key].active)
@@ -200,6 +206,7 @@ export function MaterialSet({
         notes.trim(),
         language,
         t,
+        target.revision,
       ),
       personal,
     }))

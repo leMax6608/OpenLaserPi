@@ -338,3 +338,104 @@ def test_import_review_is_non_mutating_and_limits_all_records(client):
     accepted = client.post("/api/materials/import", json=review.json()).json()
     assert len(accepted) == 2
     assert all(r["data"]["personal"] for r in accepted)
+
+
+def test_custom_profile_change_requires_review_for_design_and_compiled_output(client):
+    base = client.get("/api/status").json()["machine"]["profile"]
+    row = client.post("/api/profiles", json={**base, "name": "Virtual bench"}).json()
+    key = row["id"]
+    url = "/api/profiles/" + key
+    assert client.post(url + "/select").is_success
+    material = preset("cut", key)
+    material["settings"]["power"] = 7.5
+    saved = client.post("/api/materials", json=material).json()
+    bound = saved["data"]["settings"]
+    assert bound["profileRevision"] == 1
+    design = {
+        "name": "Wood",
+        "version": 1,
+        "machineId": key,
+        "objects": [
+            {
+                "id": "a",
+                "kind": "rect",
+                "layer": "l",
+                "name": "Panel",
+                "x": 1,
+                "y": 1,
+                "width": 20,
+                "height": 10,
+            }
+        ],
+        "layers": [
+            {
+                "name": "Outline",
+                "id": "l",
+                "process": "cut",
+                "cut": bound,
+                "engrave": preset("line", "")["settings"],
+            }
+        ],
+    }
+    artifact = client.post("/api/studio/generate", json={"project": design}).json()["file"]
+    original = client.get("/api/files/" + artifact["id"] + "/download").content
+    assert b"S75" in original
+    assert client.post("/api/profiles/simulator/select").is_success
+    changed = {**row["data"], "maxPower": 2000}
+    assert client.put(url + "?revision=1", json=changed).is_success
+    assert client.post(url + "/select").is_success
+    for route, body in (
+        ("/api/studio/preview", design),
+        ("/api/studio/generate", {"project": design}),
+        ("/api/materials", material),
+        ("/api/materials/inspect", {"version": 1, "presets": [saved["data"]]}),
+        ("/api/materials/import", {"version": 1, "presets": [saved["data"]]}),
+    ):
+        result = client.post(route, json=body)
+        assert result.status_code == 409 and result.json()["code"] == "profileRecheck", result.text
+    assert (
+        client.post("/api/jobs", json={"file": artifact["id"]}).json()["code"] == "profileMismatch"
+    )
+    legacy = {**bound}
+    del legacy["profileRevision"]
+    design["layers"][0]["cut"] = legacy
+    assert client.post("/api/studio/preview", json=design).status_code == 409
+    updated = {**bound, "profileRevision": 2}
+    recipe = "/api/materials/" + saved["id"] + "?revision=1"
+    assert client.put(recipe, json=saved["data"]).status_code == 409
+    assert client.put(recipe, json={**saved["data"], "settings": updated}).json()["revision"] == 2
+    design["layers"][0]["cut"] = updated
+    design["objects"][0]["override"] = bound
+    assert client.post("/api/studio/preview", json=design).status_code == 409
+    del design["objects"][0]["override"]
+    result = client.post("/api/studio/generate", json={"project": design})
+    assert result.status_code == 200
+    assert result.json()["preview"]["maxPower"] == 150
+    assert client.get("/api/files/" + artifact["id"] + "/download").content == original
+    assert client.post("/api/profiles/simulator/select").is_success
+    assert client.post(
+        url + "/restore", json={"source": 1, "revision": 2, "confirm": True}
+    ).is_success
+    assert client.post(url + "/select").is_success
+    # Even an exact restore does not revive an old approval or program binding.
+    assert (
+        client.post("/api/jobs", json={"file": artifact["id"]}).json()["code"]
+        == "programProfileChanged"
+    )
+
+
+@pytest.mark.parametrize("value", [True, 0, -1, "1", 2.5])
+def test_revision_is_a_positive_integer(client, value):
+    entry = preset("line")
+    entry["settings"]["profileRevision"] = value
+    assert not client.post("/api/materials", json=entry).is_success
+
+
+def test_no_revision_on_generic_preset_and_no_untested_import_claim(client):
+    entry = preset("line", "")
+    entry["settings"]["profileRevision"] = 1
+    assert not client.post("/api/materials", json=entry).is_success
+    del entry["settings"]["profileRevision"]
+    entry.update(status="tested", notes="Imported from another setup")
+    (item,) = client.post("/api/materials/import", json={"version": 1, "presets": [entry]}).json()
+    assert item["data"]["status"] == "untested"

@@ -6,6 +6,7 @@ export function Decimal({
   label,
   value,
   change,
+  preview,
   min = -10000,
   max = 10000,
   step = 'any',
@@ -14,12 +15,13 @@ export function Decimal({
   label: string
   value: number
   change: (n: number) => void
+  preview?: (draft: number | undefined) => void
   min?: number
   max?: number
   step?: number | 'any'
   disabled?: boolean
 }) {
-  const { t } = useLang()
+  const { t, decimal } = useLang()
   const hint = useId()
   const [draft, setDraft] = useState<string>()
   const shown = draft ?? String(+value.toFixed(5))
@@ -43,7 +45,10 @@ export function Decimal({
         aria-invalid={!valid}
         aria-label={label}
         aria-describedby={valid ? undefined : hint}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          setDraft(e.target.value)
+          preview?.(e.target.validity.valid ? e.target.valueAsNumber : NaN)
+        }}
         onInvalid={(e) => {
           e.preventDefault()
           e.currentTarget.focus()
@@ -52,6 +57,7 @@ export function Decimal({
           if (!valid && e.currentTarget.form) return
           if (valid && draft != null && amount !== value) change(amount)
           setDraft(undefined)
+          preview?.(undefined)
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
@@ -60,12 +66,13 @@ export function Decimal({
           } else if (e.key === 'Escape' && draft !== undefined) {
             e.preventDefault()
             setDraft(undefined)
+            preview?.(undefined)
           }
         }}
       />
       {!valid && (
         <small role="alert" id={hint}>
-          {t('error.invalid')} {min} – {max}
+          {t('error.invalid')} {decimal(min)} – {decimal(max)}
         </small>
       )}
     </Field>

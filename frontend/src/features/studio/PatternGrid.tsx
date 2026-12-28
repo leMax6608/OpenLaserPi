@@ -151,7 +151,10 @@ export function PatternGrid({
         </small>
       </div>
       <div className="row">
-        <Button disabled={busy || stale} onClick={() => edit(cellRecipe(active, id, project, t))}>
+        <Button
+          disabled={busy || stale}
+          onClick={() => edit(cellRecipe(active, id, project, t, machine.revision))}
+        >
           <Save />
           {t('patternCopy')}
         </Button>

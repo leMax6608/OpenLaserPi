@@ -44,7 +44,7 @@ export function JobProcesses({ job }: { job: JobDetails }) {
   function duplicate(row: Summary['items'][number]) {
     const p = row.settings
     setCopy({
-      ...newRecipe(p, job.profile.id),
+      ...newRecipe(p, job.profile.id, job.profile.revision),
       name:
         Array.from(p.preset || row.object || row.layer)
           .slice(0, 90)
@@ -124,6 +124,7 @@ export function JobProcesses({ job }: { job: JobDetails }) {
                   <small>
                     {[
                       t('jobProcessPower') + ' ' + row.pwm + ' / ' + visible.ceiling,
+                      t('processRevision', { number: job.profile.revision }),
                       p.stock && t('jobProcessRev', { number: p.stock.revision }),
                     ]
                       .filter(Boolean)

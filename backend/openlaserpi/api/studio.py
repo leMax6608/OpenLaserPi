@@ -80,6 +80,9 @@ async def inspect_recipes(request: Request, who: Operator, data: Collection):
 
 @router.post("/materials/import")
 async def import_recipes(request: Request, who: Operator, data: Collection):
+    for recipe in data.presets:
+        if recipe.status == "tested":
+            recipe.status = "untested"
     return library.add(request.app.state.service.db, who.id, data.presets)
 
 
@@ -283,7 +286,7 @@ async def prepare(svc: Service, project: Project, review: Review | None = None):
     if review:
         check(review.instance == svc.instance and review.epoch == machine.epoch, "expired", 409)
     attempt = Preparation(
-        Compiler(machine.profile, machine.key, machine.ctx(), svc.cfg.max_file),
+        Compiler(machine.profile, machine.key, machine.ctx(), svc.cfg.max_file, machine.revision),
         svc.instance,
         machine.epoch,
     )
@@ -316,6 +319,8 @@ async def generate(request: Request, who: Operator, data: Build):
         "version": 1,
         "design": design,
         "profile": attempt.compiler.profile.model_dump(),
+        "profileId": attempt.compiler.key,
+        "profileRevision": attempt.compiler.revision,
         "material": data.material,
         "project": data.project.name,
     }

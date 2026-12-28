@@ -13,7 +13,13 @@ import {
   stockLabel,
   validChoice,
 } from '../src/features/studio/materials'
-import { applyPreset, makeShape, newDesign, newRecipe } from '../src/features/studio/model'
+import {
+  applyPreset,
+  makeShape,
+  newDesign,
+  newRecipe,
+  pwmTarget,
+} from '../src/features/studio/model'
 import type { Recipe } from '../src/features/studio/model'
 
 const t = translator('de')
@@ -131,5 +137,22 @@ describe('Material test grid', () => {
     copy.settings.power = 4
     expect(shape.override.power).toBe(0)
     expect(single.settings.power).toBe(9.5)
+  })
+})
+
+describe('target PWM in the editor', () => {
+  it('uses the same half-up decimal points as generated programs', () => {
+    for (let i = 0; i < 1000; i++) expect(pwmTarget((i + 0.5) / 10, 1000)).toBe(i + 1)
+    expect(pwmTarget(16.15, 1000)).toBe(162)
+    expect(pwmTarget(16.149999999999995, 1000)).toBe(161)
+    expect(pwmTarget(50, 255)).toBe(128)
+    expect(pwmTarget(100, 65535)).toBe(65535)
+    expect(pwmTarget(1e-7, 65535)).toBe(0)
+    expect(pwmTarget(0, 1000)).toBe(0)
+  })
+  it('leaves unknown or out-of-range values unavailable', () => {
+    for (const ceiling of [null, 0, 65536, 1.5, NaN])
+      expect(pwmTarget(16.15, ceiling)).toBeUndefined()
+    for (const pct of [NaN, Infinity, -1, 100.1]) expect(pwmTarget(pct, 1000)).toBeUndefined()
   })
 })

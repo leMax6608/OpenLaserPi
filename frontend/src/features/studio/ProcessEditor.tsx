@@ -1,7 +1,8 @@
-import { Field, Notice } from '../../components/ui'
+import { useState } from 'react'
+import { Button, Field, Notice } from '../../components/ui'
 import { Decimal } from '../../components/Decimal'
 import type { Process, Operation } from './model'
-import { operationName, round, compatible } from './model'
+import { operationName, round, compatible, profileChanged, pwmTarget } from './model'
 import { useLang } from '../../locales'
 import { useApp } from '../../components/context'
 import type { Profile } from '../../api/types'
@@ -12,24 +13,56 @@ export function ProcessEditor({
   operations = ['cut', 'line', 'fill', 'raster'],
   machine,
   machineId,
+  revision,
 }: {
   settings: Process
   update: (p: Process) => void
   operations?: Operation[]
   machine?: Profile
   machineId?: string
+  revision?: number
 }) {
-  const { t } = useLang()
+  const { t, decimal } = useLang()
   const {
     status: { machine: m },
   } = useApp()
   const profile = machine ?? m.profile
+  const version = revision ?? m.revision
+  const [draftPower, showPower] = useState<number>()
+  const power = draftPower ?? p.power
+  const targetPower = pwmTarget(power, profile.maxPower)
+  const target = machineId ?? m.profileId
+  const stale = profileChanged(p, target, version)
   function change(patch: Partial<Process>) {
     update({ ...p, ...patch })
   }
   return (
     <div className="process-editor stack">
-      {!compatible(p, profile, machineId ?? m.profileId) && (
+      {stale && (
+        <>
+          <Notice>
+            {t('processCheckNote', { older: p.profileRevision ?? 1, current: version })}
+          </Notice>
+          <div>
+            <b>{profile.name}</b>
+            <small>
+              {t('module')} · {profile.module || t('unknown')} ·{' '}
+              {t('processProfileFeed', {
+                speed: profile.maxFeed == null ? t('unknown') : decimal(profile.maxFeed),
+              })}{' '}
+              ·{' '}
+              {profile.maxPower == null
+                ? t('unknown')
+                : t('processProfileScale', { max: profile.maxPower })}{' '}
+              · {t('air')} {t(profile.capabilities.air ? 'yes' : 'no')}
+            </small>
+          </div>
+          <Button onClick={() => change({ profileRevision: version })}>
+            {t('processBind', { number: version })}
+          </Button>
+        </>
+      )}
+      {!stale && !compatible(p, profile, target, version) && (
         <Notice tone="error">{t('incompatible')}</Notice>
       )}
       {operations.length > 1 && (
@@ -72,6 +105,7 @@ export function ProcessEditor({
           max={100}
           value={p.power}
           change={(power) => change({ power })}
+          preview={showPower}
         />
         <Decimal
           label={t('passes')}
@@ -87,17 +121,16 @@ export function ProcessEditor({
         type="range"
         min={0}
         max={100}
-        step={0.5}
-        value={p.power}
+        step="any"
+        disabled={!Number.isFinite(power)}
+        value={Number.isFinite(power) ? power : p.power}
+        aria-valuetext={Number.isFinite(power) ? decimal(power) + ' %' : t('unavailable')}
         onChange={(e) => change({ power: +e.target.value })}
       />
       <small>
-        {t('pwm')} ·{' '}
-        {profile.maxPower
-          ? Math.round((p.power * profile.maxPower) / 100) + ' / ' + profile.maxPower
-          : '—'}
+        {t('pwm')} · {targetPower !== undefined ? targetPower + ' / ' + profile.maxPower : '—'}
       </small>
-      {p.power === 0 && <small className="caution">{t('outputZero')}</small>}
+      {power === 0 && <small className="caution">{t('outputZero')}</small>}
       <label className="check">
         <input
           type="checkbox"
