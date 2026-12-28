@@ -27,7 +27,7 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | `/machine/ports`, `/machine/inspect` | Administrator-only [USB review and read-only snapshot](../hardware/controllers.md#diagnostic-transaction). No discovery writes. |
 | `/machine/reports` | Administrator-only POST with `text`. [Parse a saved response](../hardware/controllers.md#review-a-saved-firmware-response) without opening a device. |
 | `/files`, `/folders` | Upload one multipart file under the field `file` with optional `folder`. List metadata, use a record ID for download, preview, move, duplicate or removal. Use `?limit=4` for recent entries. |
-| `/projects`, `/materials`, `/materials/import` | Versioned shared records and collection import. Updates carry `?revision=N`. A stale revision conflicts. |
+| `/projects`, `/materials`, `/materials/import` | Shared projects, personal or workshop presets and collection import. See [recipe review and stars](studio.md#recipes). Updates carry `?revision=N`. A stale revision conflicts. |
 | `/studio/import`, `/studio/text`, `/studio/pixels`, `/studio/pattern` | Design inputs, text outlines, image processing and simulated material grids |
 | `GET /studio/example` | Read the built-in zero-output simulator drawing as a validated project. Reading leaves storage, the queue and controller state alone. Use `POST /projects` with operator rights to save a copy. |
 | `/studio/preview`, `/studio/generate` | Validate a project or write a new compiled artifact with its source snapshot. See [Studio](studio.md). |
@@ -64,7 +64,7 @@ A message is a complete JSON snapshot. Expect roughly one per second when idle a
 | Field | Interpretation |
 | --- | --- |
 | `instance`, `sequence` | The runtime instance and its increasing packet number. Discard duplicates and older packets from that instance. Gaps are normal. A different instance needs a fresh live subscription and a new review. |
-| `materialsRevision` | Successful writes to the shared material library. Refresh the list without changing copied project values. |
+| `materialsRevision` | Server-wide change counter for material writes, including stars. It contains no preset details. Refresh the list without changing copied project values. |
 | `time`, `catalogRevision` | Server Unix seconds and in-memory revision for file and job list refresh. Time is informational, not the ordering mechanism. |
 | `machine` | Simulation flag, profile data and revision, state generation (`epoch`), connection, inspection activity, fault, machine and work positions, offset, commanded feed and PWM, air and current job. A null value means unavailable. |
 | `machine.job` | Job or manual action, sent, accepted and executed block counts, elapsed seconds, estimated time left and progress by executed block count. An acknowledgement is not proof of motion. Active progress stays below 100%. When `draining` is true the simulator is verifying the final stationary position. Read the terminal job record to determine the outcome. |

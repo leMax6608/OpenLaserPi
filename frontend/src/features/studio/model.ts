@@ -40,6 +40,7 @@ export interface Recipe {
   notes: string
   source: string
   status: 'illustrative' | 'untested' | 'tested'
+  personal?: boolean
   favorite: boolean
   settings: Process
 }
@@ -137,6 +138,7 @@ export function newRecipe(settings: Process, profileId: string): Recipe {
     notes: '',
     source: '',
     status: 'untested',
+    personal: true,
     favorite: false,
     settings: { ...settings, stock: null, preset: '', profileId },
   }

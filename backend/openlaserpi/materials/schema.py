@@ -3,7 +3,7 @@
 import json
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, StrictBool, model_validator
 
 from openlaserpi.configuration.profiles import Name, Profile, Protocol
 from openlaserpi.core import PROFILES, Model, check
@@ -71,7 +71,8 @@ class Recipe(Model):
     notes: str = Field(default="", max_length=1000)
     source: str = Field(default="", max_length=180)
     status: Literal["illustrative", "untested", "tested"] = "untested"
-    favorite: bool = False
+    personal: StrictBool = False
+    favorite: StrictBool = False
     settings: Process
 
     @model_validator(mode="after")

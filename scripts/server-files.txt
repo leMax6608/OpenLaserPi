@@ -13,6 +13,7 @@ backend/migrations/002-library.sql
 backend/migrations/003-captures.sql
 backend/migrations/004-job-size.sql
 backend/migrations/005-designs.sql
+backend/migrations/006-material-favorites.sql
 backend/openlaserpi/__init__.py
 backend/openlaserpi/api/__init__.py
 backend/openlaserpi/api/accounts.py
@@ -56,6 +57,7 @@ backend/openlaserpi/machine/diagnostics.py
 backend/openlaserpi/machine/owner.py
 backend/openlaserpi/main.py
 backend/openlaserpi/materials/__init__.py
+backend/openlaserpi/materials/library.py
 backend/openlaserpi/materials/schema.py
 backend/openlaserpi/plugins/catalog.py
 backend/openlaserpi/projects/__init__.py

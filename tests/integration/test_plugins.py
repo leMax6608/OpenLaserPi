@@ -51,10 +51,12 @@ def test_templates_never_configure_hardware_or_start(client):
     base = install(client)
     client.put(base + "?revision=1", json={"enabled": True})
     before = client.get("/api/status").json()["machine"]
+    revision = client.get("/api/status").json()["materialsRevision"]
     for kind in ("profile", "project", "camera", "materials"):
         result = client.post(base + "/copy/" + kind)
         assert result.status_code == 200
     assert client.get("/api/cameras").json()[0]["enabled"] is False
+    assert client.get("/api/status").json()["materialsRevision"] == revision + 1
     assert client.get("/api/status").json()["machine"] == before
     assert client.get("/api/jobs").json()["items"] == []
     path = Path(__file__).parents[2] / "examples" / "polyline.csv"

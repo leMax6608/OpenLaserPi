@@ -228,6 +228,7 @@ export function Inspector({
                   <option key={row.id} value={row.id} disabled={!match}>
                     {row.data.favorite ? '★ ' : ''}
                     {recipeLabel(row.data, t)}
+                    {row.data.personal && ' · ' + t('personalLibrary')}
                     {match ? '' : ' · ' + t('incompatible')}
                   </option>
                 )

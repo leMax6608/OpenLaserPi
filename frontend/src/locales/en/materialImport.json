@@ -1,0 +1,7 @@
+{
+  "materialReview": "Review presets",
+  "materialReviewHint": "The selected entries will be saved as new copies. Imported test claims are reset. Review notes before sharing.",
+  "materialImportCount": "Import selection ({count})",
+  "materialKeepStars": "Keep favorites from file",
+  "materialImportAll": "Select all presets"
+}

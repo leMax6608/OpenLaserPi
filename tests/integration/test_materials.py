@@ -1,8 +1,14 @@
 """Persist two unrelated processes on one stock without retroactive edits."""
 
+import json
+import secrets
+import sqlite3
+
 import pytest
 from openlaserpi.configuration.profiles import Profile
-from openlaserpi.core import Problem
+from openlaserpi.core import MIGRATIONS, Problem, digest
+from openlaserpi.database.store import Store
+from openlaserpi.materials import library
 from openlaserpi.materials.schema import Process
 
 
@@ -173,3 +179,158 @@ def test_pattern_server_values_use_row_speeds_and_column_passes(client):
     for patch in ({"x": 385}, {"speedEnd": 100000}, {"process": {**spec["process"], "passes": 18}}):
         assert client.post("/api/studio/pattern", json={**spec, **patch}).status_code == 400
     assert client.get("/api/jobs").json()["items"] == []
+
+
+def another_account(client, role="operator"):
+    credentials = {"name": "Lathe", "password": secrets.token_urlsafe(18)}
+    response = client.post("/api/users", json={**credentials, "role": role})
+    assert response.status_code == 200
+    return credentials
+
+
+def sign_in(client, identity):
+    client.cookies.clear()
+    response = client.post("/api/login", json={key: identity[key] for key in ("name", "password")})
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_personal_presets_hidden_even_if_other_operator_knows_id(client, setup_data):
+    user = another_account(client)
+    sign_in(client, user)
+    private = {**preset("line"), "personal": True, "favorite": True, "notes": "My private notes"}
+    saved = client.post("/api/materials", json=private).json()
+    key = saved["id"]
+    assert saved["data"]["personal"] and saved["data"]["favorite"]
+    before = client.get("/api/status").json()["materialsRevision"]
+    sign_in(client, setup_data)
+    listing = client.get("/api/materials")
+    assert key not in listing.text and private["notes"] not in listing.text
+    for result in (
+        client.put(f"/api/materials/{key}/favorite", json={"favorite": True}),
+        client.put(f"/api/materials/{key}?revision=1", json=preset("line")),
+        client.delete(f"/api/studio/materials/{key}?revision=1"),
+    ):
+        assert result.status_code == 404, result.text
+        assert private["notes"] not in result.text
+    assert client.get("/api/status").json()["materialsRevision"] == before
+    sign_in(client, user)
+    assert saved in client.get("/api/materials").json()
+    # An old client that doesn't know the new fields must not accidentally share a preset.
+    updated = client.put(f"/api/materials/{key}?revision=1", json=preset("line")).json()
+    assert updated["data"]["personal"] and updated["data"]["favorite"]
+    url = f"/api/materials/{key}?revision=2"
+    assert client.put(url, json={**private, "personal": False}).json()["code"] == "materialScope"
+    assert client.delete(f"/api/studio/materials/{key}?revision=2").status_code == 200
+
+
+def test_workshop_favorites_never_modify_or_stale_a_recipe(client, setup_data):
+    user = another_account(client)
+    body = {**preset("cut"), "status": "tested", "notes": "Local fixture only", "favorite": True}
+    saved = client.post("/api/materials", json=body).json()
+    key = saved["id"]
+    star = f"/api/materials/{key}/favorite"
+    for flag in (True, False, False, True):
+        response = client.put(star, json={"favorite": flag}).json()
+        assert response == {**saved, "data": {**saved["data"], "favorite": flag}}
+    sign_in(client, user)
+    unmarked = {**saved, "data": {**saved["data"], "favorite": False}}
+    assert unmarked in client.get("/api/materials").json()
+    assert client.put(star, json={"favorite": True}).json() == saved
+    updated = client.put(
+        f"/api/materials/{key}?revision=1", json={**body, "notes": "Shared", "favorite": False}
+    ).json()
+    assert updated["revision"] == 2
+    assert not updated["data"]["favorite"]
+    assert (
+        client.put(f"/api/materials/{key}?revision=2", json={**body, "personal": True}).status_code
+        == 409
+    )
+    sign_in(client, setup_data)
+    assert {**updated, "data": {**updated["data"], "favorite": True}} in client.get(
+        "/api/materials"
+    ).json()
+
+
+def test_monitor_cannot_change_stars_and_import_requires_boolean_scope(client):
+    user = another_account(client, "monitor")
+    response = client.post(
+        "/api/materials/import",
+        json={
+            "version": 1,
+            "presets": [
+                {**preset("line"), "favorite": True},
+                {**preset("cut"), "personal": "false"},
+            ],
+        },
+    )
+    assert response.status_code == 422
+    assert len(client.get("/api/materials").json()) == 2
+    entry = client.post("/api/materials", json=preset("cut")).json()
+    url = "/api/materials/" + entry["id"] + "/favorite"
+    assert client.put(url, json={"favorite": 1}).status_code == 422
+    sign_in(client, user)
+    assert entry in client.get("/api/materials").json()
+    assert client.put(url, json={"favorite": True}).status_code == 403
+
+
+def test_upgrade_retains_old_stars_per_account_and_cascades(tmp_path):
+    db = sqlite3.connect(tmp_path / "state.sqlite")
+    db.create_function("olp_digest", 1, digest)
+    for f in sorted(MIGRATIONS.glob("*.sql"))[:5]:
+        db.executescript(f.read_text())
+    db.execute("PRAGMA user_version=5")
+    for actor in ["a", "b"]:
+        db.execute(
+            """INSERT INTO users (id,name,password,role,language,theme)
+            VALUES(?,?,'','operator','en','dark')""",
+            (actor, actor),
+        )
+    for key in ["one", "two"]:
+        payload = json.dumps({**preset("cut"), "favorite": key == "one"})
+        db.execute(
+            """INSERT INTO records (id,name,kind,data,owner,revision,updated)
+            VALUES (?,?,'materials',?,'a',6,42)""",
+            (key, key, payload),
+        )
+    db.commit()
+    db.close()
+    store = Store(tmp_path)
+    try:
+        for actor in ["a", "b"]:
+            entry = library.get(store, actor, "one")
+            assert entry["data"]["favorite"] and not entry["data"]["personal"]
+            assert entry["revision"] == 6 and entry["updated"] == 42
+            assert not library.get(store, actor, "two")["data"]["favorite"]
+        library.bookmark(store, "a", "one", False)
+        assert not library.get(store, "a", "one")["data"]["favorite"]
+        assert library.get(store, "b", "one")["data"]["favorite"]
+        library.delete(store, "a", "one", 6)
+        assert not store.all("SELECT * FROM material_favorites")
+    finally:
+        store.close()
+
+
+def test_import_review_is_non_mutating_and_limits_all_records(client):
+    legacy = {
+        **preset("line"),
+        "status": "tested",
+        "notes": "Reviewed on another installation",
+        "personal": False,
+    }
+    batch = {"version": 1, "presets": [legacy, {**preset("cut"), "favorite": True}]}
+    before = client.get("/api/status").json()["materialsRevision"]
+    review = client.post("/api/materials/inspect", json=batch)
+    assert review.status_code == 200
+    line, cut = review.json()["presets"]
+    assert line["status"] == "untested" and line["personal"] and line["notes"] == legacy["notes"]
+    assert cut["personal"] and cut["favorite"]
+    assert client.get("/api/status").json()["materialsRevision"] == before
+    assert len(client.get("/api/materials").json()) == 2
+    for url in ("/api/materials/inspect", "/api/materials/import"):
+        bad = {**cut, "settings": {**cut["settings"], "speed": 1e5}}
+        assert client.post(url, json={"version": 1, "presets": [line, bad]}).status_code == 400
+        assert len(client.get("/api/materials").json()) == 2
+    accepted = client.post("/api/materials/import", json=review.json()).json()
+    assert len(accepted) == 2
+    assert all(r["data"]["personal"] for r in accepted)

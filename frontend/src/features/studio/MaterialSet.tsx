@@ -1,3 +1,4 @@
+import { RecipeVisibility } from './RecipeVisibility'
 import { useState } from 'react'
 import { BookmarkPlus, Star } from 'lucide-react'
 import { post } from '../../api/http'
@@ -174,6 +175,7 @@ export function MaterialSet({
     [notes, note] = useState('')
   const [cut, cutSettings] = useState(() => blankChoice(true)),
     [engrave, engraveSettings] = useState(() => blankChoice(false))
+  const [personal, visibility] = useState(true)
   const [favorite, star] = useState(false),
     [busy, working] = useState(false)
   const stock = {
@@ -187,8 +189,8 @@ export function MaterialSet({
   const options = { cut, engrave }
   const presets = (['cut', 'engrave'] as const)
     .filter((key) => options[key].active)
-    .map((key) =>
-      quickRecipe(
+    .map((key) => ({
+      ...quickRecipe(
         key,
         stock,
         options[key],
@@ -199,12 +201,15 @@ export function MaterialSet({
         language,
         t,
       ),
-    )
+      personal,
+    }))
   const nameError =
     materialValid &&
     (!validStockText(stock.category) ||
       presets.some((p) => !validStockText(p.name) || Array.from(p.name).length > 96))
-  const duplicate = materialValid && presets.some((p) => rows.some((r) => r.name === p.name))
+  const duplicate =
+    materialValid &&
+    presets.some((p) => rows.some((r) => r.name === p.name && !!r.data.personal === personal))
   const enabled =
     materialValid &&
     !nameError &&
@@ -277,6 +282,7 @@ export function MaterialSet({
           <Parameters family="cut" profile={profile} value={cut} update={cutSettings} />
           <Parameters family="engrave" profile={profile} value={engrave} update={engraveSettings} />
         </div>
+        <RecipeVisibility personal={personal} change={visibility} />
         <div className="row between">
           <label className="check">
             <input type="checkbox" checked={favorite} onChange={(e) => star(e.target.checked)} />

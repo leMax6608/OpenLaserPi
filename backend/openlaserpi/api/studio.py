@@ -9,14 +9,14 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageDraw
-from pydantic import Field
+from pydantic import Field, StrictBool
 
 from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
 from openlaserpi.background import finish
-from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import PACKAGE, ROOT, Model, check, compact_json, digest, uid
 from openlaserpi.jobs.scheduler import evaluate
+from openlaserpi.materials import library
 from openlaserpi.materials.schema import Collection, Process, Recipe
 from openlaserpi.projects.compiler import Compiler, pattern, processed_image
 from openlaserpi.projects.paths import text_paths
@@ -53,50 +53,44 @@ class Build(Model):
     material: str = Field(default="", max_length=100)
 
 
-def verify_recipe(svc: Service, data: Recipe) -> None:
-    if data.settings.profileId:
-        row = svc.db.record("profiles", data.settings.profileId)
-        profile = Profile.model_validate(row["data"])
-        if data.status == "untested":
-            data.settings.validate_limits(profile, row["id"])
-        else:
-            data.settings.verify(profile, row["id"])
-    else:
-        check(0.01 <= data.settings.feed <= 100_000, "feed")
+class Favorite(Model):
+    favorite: StrictBool
 
 
 @router.get("/materials")
 async def materials(request: Request, who: Reader):
-    svc: Service = request.app.state.service
-    return [
-        svc.db.record("materials", row["id"])
-        for row in svc.db.all(
-            "SELECT id FROM records WHERE kind='materials' ORDER BY updated DESC,rowid DESC"
-        )
-    ]
+    return library.collection(request.app.state.service.db, who.id)
 
 
 @router.post("/materials")
 async def create_recipe(request: Request, who: Operator, data: Recipe):
-    svc: Service = request.app.state.service
-    verify_recipe(svc, data)
-    check(svc.db.get("SELECT count(*) n FROM records WHERE kind='materials'")["n"] < 500, "limit")
-    return svc.db.save("materials", uid(), data.name, data.model_dump(), who.id)
+    return library.add(request.app.state.service.db, who.id, [data])[0]
+
+
+@router.post("/materials/inspect")
+async def inspect_recipes(request: Request, who: Operator, data: Collection):
+    """Review imported values without granting a test status or sharing any records."""
+    for recipe in data.presets:
+        recipe.personal = True
+        if recipe.status == "tested":
+            recipe.status = "untested"
+        library.validate(request.app.state.service.db, recipe)
+    return data
 
 
 @router.post("/materials/import")
 async def import_recipes(request: Request, who: Operator, data: Collection):
-    svc: Service = request.app.state.service
-    with svc.db.atomic():
-        return [await create_recipe(request, who, entry) for entry in data.presets]
+    return library.add(request.app.state.service.db, who.id, data.presets)
+
+
+@router.put("/materials/{key}/favorite")
+async def favorite(request: Request, who: Operator, key: str, data: Favorite):
+    return library.bookmark(request.app.state.service.db, who.id, key, data.favorite)
 
 
 @router.put("/materials/{key}")
 async def edit_recipe(request: Request, who: Operator, key: str, revision: int, data: Recipe):
-    svc: Service = request.app.state.service
-    check(revision >= 1, "conflict")
-    verify_recipe(svc, data)
-    return svc.db.save("materials", key, data.name, data.model_dump(), who.id, revision)
+    return library.edit(request.app.state.service.db, who.id, key, revision, data)
 
 
 @lru_cache(maxsize=1)
@@ -152,6 +146,9 @@ async def remove(
     request: Request, who: Operator, kind: Literal["materials", "projects"], key: str, revision: int
 ):
     svc: Service = request.app.state.service
+    if kind == "materials":
+        library.delete(svc.db, who.id, key, revision)
+        return {"ok": True}
     check(
         svc.db.execute(
             "DELETE FROM records WHERE kind=? AND id=? AND revision=?", kind, key, revision

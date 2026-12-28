@@ -180,6 +180,11 @@
           "title": "Notes",
           "type": "string"
         },
+        "personal": {
+          "default": false,
+          "title": "Personal",
+          "type": "boolean"
+        },
         "settings": {
           "$ref": "#/$defs/Process"
         },

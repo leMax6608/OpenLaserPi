@@ -23,13 +23,15 @@ make demo
 
 1. Öffne **Materialien → Neues Material**. Trage beispielsweise **Holz** und **4 mm** ein. Mit **Sorte oder Qualität** und **Lieferant** unterscheidest du verschiedene Platten. Es gibt keine universellen Schnittwerte für eine Materialstärke.
 2. Lass **Schneiden** aktiviert, wenn du eine Schnittvorlage erstellen möchtest. Aktiviere bei Bedarf zusätzlich **Gravieren**. Du kannst jedes Verfahren einzeln speichern. Trage pro Verfahren eigene Werte für Geschwindigkeit, Einheit, Leistung und Durchgänge ein. Druckluft steht nur bei entsprechendem Profil zur Verfügung. Beim Anlegen sind Geschwindigkeit und Leistung leer.
-3. **Beide Vorlagen speichern** legt zwei einzeln bearbeitbare Einträge an. Die Suche findet zum Beispiel `Holz 4mm`. Du kannst die Dicke auch direkt filtern. Der Stern markiert häufig verwendete Vorlagen. **Neue Vorlage** bietet zusätzliche Einstellungen für Linien-, Flächen- und Rastergravur.
+3. Wähle **Persönlich** oder **Werkstatt** aus. **Beide Vorlagen speichern** legt zwei einzeln bearbeitbare Einträge an. Die Suche findet zum Beispiel `Holz 4mm`. Du kannst die Dicke auch direkt filtern. Der Stern markiert häufig verwendete Vorlagen. **Neue Vorlage** bietet zusätzliche Einstellungen für Linien-, Flächen- und Rastergravur.
 4. Öffne in Studio unter **Ebenen → Material wählen** das Material. Prüfe beide Vorlagen, wähle das aktive Verfahren und bestätige mit **Auf Ebene anwenden**. Schneiden und Gravieren behalten getrennte Werte. Für eine Gravur mit anschließendem Konturschnitt legst du zwei Ebenen in dieser Reihenfolge an.
 5. Individuelle Objektwerte bleiben erhalten. Spätere Änderungen in der Bibliothek überschreiben ein Projekt nicht. **Gespeicherte Werte übernehmen** ersetzt die lokalen Werte der gewählten Vorlage. Bei einem Programm mit einem einzigen zugeordneten Material übernimmt die Vorschau dessen Bezeichnung in das Auftragsfeld. Vorlagen ändern keinen importierten G-Code.
 
 ![Eigene Vorlagen für Holz mit 4 mm Stärke und leeren Eingabefeldern für Leistung und Geschwindigkeit](../screenshots/materials-de.png)
 
-Die Vorlagen liegen auf deinem lokalen Server und sind für dessen berechtigte Benutzer sichtbar. Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Reale Ausführung ist in dieser Alpha gesperrt.
+**Persönlich** ist voreingestellt. Nur dein Konto sieht die Vorlage in der Bibliothek. Für die Weitergabe wählst du **Duplizieren → Werkstatt**. Prüfe dabei die Notizen. Alle Konten sehen Werkstattvorlagen, andere Bediener können sie bearbeiten und löschen. Sterne gelten nur für dein Konto. Beim Import wählst du die gewünschten Einträge und die Zielbibliothek. Die persönlichen Vorlagen bleiben auf dem lokalen Server und sind Bestandteil der Gesamtsicherung. Geteilte Projekte und Aufträge enthalten die übernommenen Einstellungen, Materialbezeichnung, Sorte, Stärke und Lieferant. Die Vorlagennotizen bleiben in der Bibliothek.
+
+Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Reale Ausführung ist in dieser Alpha gesperrt.
 
 ### Werte aus einem Prüfraster übernehmen
 

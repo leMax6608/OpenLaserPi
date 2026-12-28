@@ -15,6 +15,7 @@ Changes follow semantic versioning. The 0.x series is experimental. Store an ind
 
 - Shape, path, text, layer and object editing. Numeric and direct manipulation, snapping, undo, grouping, alignment and transformations.
 - Vector and raster imports, experimental PDF page conversion, grayscale and dithering, reproducible toolpath generation and process previews.
+- Personal and shared workshop libraries, per-account favorites and selective JSON imports with a review step.
 - Separate cut and engraving settings, reusable material collections, object overrides, paired recipes by thickness, speed and power grids, cutting pass patterns, CSV export and independent copies from selected cells.
 
 ### Workshop and deployment

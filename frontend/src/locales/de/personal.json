@@ -1,0 +1,10 @@
+{
+  "error.materialScope": "Dupliziere diese Vorlage, um eine Kopie in einer anderen Bibliothek zu speichern.",
+  "personalLibrary": "Persönlich",
+  "workshopLibrary": "Werkstatt",
+  "materialLibrary": "Vorlagenbibliothek",
+  "materialAllLibraries": "Alle Bibliotheken",
+  "materialPersonalHelp": "Nur du siehst die Vorlage in der Bibliothek. Gemeinsame Projekte enthalten die übernommenen Werte.",
+  "materialWorkshopHelp": "Alle auf diesem Server sehen die Vorlage und ihre Notizen. Bediener können sie bearbeiten oder löschen.",
+  "materialCopyHelp": "Über „Duplizieren“ kannst du die Vorlage in eine andere Bibliothek kopieren."
+}

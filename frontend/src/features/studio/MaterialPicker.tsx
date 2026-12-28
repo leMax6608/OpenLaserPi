@@ -115,7 +115,7 @@ export function MaterialPicker({
   for (const row of available) {
     const d = row.data
     if (thickness && d.thickness !== Number(thickness)) continue
-    const id = stockId(d)
+    const id = (d.personal ? 'personal' : 'workshop') + stockId(d)
     const group = groups.get(id) ?? {
       id,
       title: stockLabel(d, language),
@@ -178,6 +178,7 @@ export function MaterialPicker({
                   </b>
                   <small>
                     {[
+                      t(g.entries[0].data.personal ? 'personalLibrary' : 'workshopLibrary'),
                       g.supplier,
                       ...new Set(g.entries.map((r) => t(operationName(r.data.settings.operation)))),
                     ]

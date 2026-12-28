@@ -54,7 +54,13 @@ class Guard:
         elif url.startswith("/api/plugins/") and url.endswith("/import"):
             cap = 512 * 1024 + 65536
         elif url.startswith(
-            ("/api/projects", "/api/studio/", "/api/plugins", "/api/materials/import")
+            (
+                "/api/projects",
+                "/api/studio/",
+                "/api/plugins",
+                "/api/materials/import",
+                "/api/materials/inspect",
+            )
         ):
             cap = 5 * 1024**2
         elif url in ("/api/login", "/api/machine/control"):
@@ -93,6 +99,7 @@ class Guard:
                     method in ("POST", "PUT", "DELETE")
                     and 200 <= message["status"] < 300
                     and url.startswith(("/api/materials", "/api/studio/materials"))
+                    and url != "/api/materials/inspect"
                 ):
                     scope["app"].state.service.materials_revision += 1
                 out = MutableHeaders(scope=message)

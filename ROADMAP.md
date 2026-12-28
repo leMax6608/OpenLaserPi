@@ -15,6 +15,7 @@ A check means there is an implementation and recorded software evidence. See the
 ### C · Studio
 - [x] Design editing, imports, projects and deterministic transforms
 - [x] Material library, per-layer settings, raster and vector generation, test patterns
+- [x] Personal presets, workshop copies, individual favorites and import review
 - [x] Browser workflow through simulated completion
 
 ### D · Ecosystem

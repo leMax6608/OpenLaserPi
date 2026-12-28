@@ -1,0 +1,10 @@
+{
+  "error.materialScope": "Duplicate this preset to save a copy in another library.",
+  "personalLibrary": "Personal",
+  "workshopLibrary": "Workshop",
+  "materialLibrary": "Preset library",
+  "materialAllLibraries": "All libraries",
+  "materialPersonalHelp": "Only you see this preset in the library. Shared projects include the settings you copy into them.",
+  "materialWorkshopHelp": "Everyone on this server can see the preset and its notes. Operators can edit or delete it.",
+  "materialCopyHelp": "Duplicate the preset to change its library."
+}

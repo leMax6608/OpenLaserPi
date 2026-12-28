@@ -15,6 +15,7 @@ import {
   recipeLabel,
 } from '../features/studio/model'
 import type { Process, Recipe } from '../features/studio/model'
+import { RecipeImport } from '../features/studio/RecipeImport'
 import { RecipeEditor } from '../features/studio/RecipeEditor'
 import { usePresets } from '../features/studio/usePresets'
 import { MaterialSet } from '../features/studio/MaterialSet'
@@ -32,22 +33,32 @@ export default function Materials() {
   const [filter, choose] = useState('')
   const [favorites, toggle] = useState(false)
   const [thickness, selectThickness] = useState('')
+  const [library, pickLibrary] = useState('')
   const [match, compatibleOnly] = useState(false)
+  const [incoming, inspect] = useState<Recipe[]>()
   const [newStock, create] = useState(false)
   const [edit, show] = useState<{ data: Recipe; row?: Entry<Recipe> }>()
   const [test, generate] = useState<{ initial?: Process }>()
   const shown = rows?.filter(
     (r) =>
       (!favorites || r.data.favorite) &&
+      (!library || !!r.data.personal === (library === 'personal')) &&
       (!filter || r.data.settings.operation === filter) &&
       (!thickness || r.data.thickness === Number(thickness)) &&
       (!match || compatible(r.data.settings, m.profile, m.profileId)) &&
       matchesMaterial(r.data, search, t),
   )
+  function reveal(scope = '', thickness = '') {
+    pickLibrary(scope)
+    choose('')
+    find('')
+    toggle(false)
+    compatibleOnly(false)
+    selectThickness(thickness)
+  }
   const favorite = (r: Entry<Recipe>) =>
     void action(async () => {
-      await api('/materials/' + r.id + '?revision=' + r.revision, 'PUT', {
-        ...r.data,
+      await api('/materials/' + r.id + '/favorite', 'PUT', {
         favorite: !r.data.favorite,
       })
       await reload()
@@ -101,6 +112,15 @@ export default function Materials() {
                 </option>
               ))}
           </select>
+          <select
+            aria-label={t('materialLibrary')}
+            value={library}
+            onChange={(e) => pickLibrary(e.target.value)}
+          >
+            <option value="">{t('materialAllLibraries')}</option>
+            <option value="personal">{t('personalLibrary')}</option>
+            <option value="workshop">{t('workshopLibrary')}</option>
+          </select>
           <select aria-label={t('process')} value={filter} onChange={(e) => choose(e.target.value)}>
             <option value="">{t('all')}</option>
             {(['cut', 'line', 'fill', 'raster'] as const).map((v) => (
@@ -137,9 +157,12 @@ export default function Materials() {
                 accept=".json"
                 choose={(files) =>
                   void action(async () => {
-                    await post('/materials/import', await loadJson(files[0]))
-                    await reload()
-                  }, t('saved'))
+                    const response = await post<{ presets: Recipe[] }>(
+                      '/materials/inspect',
+                      await loadJson(files[0]),
+                    )
+                    inspect(response.presets)
+                  })
                 }
               />
             )}
@@ -183,7 +206,8 @@ export default function Materials() {
                   <div className="grow">
                     <b>{title}</b>
                     <small>
-                      {stockLabel(d, language)} · {t(d.status)}
+                      {stockLabel(d, language)} ·{' '}
+                      {t(d.personal ? 'personalLibrary' : 'workshopLibrary')} · {t(d.status)}
                     </small>
                   </div>
                 </div>
@@ -218,7 +242,12 @@ export default function Materials() {
                         label={t('duplicate')}
                         onClick={() =>
                           show({
-                            data: { ...d, name: title.slice(0, 83) + ' (2)', status: 'untested' },
+                            data: {
+                              ...d,
+                              personal: true,
+                              name: title.slice(0, 83) + ' (2)',
+                              status: 'untested',
+                            },
                           })
                         }
                       >
@@ -259,16 +288,22 @@ export default function Materials() {
         )}
       </Panel>
       <Notice>{t('materialHint')}</Notice>
+      {incoming && (
+        <RecipeImport
+          rows={incoming}
+          close={() => inspect(undefined)}
+          done={async (personal) => {
+            reveal(personal ? 'personal' : 'workshop')
+            await reload()
+          }}
+        />
+      )}
       {newStock && rows && (
         <MaterialSet
           rows={rows}
           close={() => create(false)}
           done={async (saved) => {
-            choose('')
-            find('')
-            toggle(false)
-            compatibleOnly(false)
-            selectThickness(String(saved[0].data.thickness))
+            reveal('', String(saved[0].data.thickness))
             await reload()
           }}
         />
@@ -278,7 +313,10 @@ export default function Materials() {
           initial={edit.data}
           row={edit.row}
           close={() => show(undefined)}
-          done={reload}
+          done={async (saved) => {
+            if (!edit.row) reveal('', String(saved.data.thickness))
+            await reload()
+          }}
         />
       )}
       {test && <Pattern reload={reload} initial={test.initial} close={() => generate(undefined)} />}

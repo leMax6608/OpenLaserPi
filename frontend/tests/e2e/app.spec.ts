@@ -200,7 +200,7 @@ test('Studio, material copies, compiled artifacts, project revisions and complet
   await go('Cut')
   await page
     .getByRole('combobox', { name: /^Preset/ })
-    .selectOption({ label: '★ Summit · contour' })
+    .selectOption({ label: '★ Summit · contour · Personal' })
   await number('Power (%)', 19)
   await go('Engrave')
   await expect(field('Power (%)')).toHaveValue('0')
@@ -1383,5 +1383,141 @@ test('PDF sandbox enforces its storage and connection boundary', async ({ page }
   expect({ result, seen }).toEqual({
     result: { origin: 'null', storage: false, connected: false, directive: 'connect-src' },
     seen: [],
+  })
+})
+
+test('Personal wood presets and workshop favorites are independent across signed-in accounts', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const guest = { name: 'Sawyer', password: randomBytes(18).toString('hex') }
+  expect(
+    (await page.request.post('/api/users', { headers, data: { ...guest, role: 'operator' } })).ok(),
+  ).toBe(true)
+  const second = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 } })
+  try {
+    expect((await second.request.post('/api/login', { headers, data: guest })).ok()).toBe(true)
+    const visitor = await second.newPage()
+    await Promise.all([page.goto('/#/materials'), visitor.goto('/#/materials')])
+    const dialog = page.getByRole('dialog')
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const name = 'Testing · wood 4 mm'
+    const library = (p: Page) => p.getByRole('combobox', { name: 'Preset library', exact: true })
+    await button('New preset').click()
+    await expect(dialog.getByLabel('Preset library')).toHaveValue('personal')
+    await dialog.getByLabel('Name', { exact: true }).fill(name)
+    await dialog.getByLabel('Category', { exact: true }).fill('Wood')
+    await dialog.getByLabel('Thickness (mm)', { exact: true }).fill('4')
+    await dialog.getByLabel('Thickness (mm)', { exact: true }).blur()
+    await dialog.getByRole('textbox', { name: 'Notes', exact: true }).fill('Check supplier batch')
+    await dialog.getByLabel('Favorite', { exact: true }).check()
+    await button('Save').click()
+    await expect(dialog).toHaveCount(0)
+    await library(page).selectOption('personal')
+    await library(visitor).selectOption('personal')
+    const local = page.locator('.library-line')
+    const shared = visitor.locator('.library-line')
+    await expect(local).toHaveCount(1)
+    await expect(local).toContainText('Personal')
+    await expect(shared).toHaveCount(0)
+    await local.getByRole('button', { name: 'Duplicate' }).click()
+    await dialog.getByLabel('Preset library').selectOption('workshop')
+    await expect(dialog).toContainText('Operators can edit or delete it.')
+    await dialog.getByRole('textbox', { name: 'Notes', exact: true }).fill('Shared sample')
+    await dialog.getByLabel('Name', { exact: true }).fill(name)
+    await button('Save').click()
+    await expect(dialog).toHaveCount(0)
+    await library(page).selectOption('workshop')
+    await library(visitor).selectOption('workshop')
+    await visitor.getByLabel('Search', { exact: true }).fill('Wood 4mm')
+    await expect(shared).toHaveCount(1)
+    await expect(shared).toContainText('Shared sample')
+    await expect(visitor.getByText('Check supplier batch')).toHaveCount(0)
+    const theirs = visitor.getByRole('button', { name: 'Favorite · ' + name, exact: true })
+    await expect(theirs).toHaveAttribute('aria-pressed', 'false')
+    await expect(button('Favorite · ' + name)).toHaveAttribute('aria-pressed', 'true')
+    await button('Favorite · ' + name).click()
+    await expect(button('Favorite · ' + name)).toHaveAttribute('aria-pressed', 'false')
+    await theirs.click()
+    await expect(theirs).toHaveAttribute('aria-pressed', 'true')
+    await shot(visitor, 'workshop-wood')
+    await scan(visitor)
+    await page.reload()
+    await library(page).selectOption('workshop')
+    await expect(button('Favorite · ' + name)).toHaveAttribute('aria-pressed', 'false')
+    await library(page).selectOption('personal')
+    await expect(button('Favorite · ' + name)).toHaveAttribute('aria-pressed', 'true')
+    await page.goto('/#/workspace/new')
+    await button('Choose material').click()
+    await dialog.locator('input[type="search"]').fill('Wood 4 mm')
+    await expect(dialog.locator('.stock-list button')).toHaveCount(2)
+    await expect(dialog.locator('.stock-list')).toContainText('Workshop')
+    await expect(dialog.locator('.stock-list')).toContainText('Personal')
+  } finally {
+    await second.close()
+  }
+})
+
+test('Review a legacy material collection before importing a private subset', async ({ page }) => {
+  await signed(page)
+  const collection = {
+    version: 1,
+    presets: ['cut', 'line'].map((operation) => ({
+      version: 1,
+      name: 'Ash ' + operation,
+      category: 'Ash',
+      thickness: 4,
+      settings: { operation, power: 0, speed: 370, profileId: 'simulator' },
+      status: 'tested',
+      notes: 'Old session',
+      favorite: true,
+    })),
+  }
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/#/materials')
+  const file = page.locator('input[accept=".json"]')
+  const load = () =>
+    file.setInputFiles({
+      name: 'wood.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(collection)),
+    })
+  const modal = page.getByRole('dialog')
+  const count = async () => (await (await page.request.get('/api/materials')).json()).length
+  await load()
+  await expect(modal.getByLabel('Preset library')).toHaveValue('personal')
+  await expect(modal.getByText(/Old session/)).toHaveCount(2)
+  await expect(modal.getByText(/Untested/)).toHaveCount(2)
+  await modal.getByRole('button', { name: 'Cancel' }).click()
+  expect(await count()).toBe(2)
+  await load()
+  await modal.getByLabel('Select all presets').uncheck()
+  await expect(modal.getByRole('button', { name: 'Import selection (0)' })).toBeDisabled()
+  await modal.getByLabel('Keep favorites from file').uncheck()
+  await modal.getByLabel('Ash cut').check()
+  await shot(page, 'personal-import')
+  await scan(page)
+  await modal.getByRole('button', { name: 'Import selection (1)' }).click()
+  await expect(modal).toHaveCount(0)
+  await expect(page.getByRole('combobox', { name: 'Preset library' })).toHaveValue('personal')
+  await expect(page.locator('.library-line')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Favorite · Ash cut' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+  expect(await count()).toBe(3)
+  const pending = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const result = JSON.parse((await readFile(await (await pending).path())).toString())
+  expect(result.presets).toHaveLength(1)
+  expect(result.presets[0]).toMatchObject({
+    name: 'Ash cut',
+    personal: true,
+    status: 'untested',
+    notes: 'Old session',
+    favorite: false,
   })
 })

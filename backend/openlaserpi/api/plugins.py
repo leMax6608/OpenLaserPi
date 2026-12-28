@@ -71,6 +71,7 @@ async def copy(
     check(getattr(data, kind), "unsupported")
     if kind == "materials" and data.materials:
         result = await studio.import_recipes(request, who, data.materials)
+        svc.materials_revision += 1
     elif kind == "project" and data.project:
         result = await studio.create_project(request, who, data.project)
     else:

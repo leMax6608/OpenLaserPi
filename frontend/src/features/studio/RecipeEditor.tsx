@@ -1,3 +1,4 @@
+import { RecipeVisibility } from './RecipeVisibility'
 import { useEffect, useState } from 'react'
 import { useApp } from '../../components/context'
 import { Button, Field, Modal, Notice } from '../../components/ui'
@@ -49,7 +50,7 @@ export function RecipeEditor({
       const entry = await api<Entry<Recipe>>(
         row ? '/materials/' + row.id + '?revision=' + row.revision : '/materials',
         row ? 'PUT' : 'POST',
-        data,
+        row && row.data.favorite === data.favorite ? { ...data, favorite: undefined } : data,
       )
       await done(entry)
       close()
@@ -197,6 +198,10 @@ export function RecipeEditor({
               update={(settings) => patch({ settings })}
               machine={profile ?? m.profile}
               machineId={profile ? settings.profileId : m.profileId}
+            />
+            <RecipeVisibility
+              personal={!!data.personal}
+              change={row ? undefined : (personal) => patch({ personal })}
             />
             <label className="check">
               <input

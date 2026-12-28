@@ -46,6 +46,19 @@ def test_restore_reconciles_every_store(client, setup_data, tmp_path):
     url = "/api/plugins/" + plugin["id"]
     assert client.put(url + "?revision=1", json={"enabled": True}).status_code == 200
     assert client.post(url + "/copy/project").status_code == 200
+    preset = client.post(
+        "/api/materials",
+        json={
+            "name": "My private material",
+            "version": 1,
+            "personal": True,
+            "favorite": True,
+            "category": "Wood",
+            "thickness": 4,
+            "settings": {"operation": "cut", "speed": 400, "power": 0},
+        },
+    ).json()
+    assert preset["data"]["favorite"]
     path, info = backup(client)
     content = client.get(path).content
     assert content.startswith(MAGIC)
@@ -60,6 +73,7 @@ def test_restore_reconciles_every_store(client, setup_data, tmp_path):
     assert client.delete(picture).status_code == 200
     assert client.delete("/api/files/" + file["id"]).status_code == 200
     assert client.post("/api/folders", json={"name": "Added later"}).status_code == 200
+    assert client.delete("/api/studio/materials/" + preset["id"] + "?revision=1").status_code == 200
     unlock = proof(info, setup_data)
     response = client.post(path + "/restore", json=unlock)
     assert response.status_code == 200, response.text
@@ -69,6 +83,7 @@ def test_restore_reconciles_every_store(client, setup_data, tmp_path):
     assert client.get("/api/files").json()["folders"] == []
     assert client.get("/api/files/" + file["id"] + "/download").content == BODY
     assert client.get(picture).content == jpeg
+    assert preset in client.get("/api/materials").json()
     assert not client.get("/api/cameras").json()[0]["enabled"]
     assert not client.get("/api/plugins").json()["items"][0]["options"]["enabled"]
     assert client.get("/api/jobs/" + job["id"]).json()["state"] == "queued"
@@ -80,6 +95,7 @@ def test_restore_reconciles_every_store(client, setup_data, tmp_path):
     sign_in(client, setup_data)
     assert client.get("/api/files").json()["folders"] == ["Added later"]
     assert client.get(picture).status_code == 404
+    assert preset not in client.get("/api/materials").json()
 
 
 def test_restore_controls_and_archive_import(client, setup_data, tmp_path):

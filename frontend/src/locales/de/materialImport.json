@@ -1,0 +1,7 @@
+{
+  "materialReview": "Vorlagen prüfen",
+  "materialReviewHint": "Ausgewählte Einträge werden als neue Kopien gespeichert. Testvermerke aus der Datei werden zurückgesetzt. Prüfe vor dem Teilen die Notizen.",
+  "materialImportCount": "Auswahl importieren ({count})",
+  "materialKeepStars": "Favoriten aus Datei übernehmen",
+  "materialImportAll": "Alle Vorlagen auswählen"
+}
