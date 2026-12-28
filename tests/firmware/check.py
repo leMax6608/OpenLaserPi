@@ -324,3 +324,21 @@ def test_full_circle_requires_an_explicit_endpoint(board):
         assert link.write(b"G3I-10J0F600\n") == 13
         assert link.readline() == b"error:26\r\n"
         accepted(link, dialogue, b"G3X40Y20I-10J0F600\n")
+
+
+def test_full_usb_identification_is_read_only_and_refuses_milling_defaults(board):
+    from openlaserpi.configuration.profiles import builtin_profiles
+    from openlaserpi.controllers.qualification import validate_settings
+    from openlaserpi.transport.grbl_channel import Channel
+
+    with pair(board, "connect") as (link, _):
+        reports = []
+        channel = Channel(link, lambda: None, reports.append)
+        snapshot = channel.identify(settle=0)
+        assert not channel.stoppable
+        assert snapshot.firmware == "1.1h.20190825"
+        assert snapshot.origin == (0.0, 0.0, 0.0)
+        assert len(reports) == 2 and reports[0].machine == reports[1].machine == (0.0, 0.0, 0.0)
+        assert snapshot.settings[32] == 0
+        with pytest.raises(Problem, match="usbSettings"):
+            validate_settings(snapshot.settings, builtin_profiles()["sculpfun-s30"])

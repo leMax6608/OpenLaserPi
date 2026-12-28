@@ -1,0 +1,6 @@
+{
+  "error.referenceRequired": "Bestimme zuerst die Referenzposition an der Maschine.",
+  "error.usbStep": "Die Bewegung ist auf beiden Achsen kleiner als ein voller Schritt.",
+  "error.abortRequested": "Softwarestopp angefordert. Prüfe die Maschine und trenne die Energie vor Ort.",
+  "error.airActive": "Schalte die manuell zugeschaltete Luftunterstützung vor der nächsten Aktion aus."
+}

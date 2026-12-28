@@ -1,0 +1,7 @@
+{
+  "error.usbModes": "Unexpected startup modes or work offsets. Check the idle controller locally.",
+  "error.usbOverride": "The controller reports a speed or power override. Check the machine locally.",
+  "error.usbSettings": "GRBL settings do not match the reviewed laser configuration. No settings have been written.",
+  "error.usbStartup": "Startup commands are present or could not be ruled out. Keep the hardware isolated and check the controller documentation.",
+  "error.usbSubset": "This USB driver accepts absolute XY lines in mm with M4 dynamic power. Review the export settings."
+}

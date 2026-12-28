@@ -138,6 +138,15 @@ int main(int argc, char **argv) {
         expect("?", fast);
         expect("?", fast);
         require(!x_steps, "step during inspection");
+    } else if (!strcmp(mode, "connect")) {
+        expect("?", fast);
+        expect("$I\n", fast);
+        expect("$N\n", fast);
+        expect("$$\n", 1200000);
+        expect("$G\n", fast);
+        expect("$#\n", 1200000);
+        expect("?", fast);
+        require(!x_steps, "step during controller qualification");
     } else if (!strcmp(mode, "invalid")) {
         expect("G99\n", fast);
         require(!x_steps, "step on invalid input");

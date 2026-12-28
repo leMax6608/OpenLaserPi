@@ -49,6 +49,7 @@ backend/openlaserpi/controllers/dialogue.py
 backend/openlaserpi/controllers/fluidnc.py
 backend/openlaserpi/controllers/grbl.py
 backend/openlaserpi/controllers/grblhal.py
+backend/openlaserpi/controllers/qualification.py
 backend/openlaserpi/controllers/reports.py
 backend/openlaserpi/controllers/simulator.py
 backend/openlaserpi/core.py
@@ -68,7 +69,9 @@ backend/openlaserpi/jobs/review.py
 backend/openlaserpi/jobs/scheduler.py
 backend/openlaserpi/machine/__init__.py
 backend/openlaserpi/machine/diagnostics.py
+backend/openlaserpi/machine/operations.py
 backend/openlaserpi/machine/owner.py
+backend/openlaserpi/machine/usb.py
 backend/openlaserpi/main.py
 backend/openlaserpi/materials/__init__.py
 backend/openlaserpi/materials/library.py
@@ -96,6 +99,8 @@ backend/openlaserpi/system/measurements.py
 backend/openlaserpi/system/releases.py
 backend/openlaserpi/system/vault.py
 backend/openlaserpi/transport/__init__.py
+backend/openlaserpi/transport/grbl_channel.py
+backend/openlaserpi/transport/local.py
 backend/openlaserpi/transport/observation.py
 backend/openlaserpi/transport/serial.py
 deployment/nginx/openlaserpi.conf
