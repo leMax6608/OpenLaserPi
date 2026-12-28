@@ -8,7 +8,7 @@ import pytest
 from openlaserpi.core import digest
 from openlaserpi.system import releases
 
-NEXT = "0.1.0-alpha.2"
+NEXT = "0.1.0-alpha.3"
 STABLE = "0.1.0"
 
 
