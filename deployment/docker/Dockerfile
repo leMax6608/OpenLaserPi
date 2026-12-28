@@ -14,10 +14,12 @@ RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r
     useradd -u 11073 -g 11073 -d /var/lib/openlaserpi -s /usr/sbin/nologin openlaserpi && \
     install -d -o 11073 -g 11073 -m 0700 /var/lib/openlaserpi
 COPY LICENSE NOTICE.md ./
+COPY deployment/docker/maintenance.py ./
 COPY backend/ backend/
 COPY profiles/ profiles/
 COPY examples/compass.openlaserpi.json examples/
 COPY --from=web /src/dist/ frontend/dist/
+ENV OLP_MAINTENANCE=/tmp/openlaserpi-maintenance.lock
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/openlaserpi/backend OLP_HOST=0.0.0.0 OLP_DATA=/var/lib/openlaserpi
 USER 11073:11073
 EXPOSE 8787

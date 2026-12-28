@@ -90,3 +90,60 @@ def test_host_runner_check_refuses_developer_machine():
         timeout=15,
     )
     assert result.returncode != 0 and b"Requires a clean hosted test runner" in result.stderr
+
+
+@pytest.fixture
+def guard(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "deployment/docker"))
+    import maintenance
+
+    monkeypatch.setattr(maintenance, "GUARD", tmp_path / "compose.lock")
+    monkeypatch.setenv("OLP_MAINTENANCE", str(maintenance.GUARD))
+    monkeypatch.setattr(maintenance, "authorized", lambda: True)
+    return maintenance
+
+
+def test_compose_maintenance_checks_the_service_and_guards_writes(
+    guard, tmp_path, setup_data, observed, monkeypatch
+):
+    from fastapi.testclient import TestClient
+    from openlaserpi.core import Config
+    from openlaserpi.main import create_app
+
+    app = create_app(Config(tmp_path, tmp_path / "web", maintenance=guard.GUARD))
+    with TestClient(app, headers={"x-openlaserpi": "1"}) as client:
+        monkeypatch.setattr(guard, "status", lambda port: client.get("/api/health").json())
+        assert client.post("/api/setup", json=setup_data).status_code == 200
+        assert (
+            client.post(
+                "/api/machine/control", json=observed(client, "jog", delta=50, speed=5)
+            ).status_code
+            == 200
+        )
+        assert guard.execute("prepare") == "busy"
+        assert not guard.GUARD.exists()
+        assert client.post("/api/machine/control", json={"action": "abort"}).status_code == 200
+        assert guard.execute("prepare") == "ready"
+        assert guard.execute("prepare") == "exists"
+        assert client.post("/api/machine/control", json=observed(client, "home")).status_code == 503
+        assert client.get("/api/health").json()["safe"]
+        assert guard.execute("cancel") == "cancel"
+        assert not guard.GUARD.exists()
+
+
+def test_no_compose_approval_on_incomplete_health_or_error(guard, monkeypatch, capsys):
+    for status in ({"ok": True, "safe": True}, {"ok": True, "maintenance": True, "safe": 1}, {}):
+        monkeypatch.setattr(guard, "status", lambda port, status=status: status)
+        assert guard.run(["prepare", "de"]) == 1
+        assert not guard.GUARD.exists()
+    assert "Dienst" in capsys.readouterr().out
+
+    def loss(port):
+        raise ConnectionError
+
+    monkeypatch.setattr(guard, "status", loss)
+    assert guard.run(["prepare"]) == 1
+    assert not guard.GUARD.exists()
+    guard.GUARD.write_bytes(b"other")
+    assert guard.run(["cancel"]) == 1
+    assert guard.GUARD.read_bytes() == b"other"

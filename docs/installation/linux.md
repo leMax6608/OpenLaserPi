@@ -57,4 +57,6 @@ See [backup, update and disaster recovery](recovery.md) for the encrypted archiv
 
 ## Optional Docker
 
-From the checkout use `docker compose up --build -d --wait`. The unprivileged server listens on host loopback port 8787. The host appears as a remote client inside the container. Read the pairing code with `docker compose exec openlaserpi cat /var/lib/openlaserpi/private/setup-code`. State persists in the openlaserpi-state volume. Use `docker compose down` to stop without deleting it. For isolated diagnostics only, see deployment/docker/diagnostics.yml. Set OLP_DEVICE and OLP_DIALOUT_GID and add that file as a second Compose file. Do not map all of /dev or enable privileged mode.
+See the [container guide](docker.md) for private image transfer, verification, pairing and optional USB diagnostics.
+
+From the checkout use `docker compose -p openlaserpi up --build -d --wait`. The unprivileged server listens on host loopback port 8787. The host appears as a remote client inside the container. Read the pairing code with `docker compose -p openlaserpi exec openlaserpi cat /var/lib/openlaserpi/private/setup-code`. State persists in the openlaserpi-state volume. Use the [guarded stop sequence](docker.md#maintenance) to shut down while preserving it. For isolated diagnostics only, see deployment/docker/diagnostics.yml. Set OLP_DEVICE and OLP_DIALOUT_GID and add that file as a second Compose file. Do not map all of /dev or enable privileged mode.

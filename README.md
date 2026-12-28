@@ -38,7 +38,7 @@ Studio accepts a documented subset of SVG and DXF, single-frame PNG, JPEG and BM
 | Windows x64 or ARM64, Mac Intel or Apple silicon, Linux x64 | [OpenLaserPi Setup](docs/installation/setup.md) installs the server on a separate Linux host over SSH | Native CI builds and package checks. **Unsigned** |
 | Raspberry Pi OS Lite 64-bit | [Imager and host preparation](docs/installation/linux.md) · [Build a local image](docs/installation/image.md) · [Deutsch](docs/de/abbild.md) | Image build and isolated userspace tested. No board tested. Experimental [ARMv7 offline path](docs/installation/offline.md) |
 
-The server package includes the web application. A Pi needs neither a desktop nor Node.js. The first install downloads dependencies unless they have been prepared separately. Keep the service on loopback and use the SSH tunnel. Protect accounts, designs and camera streams. Do not forward the service to the Internet.
+The server package includes the web application. There is also a [local Docker transfer workflow](docs/installation/docker.md#build-on-another-computer). A Pi needs neither a desktop nor Node.js. The first install downloads dependencies unless they have been prepared separately. Keep the service on loopback and use the SSH tunnel. Protect accounts, designs and camera streams. Do not forward the service to the Internet.
 
 ## Run from source
 

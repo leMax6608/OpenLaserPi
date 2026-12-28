@@ -73,6 +73,9 @@
 | macOS 27 arm64 | Paired material settings, exact thickness search, live library change, local override, reviewed program, immutable queued stock. German 4 mm case in Chromium at 1366 and 375 px with axe, English Studio completion, 26 Vitest and 126 targeted server tests | Local run, 2026-12-28 |
 | macOS 27 arm64 | 468 Python tests including desktop Setup, 26 Vitest tests and 17 independent Chromium journeys. Offline guide search, keyboard navigation, download and zero-power project copy at desktop and 375 px. | Local runs, 2026-12-28 |
 | macOS 27 arm64 | Desktop v0.1.0-alpha.1 development build. 48 tests with offline ZIP validation, transfer interruption, digest and target mismatch, source change, armhf guard and seven bilingual wizard tests. 58 release, localization and document checks. | Local runs, 2026-12-28 |
+| Ubuntu 24.04 hosted arm64 and amd64 | Actual OpenSSH/SFTP to a disposable server, local Ubuntu pack upload, offline install and idempotent second install, tunnel, repeated online workflow. | [Linux packages 52304552526](https://github.com/leMax6608/OpenLaserPi/actions/runs/52304552526) |
+| Ubuntu 24.04 hosted arm64 and amd64 | First private image export and load succeeded. Isolated backup test failed with HTTP 507 because the test kept state in a 48 MiB tmpfs. The test now provisions a data volume. | [Linux packages 52305592407](https://github.com/leMax6608/OpenLaserPi/actions/runs/52305592407) |
+| macOS 27 arm64 | Guard rejects active jog, partial health and service loss. Idle maintenance blocks movement and can be cancelled. 56 container, deployment and documentation checks. | Local runs, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

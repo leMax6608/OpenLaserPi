@@ -56,6 +56,12 @@ def run() -> None:
                 "/tmp:rw,noexec,nosuid,size=48m",
                 "--cap-drop=ALL",
                 "--security-opt=no-new-privileges",
+                # The harness creates a temporary state directory. Put it on the
+                # same writable volume a deployed container uses for backups.
+                "--volume",
+                "/var/lib/openlaserpi",
+                "--env",
+                "TMPDIR=/var/lib/openlaserpi",
                 "--volume",
                 str(ROOT / "scripts/check_wheels.py") + ":/check.py:ro",
                 "--entrypoint",
@@ -116,6 +122,34 @@ def run() -> None:
             with client.open(request, timeout=10) as response:
                 return json.load(response)
 
+        def maintenance(mode, expected):
+            action = subprocess.run(
+                [
+                    *compose,
+                    "exec",
+                    "-T",
+                    "openlaserpi",
+                    "python",
+                    "-I",
+                    "maintenance.py",
+                    mode,
+                    "de",
+                ]
+            )
+            assert action.returncode == expected
+
+        def command(name, **args):
+            snapshot = call("status")
+            return call(
+                "machine/control",
+                {
+                    "action": name,
+                    "epoch": snapshot["machine"]["epoch"],
+                    "instance": snapshot["instance"],
+                    **args,
+                },
+            )
+
         try:
             launch()
             credentials = {"name": "Test", "password": secrets.token_urlsafe(24)}
@@ -148,10 +182,25 @@ def run() -> None:
             ).strip()
             assert call("setup", {**setup, "code": code})["role"] == "admin"
             reference = call("projects", call("studio/example"))["id"]
+            command("jog", delta=50, speed=5)
+            maintenance("prepare", 1)
+            assert not call("health")["maintenance"]
+            command("abort")
+            maintenance("prepare", 0)
+            assert call("health")["safe"]
+            try:
+                command("home")
+            except HTTPError as exc:
+                assert exc.code == 503
+            else:
+                raise RuntimeError("Maintenance accepted a movement")
+            maintenance("cancel", 0)
+            assert not call("health")["maintenance"]
+            maintenance("prepare", 0)
             subprocess.run([*compose, "down"], check=True)
             cookies.clear()
             launch()
-            assert call("setup")["ready"]
+            assert call("setup")["ready"] and not call("health")["maintenance"]
             assert call("login", credentials)["role"] == "admin"
             assert call("projects")[0]["id"] == reference
             assert not call("jobs")["items"] and call("status")["machine"]["state"] == "idle"

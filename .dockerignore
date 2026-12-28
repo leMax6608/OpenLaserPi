@@ -10,6 +10,7 @@
 !frontend/pnpm-workspace.yaml
 !deployment/
 !deployment/requirements.txt
+!deployment/docker/maintenance.py
 !backend/
 !backend/openlaserpi/**
 !backend/migrations/**

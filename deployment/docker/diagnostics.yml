@@ -4,6 +4,6 @@ services:
     environment:
       OLP_SERIAL_DIAGNOSTICS: "1"
     devices:
-      - "${OLP_DEVICE:?Set OLP_DEVICE to a USB serial path}:/dev/ttyUSB0"
+      - "${OLP_DEVICE:?Set OLP_DEVICE to a USB serial path}:${OLP_DEVICE:?Use a canonical Linux serial path}:rw"
     group_add:
       - "${OLP_DIALOUT_GID:?Set OLP_DIALOUT_GID from the host}"
