@@ -162,7 +162,14 @@
 .drawing-center {
   min-width: 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.drawing-viewport {
+  min-height: 180px;
   position: relative;
+  flex: 1;
   overflow: hidden;
 }
 .design-bed {
@@ -186,8 +193,7 @@
 .design-bed.drawing .design-shape {
   cursor: crosshair;
 }
-.canvas-message,
-.path-menu {
+.canvas-message {
   position: absolute;
   left: 50%;
   transform: translate(-50%, -50%);
@@ -206,8 +212,14 @@
   text-align: center;
 }
 .path-menu {
-  top: 12px;
-  transform: translateX(-50%);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 6px 12px;
+  font-size: 0.94rem;
+  gap: 6px;
+}
+.path-menu > span {
+  flex: 1 1 145px;
 }
 .zoom-row {
   padding: 4px 14px;
@@ -505,4 +517,17 @@ i.engrave {
   gap: 4px 16px;
   font-weight: 550;
   font-variant-numeric: tabular-nums;
+}
+
+.zoom-row .bed-limits {
+  display: flex;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  flex: 0 0 100%;
+  color: var(--text);
+  padding-top: 3px;
+  overflow-wrap: anywhere;
+}
+.zoom-row:has(.bed-limits) {
+  flex-wrap: wrap;
 }

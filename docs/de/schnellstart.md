@@ -61,6 +61,12 @@ Ab dem Entwicklungsstand nach Alpha 1 kannst du eine vorhandene Vorlage wie **Ho
 
 Die Simulation prüft den Ablauf. Ob dein Werkstück durchtrennt wird, lässt sich daraus nicht ableiten. Die [Hardwareprüfung](hardware.md) steht weiterhin aus.
 
+### Auf der Arbeitsfläche zentrieren
+
+Studio speichert die Positionen relativ zum Werkstücknullpunkt. Liegt dieser auf der simulierten Fläche von 400 × 400 mm bei X 80 und Y 50, reicht dein Zeichenbereich von X −80 bis 320 und Y −50 bis 350 mm. Das Dreieck markiert die linke untere Maschinenecke. Der aktuelle Versatz gilt auch für das Kamerabild.
+
+Wähle unter **Objekte** eine Form oder Gruppe und drücke **Auf Fläche zentrieren**. Das verschiebt die Auswahl im Entwurf und ist mit **Rückgängig** umkehrbar. Nach einer Änderung des Nullpunkts bleiben die Objektwerte erhalten. Prüfe deshalb die Lage erneut. Der Auswahlrahmen ist ein Hinweis. Bei der G-Code-Erstellung kontrolliert der Server die tatsächlichen Wege.
+
 ### Nach Änderungen am Maschinenprofil
 
 Ab dem Entwicklungsstand nach Alpha 1 merkt sich eine maschinengebundene Vorlage auch die Profilversion. Nach einer Änderung oder Wiederherstellung öffnest du die Vorlage über **Bearbeiten**. Prüfe Modul, Leistungsskala, Vorschub und Druckluft. Erst nach deiner Bestätigung kannst du die Werte für das geänderte Profil übernehmen. Prüfe bei bestehenden Projekten die verwendeten Ebenen und Objektwerte getrennt. Erzeuge anschließend neuen G-Code. Die alte Datei bleibt unverändert. Eine generische Vorlage ohne Maschinenbindung durchläuft weiterhin die Prüfung gegen das gewählte Profil.

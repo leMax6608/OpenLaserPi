@@ -1,6 +1,8 @@
+import { centered, selectionFrame, workArea } from './workArea'
 import { useState } from 'react'
 import {
   AlignHorizontalDistributeCenter,
+  ScanLine,
   AlignVerticalDistributeCenter,
   AlignStartVertical,
   AlignEndVertical,
@@ -149,11 +151,14 @@ export function Inspector({
   const [picking, pick] = useState(false)
   const {
     canOperate,
+    online,
     status: { machine: m },
     notify,
   } = useApp()
   const active = p.objects.filter((o) => selected.includes(o.id))
   const obj = active.length === 1 ? active[0] : undefined
+  const area = workArea(m, online)
+  const frame = selectionFrame(area, active)
   const [locked, lock] = useState(false)
   const idx = p.layers.indexOf(l)
   const unit = p.unit === 'in' ? 25.4 : 1
@@ -499,6 +504,23 @@ export function Inspector({
                   <Trash2 />
                 </IconButton>
               </div>
+              {frame && (
+                <>
+                  {frame.outside && (
+                    <small className="caution" role="status">
+                      {t(frame.fits ? 'studioOutside' : 'studioOversize')}
+                    </small>
+                  )}
+                  <Button
+                    disabled={!frame.fits || invalid || (!frame.dx && !frame.dy)}
+                    title={t('studioCenterHelp')}
+                    onClick={() => change(centered(p, active, area))}
+                  >
+                    <ScanLine />
+                    {t('studioCenter')}
+                  </Button>
+                </>
+              )}
               {active.length > 1 && (
                 <div className="row small-gap">
                   {(

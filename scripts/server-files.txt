@@ -132,6 +132,7 @@ docs/installation/setup.md
 docs/integrations/cameras.md
 docs/integrations/lightburn.md
 docs/integrations/mqtt.md
+docs/screenshots/bed-offset.png
 docs/screenshots/controls.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png
