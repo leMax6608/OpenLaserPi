@@ -1,0 +1,177 @@
+import { Field, Notice } from '../../components/ui'
+import { Decimal } from '../../components/Decimal'
+import type { Process, Operation } from './model'
+import { operationName, round, compatible } from './model'
+import { useLang } from '../../locales'
+import { useApp } from '../../components/context'
+import type { Profile } from '../../api/types'
+
+export function ProcessEditor({
+  settings: p,
+  update,
+  operations = ['cut', 'line', 'fill', 'raster'],
+  machine,
+  machineId,
+}: {
+  settings: Process
+  update: (p: Process) => void
+  operations?: Operation[]
+  machine?: Profile
+  machineId?: string
+}) {
+  const { t } = useLang()
+  const {
+    status: { machine: m },
+  } = useApp()
+  const profile = machine ?? m.profile
+  function change(patch: Partial<Process>) {
+    update({ ...p, ...patch })
+  }
+  return (
+    <div className="process-editor stack">
+      {!compatible(p, profile, machineId ?? m.profileId) && (
+        <Notice tone="error">{t('incompatible')}</Notice>
+      )}
+      {operations.length > 1 && (
+        <Field label={t('process')}>
+          <select
+            value={p.operation}
+            onChange={(e) => change({ operation: e.target.value as Operation })}
+          >
+            {operations.map((key) => (
+              <option key={key} value={key}>
+                {t(operationName(key))}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <div className="form-grid">
+        <Decimal
+          label={t('speed')}
+          min={0.01}
+          max={(profile.maxFeed || 100000) / (p.unit === 'mm/s' ? 60 : 1)}
+          value={p.speed}
+          change={(speed) => change({ speed })}
+        />
+        <Field label={t('units')}>
+          <select
+            value={p.unit}
+            onChange={(e) => {
+              const unit = e.target.value as Process['unit']
+              change({ unit, speed: round(p.speed * (unit === 'mm/s' ? 1 / 60 : 60)) })
+            }}
+          >
+            <option>mm/min</option>
+            <option>mm/s</option>
+          </select>
+        </Field>
+        <Decimal
+          label={t('power') + ' (%)'}
+          min={0}
+          max={100}
+          value={p.power}
+          change={(power) => change({ power })}
+        />
+        <Decimal
+          label={t('passes')}
+          min={1}
+          max={20}
+          step={1}
+          value={p.passes}
+          change={(passes) => change({ passes })}
+        />
+      </div>
+      <input
+        aria-label={t('pwm')}
+        type="range"
+        min={0}
+        max={100}
+        step={0.5}
+        value={p.power}
+        onChange={(e) => change({ power: +e.target.value })}
+      />
+      <small>
+        {t('pwm')} ·{' '}
+        {profile.maxPower
+          ? Math.round((p.power * profile.maxPower) / 100) + ' / ' + profile.maxPower
+          : '—'}
+      </small>
+      {p.power === 0 && <small className="caution">{t('outputZero')}</small>}
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={p.air}
+          disabled={!profile.capabilities.air && !p.air}
+          onChange={(e) => change({ air: e.target.checked })}
+        />
+        {t('air')} {!profile.capabilities.air && ' · ' + t('unavailable')}
+      </label>
+      {['fill', 'raster'].includes(p.operation) && (
+        <Decimal
+          label={t('interval') + ' (mm)'}
+          min={0.025}
+          max={10}
+          value={p.interval}
+          change={(interval) => change({ interval })}
+        />
+      )}
+      {p.operation === 'raster' && (
+        <>
+          <Field label={t('modeImage')}>
+            <select
+              value={p.mode}
+              onChange={(e) => change({ mode: e.target.value as Process['mode'] })}
+            >
+              {['gray', 'threshold', 'dither'].map((v) => (
+                <option key={v} value={v}>
+                  {t(v)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {p.mode === 'threshold' && (
+            <Decimal
+              label={t('threshold')}
+              min={0}
+              max={255}
+              step={1}
+              value={p.threshold}
+              change={(threshold) => change({ threshold })}
+            />
+          )}
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={p.invert}
+              onChange={(e) => change({ invert: e.target.checked })}
+            />
+            {t('invert')}
+          </label>
+        </>
+      )}
+      <Field label={t('direction')}>
+        <select
+          value={p.direction}
+          onChange={(e) => change({ direction: e.target.value as Process['direction'] })}
+        >
+          {['forward', 'reverse', 'alternate'].map((v) => (
+            <option key={v} value={v}>
+              {t(v)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {p.operation !== 'raster' && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={p.optimize}
+            onChange={(e) => change({ optimize: e.target.checked })}
+          />
+          {t('optimize')}
+        </label>
+      )}
+    </div>
+  )
+}

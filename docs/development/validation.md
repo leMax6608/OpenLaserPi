@@ -7,6 +7,8 @@
 | Ubuntu 24.04 hosted runner | Foundation checks and simulation | [Quality 52256927992](https://github.com/leMax6608/OpenLaserPi/actions/runs/52256927992) |
 | Ubuntu 24.04 hosted runner | 104 Python checks, browser and dependency gates | [Quality 52259655917](https://github.com/leMax6608/OpenLaserPi/actions/runs/52259655917) |
 | Ubuntu 24.04 arm64 and amd64 hosted runners | Native systemd, setup, repeat install with PID check, upgrade, DB rollback, uninstall/reinstall, purge, Docker Compose health | [Linux packages 52259656098](https://github.com/leMax6608/OpenLaserPi/actions/runs/52259656098) |
+| Ubuntu 24.04 hosted runner | 122 Python tests including Studio compilation, Quality | [Quality 52261128860](https://github.com/leMax6608/OpenLaserPi/actions/runs/52261128860) |
+| macOS 27 arm64 | Studio and materials, 10 Vitest cases, 2 Chromium journeys including review, simulation and accessibility checks | Local run, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

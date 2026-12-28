@@ -13,9 +13,9 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Native installation and recovery
 
 ### C · Studio
-- [ ] Design editing, imports, projects and deterministic transforms
-- [ ] Material library, per-layer settings, raster and vector generation, test patterns
-- [ ] Browser workflow through simulated completion
+- [x] Design editing, imports, projects and deterministic transforms
+- [x] Material library, per-layer settings, raster and vector generation, test patterns
+- [x] Browser workflow through simulated completion
 
 ### D · Ecosystem
 - [ ] Protected camera, MQTT Discovery, interoperability, trusted extensions

@@ -1,0 +1,593 @@
+import { memo, useEffect, useRef, useState } from 'react'
+import type { PointerEvent, WheelEvent, ReactNode } from 'react'
+import {
+  Check,
+  Focus,
+  Grid2x2,
+  Hand,
+  Magnet,
+  Maximize2,
+  Minus,
+  MousePointer2,
+  Plus,
+  Scan,
+  Undo2,
+  X,
+} from 'lucide-react'
+import { useLang } from '../../locales'
+import { useApp } from '../../components/context'
+import { request } from '../../api/http'
+import { Button, IconButton } from '../../components/ui'
+import { bounds, effective, moveSelection, snap, toggleGroup, round } from './model'
+import type { Design, Shape, Process, Point } from './model'
+
+function PixelImage({ object: o, settings }: { object: Shape; settings: Process }) {
+  const { t } = useLang()
+  const { canOperate } = useApp()
+  const [url, set] = useState('')
+  const [issue, fail] = useState(false)
+  const { width, height, image } = o
+  const { interval, mode, invert, threshold } = settings
+  useEffect(() => {
+    if (!image) return
+    let valid = true,
+      src = ''
+    const abort = new AbortController()
+    const delay = window.setTimeout(async () => {
+      try {
+        if (canOperate) {
+          const response = await request(
+            '/studio/pixels',
+            'POST',
+            {
+              image,
+              width,
+              height,
+              settings: {
+                speed: 1,
+                power: 0,
+                operation: 'raster',
+                interval,
+                mode,
+                invert,
+                threshold,
+              },
+            },
+            abort.signal,
+          )
+          const blob = await response.blob()
+          if (!valid) return
+          src = URL.createObjectURL(blob)
+        } else {
+          const canvas = document.createElement('canvas')
+          canvas.width = image.cols
+          canvas.height = image.rows
+          const ctx = canvas.getContext('2d')!
+          const bitmap = ctx.createImageData(image.cols, image.rows)
+          const values = atob(image.pixels)
+          for (let i = 0; i < values.length; i++) {
+            const j = i * 4
+            bitmap.data[j] = bitmap.data[j + 1] = bitmap.data[j + 2] = values.charCodeAt(i)
+            bitmap.data[j + 3] = 255
+          }
+          ctx.putImageData(bitmap, 0, 0)
+          src = canvas.toDataURL()
+        }
+        set(src)
+        fail(false)
+      } catch {
+        if (valid) {
+          fail(true)
+          set('')
+        }
+      }
+    }, 120)
+    return () => {
+      valid = false
+      abort.abort()
+      window.clearTimeout(delay)
+      if (src.startsWith('blob:')) URL.revokeObjectURL(src)
+    }
+  }, [width, height, image, interval, mode, invert, threshold, canOperate])
+  return url ? (
+    <image
+      href={url}
+      x="0"
+      y="0"
+      width="1"
+      height="1"
+      transform="translate(0 1) scale(1 -1)"
+      preserveAspectRatio="none"
+      aria-label={t(canOperate ? 'imagePreview' : 'sourceDesign')}
+    />
+  ) : (
+    <g>
+      <title>{t(issue ? 'imageIssue' : 'loading')}</title>
+      <path
+        d="M0 0H1V1H0Z M0 0L1 1M1 0L0 1"
+        stroke={issue ? 'var(--red)' : 'var(--muted)'}
+        fill="var(--panel)"
+        vectorEffect="non-scaling-stroke"
+      />
+    </g>
+  )
+}
+
+function localPath(o: Shape) {
+  if (o.kind === 'rect') return 'M0 0H1V1H0Z'
+  if (o.kind === 'ellipse') return 'M1 .5A.5 .5 0 1 1 0 .5A.5 .5 0 1 1 1 .5Z'
+  if (o.kind === 'line') return 'M0 0L1 1'
+  if (o.kind === 'polygon')
+    return (
+      'M' +
+      Array.from({ length: o.sides }, (_, i) =>
+        [
+          0.5 + 0.5 * Math.cos((i * 2 * Math.PI) / o.sides),
+          0.5 + 0.5 * Math.sin((i * 2 * Math.PI) / o.sides),
+        ].join(' '),
+      ).join('L') +
+      'Z'
+    )
+  return o.paths.map((p) => 'M' + p.map((point) => point.join(' ')).join('L')).join(' ')
+}
+const ObjectView = memo(function ObjectView({
+  object: o,
+  settings,
+  selected,
+}: {
+  object: Shape
+  settings: Process
+  selected: boolean
+}) {
+  const color = settings.operation === 'cut' ? 'var(--cut)' : 'var(--engrave)'
+  const fill = settings.operation === 'fill'
+  const path = localPath(o)
+  return (
+    <g
+      transform={
+        'translate(' +
+        (o.x + o.width / 2) +
+        ' ' +
+        (o.y + o.height / 2) +
+        ') rotate(' +
+        o.rotation +
+        ') scale(' +
+        (o.mirrorX ? -o.width : o.width) +
+        ' ' +
+        (o.mirrorY ? -o.height : o.height) +
+        ') translate(-.5 -.5)'
+      }
+      data-object={o.id}
+      className="design-shape"
+    >
+      <title>{o.name}</title>
+      {o.image ? (
+        <PixelImage object={o} settings={settings} />
+      ) : (
+        <>
+          <path
+            fill={selected || fill ? 'transparent' : 'none'}
+            stroke="transparent"
+            strokeWidth="10"
+            vectorEffect="non-scaling-stroke"
+            d={path}
+          />
+          <path
+            fill={fill ? color : 'none'}
+            fillRule="evenodd"
+            fillOpacity=".55"
+            stroke={color}
+            strokeWidth={selected ? 2 : 1.55}
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+            d={path}
+          />
+        </>
+      )}
+      {selected && (
+        <rect
+          width="1"
+          height="1"
+          fill="var(--focus)"
+          fillOpacity=".055"
+          stroke="var(--focus)"
+          strokeDasharray="5 3"
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+    </g>
+  )
+})
+type View = { x: number; y: number; width: number; height: number }
+type Drag = {
+  at: Point
+  view: View
+  ids: string[]
+  object?: Shape
+  dx: number
+  dy: number
+  touch: number
+}
+interface Props {
+  project: Design
+  change: (p: Design) => void
+  selected: string[]
+  select: (keys: string[]) => void
+  path: Point[] | null
+  draw: (points: Point[] | null) => void
+  finish: (closed: boolean) => void
+  children: ReactNode
+  overlay?: ReactNode
+}
+export function Bed({
+  project: p,
+  change,
+  selected,
+  select,
+  path,
+  draw,
+  finish,
+  children,
+  overlay,
+}: Props) {
+  const { t } = useLang()
+  const {
+    status: { machine: m },
+    canOperate,
+    online,
+  } = useApp()
+  const w = m.profile.width ?? 400,
+    h = m.profile.height ?? 400
+  const margin = Math.max(w, h) * 0.085
+  const bed = { x: -margin, y: -margin, width: w + margin * 2, height: h + margin * 2 }
+  const [view, setView] = useState<View>()
+  const v = view ?? bed
+  const [pan, hand] = useState(false)
+  const [grid, toggleGrid] = useState(true)
+  const [pointer, show] = useState<Point>()
+  const [drag, dragging] = useState<Drag>()
+  const svg = useRef<SVGSVGElement>(null)
+  const [size, resize] = useState([700, 600])
+  useEffect(() => {
+    const observer = new ResizeObserver(([e]) =>
+      resize([e.contentRect.width, e.contentRect.height]),
+    )
+    observer.observe(svg.current!)
+    return () => observer.disconnect()
+  }, [])
+  const pixel = Math.max(v.width / Math.max(1, size[0]), v.height / Math.max(1, size[1]))
+  const units = p.unit === 'in' ? 25.4 : 1
+  const visible = p.layers.filter((l) => l.visible)
+  const objects = p.objects.filter((o) => visible.some((l) => l.id === o.layer))
+  const marked = objects.filter((o) => selected.includes(o.id))
+  const snapPoint = ([x, y]: Point): Point => [
+    snap(x, p, 'X', pixel * 8),
+    snap(y, p, 'Y', pixel * 8),
+  ]
+  const point = (e: PointerEvent | WheelEvent): Point => {
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+      svg.current!.getScreenCTM()!.inverse(),
+    )
+    return [pt.x, -pt.y]
+  }
+  function down(e: PointerEvent<SVGSVGElement>) {
+    if (!e.isPrimary || e.button > 1) return
+    const at = point(e)
+    if (path && !pan && e.button === 0) {
+      if (path.length < 5000) draw([...path, snapPoint(at)])
+      return
+    }
+    const id = (e.target as Element).closest('[data-object]')?.getAttribute('data-object')
+    const object = !pan && e.button === 0 && id ? objects.find((o) => o.id === id) : undefined
+    let ids = selected
+    if (object) {
+      if (e.shiftKey || !selected.includes(object.id))
+        ids = toggleGroup(objects, selected, object.id, e.shiftKey)
+      select(ids)
+    } else if (!pan && e.button === 0) select([])
+    e.currentTarget.setPointerCapture(e.pointerId)
+    dragging({ at, ids, object, view: v, dx: 0, dy: 0, touch: e.pointerId })
+  }
+  function move(e: PointerEvent<SVGSVGElement>) {
+    const at = point(e)
+    show(path ? snapPoint(at) : at)
+    if (!drag || drag.touch !== e.pointerId) return
+    const dx = at[0] - drag.at[0],
+      dy = at[1] - drag.at[1]
+    if (!drag.object) {
+      setView({ ...v, x: v.x - dx, y: v.y - dy })
+    } else if (canOperate && drag.ids.includes(drag.object.id)) {
+      const a = drag.object
+      const [x, y] = snapPoint([a.x + dx, a.y + dy])
+      if (Math.hypot(dx, dy) > pixel * 2 || drag.dx || drag.dy)
+        dragging({ ...drag, dx: x - a.x, dy: y - a.y })
+    }
+  }
+  function up(e: PointerEvent<SVGSVGElement>) {
+    if (!drag || drag.touch !== e.pointerId) return
+    if ((drag.dx || drag.dy) && canOperate) change(moveSelection(p, drag.ids, drag.dx, drag.dy))
+    dragging(undefined)
+  }
+  function zoom(factor: number, at: Point = [v.x + v.width / 2, v.y + v.height / 2]) {
+    if (v.width * factor < 0.5 || v.width * factor > bed.width * 8) return
+    setView({
+      x: at[0] + (v.x - at[0]) * factor,
+      y: at[1] + (v.y - at[1]) * factor,
+      width: v.width * factor,
+      height: v.height * factor,
+    })
+  }
+  function fit() {
+    const b = bounds(marked.length ? marked : objects)
+    const gap = Math.max(2, Math.max(b.width, b.height) * 0.12)
+    setView({
+      x: b.minX - gap,
+      y: b.minY - gap,
+      width: b.width + gap * 2,
+      height: b.height + gap * 2,
+    })
+  }
+  useEffect(() => {
+    const node = svg.current!
+    const prevent = (e: globalThis.WheelEvent) => e.preventDefault()
+    node.addEventListener('wheel', prevent, { passive: false })
+    return () => node.removeEventListener('wheel', prevent)
+  }, [])
+  const step = p.grid * Math.max(1, Math.ceil((pixel * 6) / p.grid))
+  const tickUnit = 10 ** Math.floor(Math.log10((64 * pixel) / units))
+  const tick =
+    ([1, 2, 5, 10].find((i) => i * tickUnit >= (56 * pixel) / units) ?? 10) * tickUnit * units
+  function ticks(start: number, length: number, max: number) {
+    const items: number[] = []
+    for (
+      let a = Math.max(0, Math.ceil(start / tick) * tick);
+      a <= Math.min(start + length, max + 1e-8) && items.length < 150;
+      a += tick
+    )
+      items.push(a)
+    return items
+  }
+  const padX = (pixel * size[0] - v.width) / 2,
+    padY = (pixel * size[1] - v.height) / 2
+  const figure = (
+    <svg
+      ref={svg}
+      aria-label={t('canvas')}
+      role="img"
+      className={'design-bed ' + (pan ? 'pan' : path ? 'drawing' : '')}
+      viewBox={[v.x, -v.y - v.height, v.width, v.height].join(' ')}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={() => dragging(undefined)}
+      onPointerLeave={() => show(undefined)}
+      onWheel={(e) => zoom(e.deltaY > 0 ? 1.18 : 1 / 1.18, point(e))}
+    >
+      <defs>
+        <pattern id="grid" width={step} height={step} patternUnits="userSpaceOnUse">
+          <path
+            d={'M0 ' + step + 'V0H' + step}
+            fill="none"
+            stroke="var(--grid)"
+            strokeWidth={pixel * 1.35}
+          />
+        </pattern>
+        <pattern id="major" width={step * 5} height={step * 5} patternUnits="userSpaceOnUse">
+          <path
+            d={'M0 ' + step * 5 + 'V0H' + step * 5}
+            fill="none"
+            stroke="var(--border)"
+            strokeWidth={pixel * 1.75}
+          />
+        </pattern>
+      </defs>
+      <rect
+        x={0}
+        y={-h}
+        width={w}
+        height={h}
+        fill="var(--surface)"
+        stroke="var(--border)"
+        strokeWidth={pixel * 1.2}
+      />
+      {overlay}
+      {grid && (
+        <>
+          <rect y={-h} width={w} height={h} fill="url(#grid)" />
+          <rect y={-h} width={w} height={h} fill="url(#major)" />
+        </>
+      )}
+      <g
+        fontSize={pixel * 11.5}
+        stroke="var(--surface)"
+        paintOrder="stroke"
+        strokeWidth={pixel * 3}
+        fill="var(--muted)"
+        textAnchor="middle"
+      >
+        {ticks(v.x - padX + 45 * pixel, v.width + 2 * padX - 65 * pixel, w).map((x) => (
+          <text key={x} x={x} y={Math.min(17 * pixel, -v.y + padY - 4 * pixel)}>
+            {round(x / units)}
+          </text>
+        ))}
+        {ticks(v.y - padY + 24 * pixel, v.height + 2 * padY - 35 * pixel, h).map((y) => (
+          <text
+            key={y}
+            x={Math.max(-8 * pixel, v.x - padX + 32 * pixel)}
+            textAnchor="end"
+            y={-y + pixel * 3}
+          >
+            {round(y / units)}
+          </text>
+        ))}
+      </g>
+      <g transform="scale(1 -1)">
+        {p.guides.map((g, i) => (
+          <line
+            key={i}
+            x1={g.axis === 'X' ? g.position : 0}
+            x2={g.axis === 'X' ? g.position : w}
+            y1={g.axis === 'Y' ? g.position : 0}
+            y2={g.axis === 'Y' ? g.position : h}
+            stroke="var(--focus)"
+            strokeDasharray="6 3"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+        {visible.map((l) => (
+          <g key={l.id}>
+            {objects
+              .filter((o) => o.layer === l.id)
+              .map((o) => (
+                <g
+                  key={o.id}
+                  transform={
+                    drag?.ids.includes(o.id)
+                      ? 'translate(' + drag.dx + ' ' + drag.dy + ')'
+                      : undefined
+                  }
+                >
+                  <ObjectView
+                    object={o}
+                    selected={selected.includes(o.id)}
+                    settings={effective(o, l)}
+                  />
+                </g>
+              ))}
+          </g>
+        ))}
+        {path && (
+          <g>
+            <polyline
+              points={[...path, ...(pointer ? [pointer] : [])].map((pt) => pt.join(',')).join(' ')}
+              fill="none"
+              stroke="var(--focus)"
+              strokeWidth={pixel * 1.5}
+            />
+            {path.map(([x, y], i) => (
+              <circle key={i} cx={x} cy={y} r={pixel * 3} fill="var(--focus)" />
+            ))}
+          </g>
+        )}
+        <path
+          d={'M0 ' + pixel * 12 + 'V0H' + pixel * 12}
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth={pixel * 2}
+        />
+        {online && m.work && (
+          <g
+            pointerEvents="none"
+            transform={'translate(' + m.work[0] + ' ' + m.work[1] + ') scale(' + pixel + ')'}
+            fill="none"
+            stroke="var(--red)"
+            strokeWidth="1.5"
+          >
+            <title>{t('workPosition')}</title>
+            <circle r="6" />
+            <path d="M-10 0H10 M0 -10V10" />
+          </g>
+        )}
+      </g>
+    </svg>
+  )
+  return (
+    <div className="drawing-area">
+      <div className="drawing-tools" role="group" aria-label={t('draw')}>
+        <IconButton
+          label={t('pointer')}
+          aria-pressed={!pan && !path}
+          onClick={() => {
+            hand(false)
+            draw(null)
+          }}
+        >
+          <MousePointer2 />
+        </IconButton>
+        <IconButton label={t('pan')} aria-pressed={pan} onClick={() => hand(!pan)}>
+          <Hand />
+        </IconButton>
+        {canOperate && (
+          <div className="tool-set" onClick={() => hand(false)}>
+            {children}
+          </div>
+        )}
+        <IconButton label={t('showGrid')} aria-pressed={grid} onClick={() => toggleGrid(!grid)}>
+          <Grid2x2 />
+        </IconButton>
+        {canOperate && (
+          <IconButton
+            label={t('snapTip')}
+            aria-pressed={p.snap}
+            onClick={() => change({ ...p, snap: !p.snap })}
+          >
+            <Magnet />
+          </IconButton>
+        )}
+      </div>
+      <div className="drawing-center">
+        {figure}
+        {!objects.length && !path && !view && (
+          <span className="canvas-message">{t('studioHint')}</span>
+        )}
+        {path && (
+          <div className="path-menu row">
+            <span>{t('pathHint')}</span>
+            <IconButton
+              label={t('undo')}
+              disabled={!path.length}
+              onClick={() => draw(path.slice(0, -1))}
+            >
+              <Undo2 />
+            </IconButton>
+            <Button disabled={path.length < 2} onClick={() => finish(false)}>
+              <Check />
+              {t('endPath')}
+            </Button>
+            <Button disabled={path.length < 3} onClick={() => finish(true)}>
+              {t('closePath')}
+            </Button>
+            <IconButton label={t('cancel')} onClick={() => draw(null)}>
+              <X />
+            </IconButton>
+          </div>
+        )}
+      </div>
+      <div className="zoom-row row">
+        <small className="grow mono">
+          {pointer
+            ? 'X ' +
+              (pointer[0] / units).toFixed(2) +
+              '  Y ' +
+              (pointer[1] / units).toFixed(2) +
+              ' ' +
+              p.unit
+            : w + ' × ' + h + ' mm'}
+        </small>
+        <IconButton label={t('zoomOut')} onClick={() => zoom(1.25)}>
+          <Minus />
+        </IconButton>
+        <small>
+          {Math.round(
+            (100 * Math.max(bed.width / Math.max(1, size[0]), bed.height / Math.max(1, size[1]))) /
+              pixel,
+          )}
+          %
+        </small>
+        <IconButton label={t('zoomIn')} onClick={() => zoom(0.8)}>
+          <Plus />
+        </IconButton>
+        <IconButton label={t('fitBed')} onClick={() => setView(undefined)}>
+          <Maximize2 />
+        </IconButton>
+        <IconButton
+          label={t(marked.length ? 'fitSelection' : 'fitArt')}
+          disabled={!objects.length}
+          onClick={fit}
+        >
+          {marked.length ? <Focus /> : <Scan />}
+        </IconButton>
+      </div>
+    </div>
+  )
+}

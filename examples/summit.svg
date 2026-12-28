@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72mm" height="58mm" viewBox="0 0 72 58">
+  <title>Summit · line artwork</title>
+  <g stroke="#007565" fill="none" stroke-width=".34" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1 43 L17 23 L24 31 L36 11 L51 33 L56 26 L71 43 Z"/>
+    <path d="M10 32 L15 31 L17 34 L20 30 L22 29 M28 24 L33 22 L36 26 L39 21 L43 21 M50 34 L56 32 L59 35 L61 32"/>
+    <path d="M16 43 L24 31 M36 11 L34 18 L36 20 L33 22 M51 33 L43 43 M24 43 L31 33 L36 37 L40 32 L48 37"/>
+    <circle cx="18" cy="12" r="6"/>
+    <path d="M18 1 V4 M18 20 V22 M7 12 H10 M26 12 H29 M10 4 L12 6 M24 18 L26 20 M10 20 L12 18 M24 6 L26 4"/>
+    <path d="M45 10 Q48 8 51 11 Q54 8 57 10 M54 16 Q57 14 60 17 Q63 14 66 16"/>
+    <path d="M5 47 H24 M28 47 H43 M48 47 H67 M12 51 H31 M35 51 H60 M22 55 H39 M43 55 H50 M31 58 H41"/>
+    <path d="M12 43 V37 M9 40 L12 36 L15 40 M9 42 L12 39 L15 42 M58 43 V39 M55 41 L58 37 L61 41"/>
+  </g>
+</svg>

@@ -8,12 +8,12 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(
+export async function request(
   url: string,
   method = 'GET',
   body?: unknown,
   signal?: AbortSignal,
-): Promise<T> {
+): Promise<Response> {
   const upload = body instanceof FormData
   let response: Response
   try {
@@ -36,7 +36,15 @@ export async function api<T>(
       window.dispatchEvent(new Event('sessionexpired'))
     throw new ApiError(detail.code ?? 'internal', response.status, detail.line)
   }
-  return response.json()
+  return response
+}
+export async function api<T>(
+  url: string,
+  method = 'GET',
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  return (await request(url, method, body, signal)).json()
 }
 export const post = <T>(url: string, data?: unknown) => api<T>(url, 'POST', data)
 export function download(data: BlobPart, name: string, type = 'application/json') {

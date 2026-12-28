@@ -1,0 +1,38 @@
+# Studio v1 exchange formats
+
+Fetch the authenticated OpenAPI schema for exact request models. File names use the usual JSON extension. Documents are UTF-8. Unknown fields and non-finite numbers fail validation. IDs are local strings of up to 64 ASCII letters, digits, underscores or hyphens.
+
+## Project
+
+A project includes a version, name, machineId, unit, grid in mm, snap flag, guides, notes, layers and objects. The unit is a display preference. Project coordinates are always mm. Every object references one layer. Layers have separate cut and engrave processes and a selector called process. IDs must be unique within each list. The service accepts up to 64 layers, 1,000 objects, 80 guides, 80,000 vector points and 2,400,000 base64 characters across images per document, subject to the 5 MiB JSON body cap.
+
+```json
+{
+  "version": 1,
+  "name": "Frame",
+  "machineId": "simulator",
+  "layers": [{
+    "id": "l1", "name": "Outline", "process": "cut",
+    "cut": {"operation":"cut","speed":600,"power":0},
+    "engrave": {"operation":"line","speed":1200,"power":0}
+  }],
+  "objects": [{
+    "id": "s1", "name": "Border", "kind": "rect", "layer":"l1",
+    "x":10, "y":12, "width":50, "height":30
+  }]
+}
+```
+
+Local point pairs use the unit square, Y up. Mirror about local axes before scaling and rotating around the center. Add the center of the unrotated box (x + width/2, y + height/2). Angles are degrees counterclockwise. Paths and outlined text store point arrays in paths. A closed contour repeats its first vertex. Image objects have cols, rows and base64 pixels in their image property. Grayscale bytes run left to right, top to bottom. The dark end of the range maps to the requested maximum PWM. Width and height divided by interval round up to the number of columns and rows. The processed size is capped at 220,000 pixels. Group IDs affect linked editing only.
+
+GET and POST `/api/projects` list summaries or store a document. GET and PUT `/api/projects/{id}` read an entry or replace its data. PUT and DELETE require the current revision as a query parameter. Delete via `/api/studio/projects/{id}`. The entry wrapper supplies owner, revision and update time outside the portable document. A project can be stored while incompatible with the active machine.
+
+## Recipes
+
+See the [example collection](../../profiles/materials/examples.json). Each recipe stores version 1, name, category, thickness in mm and settings. Variant, description, supplier, notes, source, status and favorite are metadata. An operation is cut, line, fill or raster. Speed uses mm/min by default or mm/s (multiplied by 60). Power uses 0–100 percent, rounded half up to the simulated controller's maximum. PWM represents a command. No optical output is inferred. Additional fields include passes (1–20), air, interval in mm, direction, optimize, mode, threshold, invert and optional profileId, protocol and module constraints.
+
+GET/POST `/api/materials`, PUT `/api/materials/{id}` and DELETE `/api/studio/materials/{id}` use the same revision rules as projects. POST `/api/materials/import` accepts a collection with version 1 and 1–100 presets. Each library holds up to 500 records.
+
+## Preparation
+
+POST a multipart file to `/api/studio/import`, optionally with unit (mm or in) for unitless DXF. POST a project to `/api/studio/preview` and an object containing project and optional material to `/api/studio/generate`. The latter stores the design and machine profile as source metadata next to a new content-addressed program. Neither endpoint enqueues or starts it. POST `/api/studio/pattern` returns a project and preview. It uses the same compiler and envelope validation. The editor uses `/api/studio/text` for outlines and `/api/studio/pixels` for authenticated PNG previews.

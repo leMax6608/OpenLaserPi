@@ -1,0 +1,46 @@
+# Studio and materials
+
+Use a simulator profile. The alpha refuses compilation for a physical controller. The supplied examples illustrate the workflow on virtual stock. Their speeds and PWM percentages have no physical validation.
+
+![Simulated coaster with separate line engraving and cut layers](../screenshots/studio.png)
+
+## Make the Summit coaster
+
+1. Open **Projects → New project**. Name the project and the first layer.
+2. Select **Engrave**, then **Virtual stock · Engrave**. Import [summit.svg](../../examples/summit.svg). Geometry is normalized to its own bounding box. Set X to 165 and Y to 174 mm.
+3. Choose **Layers → Add layer → Cut**. Pick the virtual cut example. Change the power locally. Switch back to **Engrave** to see its separate speed, power and passes.
+4. Insert an ellipse. Set width and height to 100 mm, then X and Y to 150 mm. Use **Fit design**. The first layer engraves the mountain, the second cuts the circle. The processing order follows the layer list from top to bottom. Hidden layers are omitted.
+5. Save, reopen and inspect. Use **Generate G-code** to review actual compiled paths. Enable direction arrows or isolate one layer. Move the pointer near a segment to read its programmed feed and power. Compare the effective per-object settings and bounds.
+6. Save a separate G-code file and download it or add it to the queue. Open **Preflight** for that job. Confirm only after reviewing the selected file, position, profile and safety requirements. Each run needs a new approval.
+
+Studio keeps a temporary draft per user and project in this tab's session storage. Browser storage may be unavailable, limited or cleared. Use Save for durable server storage. Edits use revision checks. Save a copy if another editor saved first. Use a private browser profile on shared machines and close the tab after signing out.
+
+## Objects and layers
+
+- Drag shapes, enter coordinates, adjust width and height, lock the aspect ratio, rotate counterclockwise about the center and mirror locally. The ellipse tool makes a circle at equal width and height.
+- Click to place path nodes and finish or close the path. Adjust imported and drawn nodes as percentages within the local box. Text is outlined using the bundled font. Re-edit text to replace the outlines.
+- Shift-click for multiple selection. Use the object list to select overlapping geometry. Use alignment controls on multiple shapes. Grouping links selection and translation. Ungroup for individual geometry. Layer and object arrows set manual order. Travel optimization may change order within a layer and within contours.
+- Use Ctrl or Command with S, D, G or Z for save, duplicate, group or undo. Shift-G ungroups and Shift-Z redoes with the same modifier. Arrow keys nudge by 1 mm and Shift uses the grid step. Delete removes selection. Escape cancels a drawn path. History stores up to 40 edits in memory.
+- Set units, grid, snap guides and project notes in **View and grid**. Guides take priority near a snap position. Changing the display to inches preserves physical dimensions.
+- The work area uses work coordinates. The final validation adds the current work offset to test the machine envelope. The preview shows machine coordinates. Changing the origin invalidates approvals.
+
+## Material workflow
+
+Start in **Materials**. Create a preset for a known material, variant and thickness. Choose vector cut, line, fill or raster engraving. Record the machine/profile, protocol and module constraints. Use favorites, text search and process filters. Export saves the visible collection in groups of up to 100. Import adds validated copies and rejects a conflicting batch atomically. A locally tested status requires notes. This label is a user record.
+
+Picking a preset copies its values to a layer. Use **Object settings** for an explicit exception, or return to layer settings. A local override takes precedence over future layer changes. **Save as preset** creates a personal entry. The compiler verifies every effective process against the current profile. A preset can never edit imported G-code.
+
+**Material test** creates a project with an override per cell. In speed/power mode the first column starts at the configured power and the last uses the end power. In cutting-pass mode the pass count increases by one per column. Speed increases or decreases from the starting row toward the final row. A single column or row uses its starting value. Review the project before compiling and use the same preflight as any other program. The generator does not start a job.
+
+## File support and boundaries
+
+| Input | Treatment |
+| --- | --- |
+| Plain SVG | Shapes, planar paths, transforms and viewBox scaling. Convert text to outlines. No scripts, stylesheet attributes, external references, nested SVG, masks, rounded rects or linked objects. Review dimensions after import. |
+| ASCII DXF | XY LINE, straight LWPOLYLINE, CIRCLE, ARC. Explicit drawing units for unitless files. No blocks, bulge segments or extrusions. |
+| Single-frame PNG, JPEG, BMP | Bounded monochrome source with white transparency background, at most 900 × 900 stored pixels. Grayscale, threshold, Floyd–Steinberg dithering and inversion. The dedicated raster layer supports rotation, mirroring and scan direction. |
+| OpenLaserPi JSON | Versioned projects with embedded geometry and pixel data, or collections of material presets. Use the corresponding library's Import action. |
+| G-code, NC, GC | Immutable compiled programs. Use Files for preview and queueing. |
+| PDF and application-native project files | Unsupported. Export simple SVG or vetted G-code first. |
+
+Imported colors and stroke widths do not select a process. Every vector contour is a centerline. Curves are approximated as polylines. Fill uses even–odd intersections on closed contours. Visually inspect paths, units and feature sizes before approving even a simulation.

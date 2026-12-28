@@ -59,6 +59,13 @@ export function FilePreview({ file, close }: { file: Asset; close: () => void })
         ) : (
           <p>{t('loading')}</p>
         ))}
+      {file.kind === 'design' && (
+        <img
+          className="asset-preview"
+          src={'/api/files/' + file.id + '/thumbnail'}
+          alt={file.name}
+        />
+      )}
       <KeyValue
         items={[
           [t('created'), stamp(file.created, language)],
@@ -72,6 +79,18 @@ export function FilePreview({ file, close }: { file: Asset; close: () => void })
           <Download />
           {t('download')}
         </a>
+        {canOperate && file.kind === 'design' && (
+          <Button
+            variant="primary"
+            onClick={() => {
+              close()
+              navigate('workspace/asset/' + file.id)
+            }}
+          >
+            {t('openStudio')}
+            <ArrowRight />
+          </Button>
+        )}
         {canOperate && file.kind === 'gcode' && (
           <Button
             variant="primary"
@@ -257,7 +276,7 @@ export default function Files() {
         {!list?.length && <p>{t(library ? 'empty' : 'loading')}</p>}
         {list?.map((item) => (
           <div key={item.id} className="list-item wrap">
-            {item.kind === 'gcode' ? <FileCode2 /> : <Image />}
+            <Thumbnail item={item} />
             <div className="grow">
               <button className="link" onClick={() => select(item)}>
                 {item.name}
@@ -362,5 +381,21 @@ export default function Files() {
         </Modal>
       )}
     </>
+  )
+}
+
+function Thumbnail({ item }: { item: Asset }) {
+  const [failed, set] = useState(false)
+  if (failed) return item.kind === 'gcode' ? <FileCode2 /> : <Image />
+  return (
+    <img
+      className="thumbnail"
+      loading="lazy"
+      src={'/api/files/' + item.id + '/thumbnail'}
+      width={65}
+      height={47}
+      alt=""
+      onError={() => set(true)}
+    />
   )
 }

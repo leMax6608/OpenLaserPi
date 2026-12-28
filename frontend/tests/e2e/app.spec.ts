@@ -121,3 +121,123 @@ test('first run, administrator, controls, faults and localized session', async (
   await shot(page, 'jobs-mobile')
   expect(errors).toEqual([])
 })
+async function signed(page: Page) {
+  const headers = { 'X-OpenLaserPi': '1' }
+  const ready = (await (await page.request.get('/api/setup')).json()).ready
+  const data = { name: 'Operator', password }
+  const result = await page.request.post(ready ? '/api/login' : '/api/setup', {
+    headers,
+    data: ready
+      ? data
+      : {
+          ...data,
+          language: 'en',
+          theme: 'light',
+          mode: 'simulation',
+          profile: 'simulator',
+          safety: true,
+        },
+  })
+  expect(result.ok()).toBe(true)
+}
+test('Studio, material copies, compiled artifacts, project revisions and completion', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  await signed(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const go = async (name: string) => button(name).click()
+  const field = (name: string) => page.getByLabel(name, { exact: true })
+  const number = async (name: string, v: number) => {
+    await field(name).fill(String(v))
+    await field(name).blur()
+  }
+  await page.goto('/#/materials')
+  await expect(page.getByText('Virtual stock · Cut', { exact: true })).toBeVisible()
+  await go('New preset')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name', { exact: true }).fill('Summit · contour')
+  await field('Category').fill('Simulation')
+  await field('Thickness (mm)').fill('3')
+  await field('Thickness (mm)').blur()
+  await dialog.getByRole('combobox', { name: 'Process', exact: true }).selectOption('cut')
+  await number('Power (%)', 22)
+  await number('Speed', 2400)
+  await go('Save')
+  await expect(dialog).toHaveCount(0)
+  await go('Favorite · Summit · contour')
+  await expect(button('Favorite · Summit · contour')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('.toast button').click()
+  await shot(page, 'materials')
+  await scan(page)
+  await page.getByRole('link', { name: 'Projects' }).click()
+  await go('New project')
+  await field('Project name').fill('Summit coaster')
+  await field('Layer name').fill('Landscape')
+  await page
+    .getByRole('combobox', { name: /^Preset/ })
+    .selectOption({ label: 'Virtual stock · Engrave' })
+  await page.locator('input[type=file]').setInputFiles('../examples/summit.svg')
+  await expect(button('Layer settings')).toBeVisible()
+  await number('X', 165)
+  await number('Y', 174)
+  await go('Flip horizontally')
+  await go('Undo')
+  await go('Layers')
+  await go('Add layer')
+  await field('Layer name').fill('Contour')
+  await go('Cut')
+  await page
+    .getByRole('combobox', { name: /^Preset/ })
+    .selectOption({ label: '★ Summit · contour' })
+  await number('Power (%)', 19)
+  await go('Engrave')
+  await expect(field('Power (%)')).toHaveValue('0')
+  await number('Power (%)', 5)
+  await go('Cut')
+  await expect(field('Power (%)')).toHaveValue('19')
+  await go('Ellipse')
+  await number('Width', 100)
+  await number('Height', 100)
+  await number('X', 150)
+  await number('Y', 150)
+  await go('Layers')
+  await go('Save project')
+  await expect(page).toHaveURL(/workspace\/[0-9a-f]{10,}/)
+  await page.locator('.toast button').click()
+  await page.reload()
+  await expect(field('Project name')).toHaveValue('Summit coaster')
+  await page.getByRole('button', { name: /Contour.*Vector cut/ }).click()
+  await expect(field('Power (%)')).toHaveValue('19')
+  await go('Fit design')
+  await shot(page, 'studio')
+  await scan(page)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await shot(page, 'studio-mobile')
+  await scan(page)
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await shot(page, 'studio-tablet')
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await go('Generate G-code')
+  await expect(dialog.locator('canvas')).toBeVisible()
+  await expect(dialog.getByText(/2400 mm\/min · 19%/)).toBeVisible()
+  await shot(page, 'studio-review')
+  await go('Save G-code')
+  await expect(dialog.getByText(/Program saved/)).toBeVisible()
+  await go('Add to queue')
+  await go('Preflight')
+  await page.getByRole('checkbox', { name: /I am present/ }).check()
+  await go('Start simulation')
+  await expect(page.locator('.state.completed').first()).toBeVisible({ timeout: 30000 })
+  await page.getByRole('link', { name: 'Materials' }).click()
+  await go('Edit · Summit · contour')
+  await expect(field('Power (%)')).toHaveValue('22')
+  await go('Cancel')
+  await page.getByRole('button', { name: 'Material test', exact: true }).first().click()
+  await number('Final power (%)', 10)
+  await go('Create test project')
+  await expect(page.locator('.design-shape')).toHaveCount(12)
+  await expect(page.locator('.top .state')).toHaveText('Idle')
+  expect(errors).toEqual([])
+})

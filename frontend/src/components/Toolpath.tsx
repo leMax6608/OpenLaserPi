@@ -171,7 +171,7 @@ export function Toolpath({
       line(X(x), Y(y) - 10, X(x), Y(y) + 10)
     }
     ctx.restore()
-    for (let n = Math.ceil((34 - ox) / scale / step); X(n * step) < w; n++) {
+    for (let n = Math.ceil((34 - ox) / scale / step); X(n * step) < w - 16; n++) {
       const v = n * step
       ctx.fillText(String(+v.toFixed(3)), X(v), h - 7)
     }
@@ -198,6 +198,25 @@ export function Toolpath({
     y,
     theme,
   ])
+  function inspect(px: number, py: number) {
+    let best = (7 / scale) ** 2
+    let fields: number[] = []
+    for (const [x1, y1, x2, y2, power, feed, , l] of report.segments) {
+      if ((!travel && !power) || (!burn && power) || (layer !== -1 && layer !== l)) continue
+      const dx = x2 - x1,
+        dy = y2 - y1
+      const at = Math.max(
+        0,
+        Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1)),
+      )
+      const delta = (px - x1 - at * dx) ** 2 + (py - y1 - at * dy) ** 2
+      if (delta < best) {
+        best = delta
+        fields = [feed, power]
+      }
+    }
+    read([px, py, ...fields])
+  }
   function fit(target: Bounds) {
     setView(target)
     setZoom(1)
@@ -256,6 +275,7 @@ export function Toolpath({
         aria-label={t('preview')}
         ref={canvas}
         tabIndex={compact ? -1 : 0}
+        onPointerLeave={() => read([])}
         onPointerDown={(e) => {
           if (compact) return
           drag.current = [e.clientX - pan[0], e.clientY - pan[1]]
@@ -267,7 +287,7 @@ export function Toolpath({
           if (compact) return
           if (drag.current) setPan([e.clientX - drag.current[0], e.clientY - drag.current[1]])
           const r = e.currentTarget.getBoundingClientRect()
-          read([(e.clientX - r.left - ox) / scale, (oy - e.clientY + r.top) / scale])
+          inspect((e.clientX - r.left - ox) / scale, (oy - e.clientY + r.top) / scale)
         }}
         onKeyDown={(e) => {
           if (e.key === '+' || e.key === '=') adjust(1.25)
@@ -284,7 +304,13 @@ export function Toolpath({
       />
       {!compact && (
         <small className="mono" aria-label={t('positionReadout')}>
-          X {number(pointer[0], '', 2)} · Y {number(pointer[1], '', 2)} mm
+          X {number(pointer[0], '', 2)} · Y {number(pointer[1], '', 2)} mm{' '}
+          {pointer.length > 2 && (
+            <>
+              {' '}
+              · {number(pointer[2], ' mm/min', 1)} · {t('pwm')} {pointer[3]}%
+            </>
+          )}
         </small>
       )}
       {report.sampled && !compact && <Notice tone="info">{t('sampled')}</Notice>}

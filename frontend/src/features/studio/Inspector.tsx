@@ -1,0 +1,598 @@
+import { useState } from 'react'
+import {
+  AlignHorizontalDistributeCenter,
+  AlignVerticalDistributeCenter,
+  AlignStartVertical,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignEndHorizontal,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Eye,
+  EyeOff,
+  FlipHorizontal2,
+  FlipVertical2,
+  Group,
+  Plus,
+  Trash2,
+  Ungroup,
+  BookmarkPlus,
+  Layers,
+  Shapes,
+} from 'lucide-react'
+import { Button, Field, IconButton, Notice } from '../../components/ui'
+import { Decimal } from '../../components/Decimal'
+import { useApp } from '../../components/context'
+import { useLang } from '../../locales'
+import type { Entry } from '../../api/types'
+import {
+  align,
+  applyPreset,
+  compatible,
+  effective,
+  operationName,
+  recipeLabel,
+  reorder,
+  round,
+  toggleGroup,
+} from './model'
+import type { Design, Layer, Process, Shape, Recipe, Point } from './model'
+import { ProcessEditor } from './ProcessEditor'
+
+interface Props {
+  project: Design
+  change: (p: Design) => void
+  selected: string[]
+  select: (keys: string[]) => void
+  layer: Layer
+  setLayer: (key: string) => void
+  addLayer: () => void
+  editText: (o: Shape) => void
+  duplicate: () => void
+  remove: () => void
+  group: (undo: boolean) => void
+  recipes: Entry<Recipe>[]
+  savePreset: (p: Process) => void
+  tab: string
+  show: (tab: string) => void
+}
+function NodeEditor({
+  object: o,
+  update,
+}: {
+  object: Shape
+  update: (patch: Partial<Shape>) => void
+}) {
+  const { t } = useLang()
+  const [index, choose] = useState(0)
+  const [point, set] = useState(0)
+  const path = o.paths[index] ?? o.paths[0]
+  const coords = path[point] ?? path[0]
+  function adjust(x: number, y: number) {
+    const paths = [...o.paths],
+      changed = path.slice()
+    const last = path.length - 1,
+      closed = path[0].every((v, i) => v === path[last][i])
+    const node: Point = [x, y]
+    changed[point] = node
+    if (closed && (point === 0 || point === last)) changed[0] = changed[last] = node
+    paths[index] = changed
+    update({ paths })
+  }
+  return (
+    <details>
+      <summary>{t('nodes')}</summary>
+      <div className="form-grid">
+        <Decimal
+          label={t('pathNumber')}
+          value={index + 1}
+          min={1}
+          max={o.paths.length}
+          step={1}
+          change={(i) => {
+            choose(i - 1)
+            set(0)
+          }}
+        />
+        <Decimal
+          label={t('point')}
+          value={point + 1}
+          min={1}
+          max={path.length}
+          step={1}
+          change={(i) => set(i - 1)}
+        />
+        <Decimal
+          label="X (%)"
+          value={coords[0] * 100}
+          min={0}
+          max={100}
+          change={(v) => adjust(v / 100, coords[1])}
+        />
+        <Decimal
+          label="Y (%)"
+          value={coords[1] * 100}
+          min={0}
+          max={100}
+          change={(v) => adjust(coords[0], v / 100)}
+        />
+      </div>
+    </details>
+  )
+}
+export function Inspector({
+  project: p,
+  change,
+  selected,
+  select,
+  layer: l,
+  setLayer,
+  addLayer,
+  editText,
+  duplicate,
+  remove,
+  group,
+  recipes,
+  savePreset,
+  tab,
+  show,
+}: Props) {
+  const { t } = useLang()
+  const {
+    canOperate,
+    status: { machine: m },
+    notify,
+  } = useApp()
+  const active = p.objects.filter((o) => selected.includes(o.id))
+  const obj = active.length === 1 ? active[0] : undefined
+  const [locked, lock] = useState(false)
+  const idx = p.layers.indexOf(l)
+  const unit = p.unit === 'in' ? 25.4 : 1
+  const settings = l[l.process]
+  const layerObjects = p.objects.filter((o) => o.layer === l.id)
+  const modify = (patch: Partial<Layer>) =>
+    change({
+      ...p,
+      layers: p.layers.map((layer) => (layer.id === l.id ? { ...l, ...patch } : layer)),
+    })
+  const update = (patch: Partial<Shape>) =>
+    change({
+      ...p,
+      objects: p.objects.map((o) => (selected.includes(o.id) ? { ...o, ...patch } : o)),
+    })
+  function resize(key: 'width' | 'height', v: number) {
+    if (!obj) return
+    const value = round(v * unit)
+    const other = key === 'width' ? 'height' : 'width'
+    if (locked)
+      update({ [key]: value, [other]: Math.max(0.001, round((value * obj[other]) / obj[key])) })
+    else update({ [key]: value })
+  }
+  function moveLayer(dest: string) {
+    update({ layer: dest })
+    setLayer(dest)
+  }
+  function alignSelected(key: string) {
+    const aligned = align(active, key)
+    change({ ...p, objects: p.objects.map((o) => aligned.find((a) => a.id === o.id) ?? o) })
+  }
+  function choosePreset(row: Entry<Recipe>) {
+    if (!row) return
+    if (row.data.status === 'illustrative') notify(t('unverifiedPreset'))
+    if (obj?.override && tab === 'objects') {
+      update({ override: { ...row.data.settings, preset: row.data.name } })
+    } else modify(applyPreset(l, row.data))
+  }
+  function preset(proc: Process) {
+    return (
+      <Field label={t('preset')}>
+        <select
+          value={recipes.find((r) => r.name === proc.preset)?.id ?? ''}
+          onChange={(e) => {
+            if (e.target.value) choosePreset(recipes.find((r) => r.id === e.target.value)!)
+            else if (obj?.override && tab === 'objects')
+              update({ override: { ...proc, preset: '' } })
+            else modify({ [l.process]: { ...proc, preset: '' } })
+          }}
+        >
+          <option value="">{t('custom')}</option>
+          {recipes
+            .filter(
+              (r) =>
+                tab === 'objects' ||
+                (r.data.settings.operation === 'cut') === (l.process === 'cut'),
+            )
+            .map((row) => {
+              const match = compatible(row.data.settings, m.profile, m.profileId)
+              return (
+                <option key={row.id} value={row.id} disabled={!match}>
+                  {row.data.favorite ? '★ ' : ''}
+                  {recipeLabel(row.data, t)}
+                  {match ? '' : ' · ' + t('incompatible')}
+                </option>
+              )
+            })}
+        </select>
+        {proc.preset && <small>{t('overrideInfo')}</small>}
+      </Field>
+    )
+  }
+  return (
+    <section className="inspector" aria-label={t('settings')}>
+      <div className="switch">
+        <button aria-pressed={tab === 'layers'} onClick={() => show('layers')}>
+          <Layers />
+          {t('layers')}
+        </button>
+        <button aria-pressed={tab === 'objects'} onClick={() => show('objects')}>
+          <Shapes />
+          {t('objects')} ({p.objects.length})
+        </button>
+      </div>
+      {tab === 'layers' ? (
+        <>
+          <div className="layer-list">
+            {p.layers.map((row) => (
+              <div key={row.id} className={'layer-item ' + (row === l ? 'chosen' : '')}>
+                <button
+                  className="layer-select"
+                  aria-pressed={row === l}
+                  onClick={() => {
+                    setLayer(row.id)
+                    select([])
+                  }}
+                >
+                  <i className={row.process} />
+                  <span>
+                    <b>{row.name}</b>
+                    <small>
+                      {t(operationName(row[row.process].operation))} · {row[row.process].power}%
+                    </small>
+                  </span>
+                </button>
+                {canOperate && (
+                  <IconButton
+                    label={t(row.visible ? 'hideLayer' : 'showLayer') + ' · ' + row.name}
+                    onClick={() => {
+                      change({
+                        ...p,
+                        layers: p.layers.map((el) =>
+                          el === row ? { ...el, visible: !el.visible } : el,
+                        ),
+                      })
+                      select([])
+                    }}
+                  >
+                    {row.visible ? <Eye /> : <EyeOff />}
+                  </IconButton>
+                )}
+              </div>
+            ))}
+          </div>
+          {canOperate && (
+            <div className="row small-gap">
+              <Button variant="ghost" onClick={addLayer} disabled={p.layers.length >= 64}>
+                <Plus />
+                {t('addLayer')}
+              </Button>
+              <div className="spacer" />
+              <IconButton
+                label={t('moveUp')}
+                disabled={idx === 0}
+                onClick={() => change({ ...p, layers: reorder(p.layers, idx, -1) })}
+              >
+                <ArrowUp />
+              </IconButton>
+              <IconButton
+                label={t('moveDown')}
+                disabled={idx === p.layers.length - 1}
+                onClick={() => change({ ...p, layers: reorder(p.layers, idx, 1) })}
+              >
+                <ArrowDown />
+              </IconButton>
+              <IconButton
+                label={t('delete')}
+                onClick={() => {
+                  if (p.layers.length <= 1 || layerObjects.length) {
+                    notify(t('error.noLayers'), true)
+                    return
+                  }
+                  const rest = p.layers.filter((row) => row !== l)
+                  setLayer(rest[0].id)
+                  select([])
+                  change({ ...p, layers: rest })
+                }}
+              >
+                <Trash2 />
+              </IconButton>
+            </div>
+          )}
+          <small>{t('layerOrder')}</small>
+          <fieldset className="stack" disabled={!canOperate} key={l.id}>
+            <Field label={t('layerName')}>
+              <input
+                value={l.name}
+                maxLength={96}
+                onChange={(e) => modify({ name: e.target.value })}
+              />
+            </Field>
+            <div className="switch laser-mode" role="group" aria-label={t('laserMode')}>
+              {(['cut', 'engrave'] as const).map((key) => (
+                <button
+                  type="button"
+                  className={key + '-text'}
+                  key={key}
+                  aria-pressed={l.process === key}
+                  onClick={() => modify({ process: key })}
+                >
+                  <i className={key} />
+                  {t(key)}
+                </button>
+              ))}
+            </div>
+            {layerObjects.some((o) => o.override) && (
+              <Notice tone="info">
+                {t('mixedSettings')} · {layerObjects.filter((o) => o.override).length}
+              </Notice>
+            )}
+            {preset(settings)}
+            <ProcessEditor
+              key={l.process}
+              settings={settings}
+              operations={l.process === 'cut' ? ['cut'] : ['line', 'fill', 'raster']}
+              update={(s) => modify({ [l.process]: s })}
+            />
+            {canOperate && (
+              <Button onClick={() => savePreset(settings)}>
+                <BookmarkPlus />
+                {t('savePreset')}
+              </Button>
+            )}
+          </fieldset>
+        </>
+      ) : (
+        <>
+          <div className="row between">
+            <b>
+              {t('selection')} · {active.length}
+            </b>
+            <Button
+              variant="ghost"
+              onClick={() =>
+                select(
+                  p.objects
+                    .filter((o) => p.layers.find((layer) => layer.id === o.layer)?.visible)
+                    .map((o) => o.id),
+                )
+              }
+            >
+              {t('selectAll')}
+            </Button>
+          </div>
+          <div className="layer-list">
+            {p.objects.map((o, i) => {
+              const layer = p.layers.find((l) => l.id === o.layer)!
+              const proc = effective(o, layer)
+              return (
+                <div
+                  key={o.id}
+                  className={'layer-item ' + (selected.includes(o.id) ? 'chosen' : '')}
+                >
+                  <button
+                    className="layer-select"
+                    aria-pressed={selected.includes(o.id)}
+                    onClick={(e) =>
+                      select(
+                        toggleGroup(
+                          p.objects,
+                          selected,
+                          o.id,
+                          e.shiftKey || e.ctrlKey || e.metaKey,
+                        ),
+                      )
+                    }
+                  >
+                    <i className={proc.operation === 'cut' ? 'cut' : 'engrave'} />
+                    <span>
+                      <b>{o.name}</b>
+                      <small>
+                        {layer.name} · {t(operationName(proc.operation))}
+                        {!layer.visible ? ' · ' + t('hidden') : ''}
+                      </small>
+                    </span>
+                  </button>
+                  {canOperate && selected.includes(o.id) && (
+                    <>
+                      <IconButton
+                        label={t('moveUp')}
+                        disabled={i === 0}
+                        onClick={() => change({ ...p, objects: reorder(p.objects, i, -1) })}
+                      >
+                        <ArrowUp />
+                      </IconButton>
+                      <IconButton
+                        label={t('moveDown')}
+                        disabled={i === p.objects.length - 1}
+                        onClick={() => change({ ...p, objects: reorder(p.objects, i, 1) })}
+                      >
+                        <ArrowDown />
+                      </IconButton>
+                    </>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          {!active.length ? (
+            <p>{t('selectHint')}</p>
+          ) : (
+            <fieldset className="stack" disabled={!canOperate}>
+              <div className="row small-gap">
+                <IconButton label={t('duplicate')} onClick={duplicate}>
+                  <Copy />
+                </IconButton>
+                <IconButton
+                  label={t('group')}
+                  disabled={active.length < 2}
+                  onClick={() => group(false)}
+                >
+                  <Group />
+                </IconButton>
+                <IconButton
+                  label={t('ungroup')}
+                  disabled={!active.some((o) => o.group)}
+                  onClick={() => group(true)}
+                >
+                  <Ungroup />
+                </IconButton>
+                <div className="spacer" />
+                <IconButton label={t('delete')} onClick={remove}>
+                  <Trash2 />
+                </IconButton>
+              </div>
+              {active.length > 1 && (
+                <div className="row small-gap">
+                  {(
+                    [
+                      ['alignLeft', AlignStartVertical],
+                      ['alignCenterX', AlignHorizontalDistributeCenter],
+                      ['alignRight', AlignEndVertical],
+                      ['alignBottom', AlignEndHorizontal],
+                      ['alignCenterY', AlignVerticalDistributeCenter],
+                      ['alignTop', AlignStartHorizontal],
+                    ] as const
+                  ).map(([key, Icon]) => (
+                    <IconButton label={t(key)} key={key} onClick={() => alignSelected(key)}>
+                      <Icon />
+                    </IconButton>
+                  ))}
+                </div>
+              )}
+              <Field label={t('moveLayer')}>
+                <select
+                  value={active.every((o) => o.layer === l.id) ? l.id : ''}
+                  onChange={(e) => moveLayer(e.target.value)}
+                >
+                  <option value="" disabled>
+                    —
+                  </option>
+                  {p.layers.map((layer) => (
+                    <option key={layer.id} value={layer.id}>
+                      {layer.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {obj && (
+                <div className="stack" key={obj.id}>
+                  <Field label={t('name')}>
+                    <input
+                      maxLength={96}
+                      value={obj.name}
+                      onChange={(e) => update({ name: e.target.value })}
+                    />
+                  </Field>
+                  <h3>
+                    {t('editGeometry')} · {p.unit}
+                  </h3>
+                  <div className="form-grid">
+                    {(['x', 'y', 'width', 'height'] as const).map((key) => (
+                      <Decimal
+                        key={key}
+                        label={key === 'x' || key === 'y' ? key.toUpperCase() : t(key)}
+                        min={(key === 'width' || key === 'height' ? 0.001 : -10000) / unit}
+                        max={(key === 'width' || key === 'height' ? 5000 : 10000) / unit}
+                        value={obj[key] / unit}
+                        change={(v) => {
+                          if (key === 'width' || key === 'height') resize(key, v)
+                          else update({ [key]: round(v * unit) })
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={locked}
+                      onChange={(e) => lock(e.target.checked)}
+                    />
+                    {t('lockAspect')}
+                  </label>
+                  <div className="row">
+                    <div className="grow">
+                      <Decimal
+                        label={t('rotation') + ' (°)'}
+                        value={obj.rotation}
+                        min={-3600}
+                        max={3600}
+                        change={(rotation) => update({ rotation })}
+                      />
+                    </div>
+                    <IconButton
+                      label={t('mirrorX')}
+                      aria-pressed={obj.mirrorX}
+                      onClick={() => update({ mirrorX: !obj.mirrorX })}
+                    >
+                      <FlipHorizontal2 />
+                    </IconButton>
+                    <IconButton
+                      label={t('mirrorY')}
+                      aria-pressed={obj.mirrorY}
+                      onClick={() => update({ mirrorY: !obj.mirrorY })}
+                    >
+                      <FlipVertical2 />
+                    </IconButton>
+                  </div>
+                  {obj.kind === 'polygon' && (
+                    <Decimal
+                      label={t('sides')}
+                      value={obj.sides}
+                      min={3}
+                      max={128}
+                      step={1}
+                      change={(sides) => update({ sides })}
+                    />
+                  )}
+                  {obj.kind === 'text' && (
+                    <Button onClick={() => editText(obj)}>{t('editText')}</Button>
+                  )}
+                  {obj.kind === 'path' && <NodeEditor object={obj} update={update} />}
+                  {obj.source && (
+                    <small>
+                      {t('assetName')} · {obj.source}
+                    </small>
+                  )}
+                  {obj.override ? (
+                    <>
+                      <h3>{t('objectOverride')}</h3>
+                      <Button onClick={() => update({ override: null })}>
+                        {t('removeOverride')}
+                      </Button>
+                      {preset(obj.override)}
+                      <ProcessEditor
+                        settings={obj.override}
+                        update={(override) => update({ override })}
+                      />
+                      <Button onClick={() => savePreset(obj.override!)}>
+                        <BookmarkPlus />
+                        {t('savePreset')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button onClick={() => show('layers')}>{t('editLayer')}</Button>
+                      <Button variant="ghost" onClick={() => update({ override: { ...settings } })}>
+                        {t('objectOverride')}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </fieldset>
+          )}
+        </>
+      )}
+    </section>
+  )
+}

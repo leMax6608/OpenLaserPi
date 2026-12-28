@@ -4,3 +4,4 @@ import './styles/base.css'
 import './styles/layout.css'
 
 createRoot(document.getElementById('root')!).render(<App />)
+import './styles/studio.css'

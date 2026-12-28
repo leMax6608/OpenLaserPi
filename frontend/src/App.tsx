@@ -3,6 +3,9 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } fro
 import {
   Box,
   FolderOpen,
+  PenTool,
+  Layers,
+  FolderKanban,
   ListChecks,
   Check,
   CircleHelp,
@@ -31,6 +34,9 @@ const Profiles = lazy(() => import('./pages/Profiles'))
 
 const pages: Record<string, React.ComponentType> = {
   dashboard: Dashboard,
+  workspace: lazy(() => import('./pages/Studio')),
+  materials: lazy(() => import('./pages/Materials')),
+  projects: lazy(() => import('./pages/Projects')),
   files: lazy(() => import('./pages/Files')),
   jobs: lazy(() => import('./pages/Jobs')),
   machine: Control,
@@ -43,11 +49,19 @@ const groups: [string, [string, LucideIcon][]][] = [
     'control',
     [
       ['dashboard', LayoutDashboard],
+      ['workspace', PenTool],
       ['machine', SlidersHorizontal],
       ['jobs', ListChecks],
     ],
   ],
-  ['library', [['files', FolderOpen]]],
+  [
+    'library',
+    [
+      ['projects', FolderKanban],
+      ['files', FolderOpen],
+      ['materials', Layers],
+    ],
+  ],
   [
     'manage',
     [
@@ -223,7 +237,13 @@ function Shell({
         logout,
       }}
     >
-      <div className={'shell ' + (drawer ? 'drawer-open' : '')}>
+      <div
+        className={
+          'shell ' +
+          (page === 'workspace' ? 'workspace-shell ' : '') +
+          (drawer ? 'drawer-open' : '')
+        }
+      >
         <a
           className="skip"
           href="#content"
@@ -252,6 +272,8 @@ function Shell({
                   <a
                     href={'#/' + id}
                     key={id}
+                    title={t(id)}
+                    aria-label={t(id)}
                     onClick={() => toggle(false)}
                     aria-current={page === id ? 'page' : undefined}
                   >

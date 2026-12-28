@@ -11,6 +11,7 @@ import {
   HardDrive,
   Server,
   SlidersHorizontal,
+  PenTool,
   Thermometer,
 } from 'lucide-react'
 import { useApp } from '../components/context'
@@ -249,6 +250,7 @@ export default function Dashboard() {
   const {
     status: { machine: m },
     navigate,
+    canOperate,
     online,
   } = useApp()
   const { t } = useLang()
@@ -258,6 +260,12 @@ export default function Dashboard() {
         title={t('dashboard')}
         subtitle={t(m.simulation ? 'simulationOnly' : 'diagnosticsOnly')}
       >
+        {canOperate && (
+          <Button variant="primary" onClick={() => navigate('workspace')}>
+            <PenTool />
+            {t('openStudio')}
+          </Button>
+        )}
         <Button onClick={() => navigate('machine')}>
           <SlidersHorizontal />
           {t('openControls')}
