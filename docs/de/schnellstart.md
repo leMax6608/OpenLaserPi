@@ -1,6 +1,6 @@
 # OpenLaserPi einrichten
 
-[Downloads](../installation/downloads.md) · [Materialvorlagen](materialien.md) · [Hilfe](../../SUPPORT.md) · [English](../README.md)
+[Downloads](downloads.md) · [Materialvorlagen](materialien.md) · [Hilfe](../../SUPPORT.md) · [English](../README.md)
 
 Mit OpenLaserPi entwirfst du Werkstücke im Browser, legst eigene Werte für Schnitt und Gravur fest und prüfst den Auftrag im Simulator. Deine Projekte bleiben auf deinem Rechner oder Raspberry Pi.
 
@@ -9,7 +9,7 @@ Mit OpenLaserPi entwirfst du Werkstücke im Browser, legst eigene Werte für Sch
 
 ## Auf dem Raspberry Pi
 
-1. Lade [OpenLaserPi Setup](../installation/downloads.md#server-and-setup) für deinen Computer herunter und vergleiche die SHA-256-Prüfsumme. Die Pakete sind unsigniert.
+1. Lade [OpenLaserPi Setup](downloads.md#server-und-setup) für deinen Computer herunter und vergleiche die SHA-256-Prüfsumme. Die Pakete sind unsigniert.
 2. Öffne [Setup](setup.md), wähle **Deutsch** und folge der Anleitung für ein neues oder vorhandenes Raspberry Pi OS. Du brauchst einen eigenen Benutzer und SSH-Zugriff auf den Pi.
 3. Prüfe den SSH-Fingerabdruck direkt am Pi. Melde dich an, bestätige die Installation und öffne die Weboberfläche. Lass Setup während der Verbindung geöffnet.
 

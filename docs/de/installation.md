@@ -8,7 +8,7 @@ Diese Anleitung installiert den Server direkt auf einem Linux-System. Lass die M
 
 1. Schreibe mit dem [offiziellen Raspberry Pi Imager](https://www.raspberrypi.com/software/) Raspberry Pi OS Lite in der 64-Bit-Variante auf eine geeignete Speicherkarte. Das ausgewählte Laufwerk wird gelöscht. Konfiguriere Benutzer, SSH-Schlüssel, Netzwerk und bei Bedarf den Hostnamen openlaserpi. Starte den Pi ohne Laser.
 2. Prüfe den SSH-Fingerabdruck direkt am Pi mit `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Vergleiche ihn vor der ersten Verbindung. Ersetze BENUTZER und openlaserpi.local im Folgenden durch deine Angaben.
-3. Melde dich vom Rechner aus mit `ssh BENUTZER@openlaserpi.local` an. Vergleiche den folgenden SHA-256-Wert mit dem [geprüften Serverarchiv](../installation/downloads.md#server-and-setup).
+3. Melde dich vom Rechner aus mit `ssh BENUTZER@openlaserpi.local` an. Vergleiche den folgenden SHA-256-Wert mit dem [geprüften Serverarchiv](downloads.md#server-und-setup).
 4. Für eine frische 64-Bit-Installation mit Internetzugang führe den gesamten Block auf dem Pi aus. Er hält beim ersten Fehler an und zeigt bei Erfolg am Ende das temporäre Verzeichnis mit dem Installationsskript an. Der Dienst läuft anschließend aus `/opt`. Bewahre das geprüfte Archiv für eine spätere Deinstallation oder Wiederherstellung auf.
 
 ```sh
@@ -45,7 +45,7 @@ Für Windows und macOS beschreibt [die Setup-Anleitung](setup.md#pi-ohne-interne
 
 Bereite zuerst die Systempakete python3, python3-venv, ca-certificates, curl, libffi8, libjpeg62-turbo, zlib1g und util-linux aus den Paketquellen des Betriebssystems vor. Prüfe mit `dpkg --print-architecture`, `cat /etc/os-release`, `uname -m` und `/usr/bin/python3 -V` die Zielplattform. Für Debian 13 passen Trixie und cp313, für Debian 12 Bookworm und cp311. Wähle die passende Architektur arm64, amd64 oder experimentell armhf ab ARMv7.
 
-Übertrage das [Serverarchiv und das zugehörige ZIP-Paket derselben Version](../installation/downloads.md#optional-offline-dependencies). Prüfe beide anhand der vertrauenswürdigen SHA-256-Werte. Entpacke nur das Serverarchiv. Wechsle in das Serververzeichnis und führe `sudo bash install.sh --offline=/absoluter/Pfad/Paket.zip --sha256=PRUEFSUMME` mit dem tatsächlichen Dateinamen und dem unabhängig geprüften Hash des ZIP-Pakets aus. Lass `--install-deps` bei dieser Installation weg. Die [vollständige Anleitung](../installation/offline.md) beschreibt Grenzen und Tests.
+Übertrage das [Serverarchiv und das zugehörige ZIP-Paket derselben Version](downloads.md#optionale-offline-pakete). Prüfe beide anhand der vertrauenswürdigen SHA-256-Werte. Entpacke nur das Serverarchiv. Wechsle in das Serververzeichnis und führe `sudo bash install.sh --offline=/absoluter/Pfad/Paket.zip --sha256=PRUEFSUMME` mit dem tatsächlichen Dateinamen und dem unabhängig geprüften Hash des ZIP-Pakets aus. Lass `--install-deps` bei dieser Installation weg. Die [vollständige Anleitung](../installation/offline.md) beschreibt Grenzen und Tests.
 
 ## Docker ohne Internet am Zielgerät
 
