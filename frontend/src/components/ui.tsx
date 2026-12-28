@@ -136,7 +136,15 @@ export function Modal({
     return () => el.close()
   }, [dismissSuccess])
   return (
-    <dialog ref={ref} aria-label={title} className={wide ? 'wide' : ''} onCancel={close}>
+    <dialog
+      ref={ref}
+      aria-label={title}
+      className={wide ? 'wide' : ''}
+      onCancel={(event) => {
+        event.preventDefault()
+        close()
+      }}
+    >
       <div className="section-title">
         <h2>{title}</h2>
         <IconButton label={t('close')} onClick={close}>

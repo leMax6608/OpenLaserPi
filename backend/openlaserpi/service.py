@@ -36,6 +36,7 @@ class Service:
         self.restoring = False
         self.stopping = False
         self.worker = asyncio.Semaphore(2)
+        self.measurement = asyncio.Lock()
         self.vault = Vault(cfg)
         self.library = Library(self.db, cfg)
         self.attach()

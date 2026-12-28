@@ -48,6 +48,12 @@ def replace(
             new = replacement
             event = "profile.edit"
         result = revisions.replace(db, "profiles", key, expected, new.model_dump(), actor)
+        # Drop the associated observations when their profile version leaves history.
+        db.execute(
+            "DELETE FROM hardware_logs WHERE profile_id=? AND profile_revision<=?",
+            key,
+            expected - revisions.HISTORY_LIMIT,
+        )
         db.audit(actor, event, key, f"v{replacement}" if isinstance(replacement, int) else "ok")
         return result
 

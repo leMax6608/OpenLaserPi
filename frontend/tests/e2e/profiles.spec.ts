@@ -568,3 +568,129 @@ test('Simulation review checks manual limits and live changes before copying set
   const sim = list.find((r: { name: string }) => r.name === 'SCULPFUN S30 · Simulation')
   expect(sim.data).toMatchObject({ width: 301.5, height: 270, maxPower: 255, maxFeed: 1500 })
 })
+
+test('Private hardware log in German stores measurements and exports only reviewed fields', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const hardware = '/api/profiles/sculpfun-s30/validation'
+  const operations: string[] = []
+  page.on('request', (req) => {
+    if (/\/api\/machine\/(ports|inspect|control)/.test(req.url())) operations.push(req.url())
+  })
+  await page.goto('/#/profiles')
+  const start = page.getByRole('button', { name: 'Prüfprotokoll · SCULPFUN S30' })
+  await start.click()
+  const modal = page.getByRole('dialog')
+  const click = (name: string) => modal.getByRole('button', { name, exact: true }).click()
+  const save = modal.getByRole('button', { name: 'Notizen speichern' })
+  await expect(modal.getByLabel('Nutzbare Breite X (mm)')).toHaveValue('')
+  await modal.getByText('Standardrahmen laut Hersteller').click()
+  await expect(modal.getByRole('link')).toHaveCount(3)
+  await expect(modal).toContainText('370 × 360 mm')
+  await shot(page, 'hardware-de')
+  await scan(page)
+  await modal.getByLabel('Variante', { exact: true }).fill('Privater Test')
+  const width = modal.getByLabel('Nutzbare Breite X (mm)')
+  await width.fill('1e3')
+  await expect(save).toBeDisabled()
+  await width.fill('377,4')
+  await modal.getByLabel('Nutzbare Höhe Y (mm)').fill('370')
+  await modal.getByLabel('Private Beobachtungen').fill('Niemals weitergeben')
+  page.once('dialog', (d) => d.dismiss())
+  await page.keyboard.press('Escape')
+  await expect(modal).toBeVisible()
+  await click('Prüfliste')
+  await expect(modal).toContainText('16 offen')
+  await modal.getByLabel('Handbücher und Einschaltverhalten').selectOption('recorded')
+  await modal.getByLabel('Unabhängige Energietrennung').selectOption('attention')
+  await expect(modal).toContainText('14 offen · 1 zu prüfen')
+  await click('Notizen speichern')
+  await expect(modal.getByLabel('Profilversion für diese Notizen')).toBeEnabled()
+  await expect(modal.getByText('Ungespeicherte Änderungen')).toHaveCount(0)
+  await click('Messwerte')
+  await modal
+    .getByLabel('Gespeicherte Antwort')
+    .fill('[VER:1.1h.20190825:private-device]\n$30=1000\n$32=1\nok')
+  await click('Antwortwerte speichern')
+  await expect(modal).toContainText('1.1h.20190825')
+  await expect(modal.getByLabel('Gespeicherte Antwort')).toHaveValue('')
+  await click('10 Sekunden messen')
+  await expect(modal).toContainText('Servermessung läuft')
+  await expect(modal).toContainText('10 Messungen in', { timeout: 30000 })
+  const log = await (await page.request.get(hardware)).json()
+  expect(log.revision).toBe(3)
+  expect(log.data.samples.idle.cpuPeak).toBeGreaterThanOrEqual(0)
+  expect(log.data.notes.width).toBe(377.4)
+  expect(log.data.notes.checks.isolation).toBe('attention')
+  await click('Teilen')
+  await click('JSON-Bericht prüfen')
+  const preview = modal.getByRole('region', { name: 'Bericht zur Prüfung bereit' })
+  await expect(preview).toContainText('physicalControl')
+  const result = page.waitForEvent('download')
+  await click('Bericht herunterladen')
+  const file = await result
+  const report = await readFile(await file.path(), 'utf8')
+  expect(JSON.parse(report)).toEqual(JSON.parse(await preview.innerText()))
+  expect(report).not.toMatch(/Privater|private-device|weitergeben|timestamp|diskFree/)
+  expect(JSON.parse(report).physicalControl).toBe(false)
+  await click('Schließen')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await start.click()
+  await expect(modal.getByLabel('Nutzbare Breite X (mm)')).toHaveValue('377,4')
+  await click('Prüfliste')
+  await expect(modal.getByLabel('Unabhängige Energietrennung')).toHaveValue('attention')
+  await shot(page, 'hardware-mobile')
+  await scan(page)
+  expect(await modal.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  await click('Teilen')
+  page.once('dialog', (d) => d.accept())
+  await click('Dieses Protokoll löschen')
+  await expect(modal).toContainText('Noch keine Beobachtungen gespeichert')
+  expect(operations).toEqual([])
+  expect((await (await page.request.get('/api/status')).json()).machine.profileId).toBe('simulator')
+})
+
+test('Hardware log prevents stale edits and shows old notes read-only', async ({ page }) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const profile = {
+    version: 1,
+    name: 'Example',
+    manufacturer: 'Lab',
+    model: 'Basic',
+    protocol: 'grbl',
+  }
+  const { id } = await (await page.request.post('/api/profiles', { headers, data: profile })).json()
+  const url = '/api/profiles/' + id
+  await page.goto('/#/profiles')
+  const modal = page.getByRole('dialog')
+  const open = () => page.getByRole('button', { name: 'Hardware log · Example' }).click()
+  await open()
+  const notes = modal.getByLabel('Private observations')
+  await notes.fill('Original frame')
+  await modal.getByRole('button', { name: 'Save notes' }).click()
+  await expect(modal.getByText('Unsaved changes')).toHaveCount(0)
+  await notes.fill('Unsaved changes in this window')
+  expect(
+    (
+      await page.request.put(url + '?revision=1', {
+        headers,
+        data: { ...profile, variant: 'new version' },
+      })
+    ).ok(),
+  ).toBe(true)
+  await expect(modal).toContainText('The profile changed')
+  await expect(modal.getByRole('button', { name: 'Save notes' })).toBeDisabled()
+  page.once('dialog', (d) => d.accept())
+  await page.keyboard.press('Escape')
+  await open()
+  await expect(notes).toHaveValue('')
+  await modal.getByLabel('Profile version for these notes').selectOption('1')
+  await expect(notes).toHaveValue('Original frame')
+  await expect(notes).not.toBeEditable()
+  await expect(modal.getByRole('button', { name: 'Save notes' })).toHaveCount(0)
+  await expect(modal).toContainText('Earlier profile version')
+  await modal.getByRole('button', { name: 'Measurements' }).click()
+  await expect(modal.getByRole('button', { name: 'Measure for 10 seconds' })).toHaveCount(0)
+})

@@ -6,7 +6,7 @@ from typing import Any
 from openlaserpi.controllers.fluidnc import FluidNC
 from openlaserpi.controllers.grbl import Grbl
 from openlaserpi.controllers.grblhal import GrblHAL
-from openlaserpi.core import check
+from openlaserpi.core import Problem, check
 
 # An M115 capability flag describes the firmware build, never a proven safety chain.
 MARLIN_FLAGS = {
@@ -57,7 +57,11 @@ def review(text: str) -> dict[str, Any]:
     seen: set[str] = set()
     settings: dict[int, float] = {}
     for line in lines:
-        record = adapter.parse(line.encode("ascii"))
+        try:
+            record = adapter.parse(line.encode("ascii"))
+        except Problem as exc:
+            # This input is an offline text file. Do not report a live controller fault.
+            raise Problem("reportFormat") from exc
         if record.kind == "message":
             label = line.split(":", 1)[0]
             check(

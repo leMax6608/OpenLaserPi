@@ -4,6 +4,8 @@ Changes follow semantic versioning. The 0.x series is experimental. Store an ind
 
 ## Unreleased
 
+- Record local observations per profile version, compare saved controller responses, sample the server and preview a limited sharing report. Hardware controls remain locked.
+
 - Prepare a microSD image on Windows, macOS or Linux using the bundled installer data and a verified local or downloaded OS. Open the custom manifest in Raspberry Pi Imager. Reconnect to an existing server through SSH without installing again.
 
 - Build a version-specific portable image recipe from a verified OS and application. Check the reconstructed bytes and validate the local manifest against the Raspberry Pi Imager schema.

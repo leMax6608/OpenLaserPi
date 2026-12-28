@@ -1,0 +1,102 @@
+.hardware-log .hardware-local {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+.hardware-nav {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.hardware-log .hardware-sources {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 12px;
+}
+.hardware-log summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.hardware-log .hardware-sources p {
+  margin: 8px 0;
+}
+.hardware-sources a,
+.hardware-item {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  gap: 12px;
+}
+.hardware-log .hardware-sources a {
+  color: var(--accent);
+}
+.hardware-log .hardware-item {
+  grid-template-columns: minmax(0, 1fr) 156px;
+}
+.hardware-item.attention select {
+  color: var(--red);
+  background: var(--red-bg);
+}
+.hardware-item.recorded select {
+  color: var(--accent);
+  background: var(--active);
+}
+.hardware-checks h3,
+.hardware-reading h3 {
+  font-size: 1rem;
+  margin: 0 0 10px;
+}
+.hardware-log .hardware-reading {
+  border-left: 3px solid var(--line);
+  padding-left: 12px;
+}
+.hardware-log .hardware-reading p {
+  font-size: 0.92rem;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+.hardware-log pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 34vh;
+  overflow: auto;
+  background: var(--panel);
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+}
+.hardware-footer {
+  position: sticky;
+  bottom: -22px;
+  background: var(--surface);
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  z-index: 1;
+}
+.hardware-log :is(input, textarea, select, button, summary, a) {
+  scroll-margin-block: 14px 104px;
+}
+@media (max-width: 600px) {
+  .hardware-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hardware-log .hardware-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .hardware-sources a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .hardware-sources a span:nth-child(2) {
+    grid-area: 2/1;
+  }
+  .hardware-footer {
+    bottom: -14px;
+  }
+  .hardware-footer > .btn {
+    width: 100%;
+  }
+}

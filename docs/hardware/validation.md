@@ -2,6 +2,15 @@
 
 **Status · Not run.** Copy the record for each host, controller, firmware build, module, accessory or wiring change. Never point automated development tests at real equipment. A software approval, a passing test or a closed issue does not authorize physical operation.
 
+## Using the local log
+
+In **Machine profiles**, open **Hardware log** next to a physical profile. Leave simulation selected. Keep one log for each installation and equipment version. Notes are private to administrators. Never include credentials. For an equipment change, create or update a custom profile and start a fresh log.
+
+- **Equipment** records label text, manual references, measured dimensions and open questions. Reference dimensions are displayed separately. Unknown values stay blank.
+- **Checklist** follows the four sections below. Mark a point **Recorded** when there is an observation and **Needs review** if it is unresolved. Leave unperformed steps **Not checked**. No field or combination of fields authorizes any test.
+- **Measurements** samples host CPU, memory, server process resident memory, free storage and available temperature ten times at about one-second intervals. Keep the laser disconnected. Run a baseline with no job and optionally repeat while a separate simulation is running. The last sample per workload class is kept. Measurements are sampled observations, so short spikes and transitions can be missed. An existing text response can be parsed without opening a device.
+- **Share** previews a [limited JSON report](../api/profiles.md#hardware-log). Check whether even these measurements may identify your installation before attaching it to an issue. Nothing is posted automatically. The shareable file deliberately omits your private installation notes.
+
 ## 1. Identify the installation while powered off
 
 | Manufacturer page | Nominal standard frame area on that page | Installed variant and measured usable envelope |

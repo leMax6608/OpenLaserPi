@@ -11,6 +11,19 @@
 
 Dokumentiere Ergebnisse und offene Punkte im [englischen Prüfprotokoll](../hardware/validation.md). Entferne vor einer Veröffentlichung Seriennummern, Adressen, Zugangsdaten, persönliche Angaben und vertrauliche Bilder.
 
+## Prüfprotokoll in OpenLaserPi
+
+Öffne als Administrator **Maschinenprofile → Prüfprotokoll** neben **SCULPFUN S30**. Lass die Simulation ausgewählt und den Laser getrennt. Das Protokoll verbindet sich mit keiner Maschine.
+
+![Leeres Prüfprotokoll für einen S30 mit getrennt aufgeführten Herstellerangaben](../screenshots/hardware-log-de.png)
+
+1. Trage unter **Ausstattung** nur abgelesene und geprüfte Angaben ein. Lass Unbekanntes leer. Die Nennmaße des Herstellers dienen der Orientierung. **Notizen speichern** gilt auch für die Prüfliste.
+2. Unter **Prüfliste** steht **Offen** für ungeprüfte Punkte. Mit **Dokumentiert** vermerkst du eine Beobachtung. Kennzeichne Unklarheiten mit **Prüfen**. Kein Eintrag erteilt eine Freigabe.
+3. Unter **Messwerte → 10 Sekunden messen** erfasst du die aktuelle Rechnerlast. Miss einmal ohne Auftrag und bei Bedarf erneut während einer Simulation. Die letzte Messung jeder Lastart bleibt erhalten. Der Server startet dazu keinen Auftrag. Bereits vorhandene Firmwareantworten kannst du als Text auswerten. Gespeichert werden die erkannte Version und ausgewählte Zahlenwerte.
+4. Über **Teilen → JSON-Bericht prüfen** siehst du vor dem Herunterladen den gesamten Bericht. Gehe ihn auch ohne Namen, Notizen und Gerätekennungen auf sensible Informationen durch. Es erfolgt kein automatischer Upload.
+
+Alle Administratoren dieses Servers können die Einträge sehen. Speichere keine Zugangsdaten darin. Für einen Umbau bitte eine neue Profilversion oder eine Kopie anlegen. Frühere Protokolle bleiben zusammen mit den letzten zehn Profilversionen lesbar. Das Löschen eines Profils entfernt auch seine Protokolle. Bestehende Sicherungen können alte Einträge enthalten.
+
 ## Eigene Profile sichern und vergleichen
 
 Im Entwicklungsstand nach Alpha 1 kannst du in **Maschinenprofile** das mitgelieferte Profil duplizieren und unter einem eigenen Namen speichern. Lass unbekannte Maße, Leistung und Grenzwerte leer. Verwende für Notizen keine Zugangsdaten. Angemeldete Konten sehen das aktuelle Profil.

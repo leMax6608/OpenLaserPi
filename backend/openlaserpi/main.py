@@ -17,7 +17,17 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from openlaserpi import VERSION
-from openlaserpi.api import accounts, cameras, integrations, jobs, machine, plugins, studio, system
+from openlaserpi.api import (
+    accounts,
+    cameras,
+    hardware,
+    integrations,
+    jobs,
+    machine,
+    plugins,
+    studio,
+    system,
+)
 from openlaserpi.authentication.http import Guard, origin_ok
 from openlaserpi.authentication.service import Reader
 from openlaserpi.core import Config, Problem
@@ -77,6 +87,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     app.add_middleware(Guard, cfg=cfg, pdf_hash=pdf_hash)
     app.include_router(accounts.router)
     app.include_router(machine.router)
+    app.include_router(hardware.router)
     app.include_router(jobs.router)
     app.include_router(studio.router)
     app.include_router(integrations.router)
