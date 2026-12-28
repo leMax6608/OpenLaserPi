@@ -19,7 +19,7 @@ The receive-only dialogue handles the controller's [push and response messages](
 
 The simulator checks each short write, attempts a reset independently of hold and exposes an unknown state on uncertain transmission. A fallback reset cannot prove the original state transition occurred. Recover, review the situation and reconnect explicitly. This behavior applies to the virtual board. No physical transport can be connected to the job scheduler.
 
-The [dialogue tests](../../tests/integration/test_dialogue.py) use disposable local pseudoterminals for send-response timing, early idle, fragmented frames and the synchronization query. The [adapter tests](../../tests/integration/test_controller_families.py) use synthetic versions and check that device and network names stay out of responses. The PTYs are allocated inside the tests. No physical port or host setting is used.
+The [dialogue tests](https://github.com/leMax6608/OpenLaserPi/blob/main/tests/integration/test_dialogue.py) use disposable local pseudoterminals for send-response timing, early idle, fragmented frames and the synchronization query. The [adapter tests](https://github.com/leMax6608/OpenLaserPi/blob/main/tests/integration/test_controller_families.py) use synthetic versions and check that device and network names stay out of responses. The PTYs are allocated inside the tests. No physical port or host setting is used.
 
 ## Sources
 

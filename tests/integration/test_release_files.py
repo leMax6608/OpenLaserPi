@@ -61,7 +61,10 @@ def distribution(tmp_path, monkeypatch, gate):
         p = checkout / item
         p.parent.mkdir(parents=True, exist_ok=True)
         if item.startswith("frontend/dist/"):
-            p.write_text("test data")
+            if item.replace("frontend/dist/", "frontend/public/") in packing.FILES:
+                shutil.copyfile(gate.ROOT / item.replace("frontend/dist/", "frontend/public/"), p)
+            else:
+                p.write_text("test data")
             if item not in packing.FILES:
                 public = checkout / "frontend/public" / p.name
                 public.parent.mkdir(parents=True, exist_ok=True)
@@ -82,11 +85,7 @@ def distribution(tmp_path, monkeypatch, gate):
     lock.write_text(f"sample==1.0 --hash=sha256:{hashlib.sha256(wheel_content).hexdigest()}\n")
     v = gate.version()
     names = gate.inventory(v)
-    server = packing.package(incoming / "setup-server")
-    for runner in gate.LINUX:
-        pair(incoming / ("server-" + runner), server.name, server.read_bytes())
     legal = checkout / "installer/licenses"
-    legal.mkdir(parents=True)
     monkeypatch.setattr(sources, "LICENSES", legal)
     for name in sources.NOTICES:
         (legal / name).write_bytes(b"notice")
@@ -98,6 +97,9 @@ def distribution(tmp_path, monkeypatch, gate):
         }
     }
     (legal / "sources.json").write_text(json.dumps(manifest))
+    server = packing.package(incoming / "setup-server")
+    for runner in gate.LINUX:
+        pair(incoming / ("server-" + runner), server.name, server.read_bytes())
     for job, name in names.items():
         dest = incoming / job
         if job == "setup-server":

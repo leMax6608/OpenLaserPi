@@ -27,7 +27,16 @@ INCLUDE = re.compile(
     r")"
 )
 FILES = {
+    "AGENTS.md",
     "LICENSE",
+    "uv.lock",
+    "frontend/pnpm-lock.yaml",
+    "frontend/public/third-party.txt",
+    "frontend/public/mark.svg",
+    "installer/licenses/README.md",
+    "installer/licenses/GPL-3.0-only.txt",
+    "installer/licenses/LGPL-3.0-only.txt",
+    "installer/licenses/sources.json",
     "NOTICE.md",
     "README.md",
     "SECURITY.md",

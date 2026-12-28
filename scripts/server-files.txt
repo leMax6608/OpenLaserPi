@@ -1,3 +1,4 @@
+AGENTS.md
 CHANGELOG.md
 CODE_OF_CONDUCT.md
 CONTRIBUTING.md
@@ -98,6 +99,7 @@ deployment/raspberry-pi/offline.py
 deployment/raspberry-pi/runtime.sh
 deployment/requirements.txt
 deployment/systemd/openlaserpi.service
+docs/README.md
 docs/api/http.md
 docs/api/profiles.md
 docs/api/schemas/camera-v1.schema.json
@@ -115,12 +117,16 @@ docs/configuration/accounts.md
 docs/configuration/gcode.md
 docs/de/abbild.md
 docs/de/hardware.md
+docs/de/installation.md
+docs/de/materialien.md
 docs/de/schnellstart.md
 docs/de/setup.md
 docs/de/sicherung.md
+docs/de/verbindungen.md
 docs/development/performance.md
 docs/development/release.md
 docs/development/validation.md
+docs/getting-started/first-job.md
 docs/getting-started/studio.md
 docs/hardware/controllers.md
 docs/hardware/validation.md
@@ -163,7 +169,14 @@ frontend/dist/mark.svg
 frontend/dist/pdf-frame.js
 frontend/dist/plotter.svg
 frontend/dist/third-party.txt
+frontend/pnpm-lock.yaml
+frontend/public/mark.svg
+frontend/public/third-party.txt
 install.sh
+installer/licenses/GPL-3.0-only.txt
+installer/licenses/LGPL-3.0-only.txt
+installer/licenses/README.md
+installer/licenses/sources.json
 plugins/README.md
 profiles/machines/grbl.json
 profiles/machines/sculpfun-s30.json
@@ -175,3 +188,4 @@ profiles/references/sculpfun-s30.json
 scripts/package_server.py
 scripts/server-files.txt
 uninstall.sh
+uv.lock

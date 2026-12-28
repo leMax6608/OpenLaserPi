@@ -1,0 +1,81 @@
+# Eigene Vorlagen für Holz und andere Materialien
+
+[Zurück zum Schnellstart](schnellstart.md) · [English](../getting-started/studio.md#material-workflow)
+
+## Holz mit 4 mm Stärke anlegen
+
+1. Öffne **Materialien → Neues Material**. Trage beispielsweise **Holz** und **4 mm** ein. Mit **Sorte oder Qualität** und **Lieferant** unterscheidest du verschiedene Platten. Es gibt keine universellen Schnittwerte für eine Materialstärke.
+2. Lass **Schneiden** aktiviert, wenn du eine Schnittvorlage erstellen möchtest. Aktiviere bei Bedarf zusätzlich **Gravieren**. Du kannst jedes Verfahren einzeln speichern. Trage pro Verfahren eigene Werte für Geschwindigkeit, Einheit, Leistung und Durchgänge ein. Druckluft steht nur bei entsprechendem Profil zur Verfügung. Beim Anlegen sind Geschwindigkeit und Leistung leer.
+3. Wähle **Persönlich** oder **Werkstatt** aus. **Beide Vorlagen speichern** legt zwei einzeln bearbeitbare Einträge an. Die Suche findet zum Beispiel `Holz 4mm`. Du kannst die Dicke auch direkt filtern. Der Stern markiert häufig verwendete Vorlagen. **Neue Vorlage** bietet zusätzliche Einstellungen für Linien-, Flächen- und Rastergravur.
+4. Öffne in Studio unter **Ebenen → Material wählen** das Material. Prüfe beide Vorlagen, wähle das aktive Verfahren und bestätige mit **Auf Ebene anwenden**. Schneiden und Gravieren behalten getrennte Werte. Für eine Gravur mit anschließendem Konturschnitt legst du zwei Ebenen in dieser Reihenfolge an.
+5. Individuelle Objektwerte bleiben erhalten. Spätere Änderungen in der Bibliothek überschreiben ein Projekt nicht. **Gespeicherte Werte übernehmen** ersetzt die lokalen Werte der gewählten Vorlage. Bei einem Programm mit einem einzigen zugeordneten Material übernimmt die Vorschau dessen Bezeichnung in das Auftragsfeld. Vorlagen ändern keinen importierten G-Code.
+
+![Eigene Vorlagen für Holz mit 4 mm Stärke und leeren Eingabefeldern für Leistung und Geschwindigkeit](../screenshots/materials-de.png)
+
+**Persönlich** ist voreingestellt. Nur dein Konto sieht die Vorlage in der Bibliothek. Für die Weitergabe wählst du **Duplizieren → Werkstatt**. Prüfe dabei die Notizen. Alle Konten sehen Werkstattvorlagen, andere Bediener können sie bearbeiten und löschen. Sterne gelten nur für dein Konto. Beim Import wählst du die gewünschten Einträge und die Zielbibliothek. Die persönlichen Vorlagen bleiben auf dem lokalen Server und sind Bestandteil der Gesamtsicherung. Geteilte Projekte und Aufträge enthalten die übernommenen Einstellungen, Materialbezeichnung, Sorte, Stärke und Lieferant. Die Vorlagennotizen bleiben in der Bibliothek.
+
+Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Reale Ausführung ist in dieser Alpha gesperrt.
+
+## Frühere Einstellungen vergleichen und wieder übernehmen
+
+Nach der ersten Bearbeitung findest du ab dem Entwicklungsstand nach Alpha 1 neben deiner Vorlage das Uhrensymbol **Vorlagenverlauf**. Wähle eine frühere Version aus. Unter **Geänderte Werte vergleichen** siehst du genau, was sich ändern würde.
+
+- Mit **Als persönliche Kopie bearbeiten** kannst du eine Variante unter einem eigenen Namen speichern. Der bisherige Eintrag bleibt erhalten.
+- Zum Zurücksetzen prüfst du die Unterschiede und bestätigst **Als neue Version wiederherstellen**. Auch dieser Stand ist anschließend ungeprüft. Ein geändertes Maschinenprofil musst du zuerst in einer Kopie überprüfen.
+- Die letzten zehn früheren Stände bleiben gespeichert. In der Werkstatt sehen andere Bediener auch ältere Notizen. Persönliche Einträge sind in der Bibliothek nur für dein Konto sichtbar. Bereits gespeicherte Projekte, abgeschlossene Aufträge und Favoriten ändern sich nicht.
+
+![Vorlagenverlauf mit Vergleich von Geschwindigkeit, Durchgängen und Notizen](../screenshots/material-versions-de.png)
+
+In den Zahlenfeldern für Studio und Materialvorlagen funktionieren Komma und Punkt als Dezimalzeichen. Verwende keine Tausendertrennzeichen. Mit **Esc** im markierten Feld verwirfst du eine unvollständige Eingabe.
+
+## Arbeitsfläche des S30 simulieren
+
+Ab dem Entwicklungsstand nach Alpha 1 kannst du eine vorhandene Vorlage wie **Holz 4 mm schneiden** für eine eigene Simulation übernehmen. Du brauchst weder USB noch Internet. Für eine neue Vorlage kannst du auch zuerst die Simulation erstellen und darin dein Material anlegen.
+
+1. Öffne als Administrator **Maschinenprofile**. Wähle in der Zeile **SCULPFUN S30** das Bildschirmsymbol **Simulationsprofil erstellen**.
+2. Wähle den passenden Standardrahmen oder **Maße eingeben** für eine eigene Fläche. Vergib einen Namen. Die Herstellerwerte beschreiben den Standardrahmen. Die tatsächlich nutzbare Fläche kann kleiner sein.
+3. Verwende die virtuellen Grenzen oder trage deine eigenen ein. Aktiviere virtuelle Druckluft nur, wenn du sie in der Simulation brauchst. Öffne **Prüfen und Vorlagen wählen**.
+4. Markiere bei Bedarf die zum Ausgangsprofil gehörende Holzvorlage. Bestätige die Simulation und erstelle die Kopie. Originale bleiben unverändert. Die Kopien sind persönlich und ungeprüft.
+5. Drücke **Simulation auswählen**. Im **Studio** kannst du jetzt über **Material wählen** die Kopie auf eine Ebene legen. Prüfe Wege, Arbeitsfläche und die getrennten Werte für Schneiden und Gravieren, bevor du den simulierten Auftrag freigibst.
+
+![Arbeitsfläche eines S30 mit virtuellen Grenzen und XY-Vorschau einrichten](../screenshots/s30-simulation-de.png)
+
+Die Simulation prüft den Ablauf. Ob dein Werkstück durchtrennt wird, lässt sich daraus nicht ableiten. Die [Hardwareprüfung](hardware.md) steht weiterhin aus.
+
+## Auf der Arbeitsfläche zentrieren
+
+Studio speichert die Positionen relativ zum Werkstücknullpunkt. Liegt dieser auf der simulierten Fläche von 400 × 400 mm bei X 80 und Y 50, reicht dein Zeichenbereich von X −80 bis 320 und Y −50 bis 350 mm. Das Dreieck markiert die linke untere Maschinenecke. Der aktuelle Versatz gilt auch für das Kamerabild.
+
+Wähle unter **Objekte** eine Form oder Gruppe und drücke **Auf Fläche zentrieren**. Das verschiebt die Auswahl im Entwurf und ist mit **Rückgängig** umkehrbar. Nach einer Änderung des Nullpunkts bleiben die Objektwerte erhalten. Prüfe deshalb die Lage erneut. Der Auswahlrahmen ist ein Hinweis. Bei der G-Code-Erstellung kontrolliert der Server die tatsächlichen Wege.
+
+## Nach Änderungen am Maschinenprofil
+
+Ab dem Entwicklungsstand nach Alpha 1 merkt sich eine maschinengebundene Vorlage auch die Profilversion. Nach einer Änderung oder Wiederherstellung öffnest du die Vorlage über **Bearbeiten**. Prüfe Modul, Leistungsskala, Vorschub und Druckluft. Erst nach deiner Bestätigung kannst du die Werte für das geänderte Profil übernehmen. Prüfe bei bestehenden Projekten die verwendeten Ebenen und Objektwerte getrennt. Erzeuge anschließend neuen G-Code. Die alte Datei bleibt unverändert. Eine generische Vorlage ohne Maschinenbindung durchläuft weiterhin die Prüfung gegen das gewählte Profil.
+
+## Eigene Vorlage aus dem Verlauf anlegen
+
+Im Entwicklungsstand nach der ersten Alpha findest du in **Aufträge** bei jedem Studio-Auftrag unter der Vorschau die tatsächlich gewählten Werte. Markiert ist auch, wenn ein Objekt eigene Einstellungen hat. Öffne das Lesezeichensymbol **Als neue Vorlage speichern**, gib deiner Variante einen Namen und prüfe Material, Stärke, Maschine und Verfahren. Die Kopie ist zunächst persönlich und ungeprüft. Der bisherige Eintrag und das frühere Programm bleiben unverändert.
+
+![Verlauf eines simulierten Probeschnitts mit gespeicherten Werten](../screenshots/job-presets-de.png)
+
+Die Beispielwerte sind frei gewählte Testdaten für den Simulator. Die Laufzeit hängt hier vom Simulationstempo ab. Der Vorschub für den Schnitt kann deutlich unter dem höchsten Vorschub für die Leerfahrten liegen. Bei Rastergravuren zeigt der PWM-Wert die Obergrenze für die Bildverarbeitung. Der Verlauf enthält keine Messung der optischen Leistung.
+
+## Werte aus einem Prüfraster übernehmen
+
+1. Wähle im Simulator das Kolbensymbol neben einer passenden Schnitt-, Linien- oder Flächenvorlage. Damit übernimmst du deren Materialangaben, Einheit und Startwerte für den **Materialtest**.
+2. Vergleiche Geschwindigkeiten und Leistungsstufen oder wähle für eine Schnittvorlage **Schnittdurchgänge**. Bei dieser Auswahl erhöht sich die Anzahl der Durchgänge von Spalte zu Spalte um eins. Lege auch die Endgeschwindigkeit und die Größe des Rasters fest.
+3. Wähle **Raster prüfen**. A1 liegt unten links. Klicke ein Feld an oder wechsle mit den Pfeiltasten. **Feldwerte herunterladen** exportiert die Werte für alle Felder als CSV. Die Simulation zeigt den geplanten Ablauf. Sie kann keine Aussage über den Schnitt durch eine echte Platte treffen.
+4. Über **Feld als neue Vorlage speichern** kannst du zum Beispiel B2 einen eigenen Namen geben. Die Kopie ist zunächst ungetestet. Die ursprüngliche Vorlage bleibt erhalten.
+5. Mit **Testprojekt erstellen** öffnest du das vollständige Raster in Studio. Jedes Feld hat eigene Einstellungen. Ein Auftrag entsteht erst bei der späteren ausdrücklichen Übernahme des erzeugten Programms. Bei geändertem Nullpunkt gehe zurück und prüfe das Raster neu.
+
+![Simulierter Materialtest mit Feld B2, drei Durchgängen und null Prozent Leistung](../screenshots/material-grid-de.png)
+
+## Importierten G-Code mit deiner Vorlage vergleichen
+
+Öffne nach Alpha 1 unter **Dateien → Vorschau** die **Programmdetails**. Bei einer passenden LightBurn-Kopfzeile öffnet sich **Export prüfen**. Vergleiche die Angaben im Dateikommentar mit der berechneten Lage auf der Arbeitsfläche. Kommentare allein sind keine verlässliche Positionsangabe.
+
+Unter **Mit Materialvorlage vergleichen** findest du deine Vorlage über `Holz 4mm`. Die Tabelle stellt Vorschub und Leistungsbefehle der Datei den Vorlagenwerten gegenüber. Angaben in mm/s werden für den Vergleich umgerechnet. Die Vorlage, ihre privaten Notizen und die Datei bleiben unverändert. **Materialnamen eintragen** übernimmt auf Wunsch die sichtbare Materialbezeichnung für alle Konten.
+
+![Vergleich einer simulierten Beispieldatei mit einer ungeprüften Holzvorlage](../screenshots/export-reference-de.png)
+
+Trage bei **S-Wert Max des Exports** den bekannten Höchstwert aus den Geräteeinstellungen der Entwurfssoftware ein. Lasse das Feld bei Unklarheit leer. Der höchste Wert in einer Datei kann deutlich kleiner sein. Mit **Startpunkt und Nullpunktversatz festhalten** verhinderst du eine Vorprüfung oder Wiederholung an einer anderen Position. Es erfolgt keine automatische Bewegung. Die [Testübersicht](../integrations/lightburn.md#posted-program-texts-tested-on-2026-12-28) nennt die fünf öffentlich geteilten Programmtexte und die Grenzen des Vergleichs.
