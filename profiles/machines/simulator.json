@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "OpenLaserPi Virtual 400",
+  "manufacturer": "OpenLaserPi",
+  "model": "Virtual 400",
+  "protocol": "simulator",
+  "firmware": "OpenLaserPi 1.1",
+  "width": 400,
+  "height": 400,
+  "maxFeed": 6000,
+  "maxPower": 1000,
+  "origin": "bottom-left",
+  "capabilities": {
+    "homing": true,
+    "limits": true,
+    "air": true,
+    "door": true,
+    "localEnable": true,
+    "emergencyStop": true
+  }
+}

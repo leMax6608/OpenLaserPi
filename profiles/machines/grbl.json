@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "GRBL 1.1",
+  "manufacturer": "GRBL",
+  "model": "1.1",
+  "protocol": "grbl",
+  "firmware": "1.1",
+  "width": null,
+  "height": null,
+  "watts": null,
+  "maxFeed": null,
+  "maxPower": null,
+  "capabilities": {}
+}

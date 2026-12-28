@@ -1,0 +1,190 @@
+import asyncio
+import secrets
+from typing import Literal
+
+from fastapi import APIRouter, Request, Response
+from pydantic import Field
+
+from openlaserpi.authentication.service import (
+    COOKIE,
+    Administrator,
+    Auth,
+    Login,
+    NewToken,
+    NewUser,
+    Preferences,
+    Reader,
+    verify,
+)
+from openlaserpi.configuration.profiles import Language, Profile, Theme
+from openlaserpi.core import Problem, check, uid
+
+router = APIRouter(prefix="/api", tags=["accounts"])
+
+
+class Setup(Login):
+    language: Language
+    theme: Theme = "system"
+    mode: Literal["simulation", "diagnostics"]
+    profile: str = Field(max_length=64)
+    custom: Profile | None = None
+    safety: bool
+    code: str = Field(default="", max_length=80, repr=False)
+
+
+def remote(request: Request) -> bool:
+    return (
+        bool(request.app.state.service.cfg.public_origin)
+        or not request.client
+        or request.client.host not in ("127.0.0.1", "::1", "testclient")
+        or request.url.hostname not in ("127.0.0.1", "localhost", "::1", "testserver")
+    )
+
+
+def attempt(request: Request) -> Auth:
+    auth: Auth = request.app.state.service.auth
+    auth.limits.charge("login:" + (request.client.host if request.client else "?"), 10)
+    return auth
+
+
+@router.get("/setup")
+async def first_run(request: Request):
+    svc = request.app.state.service
+    if svc.auth.ready():
+        return {"ready": True}
+    return {
+        "ready": False,
+        "codeRequired": remote(request),
+        "profiles": svc.profiles(),
+        "diagnostics": svc.cfg.serial_enabled,
+    }
+
+
+@router.post("/setup")
+async def setup(data: Setup, request: Request, response: Response):
+    svc = request.app.state.service
+    auth = attempt(request)
+    check(not auth.ready(), "configured", 409)
+    if remote(request):
+        check(
+            secrets.compare_digest(auth.setup_key.read_bytes(), data.code.encode()), "pairing", 403
+        )
+    check(data.safety, "safety")
+    profile = data.custom or Profile.model_validate(
+        auth.db.record("profiles", data.profile)["data"]
+    )
+    check(profile.simulated == (data.mode == "simulation"), "profileMismatch")
+    hashed = await auth.hash_new(data)
+    with auth.db.atomic():
+        check(not auth.ready(), "configured", 409)
+        key = auth.add(data, hashed, "admin", data.language, data.theme)
+        pid = data.profile
+        if data.custom:
+            pid = uid()
+            auth.db.save("profiles", pid, profile.name, profile.model_dump(), key)
+        auth.db.set("profile", pid)
+        auth.db.audit(key, "setup", pid)
+        result = auth.session(response, key)
+    auth.setup_key.unlink(missing_ok=True)
+    svc.machine.select(pid)
+    return result
+
+
+@router.post("/login")
+async def login(data: Login, request: Request, response: Response):
+    auth = attempt(request)
+    account = auth.db.one("SELECT id,password FROM users WHERE name=? AND disabled=0", data.name)
+    async with auth.hash_lock:
+        valid = await asyncio.to_thread(
+            verify, data.password, account["password"] if account else ""
+        )
+    if not valid or not account:
+        auth.db.audit("anonymous", "login", "", "denied")
+        raise Problem("badLogin", 401)
+    auth.db.audit(account["id"], "login")
+    return auth.session(response, account["id"])
+
+
+@router.get("/me")
+async def me(who: Reader):
+    return who.public()
+
+
+@router.post("/logout")
+async def logout(who: Reader, request: Request, response: Response):
+    request.app.state.service.db.execute("DELETE FROM credentials WHERE hash=?", who.key)
+    response.delete_cookie(COOKIE)
+    return {"ok": True}
+
+
+@router.put("/me")
+async def preferences(data: Preferences, who: Reader, request: Request):
+    check(who.scope == "session", "forbidden", 403)
+    request.app.state.service.db.execute(
+        "UPDATE users SET language=?,theme=? WHERE id=?", data.language, data.theme, who.id
+    )
+    return {**who.public(), **data.model_dump()}
+
+
+@router.get("/users")
+async def users(who: Administrator, request: Request):
+    return request.app.state.service.db.all(
+        "SELECT id,name,language,role,disabled FROM users ORDER BY name"
+    )
+
+
+@router.post("/users")
+async def new_user(data: NewUser, who: Administrator, request: Request):
+    auth: Auth = request.app.state.service.auth
+    key = auth.add(data, await auth.hash_new(data), data.role, data.language)
+    auth.db.audit(who.id, "user.create", key)
+    return {"id": key}
+
+
+@router.put("/users/{key}")
+async def disable_user(key: str, disabled: bool, who: Administrator, request: Request):
+    db = request.app.state.service.db
+    check(key != who.id, "selfLock")
+    check(
+        db.execute("UPDATE users SET disabled=? WHERE id=?", disabled, key).rowcount,
+        "notFound",
+        404,
+    )
+    db.execute("DELETE FROM credentials WHERE user=?", key)
+    db.audit(who.id, "user.disable" if disabled else "user.enable", key)
+    return {"ok": True}
+
+
+@router.get("/tokens")
+async def tokens(request: Request, who: Reader):
+    check(who.scope == "session", "forbidden", 403)
+    return request.app.state.service.db.all(
+        "SELECT substr(hash,1,16) id,name,scope,expires,created FROM credentials WHERE user=? AND scope!='session'",
+        who.id,
+    )
+
+
+@router.post("/tokens")
+async def issue_token(data: NewToken, who: Reader, request: Request):
+    check(who.scope == "session", "forbidden", 403)
+    who.allow(data.scope)
+    auth: Auth = request.app.state.service.auth
+    auth.db.audit(who.id, "token.issue", data.scope)
+    return {"token": auth.issue(who.id, data.scope, data.name, data.days * 86400)}
+
+
+@router.delete("/tokens/{key}")
+async def revoke_token(key: str, who: Reader, request: Request):
+    check(who.scope == "session", "forbidden", 403)
+    db = request.app.state.service.db
+    check(
+        db.execute(
+            "DELETE FROM credentials WHERE user=? AND substr(hash,1,16)=? AND scope!='session'",
+            who.id,
+            key,
+        ).rowcount,
+        "notFound",
+        404,
+    )
+    db.audit(who.id, "token.revoke")
+    return {"ok": True}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "name": "SCULPFUN S30",
+  "manufacturer": "SCULPFUN",
+  "model": "S30",
+  "protocol": "grbl",
+  "width": null,
+  "height": null,
+  "watts": null,
+  "maxFeed": null,
+  "maxPower": null,
+  "capabilities": {}
+}
