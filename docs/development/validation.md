@@ -15,6 +15,8 @@
 | Ubuntu 24.04 hosted runner | 188 Python tests, 10 Vitest cases, five browser workflows and checks | [Quality 52269903890](https://github.com/leMax6608/OpenLaserPi/actions/runs/52269903890) |
 | Ubuntu 24.04 arm64 and amd64 hosted runners | Native backup, stop, restart, upgrade, rollback and container | [Linux packages 52269903841](https://github.com/leMax6608/OpenLaserPi/actions/runs/52269903841) |
 | macOS 27 arm64 | 24 Setup tests with real local SSH/SFTP and simulated target, packaged self-test and mounted unsigned DMG self-test | Local run, 2026-12-28 |
+| Ubuntu 24.04 hosted runner | Portable Setup build, 24 installer tests and executable self-test | [Setup Linux job](https://github.com/leMax6608/OpenLaserPi/actions/runs/52273230249/job/161655401467) |
+| Windows x64 and ARM64 hosted runners | First layout run exposed two horizontal overflows. Retest required with embedded typeface and narrower form controls. | [Initial Setup matrix](https://github.com/leMax6608/OpenLaserPi/actions/runs/52273230249) |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

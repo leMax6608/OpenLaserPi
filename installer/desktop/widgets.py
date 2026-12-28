@@ -87,6 +87,7 @@ def button(text: str, name: str, action: Callable[[], Any], role: str = "seconda
 def edit(name: str, value: str = "", secret=False) -> QLineEdit:
     widget = QLineEdit()
     widget.setObjectName(name)
+    widget.setMinimumWidth(84)
     widget.setMaxLength(1024)
     if secret:
         widget.setEchoMode(QLineEdit.EchoMode.Password)
@@ -98,6 +99,8 @@ def edit(name: str, value: str = "", secret=False) -> QLineEdit:
 def choice(name: str, values: list[str], index: int = 0) -> QComboBox:
     widget = QComboBox()
     widget.setObjectName(name)
+    widget.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    widget.setMinimumContentsLength(8)
     widget.addItems(values)
     widget.setCurrentIndex(index)
     return widget

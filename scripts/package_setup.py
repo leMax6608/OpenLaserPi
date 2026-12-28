@@ -151,6 +151,8 @@ def freeze() -> Path:
         (server, "desktop/bundle"),
         (server.with_suffix(".gz.sha256"), "desktop/bundle"),
         (ROOT / "frontend/public/icon.png", "desktop/bundle"),
+        (ROOT / "backend/openlaserpi/projects/fonts/outline.ttf", "desktop/bundle"),
+        (ROOT / "backend/openlaserpi/projects/fonts/OFL.txt", "desktop/licenses"),
         (DESKTOP / "target.py", "desktop"),
         (DESKTOP / "style.qss", "desktop"),
         (DESKTOP / "check.svg", "desktop"),

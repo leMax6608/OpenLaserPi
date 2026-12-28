@@ -11,7 +11,7 @@ pytest.importorskip("paramiko")
 
 from desktop import deploy, network  # noqa: E402
 from desktop.main import Wizard, application, catalog  # noqa: E402
-from PySide6.QtWidgets import QComboBox, QRadioButton  # noqa: E402
+from PySide6.QtWidgets import QComboBox, QRadioButton, QWidget  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -48,7 +48,14 @@ def shot(app, window, name):
     folder = Path(__file__).parents[2] / ".tmp" / "screens"
     folder.mkdir(exist_ok=True, parents=True)
     assert window.grab().save(str(folder / ("setup-" + name + ".png")))
-    assert window.viewport_area.horizontalScrollBar().maximum() == 0
+    assert window.viewport_area.horizontalScrollBar().maximum() == 0, sorted(
+        [
+            (widget.minimumSizeHint().width(), widget.objectName(), type(widget).__name__)
+            for widget in window.page.findChildren(QWidget)
+            if widget.isVisible()
+        ],
+        reverse=True,
+    )[:8]
 
 
 def advance(app, window):

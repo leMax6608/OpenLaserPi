@@ -7,11 +7,13 @@ on:
       - 'deployment/**'
       - 'scripts/package_server.py'
       - 'scripts/test_linux.sh'
+      - 'scripts/check_setup_target.py'
       - 'install.sh'
       - 'uninstall.sh'
       - 'docker-compose.yml'
       - '.dockerignore'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -38,6 +40,17 @@ jobs:
       - run: bash scripts/test_linux.sh
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.14.0"
+          python-version: "3.12"
+      - name: Deploy through isolated OpenSSH and verify the loopback web tunnel
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          test -x /usr/sbin/sshd
+          sudo install -d -m 0755 /run/sshd
+          uv run --locked --group setup python scripts/check_setup_target.py
       - if: failure()
         run: sudo journalctl -u openlaserpi -n 40 --no-pager
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

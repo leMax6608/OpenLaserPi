@@ -6,6 +6,7 @@ import sys
 
 from openlaserpi import VERSION
 from PySide6.QtCore import QSettings
+from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
 
 from desktop.deploy import Package
@@ -22,6 +23,13 @@ def application() -> QApplication:
     app.setApplicationVersion(VERSION)
     app.setStyle("Fusion")
     app.setPalette(app.style().standardPalette())
+    font = ROOT / "bundle" / "outline.ttf"
+    if not font.is_file():
+        font = ROOT.parents[1] / "backend/openlaserpi/projects/fonts/outline.ttf"
+    if QFontDatabase.addApplicationFont(str(font)) >= 0:
+        family = QFont("OLP Outline")
+        family.setPixelSize(14)
+        app.setFont(family)
     app.setWindowIcon(icon())
     app.setStyleSheet(
         (ROOT / "style.qss").read_text(encoding="utf-8").replace("@icons", ROOT.as_posix())
