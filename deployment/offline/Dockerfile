@@ -28,12 +28,11 @@ COPY backend/ backend/
 COPY profiles/ profiles/
 COPY scripts/check_wheels.py scripts/
 USER nobody
-RUN --network=none set -eu; cd /packs; sha256sum --check *.sha256; \
-    python3 -I /src/deployment/raspberry-pi/offline.py /packs/*.zip "$(cut -c1-64 *.sha256)" /work/verified; \
-    python3 -m venv /work/app; \
-    /work/app/bin/python -I -m pip --isolated --disable-pip-version-check install --only-binary=:all: \
-        --require-hashes --no-index --no-cache-dir --find-links=/work/verified -r /work/verified/requirements.txt; \
-    /work/app/bin/python -I -m pip check; \
+COPY deployment/raspberry-pi/runtime.sh deployment/raspberry-pi/
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+RUN --network=none source /src/deployment/raspberry-pi/runtime.sh; cd /packs; sha256sum --check *.sha256; \
+    prepare_wheels /src /packs/*.zip "$(cut -c1-64 *.sha256)" /work/verified; \
+    install_runtime /src /work/app /work/verified /work/verified/requirements.txt; \
     PYTHONPATH=/src/backend /work/app/bin/python /src/scripts/check_wheels.py
 
 FROM scratch AS result

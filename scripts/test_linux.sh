@@ -4,6 +4,7 @@ set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]
 [[ ! -e /opt/openlaserpi && ! -e /var/lib/openlaserpi && ! -e /etc/openlaserpi ]]
 if id openlaserpi >/dev/null 2>&1; then exit 1; fi
+checkout=$PWD
 cd artifacts
 sha256sum --check *.tar.gz.sha256
 tar -xzf openlaserpi-*-server.tar.gz
@@ -62,16 +63,29 @@ curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$url/api/health" | gre
 before=$(systemctl show -p MainPID --value openlaserpi)
 sudo bash install.sh
 test "$before" = "$(systemctl show -p MainPID --value openlaserpi)"
+# Exercise the exact offline option on the native Python after OS prerequisites exist.
+local_pack=$(mktemp -d)
+trap 'rm -rf -- "$local_pack"' EXIT
+/usr/bin/python3 -m venv "$local_pack/builder"
+"$local_pack/builder/bin/python" "$checkout/scripts/build_wheels.py" "$local_pack"
+"$local_pack/builder/bin/python" "$checkout/scripts/build_wheels.py" "$local_pack" --out "$local_pack"
+bundle=("$local_pack"/*.zip)
+digest=$(cut -c1-64 "$local_pack"/*.sha256)
+if sudo bash install.sh --offline="${bundle[0]}" --sha256="$(printf '%064d' 0)"; then exit 1; fi
+test "$before" = "$(systemctl show -p MainPID --value openlaserpi)"
+test ! -e /run/openlaserpi.maintenance
+sudo bash install.sh --check --offline="${bundle[0]}" --sha256="$digest"
+
 # Exercise an actual second versioned release directory and database rollback.
 printf '\nCI upgrade fixture\n' >> README.md
 python3 scripts/package_server.py --manifest > SHA256SUMS
-sudo bash install.sh
+sudo bash install.sh --offline="${bundle[0]}" --sha256="$digest"
 test "$before" != "$(systemctl show -p MainPID --value openlaserpi)"
 sudo bash install.sh --rollback
 curl -fsS "$url/api/setup" | grep '"ready":true'
 sudo bash uninstall.sh
 sudo test -s /var/lib/openlaserpi/state.sqlite
-sudo bash install.sh
+sudo bash install.sh --offline="${bundle[0]}" --sha256="$digest"
 curl -fsS "$url/api/setup" | grep '"ready":true'
 sudo bash uninstall.sh --purge --confirm-data-loss
 [[ ! -e /var/lib/openlaserpi && ! -e /etc/openlaserpi && ! -e /opt/openlaserpi ]]

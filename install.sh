@@ -5,12 +5,17 @@ src=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=deployment/raspberry-pi/maintenance.sh
 source "$src/deployment/raspberry-pi/maintenance.sh"
 
+# shellcheck source=deployment/raspberry-pi/runtime.sh
+source "$src/deployment/raspberry-pi/runtime.sh"
+
 bind=127.0.0.1
 serial=0
 deps=0
 rollback=0
 check_only=0
 wheels=
+offline=
+checksum=
 for argument in "$@"; do
     case "$argument" in
       --lan) bind=0.0.0.0 ;;
@@ -18,12 +23,23 @@ for argument in "$@"; do
       --install-deps) deps=1 ;;
       --rollback) rollback=1 ;;
       --check) check_only=1 ;;
+      --offline=*) offline=${argument#*=} ;;
+      --sha256=*) checksum=${argument#*=} ;;
       --wheelhouse=*) wheels=${argument#*=} ;;
-      --help) echo "install.sh [--check] [--install-deps] [--lan] [--serial-diagnostics] [--wheelhouse=/path] [--rollback]"; exit 0 ;;
+      --help) echo "install.sh [--check] [--install-deps] [--lan] [--serial-diagnostics] [--offline=/path/pack.zip --sha256=DIGEST | --wheelhouse=/path] [--rollback]"; exit 0 ;;
       *) fail "Unknown option: $argument" ;;
     esac
 done
+if [[ -n $offline || -n $checksum ]]; then
+    [[ -n $offline && $checksum =~ ^[a-f0-9]{64}$ ]] || fail "Supply --offline and a trusted --sha256 digest."
+    [[ -z $wheels && $deps == 0 && $rollback == 0 ]] || fail "Prepare OS prerequisites separately before --offline."
+fi
+if [[ -n $wheels && ( $wheels != /* || ! -d $wheels ) ]]; then fail "Expected a local absolute wheel path."; fi
 require_system
+arch=$(dpkg --print-architecture)
+if [[ $arch == armhf && -z $offline && $rollback == 0 ]]; then
+    fail "Experimental ARMv7 requires a matching Debian wheel pack with --offline and --sha256."
+fi
 if (( check_only && (rollback || deps) )); then fail "Use --check separately."; fi
 # Prevent a job from starting during dependency or runtime preparation.
 if (( ! check_only )) && [[ -f $base/managed ]]; then guard_maintenance; fi
@@ -52,7 +68,18 @@ fi
 if [[ -f "$src/SHA256SUMS" ]]; then python3 -I "$src/scripts/package_server.py" --verify; fi
 [[ $(df -Pk /var | awk 'END {print $4}') -ge 524288 ]] || fail "At least 512 MiB of free space required."
 version=$(python3 -I "$src/scripts/package_server.py" --version)
-build_id=$(python3 -I "$src/scripts/package_server.py" --manifest | sha256sum | cut -c1-16)
+if [[ -n $offline ]]; then
+    offline_tmp=$(mktemp -d /var/tmp/openlaserpi-wheels.XXXXXXXXXXXX)
+    wheels="$offline_tmp/wheels"
+    prepare_wheels "$src" "$offline" "$checksum" "$wheels"
+fi
+build_id=$(
+    {
+        python3 -I "$src/scripts/package_server.py" --manifest
+        python3 -I -c 'import sys,sysconfig;print(sys.implementation.cache_tag,sysconfig.get_platform())'
+        if [[ $arch == armhf ]]; then echo "$checksum"; fi
+    } | sha256sum | cut -c1-16
+)
 dest="$base/releases/$version-$build_id"
 echo "Verified source tree $version-$build_id on $(dpkg --print-architecture)"
 if (( check_only )); then exit 0; fi
@@ -87,12 +114,9 @@ if [[ ! -f $dest/ready ]]; then
     done < "$dest/SHA256SUMS"
     (cd "$dest" && sha256sum --check --quiet SHA256SUMS)
     echo OLP_STAGE=runtime
-    python3 -I -m venv "$dest/venv"
-    args=(--isolated --disable-pip-version-check install --only-binary=:all: --require-hashes --no-cache-dir)
-    if [[ -n $wheels ]]; then args+=(--no-index "--find-links=$wheels"); fi
-    "$dest/venv/bin/python" -I -m pip "${args[@]}" -r "$dest/deployment/requirements.txt"
-    "$dest/venv/bin/python" -I -m pip check
-    "$dest/venv/bin/python" -I -c 'import sys; sys.path.insert(0,sys.argv[1]); from openlaserpi.main import app; from openlaserpi.configuration.profiles import builtin_profiles; assert builtin_profiles()' "$dest/backend"
+    pins="$dest/deployment/requirements.txt"
+    if [[ -n $offline ]]; then pins="$wheels/requirements.txt"; fi
+    install_runtime "$dest" "$dest/venv" "$wheels" "$pins"
     touch "$dest/ready"
 fi
 current=$(readlink -f "$base/current" || true)

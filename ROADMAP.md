@@ -26,7 +26,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] English and German guides, screenshots, accessibility and performance review
 - [ ] Verify a clean public clone and publish the checked prerelease with hashes
 - [ ] Verify offline deployment on Linux and test proxy access
-- [ ] Test discovery against an authenticated local broker
+- [x] Test discovery against an authenticated local broker
 - [ ] Validate download, staging and version detection with a real release
 
 ### Next evidence to collect
@@ -34,7 +34,8 @@ A check means there is an implementation and recorded software evidence. See the
 - [ ] Test LightBurn-generated exports from specific versions and device settings
 - [ ] Qualify USB, Pi and network cameras and measure calibration error on actual beds
 - [ ] Verify Home Assistant entity creation and availability on a separate installation
-- [ ] Evaluate 32-bit dependencies and additional host boards without weakening the locked installer
+- [x] Build ARMv7 dependencies from pinned sources and test on emulated Debian
+- [ ] Qualify a 32-bit Raspberry Pi OS installation on physical hardware
 - [ ] Review signing and notarization with project-owned identities
 - [ ] Test desktop deployment against a physical Pi and document any model-specific constraints
 

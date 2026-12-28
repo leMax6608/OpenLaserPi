@@ -31,7 +31,10 @@ def target() -> dict[str, str]:
     require(arch in ("amd64", "arm64", "armhf"), "Unsupported architecture")
     if arch == "armhf":
         require(platform.machine() in ("armv7l", "armv8l", "aarch64"), "ARMv7 or newer required")
-    require(release in ("bookworm", "trixie"), "Expected Debian 12 or 13 family")
+    require(
+        release in ("bookworm", "trixie") or (release == "noble" and arch != "armhf"),
+        "Expected Debian 12 or 13 family, or 64-bit Ubuntu 24.04",
+    )
     require(sys.implementation.name == "cpython", "Expected CPython")
     source = (ROOT / "backend/openlaserpi/__init__.py").read_text(encoding="utf-8")
     version = re.search(r'VERSION = "([0-9a-z.-]+)"', source)

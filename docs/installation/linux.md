@@ -2,7 +2,7 @@
 
 Start with the [official Raspberry Pi Imager and headless setup guide](https://www.raspberrypi.com/documentation/computers/getting-started.html). Select [Raspberry Pi OS Lite 64-bit](https://www.raspberrypi.com/software/operating-systems/), configure the hostname, time zone, a personal user, Wi-Fi if required and SSH with your public key. Inspect the removable media selection before writing. Imager erases that device. This project does not write SD cards.
 
-Use a separate, trusted 64-bit Debian-family host with systemd, a supported Python (3.11–3.14), at least 512 MiB of free storage and enough space for your work. The native package accepts arm64 and amd64. No verified armhf wheel set exists in the lock. A Zero 2 W or Pi 3, 4, 5 or Compute Module remains a **target** until measured on a named board and OS. No Pi desktop or Node runtime is required on the server.
+Use a separate, trusted 64-bit Debian-family host with systemd, a supported Python (3.11–3.14), at least 512 MiB of free storage and enough space for your work. The standard package accepts arm64 and amd64. [Offline dependencies](offline.md) cover Debian 12 and 13, including experimental ARMv7 armhf builds. A Zero 2 W or Pi 3, 4, 5 or Compute Module remains a **target** until measured on a named board and OS. No Pi desktop or Node runtime is required on the server.
 
 Keep the machine unplugged. Use a wired LAN or a trusted wireless network. Check the SSH host key fingerprint using a trusted display or console on the Pi, for example `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Verify it against the first SSH connection prompt. Do not ignore a changed host key.
 
@@ -40,7 +40,7 @@ For multiple clients, see the [private HTTPS reverse proxy guide](https.md).
 
 For an isolated LAN, add `--lan` on first install. This binds all IPv4 interfaces. Restrict access to trusted clients and use HTTPS or an SSH tunnel for credentials. Open `http://openlaserpi.local:8787` or `http://PI_IP:8787`. LAN setup requires the one-time pairing code from `sudo cat /var/lib/openlaserpi/private/setup-code` on the Pi. It is removed on success. Never put this code in a public log. Use a firewall and no port forwarding.
 
-The script preserves existing /etc/openlaserpi/server.env. Subsequent invocations do not silently change LAN access. Only use `--serial-diagnostics` with a physically isolated controller and local approval. It adds dialout membership, never writes firmware and cannot enable real motion. Use `--check` for preflight, or `--wheelhouse=/absolute/path` for a pre-populated offline wheel directory matching the target Python, ABI and architecture. All runtime wheels are pinned and [hash-checked](https://pip.pypa.io/en/stable/topics/secure-installs/).
+The script preserves existing /etc/openlaserpi/server.env. Subsequent invocations do not silently change LAN access. To use verified Python dependencies without Internet access, see [offline packs](offline.md). Only use `--serial-diagnostics` with a physically isolated controller and local approval. It adds dialout membership, never writes firmware and cannot enable real motion. Use `--check` for preflight, or `--wheelhouse=/absolute/path` for a pre-populated offline wheel directory matching the target Python, ABI and architecture. All runtime wheels are pinned and [hash-checked](https://pip.pypa.io/en/stable/topics/secure-installs/).
 
 ## Administration and rollback
 

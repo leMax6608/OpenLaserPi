@@ -7,6 +7,14 @@ data=/var/lib/openlaserpi
 config=/etc/openlaserpi
 unit=/etc/systemd/system/openlaserpi.service
 guard=/run/openlaserpi.maintenance
+guard_owned=0
+offline_tmp=
+cleanup_installation() {
+    if (( guard_owned )); then rm -f -- "$guard"; fi
+    if [[ $offline_tmp == /var/tmp/openlaserpi-wheels.???????????? ]]; then
+        rm -rf -- "$offline_tmp"
+    fi
+}
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 require_system() {
@@ -14,11 +22,12 @@ require_system() {
     [[ $(uname -s) == Linux && -d /run/systemd/system ]] || fail "A systemd Linux host is required."
     [[ -f /etc/debian_version ]] || fail "Only Debian family systems are covered."
     case "$(dpkg --print-architecture)" in
-        amd64|arm64) ;;
-        *) fail "This package needs amd64 or arm64. No verified armhf wheel set is available." ;;
+        amd64|arm64|armhf) ;;
+        *) fail "This package needs amd64, arm64 or a matching experimental ARMv7 wheel pack." ;;
     esac
     exec 9>/run/openlaserpi-installer.lock
     flock -n 9 || fail "Another installation is active."
+    trap cleanup_installation EXIT
     [[ ! -L $base && ! -L $config && ! -L $data ]] || fail "Unexpected symlink in installation paths."
     if [[ -e $unit && ! -f $base/managed ]]; then
         fail "Existing unmanaged service detected. Review the manual migration guide."
@@ -37,7 +46,7 @@ health() {
 
 guard_maintenance() {
     install -m 0600 /dev/null "$guard"
-    trap 'rm -f -- "$guard"' EXIT
+    guard_owned=1
     if systemctl is-active --quiet openlaserpi; then
         health | python3 -I -c 'import json,sys; data=json.load(sys.stdin);sys.exit(0 if data.get("maintenance") and data.get("safe") else 1)' ||
           fail "Server busy or machine state unknown. Resolve this locally first."

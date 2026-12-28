@@ -1,6 +1,7 @@
 **
 !deployment/
 !deployment/raspberry-pi/offline.py
+!deployment/raspberry-pi/runtime.sh
 !deployment/offline/build.txt
 !deployment/requirements.txt
 !backend/

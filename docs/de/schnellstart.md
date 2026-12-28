@@ -45,7 +45,7 @@ curl -fsS http://127.0.0.1:8787/api/health
 
 Der Dienst läuft unter openlaserpi. Prüfe ihn mit `systemctl status openlaserpi`. Vor Updates den Simulator in Bereitschaft bringen und die Daten unter /var/lib/openlaserpi sowie die Konfiguration unter /etc/openlaserpi bei gestopptem Dienst sichern. Erneutes Installieren erhält die Einstellungen. Mit `sudo bash uninstall.sh` entfernst du den Dienst unter Erhalt der Daten. Die [englische Anleitung](../installation/linux.md) erklärt Wiederherstellung und Docker.
 
-Eine erfolgreiche Installation auf einem Linux-Runner belegt keine Prüfung auf einem Raspberry Pi oder SCULPFUN S30. Die 32-Bit-Variante wird derzeit nicht angeboten.
+Eine erfolgreiche Installation auf einem Linux-Runner belegt keine Prüfung auf einem Raspberry Pi oder SCULPFUN S30. Für ARMv7 mit 32-Bit-Benutzerland gibt es einen experimentellen manuellen Installationsweg. Die zugehörigen Tests nutzen emuliertes Debian.
 
 Für Sicherungen, Wiederherstellung und Updates siehe [Betrieb und Sicherung](sicherung.md).
 
@@ -54,3 +54,9 @@ Für Sicherungen, Wiederherstellung und Updates siehe [Betrieb und Sicherung](si
 Wähle im letzten Einrichtungsschritt bei Bedarf Kamera oder MQTT mit Home Assistant. Speichere die jeweiligen Einstellungen vor „Weiter“. Über „Einstellungen → Verbindungen einrichten“ kannst du die Schritte jederzeit wiederholen. Die Übersicht zeigt den lokalen Server, das Maschinenprofil, aktivierte Kameras und den Verbindungszustand des Brokers.
 
 Die USB-Diagnose ist auf neuen Installationen gesperrt. Die Geräteauswahl erstellt eine Profilkopie. Das Auflisten öffnet keine Schnittstelle. Schon das Öffnen kann eine Steuerung zurücksetzen und Startbefehle der Platine auslösen. Lass die Abfrage aus, solange Gerät, Firmware, Stromtrennung und Schutzmaßnahmen vor Ort ungeklärt sind. Eine Freigabe zur Leseabfrage gilt höchstens zwei Minuten und nur einmal für die überprüfte Anmeldung, das Profil und die Gerätekennung. Es werden keine gemeldeten Werte in das Profil übernommen. Siehe [Diagnoseablauf](../hardware/controllers.md).
+
+## Ohne Internetverbindung installieren
+
+Bereite zuerst die Systempakete python3, python3-venv, ca-certificates, curl, libffi8, libjpeg62-turbo, zlib1g und util-linux aus den Paketquellen des Betriebssystems vor. Prüfe mit `dpkg --print-architecture`, `cat /etc/os-release`, `uname -m` und `/usr/bin/python3 -V` die Zielplattform. Für Debian 13 passen Trixie und cp313, für Debian 12 Bookworm und cp311. Wähle die passende Architektur arm64, amd64 oder experimentell armhf ab ARMv7.
+
+Übertrage das Serverarchiv und das zugehörige ZIP-Paket derselben Version. Prüfe beide anhand der vertrauenswürdigen SHA-256-Werte. Entpacke nur das Serverarchiv. Wechsle in das Serververzeichnis und führe `sudo bash install.sh --offline=/absoluter/Pfad/Paket.zip --sha256=PRUEFSUMME` mit dem tatsächlichen Dateinamen und dem unabhängig geprüften Hash des ZIP-Pakets aus. Lass `--install-deps` bei dieser Installation weg. Die [vollständige Anleitung](../installation/offline.md) beschreibt Grenzen und Tests.

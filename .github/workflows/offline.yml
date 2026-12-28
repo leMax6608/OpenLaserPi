@@ -7,6 +7,7 @@ on:
       - 'deployment/offline/**'
       - 'deployment/requirements.txt'
       - 'deployment/raspberry-pi/offline.py'
+      - 'deployment/raspberry-pi/runtime.sh'
       - 'scripts/build_wheels.py'
       - 'scripts/check_wheels.py'
   workflow_dispatch:

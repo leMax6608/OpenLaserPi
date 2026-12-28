@@ -76,9 +76,11 @@ backend/openlaserpi/transport/__init__.py
 backend/openlaserpi/transport/observation.py
 backend/openlaserpi/transport/serial.py
 deployment/nginx/openlaserpi.conf
+deployment/offline/build.txt
 deployment/raspberry-pi/apply_update.py
 deployment/raspberry-pi/maintenance.sh
 deployment/raspberry-pi/offline.py
+deployment/raspberry-pi/runtime.sh
 deployment/requirements.txt
 deployment/systemd/openlaserpi.service
 docs/api/http.md
@@ -106,6 +108,7 @@ docs/hardware/controllers.md
 docs/hardware/validation.md
 docs/installation/https.md
 docs/installation/linux.md
+docs/installation/offline.md
 docs/installation/recovery.md
 docs/installation/setup.md
 docs/integrations/cameras.md

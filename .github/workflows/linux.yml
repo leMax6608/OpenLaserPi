@@ -4,7 +4,10 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/linux.yml'
-      - 'deployment/**'
+      - 'deployment/raspberry-pi/**'
+      - 'deployment/systemd/**'
+      - 'deployment/requirements.txt'
+      - 'deployment/docker/**'
       - 'scripts/package_server.py'
       - 'scripts/test_linux.sh'
       - 'scripts/benchmark.py'

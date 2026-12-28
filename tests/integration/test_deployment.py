@@ -33,7 +33,14 @@ def test_maintenance_guard(tmp_path, setup_data, observed):
 
 
 def test_installer_shell_syntax():
-    for path in ["install.sh", "uninstall.sh", "deployment/raspberry-pi/maintenance.sh"]:
+    for path in [
+        "install.sh",
+        "uninstall.sh",
+        "deployment/raspberry-pi/maintenance.sh",
+        "deployment/raspberry-pi/runtime.sh",
+        "scripts/test_linux.sh",
+        "scripts/check_ha.sh",
+    ]:
         subprocess.run(["bash", "-n", str(ROOT / path)], check=True)
     for path in ["install.sh", "uninstall.sh"]:
         subprocess.run(["bash", str(ROOT / path), "--help"], check=True)
@@ -41,6 +48,20 @@ def test_installer_shell_syntax():
         ["bash", str(ROOT / "uninstall.sh"), "--purge"], capture_output=True, check=False
     )
     assert invalid.returncode != 0 and b"--confirm-data-loss" in invalid.stderr
+
+
+def test_refuse_ambiguous_offline_flags():
+    for flags, part in (
+        (["--offline=/missing"], "trusted"),
+        (["--sha256=" + "0" * 64], "trusted"),
+        (["--offline=/missing", "--sha256=" + "0" * 64, "--install-deps"], "prerequisites"),
+        (["--wheelhouse=https://invalid.example/path"], "local absolute"),
+        (["--wheelhouse=relative"], "local absolute"),
+    ):
+        result = subprocess.run(
+            ["bash", str(ROOT / "install.sh"), *flags], capture_output=True, check=False, text=True
+        )
+        assert result.returncode and part in result.stderr
 
 
 def test_declared_dependencies_hashed():
