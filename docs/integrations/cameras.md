@@ -9,9 +9,15 @@ Choose **Cameras → Add camera**. Name a source, set its size and rate, and exp
 | Simulation chart | Built-in checkerboard, marked SIM, four colored points | Tested UI, calibration, snapshots, GIF and storage. Excluded from physical camera availability. |
 | USB | Linux V4L2 device such as `/dev/video0` and [FFmpeg](https://ffmpeg.org/ffmpeg-devices.html#video4linux2_002c-v4l2) with MJPEG support | Experimental, command construction tested. No physical capture. |
 | Raspberry Pi | [rpicam-still](https://www.raspberrypi.com/documentation/accessories/camera-software.html#rpicam-still) with a camera index from 0 to 3 | Experimental, command construction tested. No Pi capture. |
-| Network | HTTP(S) JPEG snapshot or multipart MJPEG. Only direct private LAN IPs, simple paths and optional port. No credentials in URLs, DNS, redirects or query parameters. TLS uses host trust. | Scripted response tests only. |
+| Network | HTTP(S) JPEG snapshot or multipart MJPEG. Only direct private LAN IPs, simple paths and optional port. No credentials in URLs, DNS, redirects or query parameters. TLS uses host trust. | HTTP and TLS tested with local JPEG and MJPEG peers. No real network camera tested. |
 
 On Debian a USB camera may require `sudo apt install ffmpeg`. On Raspberry Pi OS check `rpicam-still --list-cameras` and install the camera tools appropriate to that OS release. With the laser isolated and the service idle, inspect ownership of the specific video devices. Grant the service only the necessary group access, commonly `sudo usermod -aG video openlaserpi`, then restart the idle service. Containers require explicit device mappings, matching group access and the desired capture binary. The default container has no device access or camera binaries. Keep network cameras on an isolated network with access controls. Plain HTTP frames lack transport protection.
+
+### Network snapshots and multipart streams
+
+Each request reads one outer JPEG with a maximum of 2 MiB including the multipart preamble (up to 8 KiB). The reader tracks [JPEG marker segments](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) and does not treat an embedded thumbnail as the end of the image. It accepts split boundaries and progressive scans. Pillow decodes the complete image and re-encodes the preview without original metadata. Unsupported, oversized or incomplete images produce an unavailable status.
+
+Use HTTPS with a certificate whose subject alternative names include the exact IP. OpenLaserPi never forwards a session cookie or application password. Each capture has a socket inactivity timeout and a four-second deadline, including response headers. A slow camera can delay the next source sharing the capture worker. Local tests use a private loopback HTTP server, an ephemeral test certificate and simulated images. They include bad certificate identity, redirects, short bodies and recovery of the next capture.
 
 ## Calibration
 

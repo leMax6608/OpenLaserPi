@@ -175,34 +175,3 @@ async def test_frames_are_coalesced_and_stale_fail_closed(tmp_path: Path, monkey
     finally:
         await hub.close()
         db.close()
-
-
-@pytest.mark.parametrize("mime", ["image/jpeg", "multipart/x-mixed-replace; boundary=frame"])
-def test_network_mjpeg_limit_and_redirect(monkeypatch, mime):
-    picture = imaging.encode(imaging.chart((320, 240)))
-
-    class Response(io.BytesIO):
-        status = 200
-
-        def getheader(self, *args):
-            return mime
-
-    class Peer:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def request(self, verb, path, headers):
-            assert verb == "GET" and path == "/snap"
-
-        def getresponse(self):
-            return Response(b"--frame\r\n\r\n" + picture + b"trailing")
-
-        def close(self):
-            pass
-
-    monkeypatch.setattr(imaging.http.client, "HTTPConnection", Peer)
-    cfg = Camera(name="Workshop", provider="network", source="http://10.0.0.2/snap", enabled=True)
-    assert imaging.network_frame(cfg.source) == picture
-    Response.status = 302
-    with pytest.raises(Problem):
-        imaging.capture(cfg)

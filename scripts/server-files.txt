@@ -30,6 +30,7 @@ backend/openlaserpi/authentication/service.py
 backend/openlaserpi/background.py
 backend/openlaserpi/cameras/hub.py
 backend/openlaserpi/cameras/imaging.py
+backend/openlaserpi/cameras/network.py
 backend/openlaserpi/cameras/schema.py
 backend/openlaserpi/configuration/__init__.py
 backend/openlaserpi/configuration/profiles.py

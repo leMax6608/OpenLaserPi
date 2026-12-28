@@ -8,13 +8,11 @@ import shutil
 import subprocess
 import time
 from dataclasses import dataclass
-from urllib.parse import urlsplit
 
+from openlaserpi.cameras.network import FRAME_LIMIT, network_frame
 from openlaserpi.cameras.schema import Camera, Corners
 from openlaserpi.core import Problem, check
 from PIL import Image, ImageDraw, ImageOps
-
-FRAME_LIMIT = 2 * 1024**2
 
 
 @dataclass(frozen=True)
@@ -24,42 +22,6 @@ class Frame:
     width: int
     height: int
     rectified: bytes | None = None
-
-
-def network_frame(source: str) -> bytes:
-    url = urlsplit(source)
-    kind = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
-    conn = kind(url.hostname or "", url.port, timeout=3.0)
-    end = time.monotonic() + 4.0
-    try:
-        conn.request(
-            "GET",
-            url.path,
-            headers={"Accept": "image/jpeg, multipart/x-mixed-replace", "Connection": "close"},
-        )
-        response = conn.getresponse()
-        mime = response.getheader("Content-Type", "").split(";")[0].strip().lower()
-        check(
-            response.status == 200 and mime in ("image/jpeg", "multipart/x-mixed-replace"),
-            "cameraFailed",
-        )
-        data = bytearray()
-        start = -1
-        while len(data) < FRAME_LIMIT and time.monotonic() < end:
-            previous = len(data)
-            block = response.read1(min(32768, FRAME_LIMIT - len(data)))
-            if not block:
-                break
-            data.extend(block)
-            if start < 0:
-                start = data.find(b"\xff\xd8", max(0, previous - 1))
-            if start >= 0:
-                last = data.find(b"\xff\xd9", max(start + 2, previous - 1))
-                if last >= 0:
-                    return bytes(data[start : last + 2])
-        raise Problem("cameraFailed", 503)
-    finally:
-        conn.close()
 
 
 def command(cfg: Camera) -> list[str]:
