@@ -122,6 +122,7 @@ docs/architecture/threat-and-hazard-model.md
 docs/configuration/accounts.md
 docs/configuration/gcode.md
 docs/de/abbild.md
+docs/de/downloads.md
 docs/de/hardware.md
 docs/de/installation.md
 docs/de/materialien.md
