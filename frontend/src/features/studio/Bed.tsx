@@ -1,6 +1,6 @@
 import { workArea, ticks } from './workArea'
 import { localPath, objectTransform } from './drawing'
-import { useCameras, useFrame } from '../cameras/model'
+import { cameraId, useCameras, useFrame } from '../cameras/model'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { PointerEvent, WheelEvent, ReactNode } from 'react'
 import {
@@ -202,7 +202,7 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
   )
   const [camera, pick] = useState('')
   const [opacity, fade] = useState(0.4)
-  const source = cameras.find((c) => c.id === camera)
+  const source = cameras.find((c) => cameraId(c) === camera)
   const { picture, error } = useFrame(source, true, online && !!m.offset)
   const { w, h, minX, minY, maxX, maxY, known } = workArea(m, online)
   const shifted = known && (minX !== 0 || minY !== 0)
@@ -519,14 +519,14 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
           <div className="camera-overlay row">
             <select
               aria-label={t('cameraOverlay')}
-              value={camera}
+              value={source ? camera : ''}
               onChange={(e) => pick(e.target.value)}
             >
               <option value="">
                 {t('cameraOverlay')} · {t('off')}
               </option>
               {cameras.map((c) => (
-                <option key={c.id} value={c.id}>
+                <option key={c.id} value={cameraId(c)}>
                   {c.name}
                   {c.provider === 'chart' ? ' · ' + t('cameraChart') : ''}
                 </option>

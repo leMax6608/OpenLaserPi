@@ -112,6 +112,7 @@
 | macOS 27 arm64 | Profile and material histories, private visibility, stale restoration review, prior-schema migration, restored copies, two decimal marks and invalid process drafts in Chromium | 117 focused Python tests and 7 focused browser journeys, 2026-12-28 |
 | Ubuntu 24.04 hosted arm64 and amd64 | Public alpha.1 systemd install → schema 8 upgrade, private material history and stars, rollback to schema 6, reinstallation, encrypted rescue with restored material version | [Linux packages 52341957536](https://github.com/leMax6608/OpenLaserPi/actions/runs/52341957536), both architectures passed |
 | macOS 27 arm64 | Shifted work frame, X/Y edges, camera alignment, selection centering, rejected out-of-bounds paths, unchanged objects after moving work zero and DOM checks for toolbar clearance | 38 frontend tests and four focused Chromium journeys at desktop and mobile widths, 2026-12-28 |
+| macOS 27 arm64, Chromium and WebKit | 66 camera and network tests, four browser journeys per engine including calibration, mark selection, German mobile layout, 4× adjustment, JSON export, cross-tab replacement and removal | Local runs on 2026-12-28 with chart and test servers only |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

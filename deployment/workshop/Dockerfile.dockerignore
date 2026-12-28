@@ -9,6 +9,7 @@
 !profiles/**
 !scripts/
 !scripts/check_workshop.py
+!scripts/check_camera.py
 !scripts/ha_fixture.py
 !frontend/
 !frontend/dist/**

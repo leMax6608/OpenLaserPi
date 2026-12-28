@@ -10,7 +10,9 @@ from openlaserpi.configuration.profiles import Name
 from openlaserpi.core import Model
 from pydantic import Field, model_validator
 
-Coordinate = Annotated[float, Field(ge=0, le=1)]
+PixelCount = Annotated[int, Field(strict=True, ge=1, le=4096)]
+Resolution = tuple[PixelCount, PixelCount]
+Coordinate = Annotated[float, Field(strict=True, ge=0, le=1)]
 Corner = tuple[Coordinate, Coordinate]
 Corners = tuple[Corner, Corner, Corner, Corner]
 LAN = tuple(map(ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")))
@@ -18,6 +20,7 @@ LAN = tuple(map(ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "f
 
 class Calibration(Model):
     corners: Corners
+    inputSize: Resolution | None = None
 
     @model_validator(mode="after")
     def convex(self):

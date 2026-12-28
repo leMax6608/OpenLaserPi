@@ -1,13 +1,25 @@
 """Authenticated single-frame pull, stills, timelapse and configuration."""
 
 import asyncio
+import time
 
 from fastapi import APIRouter, Request
 from fastapi.responses import Response
+from pydantic import ValidationError
 
-from openlaserpi.authentication.service import Administrator, Operator, Reader
-from openlaserpi.cameras.schema import Camera
-from openlaserpi.core import check, digest
+from openlaserpi.authentication.service import Administrator, Operator, Principal, Reader
+from openlaserpi.cameras.alignment import (
+    Compare,
+    Context,
+    Freeze,
+    Observation,
+    Purpose,
+    SetCorners,
+    discrepancy,
+)
+from openlaserpi.cameras.imaging import Frame, homography
+from openlaserpi.cameras.schema import Calibration, Camera
+from openlaserpi.core import Problem, check, digest
 from openlaserpi.service import Service
 
 router = APIRouter(prefix="/api", tags=["cameras"])
@@ -37,34 +49,122 @@ async def delete(request: Request, who: Administrator, key: str, revision: int):
     return {"ok": True}
 
 
-@router.get("/cameras/{key}/frame")
-async def frame(request: Request, who: Reader, key: str, overlay: bool = False):
-    svc: Service = request.app.state.service
-    item = await svc.cameras.frame(key)
+def context(svc: Service, who: Principal, key: str) -> Context:
+    src = svc.cameras.get(key)
+    machine = svc.machine
+    width, height = machine.profile.width, machine.profile.height
+    check(width and height, "calibration", 409)
+    assert width is not None and height is not None
+    return Context(
+        who.key,
+        key,
+        src.revision,
+        machine.key,
+        machine.revision,
+        width,
+        height,
+        src.cfg.provider == "chart",
+    )
+
+
+def picture(svc: Service, key: str, item: Frame, overlay: bool, **headers: str):
     src = svc.cameras.get(key)
     if overlay:
         check(
-            item.rectified
-            and src.profile == svc.machine.key
-            and src.profile_revision == svc.machine.revision,
+            src.profile == svc.machine.key and src.profile_revision == svc.machine.revision,
             "calibration",
             409,
         )
+        check(item.rectified, "cameraSize", 409)
     return Response(
         content=item.rectified if overlay else item.jpeg,
         media_type="image/jpeg",
         headers={
             "X-OpenLaserPi-Frame": str(item.timestamp),
+            "X-OpenLaserPi-Age": str(max(0, round((time.time() - item.timestamp) * 1000))),
             "X-OpenLaserPi-Provider": src.cfg.provider,
+            "X-OpenLaserPi-Revision": str(src.revision),
+            **headers,
         },
     )
 
 
-@router.post("/cameras/{key}/snapshot")
-async def snapshot(request: Request, who: Operator, key: str):
+@router.get("/cameras/{key}/frame")
+async def frame(
+    request: Request, who: Reader, key: str, overlay: bool = False, revision: int | None = None
+):
+    svc: Service = request.app.state.service
+    src = svc.cameras.get(key)
+    check(revision is None or revision == src.revision, "conflict", 409)
+    item = await svc.cameras.frame(key)
+    who.recheck(svc.db)
+    return picture(svc, key, item, overlay)
+
+
+@router.post("/cameras/{key}/freeze")
+async def freeze(request: Request, who: Administrator, key: str, data: Freeze):
     svc: Service = request.app.state.service
     svc.auth.limits.charge("picture:" + who.id, 24)
-    row = await svc.cameras.snapshot(key, "manual")
+    ctx = context(svc, who, key)
+    check(
+        data.instance == svc.instance
+        and (data.revision, data.profile, data.profileRevision)
+        == (ctx.revision, ctx.profile, ctx.profile_revision),
+        "cameraReview",
+        409,
+    )
+    item = await svc.cameras.frame(key)
+    who.recheck(svc.db)
+    check(ctx == context(svc, who, key), "cameraReview", 409)
+    response = picture(svc, key, item, data.purpose == "alignment")
+    response.headers["X-OpenLaserPi-Review"] = svc.cameras.observations.add(ctx, data.purpose, item)
+    return response
+
+
+async def verify(
+    svc: Service, who: Principal, key: str, ticket: str, purpose: Purpose
+) -> Observation:
+    svc.auth.limits.charge("compare:" + who.id, 40)
+    seen = svc.cameras.observations
+    seen.get(ticket, context(svc, who, key), purpose)
+    latest = await svc.cameras.frame(key)
+    who.recheck(svc.db)
+    item = seen.get(ticket, context(svc, who, key), purpose)
+    check(item.matches(latest), "cameraSize", 409)
+    return item
+
+
+@router.post("/cameras/{key}/calibrate")
+async def calibrate(request: Request, who: Administrator, key: str, data: SetCorners):
+    svc: Service = request.app.state.service
+    item = await verify(svc, who, key, data.ticket, "corners")
+    ctx = item.context
+    try:
+        calibration = Calibration(corners=data.corners, inputSize=item.source)
+        homography(calibration.corners, item.pixels, item.pixels)
+    except ValidationError as exc:
+        raise Problem("calibration", 400) from exc
+    cfg = svc.cameras.get(key).cfg.model_copy(update={"calibration": calibration})
+    saved = svc.cameras.save(
+        cfg, ctx.profile, ctx.profile_revision, who.id, key, ctx.revision, reviewed=True
+    )
+    svc.cameras.observations.active.pop(data.ticket, None)
+    return saved
+
+
+@router.post("/cameras/{key}/alignment")
+async def alignment(request: Request, who: Administrator, key: str, data: Compare):
+    svc: Service = request.app.state.service
+    item = await verify(svc, who, key, data.ticket, "alignment")
+    return discrepancy(item, data.marks)
+
+
+@router.post("/cameras/{key}/snapshot")
+async def snapshot(request: Request, who: Operator, key: str, revision: int | None = None):
+    svc: Service = request.app.state.service
+    svc.auth.limits.charge("picture:" + who.id, 24)
+    check(revision is None or revision == svc.cameras.get(key).revision, "conflict", 409)
+    row = await svc.cameras.snapshot(key, "manual", principal=who)
     svc.db.audit(who.id, "camera.snapshot", row["id"])
     return row
 

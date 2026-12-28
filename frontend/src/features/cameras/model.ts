@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useApp } from '../../components/context'
 import { api, ApiError, request } from '../../api/http'
 export type Corner = [number, number]
 export type Kind = 'chart' | 'usb' | 'pi' | 'network'
@@ -16,7 +17,7 @@ export interface CameraConfig {
   dashboard: boolean
   snapshots: boolean
   interval: number
-  calibration: { corners: Corner[] } | null
+  calibration: { corners: Corner[]; inputSize?: [number, number] | null } | null
 }
 export interface Camera {
   id: string
@@ -31,6 +32,7 @@ export interface Camera {
   timestamp: number | null
   staleAfter: number
   calibrated: boolean
+  sizeMismatch?: boolean
   profile: string
   profileRevision: number
   recording: boolean
@@ -62,20 +64,30 @@ export const cameraConfig: CameraConfig = {
   calibration: null,
 }
 
+export function cameraId(c: Camera) {
+  return c.id + '@' + c.revision
+}
+
 export function useCameras() {
-  const [sources, show] = useState<Camera[]>([])
+  const {
+    status: { instance, camerasRevision },
+    online,
+    action,
+  } = useApp()
+  const generation = instance + '@' + camerasRevision
+  const [sources, show] = useState<{ rows: Camera[]; generation: string }>()
   useEffect(() => {
     let alive = true
-    void api<Camera[]>('/cameras')
-      .then((rows) => {
-        if (alive) show(rows)
+    if (online)
+      void action(async () => {
+        const rows = await api<Camera[]>('/cameras')
+        if (alive) show({ rows, generation })
       })
-      .catch(() => {})
     return () => {
       alive = false
     }
-  }, [])
-  return sources
+  }, [generation, online, action])
+  return online && sources?.generation === generation ? sources.rows : []
 }
 interface Picture {
   src: string
@@ -89,7 +101,8 @@ export function useFrame(cam: Camera | undefined, overlay = false, enabled = tru
     fps = cam?.fps ?? 1,
     age = cam?.staleAfter ?? 8,
     active = enabled && cam?.enabled,
-    revision = cam?.revision
+    revision = cam?.revision,
+    identity = key + '@' + revision + '/' + overlay
   useEffect(() => {
     let disposed = false,
       url = '',
@@ -110,16 +123,29 @@ export function useFrame(cam: Camera | undefined, overlay = false, enabled = tru
       let delay = 1000 / fps
       try {
         const response = await request(
-          '/cameras/' + key + '/frame?overlay=' + overlay,
+          '/cameras/' + key + '/frame?overlay=' + overlay + '&revision=' + revision,
           'GET',
           undefined,
           controller.signal,
         )
         const blob = await response.blob()
         if (disposed || document.hidden || controller.signal.aborted) return
+        const frameTime = Number(response.headers.get('X-OpenLaserPi-Frame'))
+        const elapsed = Math.max(
+          Number(response.headers.get('X-OpenLaserPi-Age')),
+          performance.now() - started,
+        )
+        const remaining = age * 1000 - elapsed
+        if (
+          Number(response.headers.get('X-OpenLaserPi-Revision')) !== revision ||
+          !Number.isFinite(remaining) ||
+          remaining <= 0 ||
+          !(frameTime > 0)
+        )
+          throw new ApiError('cameraFailed')
         if (url) URL.revokeObjectURL(url)
         url = URL.createObjectURL(blob)
-        set({ src: url, time: Number(response.headers.get('X-OpenLaserPi-Frame')), source: key })
+        set({ src: url, time: frameTime, source: identity })
         fail('')
         window.clearTimeout(stale)
         stale = window.setTimeout(() => {
@@ -127,7 +153,7 @@ export function useFrame(cam: Camera | undefined, overlay = false, enabled = tru
             reset()
             fail('cameraFailed')
           }
-        }, age * 1000)
+        }, remaining)
       } catch (e) {
         if (!disposed && !document.hidden) {
           reset()
@@ -161,6 +187,6 @@ export function useFrame(cam: Camera | undefined, overlay = false, enabled = tru
       if (url) URL.revokeObjectURL(url)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [key, fps, age, overlay, active, revision])
-  return { picture: picture?.source === key && active ? picture : undefined, error }
+  }, [key, fps, age, overlay, active, revision, identity])
+  return { picture: picture?.source === identity && active ? picture : undefined, error }
 }

@@ -23,6 +23,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Review saved job settings and reuse a layer or object as a separate preset after alpha.1
 
 ### D · Ecosystem
+- [x] Measure camera alignment on the simulation chart and test rejection of stale source geometry
 - [x] Protected camera, MQTT Discovery, interoperability, trusted extensions
 - [x] Backups, restore, diagnostics, GitHub discovery and authenticated staging with local privileged apply
 

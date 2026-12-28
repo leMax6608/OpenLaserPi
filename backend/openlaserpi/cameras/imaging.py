@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass
 
 from openlaserpi.cameras.network import FRAME_LIMIT, network_frame
-from openlaserpi.cameras.schema import Camera, Corners
+from openlaserpi.cameras.schema import Camera, Corners, Resolution
 from openlaserpi.core import Problem, check
 from PIL import Image, ImageDraw, ImageOps
 
@@ -22,6 +22,11 @@ class Frame:
     width: int
     height: int
     rectified: bytes | None = None
+    original: Resolution | None = None
+
+    @property
+    def input_size(self) -> Resolution:
+        return self.original or (self.width, self.height)
 
 
 def command(cfg: Camera) -> list[str]:
@@ -124,6 +129,15 @@ def chart(shape: tuple[int, int]) -> Image.Image:
     ]:
         a, b, r = x * w / 11, y * h / 11, max(3, min(w, h) // 45)
         draw.ellipse((a - r, b - r, a + r, b + r), fill=fill)
+    # Independent registration targets, at 1/4 and 3/4 of each rectified axis.
+    for u in (0.25, 0.75):
+        for v in (0.25, 0.75):
+            x0, y0 = (1 + 9 * u) * w / 11, (1 + 9 * v) * h / 11
+            arm = max(4, min(w, h) // 42)
+            pen = max(1, arm // 5)
+            for color, thickness in (("white", pen + 3), ("#142535", pen)):
+                draw.line((x0 - arm, y0, x0 + arm, y0), fill=color, width=thickness)
+                draw.line((x0, y0 - arm, x0, y0 + arm), fill=color, width=thickness)
     draw.ellipse((w * 0.4, h * 0.4, w * 0.6, h * 0.6), outline="#0b4d48", width=3)
     draw.text((w // 2, h // 2), "SIM", fill="#092320", anchor="mm", font_size=max(10, w // 30))
     return im
@@ -196,12 +210,18 @@ def capture(cfg: Camera) -> Frame:
             im = chart(cfg.shape)
         else:
             data = network_frame(cfg.source) if cfg.provider == "network" else device_frame(cfg)
-            im = ImageOps.contain(image(data), cfg.shape)
+            im = image(data)
+        original = im.size
+        if original != cfg.shape:
+            im = ImageOps.contain(im, cfg.shape)
         im = radial(im, cfg.lens)
         if cfg.rotation:
             im = im.rotate(-cfg.rotation, expand=True)
         corrected = None
-        if cfg.calibration:
+        if cfg.calibration and (
+            cfg.calibration.inputSize == original
+            or (cfg.provider == "chart" and cfg.calibration.inputSize is None)
+        ):
             coefficients = homography(cfg.calibration.corners, im.size, im.size)
             corrected = encode(
                 im.transform(
@@ -211,7 +231,7 @@ def capture(cfg: Camera) -> Frame:
                     resample=Image.Resampling.BILINEAR,
                 )
             )
-        return Frame(encode(im), time.time(), im.width, im.height, corrected)
+        return Frame(encode(im), time.time(), im.width, im.height, corrected, original)
     except Problem:
         raise
     except (

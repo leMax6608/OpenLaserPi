@@ -31,6 +31,7 @@ backend/openlaserpi/authentication/__init__.py
 backend/openlaserpi/authentication/http.py
 backend/openlaserpi/authentication/service.py
 backend/openlaserpi/background.py
+backend/openlaserpi/cameras/alignment.py
 backend/openlaserpi/cameras/hub.py
 backend/openlaserpi/cameras/imaging.py
 backend/openlaserpi/cameras/network.py
@@ -133,6 +134,7 @@ docs/integrations/cameras.md
 docs/integrations/lightburn.md
 docs/integrations/mqtt.md
 docs/screenshots/bed-offset.png
+docs/screenshots/camera-check-de.png
 docs/screenshots/controls.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png

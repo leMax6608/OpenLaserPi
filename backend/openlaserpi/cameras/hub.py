@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from openlaserpi.authentication.service import Principal
+from openlaserpi.cameras.alignment import Observations
 from openlaserpi.cameras.imaging import Frame, capture, image
 from openlaserpi.cameras.schema import Camera
 from openlaserpi.core import Problem, check, digest, uid
@@ -69,6 +71,8 @@ def animated(items: list[tuple[Path, str]]) -> bytes:
 class Cameras:
     def __init__(self, db: Store):
         self.db = db
+        self.generation = 0
+        self.observations = Observations()
         self.root = db.root / "captures"
         self.root.mkdir(mode=0o700, exist_ok=True)
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="camera")
@@ -112,7 +116,19 @@ class Cameras:
             "error": src.error,
             "timestamp": src.frame.timestamp if src.frame else None,
             "staleAfter": cfg.stale_after,
-            "calibrated": bool(cfg.calibration),
+            "calibrated": bool(
+                cfg.calibration and (cfg.provider == "chart" or cfg.calibration.inputSize)
+            ),
+            "sizeMismatch": bool(
+                cfg.calibration
+                and (
+                    cfg.calibration.inputSize is None
+                    and cfg.provider != "chart"
+                    or src.fresh
+                    and src.frame
+                    and not src.frame.rectified
+                )
+            ),
             "profile": src.profile,
             "profileRevision": src.profile_revision,
             "recording": any(k == key for k, _ in self.recorders),
@@ -136,12 +152,15 @@ class Cameras:
         actor: str,
         key: str = "",
         revision: int = 0,
+        *,
+        reviewed: bool = False,
     ):
         if key:
             current = self.get(key)
             check(current.revision == revision, "conflict", 409)
             prior = current.cfg
-            if cfg.calibration and cfg.calibration == prior.calibration:
+            if cfg.calibration and not reviewed:
+                check(cfg.calibration == prior.calibration, "cameraReview", 409)
                 check(
                     (
                         cfg.provider,
@@ -165,6 +184,7 @@ class Cameras:
                     409,
                 )
         else:
+            check(cfg.provider == "chart" or cfg.calibration is None, "cameraReview", 409)
             check(len(self.sources) < 4, "limit")
             key = uid()
         if cfg.enabled and cfg.provider != "chart":
@@ -188,7 +208,8 @@ class Cameras:
         )
         self.cancel(key)
         self.load(key)
-        self.db.audit(actor, "camera.save", key)
+        self.generation += 1
+        self.db.audit(actor, "camera.calibrate" if reviewed else "camera.save", key)
         return self.info(key, True)
 
     def cancel(self, key: str) -> None:
@@ -199,9 +220,10 @@ class Cameras:
 
     def remove(self, key: str, revision: int, actor: str) -> None:
         check(self.get(key).revision == revision, "conflict", 409)
+        self.db.execute("DELETE FROM records WHERE kind='cameras' AND id=?", key)
         self.cancel(key)
         del self.sources[key]
-        self.db.execute("DELETE FROM records WHERE kind='cameras' AND id=?", key)
+        self.generation += 1
         self.db.audit(actor, "camera.delete", key)
 
     async def frame(self, key: str, force: bool = False) -> Frame:
@@ -240,8 +262,12 @@ class Cameras:
         self.path(key).unlink(missing_ok=True)
         self.db.execute("DELETE FROM captures WHERE id=?", key)
 
-    async def snapshot(self, key: str, kind: str, job: str = "") -> dict[str, Any]:
+    async def snapshot(
+        self, key: str, kind: str, job: str = "", *, principal: Principal | None = None
+    ) -> dict[str, Any]:
         frame = await self.frame(key, force=kind in ("before", "after"))
+        if principal:
+            principal.recheck(self.db)
         data = frame.jpeg
         check(shutil.disk_usage(self.root).free > len(data) + 64 * 1024**2, "storage", 507)
         while True:
