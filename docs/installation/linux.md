@@ -1,0 +1,55 @@
+# Headless installation on Raspberry Pi OS Lite
+
+Start with the [official Raspberry Pi Imager and headless setup guide](https://www.raspberrypi.com/documentation/computers/getting-started.html). Select [Raspberry Pi OS Lite 64-bit](https://www.raspberrypi.com/software/operating-systems/), configure the hostname, time zone, a personal user, Wi-Fi if required and SSH with your public key. Inspect the removable media selection before writing. Imager erases that device. This project does not write SD cards.
+
+Use a separate, trusted 64-bit Debian-family host with systemd, a supported Python (3.11–3.14), at least 512 MiB of free storage and enough space for your work. The native package accepts arm64 and amd64. No verified armhf wheel set exists in the lock. A Zero 2 W or Pi 3, 4, 5 or Compute Module remains a **target** until measured on a named board and OS. No Pi desktop or Node runtime is required on the server.
+
+Keep the machine unplugged. Use a wired LAN or a trusted wireless network. Check the SSH host key fingerprint using a trusted display or console on the Pi, for example `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Verify it against the first SSH connection prompt. Do not ignore a changed host key.
+
+## Prepare a server archive
+
+On a build computer with Git, uv, pnpm and Node 24, build from the selected revision. Alternatively use the server archive and its corresponding checksum from a successful package build.
+
+```sh
+git clone https://github.com/leMax6608/OpenLaserPi.git
+cd OpenLaserPi
+make setup build
+python3 scripts/package_server.py
+cd artifacts
+shasum -a 256 -c openlaserpi-0.1.0-alpha.1-server.tar.gz.sha256
+scp openlaserpi-0.1.0-alpha.1-server.tar.gz* YOUR_USER@openlaserpi.local:
+```
+
+Record the hash from your trusted build computer or the authenticated release page. A checksum delivered next to an archive alone cannot authenticate its origin. Replace YOUR_USER and the hostname with your own. For mDNS, set the hostname to openlaserpi in Imager and ensure Avahi is enabled. Otherwise use the IP address.
+
+## Install on the Pi
+
+```sh
+ssh YOUR_USER@openlaserpi.local
+sha256sum --check openlaserpi-0.1.0-alpha.1-server.tar.gz.sha256
+tar -xzf openlaserpi-0.1.0-alpha.1-server.tar.gz
+cd openlaserpi-0.1.0-alpha.1
+sha256sum --check --quiet SHA256SUMS
+sudo bash install.sh --install-deps
+systemctl status openlaserpi --no-pager
+curl -fsS http://127.0.0.1:8787/api/health
+```
+
+The service listens on loopback by default. From your computer run `ssh -N -L 8787:127.0.0.1:8787 YOUR_USER@openlaserpi.local` and open [localhost](http://127.0.0.1:8787). Choose **Simulation** and create a local administrator. Do not share the password. Use the same computer to keep the SSH tunnel open while using it. Closing the browser never authorizes or pauses a job.
+
+For an isolated LAN, add `--lan` on first install. This binds all IPv4 interfaces. Restrict access to trusted clients and use HTTPS or an SSH tunnel for credentials. Open `http://openlaserpi.local:8787` or `http://PI_IP:8787`. LAN setup requires the one-time pairing code from `sudo cat /var/lib/openlaserpi/private/setup-code` on the Pi. It is removed on success. Never put this code in a public log. Use a firewall and no port forwarding.
+
+The script preserves existing /etc/openlaserpi/server.env. Subsequent invocations do not silently change LAN access. Only use `--serial-diagnostics` with a physically isolated controller and local approval. It adds dialout membership, never writes firmware and cannot enable real motion. Use `--check` for preflight, or `--wheelhouse=/absolute/path` for a pre-populated offline wheel directory matching the target Python, ABI and architecture. All runtime wheels are pinned and [hash-checked](https://pip.pypa.io/en/stable/topics/secure-installs/).
+
+## Administration and rollback
+
+- The unprivileged user openlaserpi owns /var/lib/openlaserpi. Application code and the virtual environment live in /opt/openlaserpi/releases with a current symlink. The unit is /etc/systemd/system/openlaserpi.service. Inspect `sudo journalctl -u openlaserpi -n 80 --no-pager` for rate-limited service output.
+- After confirming the simulator is idle and the physical machine is isolated, use `sudo systemctl stop openlaserpi`, `sudo systemctl start openlaserpi` or `sudo systemctl restart openlaserpi`. A forced stop while a job is active interrupts it. Never assume a disconnected physical controller has stopped.
+- For a full recovery copy, stop the idle service and copy /var/lib/openlaserpi and /etc/openlaserpi with ownership and permissions preserved to private encrypted storage. The database and keys are sensitive. Restart afterwards. Test recovery on an isolated host with the same build.
+- Upgrade from a new, verified archive by running its install.sh. The installer prepares a separate runtime, gates changes on the maintenance check, then snapshots the DB and switches the symlink. An unchanged healthy build keeps the same PID. A busy, faulted or physically configured live service refuses maintenance. Change explicitly to the idle simulator after isolation.
+- If the new build fails its health check, inspect the journal and run `sudo bash install.sh --rollback` from the extracted archive. This restores the previously saved database and code. Changes since that snapshot will not appear. Preserve a new full backup first. The previous database is insufficient to recover files deleted since the upgrade. Restore missing blobs from the full copy. Retain the old archive for recovery.
+- `sudo bash uninstall.sh` removes the service and code, preserving state, configuration and the service account. Only `sudo bash uninstall.sh --purge --confirm-data-loss` removes these as well. This permanently deletes your local work.
+
+## Optional Docker
+
+From the checkout use `docker compose up --build -d --wait`. The unprivileged server listens on host loopback port 8787. The host appears as a remote client inside the container. Read the pairing code with `docker compose exec openlaserpi cat /var/lib/openlaserpi/private/setup-code`. State persists in the openlaserpi-state volume. Use `docker compose down` to stop without deleting it. For isolated diagnostics only, see deployment/docker/diagnostics.yml. Set OLP_DEVICE and OLP_DIALOUT_GID and add that file as a second Compose file. Do not map all of /dev or enable privileged mode.

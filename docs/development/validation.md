@@ -5,6 +5,8 @@
 | macOS 27.0.1 arm64, Python 3.12.16, Node 24.24.0 | 101 Python tests and 2 browser-catalog unit tests, checks and production build | Local run, 2026-12-28 |
 | Playwright Chromium 1.66.1 | Clean setup, EN/DE, mobile, tablet, desktop, real server, controls, alarm, re-login, upload, hold across refresh, abort and completion | Local run, 2026-12-28 |
 | Ubuntu 24.04 hosted runner | Foundation checks and simulation | [Quality 52256927992](https://github.com/leMax6608/OpenLaserPi/actions/runs/52256927992) |
+| Ubuntu 24.04 hosted runner | 104 Python checks, browser and dependency gates | [Quality 52259655917](https://github.com/leMax6608/OpenLaserPi/actions/runs/52259655917) |
+| Ubuntu 24.04 arm64 and amd64 hosted runners | Native systemd, setup, repeat install with PID check, upgrade, DB rollback, uninstall/reinstall, purge, Docker Compose health | [Linux packages 52259656098](https://github.com/leMax6608/OpenLaserPi/actions/runs/52259656098) |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

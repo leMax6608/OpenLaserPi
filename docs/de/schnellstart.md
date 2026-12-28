@@ -1,0 +1,49 @@
+# OpenLaserPi einrichten
+
+Die Alpha steuert ausschließlich den Simulator. Lass Laser und Motoren getrennt. Auch ein Softwarestopp ersetzt keinen unabhängigen Not-Aus. Beachte das Gerätehandbuch, die geeignete Einhausung und Schutzbrille, Absaugung, Materialfreigabe und Brandschutz. Beaufsichtige eine reale Maschine immer persönlich.
+
+## Auf dem Entwicklungsrechner
+
+Installiere Git, Python 3.12, uv 0.14.0, Node 24, pnpm 11.25.0 und Make. Führe die folgenden Befehle aus.
+
+```sh
+git clone https://github.com/leMax6608/OpenLaserPi.git
+cd OpenLaserPi
+make setup
+make demo
+```
+
+Öffne [OpenLaserPi](http://127.0.0.1:8787), wähle Deutsch, lege ein Administratorkonto mit mindestens zwölf Zeichen im Passwort an und wähle „Simulation“. Die Demodaten bleiben in .local/demo. Unter „Dateien“ kannst du examples/outline.gcode mit null Leistung hochladen, in der Vorschau ansehen und zur Warteschlange hinzufügen. Starte die Vorprüfung, bestätige deine Anwesenheit und klicke auf „Simulation starten“. Nach einer Rahmenfahrt ist die Prüfung zu wiederholen.
+
+## Auf dem Raspberry Pi
+
+1. Schreibe mit dem [offiziellen Raspberry Pi Imager](https://www.raspberrypi.com/software/) Raspberry Pi OS Lite in der 64-Bit-Variante auf eine geeignete Speicherkarte. Das ausgewählte Laufwerk wird gelöscht. Konfiguriere Benutzer, SSH-Schlüssel, Netzwerk und bei Bedarf den Hostnamen openlaserpi. Starte den Pi ohne Laser.
+2. Prüfe den SSH-Fingerabdruck direkt am Pi mit `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Vergleiche ihn vor der ersten Verbindung. Ersetze BENUTZER und openlaserpi.local im Folgenden durch deine Angaben.
+3. Erstelle auf dem Entwicklungsrechner im Projektordner das Serverpaket und kopiere es auf den Pi.
+
+```sh
+make setup build
+python3 scripts/package_server.py
+cd artifacts
+shasum -a 256 -c openlaserpi-0.1.0-alpha.1-server.tar.gz.sha256
+scp openlaserpi-0.1.0-alpha.1-server.tar.gz* BENUTZER@openlaserpi.local:
+ssh BENUTZER@openlaserpi.local
+```
+
+4. Prüfe das Archiv auf dem Pi und vergleiche die Prüfsumme mit der vertrauenswürdigen Quelle. Installiere dann den Server.
+
+```sh
+sha256sum -c openlaserpi-0.1.0-alpha.1-server.tar.gz.sha256
+tar -xzf openlaserpi-0.1.0-alpha.1-server.tar.gz
+cd openlaserpi-0.1.0-alpha.1
+sha256sum --check --quiet SHA256SUMS
+sudo bash install.sh --install-deps
+curl -fsS http://127.0.0.1:8787/api/health
+```
+
+5. Öffne auf deinem Rechner ein separates Terminal und starte `ssh -N -L 8787:127.0.0.1:8787 BENUTZER@openlaserpi.local`. Öffne im Browser [die lokale Adresse](http://127.0.0.1:8787). Der Pi braucht weder Node noch eine grafische Oberfläche. Ein Browserfenster ist für einen gestarteten Simulationsauftrag nicht erforderlich.
+6. Nur in einem geschützten Netz kannst du bei der ersten Installation `--lan` ergänzen. Damit bindet der Dienst an alle IPv4-Schnittstellen. Nutze HTTPS oder den SSH-Tunnel für Anmeldedaten. Für die Ersteinrichtung über das LAN lies am Pi den einmaligen Code mit `sudo cat /var/lib/openlaserpi/private/setup-code`. Keine Portfreigabe ins Internet anlegen.
+
+Der Dienst läuft unter openlaserpi. Prüfe ihn mit `systemctl status openlaserpi`. Vor Updates den Simulator in Bereitschaft bringen und die Daten unter /var/lib/openlaserpi sowie die Konfiguration unter /etc/openlaserpi bei gestopptem Dienst sichern. Erneutes Installieren erhält die Einstellungen. Mit `sudo bash uninstall.sh` entfernst du den Dienst unter Erhalt der Daten. Die [englische Anleitung](../installation/linux.md) erklärt Wiederherstellung und Docker.
+
+Eine erfolgreiche Installation auf einem Linux-Runner belegt keine Prüfung auf einem Raspberry Pi oder SCULPFUN S30. Die 32-Bit-Variante wird derzeit nicht angeboten.

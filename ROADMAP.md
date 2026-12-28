@@ -10,7 +10,7 @@ A check means there is an implementation and recorded software evidence. See the
 ### B · Control
 - [x] Machine profiles, read-only USB inspection, simulated controls and interlocks
 - [x] Strict parsing, preview, approvals, persistent queue and history
-- [ ] Native installation and recovery
+- [x] Native installation and recovery
 
 ### C · Studio
 - [ ] Design editing, imports, projects and deterministic transforms
