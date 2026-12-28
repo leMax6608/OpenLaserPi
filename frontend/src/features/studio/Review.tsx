@@ -8,7 +8,7 @@ import { useApp } from '../../components/context'
 import { describe, useLang } from '../../locales'
 import type { Design } from './model'
 import { projectStock, stockLabel, stockNumber } from './materials'
-import { effective, operationName } from './model'
+import { effective, operationName, pwmTarget } from './model'
 
 export type StudioReport = Preview & {
   review: { instance: string; epoch: number; design: string; program: string }
@@ -124,8 +124,14 @@ export function Review({ project, close }: { project: Design; close: () => void 
                             {stockNumber(settings.power, language)}% · {settings.passes}×{' '}
                             {settings.air ? ' · ' + t('air') : ''}
                             {['raster', 'fill'].includes(settings.operation)
-                              ? ' · ' + settings.interval + ' mm'
+                              ? ' · ' + stockNumber(settings.interval, language) + ' mm'
                               : ''}
+                            <small>
+                              {t('transferOutput')} · S
+                              {pwmTarget(settings.power, origin.profile.maxPower) ?? '—'} /{' '}
+                              {origin.profile.maxPower ?? '—'}
+                              {settings.power === 0 ? ' · ' + t('outputZero') : ''}
+                            </small>
                           </span>
                         </div>
                       )

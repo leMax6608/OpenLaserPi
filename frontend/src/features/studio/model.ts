@@ -86,7 +86,9 @@ export interface Guide {
   axis: 'X' | 'Y'
   position: number
 }
+export type MachineBinding = { revision: number; profileDigest: string }
 export interface Design {
+  machineBinding?: MachineBinding | null
   version: 1
   name: string
   machineId: string
@@ -99,6 +101,8 @@ export interface Design {
   notes: string
 }
 export interface Summary {
+  machineRevision?: number | null
+  profileDigest?: string | null
   id: string
   name: string
   machineId: string
@@ -235,7 +239,8 @@ export function compatible(p: Process, profile: Profile, key: string, revision =
     (!p.module || p.module === profile.module) &&
     (!p.air || profile.capabilities.air) &&
     pwmTarget(p.power, profile.maxPower) !== undefined &&
-    p.speed > 0 &&
+    (!p.power || pwmTarget(p.power, profile.maxPower)! > 0) &&
+    p.speed * (p.unit === 'mm/s' ? 60 : 1) >= 0.01 &&
     p.speed * (p.unit === 'mm/s' ? 60 : 1) <= (profile.maxFeed ?? 0)
   )
 }

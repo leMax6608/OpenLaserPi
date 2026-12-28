@@ -4,7 +4,7 @@ import base64
 import binascii
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StrictInt, StringConstraints, model_validator
 
 from openlaserpi.configuration.profiles import Name
 from openlaserpi.core import Model
@@ -90,10 +90,18 @@ class Guide(Model):
     position: Coord
 
 
+class MachineBinding(Model):
+    """Review identifiers, never authorization or a proof of hardware identity."""
+
+    revision: StrictInt = Field(ge=1, le=2147483647)
+    profileDigest: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class Project(Model):
     version: Literal[1]
     name: Name
     machineId: Id
+    machineBinding: MachineBinding | None = None
     unit: Literal["mm", "in"] = "mm"
     grid: float = Field(default=5, ge=0.1, le=100)
     snap: bool = True

@@ -1,6 +1,7 @@
 """Portable material data. Every application copies processing settings."""
 
 import json
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from pydantic import Field, StrictBool, StrictInt, model_validator
@@ -10,6 +11,10 @@ from openlaserpi.core import PROFILES, Model, check
 from openlaserpi.database.store import Store
 
 Operation = Literal["cut", "line", "fill", "raster"]
+
+
+def pwm(percent: float, maximum: int) -> int:
+    return int((Decimal(str(percent)) * maximum / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 class Stock(Model):
@@ -66,6 +71,8 @@ class Process(Model):
         check(not self.module or self.module == profile.module, "profileMismatch")
         check(0.01 <= self.feed <= (profile.maxFeed or 100_000), "feed")
         check(not self.air or profile.capabilities.air, "capability")
+        if profile.maxPower and self.power:
+            check(pwm(self.power, profile.maxPower) > 0, "powerResolution")
 
     def verify(self, profile: Profile, key: str) -> None:
         self.validate_limits(profile, key)

@@ -16,6 +16,8 @@ from openlaserpi.gcode.program import CHANNEL, Program
 TOKEN = re.compile(r"([A-Z])([+-]?(?:\d+(?:\.\d*)?|\.\d+))")
 PAREN = re.compile(r"\([^()]*\)")
 SIMULATION_HEADER = re.compile(r";\s*OpenLaserPi\s+v\d+\s*/\s*simulation\s*/", re.I)
+USB_HEADER = re.compile(r";\s*OpenLaserPi\s+v\d+\s*/\s*supervised\s+USB\s*/", re.I)
+TARGET_HEADER = re.compile(r";\s*OLP-TARGET\b", re.I)
 MAX_BLOCKS = 250_000
 MAX_SECONDS = 7 * 24 * 3600
 GROUPS: dict[str, set[float]] = {
@@ -247,6 +249,8 @@ def parse(lines: Iterable[str], ctx: Context, program: Program | None = None) ->
     count = 0
     seconds = 0.0
     number = 0
+    needs_target = False
+    matched = False
     try:
         for number, raw in enumerate(lines, 1):
             check(number <= MAX_BLOCKS * 2 and len(raw) <= 4096, "limit")
@@ -259,6 +263,19 @@ def parse(lines: Iterable[str], ctx: Context, program: Program | None = None) ->
             # Comments can veto an operation, never authorize one.
             if ctx.physical and comment.startswith(";"):
                 check(not SIMULATION_HEADER.match(comment), "simulationArtifact")
+                if USB_HEADER.match(comment):
+                    check(not count and not needs_target and not matched, "programTarget")
+                    needs_target = True
+                if TARGET_HEADER.match(comment):
+                    check(
+                        not count
+                        and not matched
+                        and ctx.physical.target
+                        and comment.strip() == "; OLP-TARGET v1 " + ctx.physical.target,
+                        "programTarget",
+                    )
+                    matched = True
+                    needs_target = False
             if program is not None and not count and number <= 16 and comment.startswith(";"):
                 program.header(comment)
             if comment.startswith("; OLP-LAYER "):
@@ -273,6 +290,7 @@ def parse(lines: Iterable[str], ctx: Context, program: Program | None = None) ->
             code = PAREN.sub("", before).replace(" ", "").replace("\t", "").upper()
             if not code:
                 continue
+            check(not needs_target, "programTarget")
             check(len(code) <= 79, "lineLength")
             block = parser.line(number, code)
             count += 1

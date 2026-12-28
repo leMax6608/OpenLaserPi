@@ -66,6 +66,9 @@ class Resolution:
     steps_x: float
     steps_y: float
     feed: float
+    # Opaque compatibility marker for Studio exports. Position changes
+    # require a new preflight, but do not change the controller identity.
+    target: str = ""
 
     def moves(self, start: Point, end: Point) -> bool:
         # Use a full step as a lower bound. Refuse sub-step powered segments

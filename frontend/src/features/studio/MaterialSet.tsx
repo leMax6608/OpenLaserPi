@@ -1,5 +1,6 @@
 import { SettingValue as Value } from './SettingValue'
 import { RecipeVisibility } from './RecipeVisibility'
+import { activeProfile } from './target'
 import { useState } from 'react'
 import { BookmarkPlus, Star } from 'lucide-react'
 import { post } from '../../api/http'
@@ -8,9 +9,10 @@ import { useApp } from '../../components/context'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { useLang } from '../../locales'
 import type { Recipe } from './model'
-import { round } from './model'
+import { pwmTarget } from './model'
 import {
   blankChoice,
+  convertSpeed,
   numeric,
   quickRecipe,
   speedLimit,
@@ -37,10 +39,10 @@ function Parameters({
   const cut = family === 'cut'
   function setUnits(unit: Choice['unit']) {
     const speed = numeric(value.speed)
-    const scaled = unit === 'mm/s' ? speed / 60 : speed * 60
+    const scaled = convertSpeed(speed, unit)
     patch({
       unit,
-      speed: Number.isFinite(speed) ? stockNumber(round(scaled), language) : value.speed,
+      speed: Number.isFinite(speed) ? stockNumber(scaled, language) : value.speed,
     })
   }
   return (
@@ -62,7 +64,7 @@ function Parameters({
           <div className="form-grid">
             <Value
               label={t('speed')}
-              min={0.01}
+              min={value.unit === 'mm/s' ? 0.01 / 60 : 0.01}
               max={speedLimit(profile, value.unit)}
               value={value.speed}
               update={(speed) => patch({ speed })}
@@ -101,6 +103,11 @@ function Parameters({
             />
             {t('air')} {!profile.capabilities.air && ' · ' + t('unavailable')}
           </label>
+          {numeric(value.power) > 0 && pwmTarget(numeric(value.power), profile.maxPower) === 0 && (
+            <small role="alert" className="caution">
+              {t('error.powerResolution')}
+            </small>
+          )}
           {numeric(value.power) === 0 && <small>{t('outputZero')}</small>}
         </div>
       )}
@@ -125,7 +132,7 @@ export function MaterialSet({
   } = useApp()
   const [target] = useState({
     key: m.profileId,
-    profile: m.profile,
+    profile: activeProfile(m),
     revision: m.revision,
     instance,
   })
@@ -148,7 +155,10 @@ export function MaterialSet({
   }
   const materialValid = !!stock.category && stock.thickness >= 0.001 && stock.thickness <= 500
   const changed =
-    target.key !== m.profileId || target.revision !== m.revision || target.instance !== instance
+    target.key !== m.profileId ||
+    target.revision !== m.revision ||
+    target.instance !== instance ||
+    profile.maxFeed !== activeProfile(m).maxFeed
   const options = { cut, engrave }
   const presets = (['cut', 'engrave'] as const)
     .filter((key) => options[key].active)

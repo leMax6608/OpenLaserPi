@@ -24,6 +24,8 @@ import { useLang } from '../locales'
 import { PdfImport } from '../features/studio/PdfImport'
 import { initialPosition, workArea } from '../features/studio/workArea'
 import { visibleShapes } from '../features/studio/selection'
+import { TargetCopy } from '../features/studio/TargetCopy'
+import { fitsMachine, selectedBinding } from '../features/studio/target'
 import { Bed } from '../features/studio/Bed'
 import { DecimalScope, useDecimalErrors } from '../components/decimalScope'
 import { Inspector } from '../features/studio/Inspector'
@@ -82,12 +84,12 @@ export default function Studio() {
   const [unit, choose] = useState<string>()
   const key = location.hash.split('/')[2],
     asset = location.hash.split('/')[3]
-  const [profile] = useState(m.profileId)
+  const [profile] = useState(() => ({ key: m.profileId, binding: selectedBinding(m) }))
   const stored = 'studio.' + user.id + '.' + (key === 'asset' ? 'asset.' + asset : key || 'new')
   useEffect(() => {
     let alive = true
     void action(async () => {
-      let project = newDesign(t, profile)
+      let project: Design = { ...newDesign(t, profile.key), machineBinding: profile.binding }
       let row: Entry<Design> | undefined
       if (key && key !== 'new' && key !== 'asset') {
         if (!keyValid(key)) throw new ApiError('invalid')
@@ -195,6 +197,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [text, write] = useState<TextValue>()
   const [grid, configure] = useState(false)
   const errors = useDecimalErrors()
+  const [transfer, adapt] = useState(false)
   const [review, preview] = useState(false)
   const [busy, wait] = useState(false)
   const [dxf, units] = useState<File>()
@@ -454,7 +457,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const available = project.objects.some(
     (o) => project.layers.find((l) => l.id === o.layer)?.visible,
   )
-  const mismatch = project.machineId !== m.profileId
+  const mismatch = !fitsMachine(project, m)
   return (
     <>
       <header className="studio-actions row">
@@ -525,9 +528,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               title={
                 !available
                   ? t('studioHint')
-                  : !m.simulation && !readyForWork(m)
-                    ? t('usbPrepare')
-                    : t('review')
+                  : mismatch
+                    ? t('transferChange')
+                    : !m.simulation && !readyForWork(m)
+                      ? t('usbPrepare')
+                      : t('review')
               }
               disabled={
                 !online ||
@@ -563,9 +568,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       {!validName(project.name) && <Notice tone="error">{t('invalidName')}</Notice>}
       {mismatch && (
         <Notice tone="error">
-          {t('incompatible')}{' '}
+          {t('transferChange')}{' '}
           {canOperate && (
-            <Button onClick={() => change({ ...project, machineId: m.profileId })}>
+            <Button disabled={!online || busy} onClick={() => adapt(true)}>
               {t('useCurrent')}
             </Button>
           )}
@@ -631,6 +636,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           />
         </DecimalScope.Provider>
       </div>
+      {transfer && (
+        <TargetCopy
+          project={project}
+          dirty={dirty}
+          recipes={recipes ?? []}
+          close={() => adapt(false)}
+        />
+      )}
       {grid && <GridSettings project={project} change={change} close={() => configure(false)} />}
       {recipe && (
         <RecipeEditor initial={recipe} close={() => savePreset(undefined)} done={reload} />

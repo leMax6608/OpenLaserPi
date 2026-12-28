@@ -1,3 +1,4 @@
+import { activeProfile } from './target'
 import { useState } from 'react'
 import { ChevronRight, Star } from 'lucide-react'
 import type { Entry } from '../../api/types'
@@ -111,7 +112,7 @@ export function MaterialPicker({
     [thickness, filter] = useState('')
   const [selection, choose] = useState<string>()
   const available = rows.filter((row) =>
-    compatible(row.data.settings, m.profile, m.profileId, m.revision),
+    compatible(row.data.settings, activeProfile(m), m.profileId, m.revision),
   )
   const groups = new Map<string, StockGroup>()
   for (const row of available) {

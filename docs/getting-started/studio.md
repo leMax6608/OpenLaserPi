@@ -15,6 +15,12 @@ Use a simulator profile for this walkthrough. USB compilation in the development
 
 Studio keeps a temporary draft per user and project in this tab's session storage. Browser storage may be unavailable, limited or cleared. Use Save for durable server storage. Edits use revision checks. Save a copy if another editor saved first. Use a private browser profile on shared machines and close the tab after signing out.
 
+## Move a design to another profile
+
+Open the project after selecting the new machine. Choose **Adapt a copy**. Check the target area, module, controller scale and feed ceiling. Choose a layer and assign replacements for its cut, engraving and object-specific settings. For USB the list only offers compatible presets explicitly saved for this profile. If the list is empty, create a personal preset in Materials first, or keep the zero-output defaults.
+
+Review all layers before saving. The copy keeps the original geometry. A separate override stays separate even when its layer has a new preset. Unassigned settings reset to 0% power, one pass and air off. Recheck interval, travel, orientation and origin in Studio. The original project and any previously generated programs remain independent. Recreate material test grids on the new machine. Changing a file name does not convert an exported simulation program into a USB job.
+
 ## Objects and layers
 
 - Drag an object to move it. Drag a corner to scale proportionally, or drag an edge to change a single dimension when the aspect lock is off. The opposite edge stays fixed. Drag the circular handle to rotate about the center. Hold Shift to step by 15°. The inspector also accepts numeric coordinates, dimensions, angles and mirror operations. The ellipse tool makes a circle at equal width and height.

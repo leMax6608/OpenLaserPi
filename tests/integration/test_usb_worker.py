@@ -24,7 +24,7 @@ from usb_lab import (
     wait,
 )
 
-USB_JOB = MIXED.replace(b"/ simulation /", b"/ supervised USB /")
+USB_JOB = b"; External test program\n" + MIXED.split(b"\n", 1)[1]
 FIRST_MOVE = "G1X7Y6F600S300"
 
 

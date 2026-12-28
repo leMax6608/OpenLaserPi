@@ -357,3 +357,118 @@ test('S30 5 W survey, personal wood presets and Studio through the ESP32 protoco
   await go('Trennen')
   await expect.poll(async () => (await machine()).state).toBe('disconnected')
 })
+
+test('Transfer a virtual design to an experimental USB profile without inheriting power', async ({
+  page,
+}) => {
+  const machine = await station(page, 'de')
+  const target = await machine()
+  const original = {
+    version: 1,
+    name: 'Namensschild',
+    machineId: 'simulator',
+    layers: [
+      {
+        id: 'a',
+        name: 'Kontur',
+        process: 'cut',
+        cut: { operation: 'cut', speed: 610, power: 82, air: true, passes: 7 },
+        engrave: { operation: 'line', speed: 3100, power: 27 },
+      },
+    ],
+    objects: [
+      {
+        id: 'outline',
+        layer: 'a',
+        name: 'Umriss',
+        kind: 'rect',
+        x: 10,
+        y: 15,
+        width: 50,
+        height: 25,
+        rotation: 30,
+      },
+      {
+        id: 'text',
+        layer: 'a',
+        name: 'Markierung',
+        kind: 'ellipse',
+        x: 20,
+        y: 25,
+        width: 20,
+        height: 10,
+        override: { operation: 'line', speed: 3300, power: 94, passes: 5 },
+      },
+    ],
+  }
+  const created = await page.request.post('/api/projects', { headers, data: original })
+  expect(created.ok()).toBe(true)
+  const source = await created.json()
+  const stock = await page.request.post('/api/materials', {
+    headers,
+    data: {
+      version: 1,
+      name: 'Prüfmuster · 4 mm',
+      category: 'Holz',
+      thickness: 4,
+      personal: true,
+      settings: {
+        operation: 'cut',
+        profileId: target.profileId,
+        profileRevision: target.revision,
+        speed: 1400,
+        power: 12.5,
+        passes: 2,
+      },
+    },
+  })
+  expect(stock.ok()).toBe(true)
+  const recipe = await stock.json()
+  await page.goto('/#/workspace/' + source.id)
+  const dialog = page.getByRole('dialog')
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(btn('G-Code erzeugen')).toBeDisabled()
+  await btn('Kopie anpassen').click()
+  const save = btn('Projektkopie erstellen')
+  await expect(save).toBeDisabled()
+  const preset = dialog.getByRole('combobox', { name: /^Vektorschnitt/ })
+  await expect(preset.getByRole('option')).toHaveCount(2)
+  await expect(dialog.getByText(/^0 sichtbare/)).toBeVisible()
+  await dialog.getByRole('checkbox').check()
+  await preset.selectOption(recipe.id + ':' + recipe.revision)
+  await expect(save).toBeDisabled()
+  await expect(dialog.getByText(/1400 mm\/min · 12,5% · 2× · S125/)).toBeVisible()
+  await expect(dialog.getByText(/^1 sichtbare/)).toBeVisible()
+  await dialog.getByLabel('Name der Kopie').fill('Namensschild · USB-Probe')
+  await page.getByRole('dialog').getByLabel('Name der Kopie').blur()
+  await page.mouse.move(1, 1)
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: '../.tmp/screens/target-copy-de.png' })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await scan(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.screenshot({ path: '../.tmp/screens/target-copy-phone-de.png' })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await scan(page)
+  await dialog.getByRole('checkbox').check()
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/api/projects'),
+  )
+  await save.click()
+  const copy = await (await saved).json()
+  await expect(page).toHaveURL(new RegExp('workspace/' + copy.id + '$'))
+  await expect(dialog).toHaveCount(0)
+  expect(copy.id).not.toBe(source.id)
+  expect(copy.data.machineBinding).toMatchObject({
+    revision: target.revision,
+    profileDigest: target.profileDigest,
+  })
+  expect(copy.data.layers[0].cut).toMatchObject({ power: 12.5, speed: 1400, passes: 2, air: false })
+  expect(copy.data.layers[0].engrave).toMatchObject({ power: 0, passes: 1, air: false })
+  expect(copy.data.objects[1].override).toMatchObject({ power: 0, passes: 1, air: false })
+  expect(copy.data.objects[0]).toEqual(source.data.objects[0])
+  expect((await (await page.request.get('/api/projects/' + source.id)).json()).data).toEqual(
+    source.data,
+  )
+  expect((await machine()).connected).toBe(false)
+})

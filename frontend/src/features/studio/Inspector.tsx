@@ -1,4 +1,5 @@
 import { centered, selectionFrame, workArea } from './workArea'
+import { activeProfile, fitsMachine } from './target'
 import { useState } from 'react'
 import {
   AlignHorizontalDistributeCenter,
@@ -163,6 +164,8 @@ export function Inspector({
     notify,
   } = useApp()
   const active = p.objects.filter((o) => selected.includes(o.id))
+  const target = activeProfile(m)
+  const matched = fitsMachine(p, m)
   const groups = unitsOf(active).length
   const obj = active.length === 1 ? active[0] : undefined
   const area = workArea(m, online)
@@ -245,7 +248,8 @@ export function Inspector({
                   (r.data.settings.operation === 'cut') === (l.process === 'cut'),
               )
               .map((row) => {
-                const match = compatible(row.data.settings, m.profile, m.profileId, m.revision)
+                const match =
+                  matched && compatible(row.data.settings, target, m.profileId, m.revision)
                 return (
                   <option key={row.id} value={row.id} disabled={!match}>
                     {row.data.favorite ? '★ ' : ''}
@@ -273,7 +277,8 @@ export function Inspector({
         )}
         {row &&
           (changed || moved) &&
-          compatible(row.data.settings, m.profile, m.profileId, m.revision) && (
+          matched &&
+          compatible(row.data.settings, target, m.profileId, m.revision) && (
             <button type="button" className="link" onClick={() => choosePreset(row)}>
               {t('stockAgain')}
             </button>
@@ -399,7 +404,7 @@ export function Inspector({
                 {t('mixedSettings')} · {layerObjects.filter((o) => o.override).length}
               </Notice>
             )}
-            <Button onClick={() => pick(true)}>
+            <Button disabled={!matched} onClick={() => pick(true)}>
               <BookOpen />
               {t('stockUse')}
             </Button>
@@ -411,7 +416,7 @@ export function Inspector({
               update={(s) => modify({ [l.process]: s })}
             />
             {canOperate && (
-              <Button disabled={invalid} onClick={() => savePreset(settings)}>
+              <Button disabled={invalid || !matched} onClick={() => savePreset(settings)}>
                 <BookmarkPlus />
                 {t('savePreset')}
               </Button>
@@ -670,7 +675,10 @@ export function Inspector({
                         settings={obj.override}
                         update={(override) => update({ override })}
                       />
-                      <Button disabled={invalid} onClick={() => savePreset(obj.override!)}>
+                      <Button
+                        disabled={invalid || !matched}
+                        onClick={() => savePreset(obj.override!)}
+                      >
                         <BookmarkPlus />
                         {t('savePreset')}
                       </Button>

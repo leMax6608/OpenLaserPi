@@ -27,6 +27,14 @@ Local point pairs use the unit square, Y up. Mirror about local axes before scal
 
 GET and POST `/api/projects` list summaries or store a document. GET and PUT `/api/projects/{id}` read an entry or replace its data. PUT and DELETE require the current revision as a query parameter. Delete via `/api/studio/projects/{id}`. The entry wrapper supplies owner, revision and update time outside the portable document. A project can be stored while incompatible with the active machine.
 
+### Machine binding in alpha.2
+
+In a new design, copy `machineId` from `machine.profileId` and set `machineBinding` to the pair `{"revision": machine.revision, "profileDigest": machine.profileDigest}` from the same authenticated status snapshot. The binding is optional for storage. Old unbound simulator designs can still run in simulation. Compiling a USB design requires a current binding. The compiler checks the ID, revision and complete profile digest, including when a restored profile happens to reuse a revision. The binding is public comparison data and conveys no permissions.
+
+**Adapt a copy** uses a new project ID. The editor rebuilds both processes of every layer, even hidden layers, and keeps object overrides distinct. Replacements are copies of explicitly chosen, compatible preset revisions. Each replacement must have the original operation type. Unassigned processes start at zero requested PWM, air off and one pass. A copied test pattern cannot reproduce a calibration series. Generate a fresh test on the target profile.
+
+New supervised programs carry `; OLP-TARGET v1` followed by a digest of the local setup binding. When the USB export header is present, missing, duplicate or incompatible target markers veto preflight, including on re-upload. Comments never grant permission, cannot prevent file editing and are never forwarded to the controller. Inputs from other G-code tools still require their own full preflight. The program may be reviewed for a new work offset on the same setup. Changing that offset invalidates prior approvals. Changing the setup or machine profile requires regenerating the program.
+
 ## Recipes
 
 See the [example collection](../../profiles/materials/examples.json). Each recipe stores version 1, name, category, thickness in mm and settings. Variant, description, supplier, notes, source, status and favorite are metadata. An operation is cut, line, fill or raster. Speed uses mm/min by default or mm/s (multiplied by 60). Power uses 0–100 percent, rounded half up to the simulated controller's maximum. PWM represents a command. No optical output is inferred. Additional fields include passes (1–20), air, interval in mm, direction, optimize, mode, threshold, invert and optional profileId, protocol and module constraints.
@@ -61,7 +69,7 @@ The editor and compiler use decimal half-up rounding of `percent × controller m
 
 ## Preparation
 
-POST a multipart file to `/api/studio/import`, optionally with unit (mm or in) for unitless DXF. POST a project to `/api/studio/preview` and an object containing project and optional material to `/api/studio/generate`. The latter stores the design and machine profile as source metadata next to a new content-addressed program. Neither endpoint enqueues or starts it. POST `/api/studio/pattern` returns a project and preview. It uses the same compiler and envelope validation. The editor uses `/api/studio/text` for outlines and `/api/studio/pixels` for authenticated PNG previews.
+POST a multipart file to `/api/studio/import`, optionally with unit (mm or in) for unitless DXF. POST a project to `/api/studio/preview` and an object containing `project`, the resulting `review` and optional `material` to `/api/studio/generate`. USB generation requires the current review. The latter stores the design and machine profile as source metadata next to a new content-addressed program. Neither endpoint enqueues or starts it. POST `/api/studio/pattern` returns a project and preview. It uses the same compiler and envelope validation. The editor uses `/api/studio/text` for outlines and `/api/studio/pixels` for authenticated PNG previews.
 
 The material test response lists project objects by increasing work Y, then X. The first object is A1 at the lower left. Lettered columns change power or pass count. Numbered rows change speed in the submitted unit. Each object's override contains its actual process. The review is read-only. Creating a preset, saving a project, generating a program and queueing a job are independent requests. The browser builds the cell CSV with numeric fields, generated coordinates and identifiers, and fixed enum values. It includes no operator-supplied free text.
 

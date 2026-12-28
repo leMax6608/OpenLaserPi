@@ -19,6 +19,7 @@ from openlaserpi.database.store import Store, now
 from openlaserpi.gcode.model import Block, Context, Point
 from openlaserpi.machine.diagnostics import Diagnostics
 from openlaserpi.machine.direct import Direct
+from openlaserpi.safety.commission import identity
 from openlaserpi.safety.policy import Policy, State
 
 logger = logging.getLogger(__name__)
@@ -176,6 +177,7 @@ class Machine:
             "state": self.state,
             "profile": self.profile.model_dump(),
             "profileId": self.key,
+            "profileDigest": identity(self.profile),
             "revision": self.revision,
             "simulation": self.profile.simulated,
             "epoch": self.epoch,

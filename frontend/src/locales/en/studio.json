@@ -121,7 +121,7 @@
   "saveFile": "Save G-code",
   "generated": "Program saved in Files",
   "effective": "Effective settings",
-  "outputZero": "Power is zero. These paths will only move the virtual head.",
+  "outputZero": "Power is zero. The program still commands movement.",
   "moveLayer": "Move to layer",
   "removeOverride": "Use layer settings",
   "objectOverride": "Object settings",
@@ -137,6 +137,6 @@
   "imagePreview": "Processed image",
   "settingsFor": "Settings for {name}",
   "hidden": "Hidden",
-  "useCurrent": "Use current machine",
+  "useCurrent": "Adapt a copy",
   "presetHelp": "Process settings are copied to the selected layer."
 }

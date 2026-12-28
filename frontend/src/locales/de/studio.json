@@ -121,7 +121,7 @@
   "saveFile": "G-Code speichern",
   "generated": "Programm unter Dateien gespeichert",
   "effective": "Wirksame Werte",
-  "outputZero": "Leistung ist null. Diese Bahnen bewegen nur den virtuellen Kopf.",
+  "outputZero": "Die Leistung beträgt 0 %. Das Programm enthält weiterhin Fahrbefehle.",
   "moveLayer": "Auf Ebene verschieben",
   "removeOverride": "Ebenenwerte verwenden",
   "objectOverride": "Objektwerte",
@@ -137,6 +137,6 @@
   "imagePreview": "Verarbeitetes Bild",
   "settingsFor": "Einstellungen für {name}",
   "hidden": "Ausgeblendet",
-  "useCurrent": "Aktuelle Maschine übernehmen",
+  "useCurrent": "Kopie anpassen",
   "presetHelp": "Die Bearbeitungswerte werden in die gewählte Ebene kopiert."
 }

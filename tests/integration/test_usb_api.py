@@ -51,7 +51,19 @@ class Station:
     def confirm(self, action, **kw):
         review = ok(self.call("plan", action=action, **kw))
         self.lab.keys.click()
-        wait(lambda: self.state()["usb"]["confirmed"])
+
+        def confirmed():
+            current = self.state()
+            usb_state = current["usb"]
+            assert not current["fault"], (
+                current["fault"],
+                usb_state["phase"],
+                self.peer.events[-8:],
+            )
+            assert usb_state["requestId"] == review["requestId"]
+            return usb_state["confirmed"]
+
+        wait(confirmed)
         return review["token"]
 
     def execute(self, token):
@@ -66,8 +78,8 @@ class Station:
         self.open()
         return self.perform("home")
 
-    def queue(self, content=RAW_JOB):
-        file = ok(self.client.post("/api/files", files={"file": ("custom.nc", content)}))
+    def queue(self, content=RAW_JOB, name="custom.nc"):
+        file = ok(self.client.post("/api/files", files={"file": (name, content)}))
         return ok(self.client.post("/api/jobs", json={"file": file["id"]}))["id"]
 
     def preflight(self, key):
@@ -399,3 +411,95 @@ def test_crash_latch_prevents_reconnect_or_profile_switch(tmp_path, setup_data, 
             ).status_code
             == 200
         )
+
+
+def studio_program(machine):
+    return {
+        "version": 1,
+        "machineId": machine["profileId"],
+        "machineBinding": {
+            "profileDigest": machine["profileDigest"],
+            "revision": machine["revision"],
+        },
+        "name": "Reviewed program",
+        "layers": [
+            {
+                "id": "l",
+                "name": "Frame",
+                "cut": {"operation": "cut", "speed": 400, "power": 0},
+                "engrave": {"operation": "line", "speed": 1500, "power": 8},
+            }
+        ],
+        "objects": [
+            {
+                "id": "o",
+                "name": "Test rectangle",
+                "kind": "rect",
+                "layer": "l",
+                "width": 4,
+                "height": 3,
+                "x": 5,
+                "y": 6,
+            }
+        ],
+    }
+
+
+def test_physical_design_cannot_reuse_stale_or_missing_machine_evidence(station):
+    m = station.ready()
+    project = studio_program(m)
+    original = project["machineBinding"]
+    client = station.client
+    for binding in (
+        None,
+        {**original, "revision": original["revision"] + 1},
+        {**original, "profileDigest": "1" * 64},
+    ):
+        body = {**project, "machineBinding": binding}
+        response = client.post("/api/studio/preview", json=body)
+        assert response.status_code == 409 and response.json()["code"] == "projectRecheck"
+    response = client.post("/api/studio/generate", json={"project": project})
+    assert response.status_code == 409 and response.json()["code"] == "projectReview"
+    review = ok(client.post("/api/studio/preview", json=project))["review"]
+    project["layers"][0]["engrave"]["power"] = 9
+    response = client.post("/api/studio/generate", json={"project": project, "review": review})
+    assert response.status_code == 409 and response.json()["code"] == "conflict"
+    project["layers"][0]["engrave"]["power"] = 0.0001
+    response = client.post("/api/studio/preview", json=project)
+    assert response.status_code == 400 and response.json()["code"] == "powerResolution"
+    assert "M4S0" not in station.peer.events
+
+
+def test_supervised_export_reimport_checks_usb_target_before_any_output(station):
+    m = station.ready()
+    project = studio_program(m)
+    c = station.client
+    report = ok(c.post("/api/studio/preview", json=project))
+    result = ok(
+        c.post("/api/studio/generate", json={"project": project, "review": report["review"]})
+    )
+    data = c.get("/api/files/" + result["file"]["id"] + "/download").content
+    first, tag, program = data.split(b"\n", 2)
+    assert b"supervised USB" in first and tag.startswith(b"; OLP-TARGET v1 ")
+    assert len(tag.split()[-1]) == 64 and b"/dev" not in data
+    for invalid in (
+        first + b"\n" + program,
+        data.replace(tag, tag + b"x"),
+        data.replace(tag, b"; OLP-TARGET v1 " + b"1" * 64),
+        first + b"\n" + tag + b"\n" + tag + b"\n" + program,
+        program + tag + b"\n",
+    ):
+        key = station.queue(invalid, secrets.token_hex(5) + ".nc")
+        response = c.post(f"/api/jobs/{key}/preflight")
+        assert response.status_code == 400 and response.json()["code"] == "programTarget"
+        assert not station.state()["usb"]["confirmed"]
+    key = station.queue(data)
+    station.preflight(key)
+    assert "M4S0" not in station.peer.events
+    station.run(key)
+    station.until("idle")
+    assert station.job(key)["state"] == "completed"
+    assert not any("TARGET" in line for line in station.peer.events)
+    ok(station.call("close"))
+    station.until("disconnected")
+    assert ok(c.get(f"/api/jobs/{key}/preview"))["bounds"] == report["bounds"]

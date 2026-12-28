@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.controllers import esp32
 from openlaserpi.controllers.grbl import Grbl, Report, numbers
-from openlaserpi.core import check
+from openlaserpi.core import check, digest
 from openlaserpi.gcode.model import Context, Point, Resolution
 from openlaserpi.safety.commission import Installation, settings_digest
 
@@ -151,6 +151,7 @@ def verified_window(
         settings[100],
         settings[101],
         min(settings[110], settings[111]),
+        digest("OpenLaserPi studio target v1 " + record.binding()),
     )
 
 

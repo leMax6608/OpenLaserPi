@@ -72,6 +72,29 @@
       "title": "Layer",
       "type": "object"
     },
+    "MachineBinding": {
+      "additionalProperties": false,
+      "description": "Review identifiers, never authorization or a proof of hardware identity.",
+      "properties": {
+        "profileDigest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Profiledigest",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "profileDigest"
+      ],
+      "title": "MachineBinding",
+      "type": "object"
+    },
     "Process": {
       "additionalProperties": false,
       "properties": {
@@ -512,6 +535,17 @@
       "minItems": 1,
       "title": "Layers",
       "type": "array"
+    },
+    "machineBinding": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MachineBinding"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "machineId": {
       "maxLength": 64,

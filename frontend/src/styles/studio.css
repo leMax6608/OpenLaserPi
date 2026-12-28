@@ -553,3 +553,56 @@ i.engrave {
   white-space: nowrap;
   pointer-events: none;
 }
+
+.transfer-scale {
+  white-space: nowrap;
+}
+.transfer-heading,
+.transfer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 20px;
+  overflow-wrap: anywhere;
+  align-items: center;
+}
+.transfer-heading {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 12px 16px;
+  border-radius: 6px;
+}
+.transfer-heading small,
+.transfer-row small {
+  display: block;
+  line-height: 1.55;
+}
+.transfer-row {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 0;
+}
+.transfer-row select {
+  max-width: 100%;
+}
+.transfer-settings summary {
+  color: var(--accent-strong);
+  font-weight: 600;
+  cursor: pointer;
+}
+.transfer-settings details[open] summary {
+  margin-bottom: 8px;
+}
+.transfer-settings .settings-review {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .transfer-heading,
+  .transfer-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+@media (max-width: 565px) {
+  .transfer-settings .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

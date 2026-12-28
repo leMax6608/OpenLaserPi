@@ -5,7 +5,6 @@ import io
 import math
 import unicodedata
 from collections.abc import Iterator
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from PIL import Image
@@ -14,17 +13,22 @@ from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import Problem, check
 from openlaserpi.gcode.model import Context
 from openlaserpi.gcode.preview import preview
-from openlaserpi.materials.schema import Process
+from openlaserpi.materials.schema import Process, pwm
 from openlaserpi.projects.geometry import Path, order, outlines, scanlines, transform
-from openlaserpi.projects.schema import Layer, Pattern, Point, Project, Raster, Shape
+from openlaserpi.projects.schema import (
+    Layer,
+    MachineBinding,
+    Pattern,
+    Point,
+    Project,
+    Raster,
+    Shape,
+)
+from openlaserpi.safety.commission import identity
 
 
 def fmt(value: float) -> str:
     return f"{value:.4f}".rstrip("0").rstrip(".") if abs(value) >= 0.00005 else "0"
-
-
-def pwm(percent: float, maximum: int) -> int:
-    return int((Decimal(str(percent)) * maximum / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def normal(value: str) -> str:
@@ -115,6 +119,8 @@ class Compiler:
     def object(self, obj: Shape, settings: Process) -> None:
         settings.verify(self.profile, self.key)
         settings.check_revision(self.revision)
+        check(settings.feed <= self.ctx.feed, "feed")
+        check(not settings.power or pwm(settings.power, self.ctx.power) > 0, "powerResolution")
         if settings.air:
             self.emit("M8")
         if settings.operation == "raster":
@@ -140,11 +146,22 @@ class Compiler:
 
     def generate(self, project: Project) -> tuple[bytes, dict[str, Any]]:
         check(project.machineId == self.key, "profileMismatch")
+        if project.machineBinding or not self.profile.simulated:
+            check(
+                project.machineBinding
+                and project.machineBinding.revision == self.revision
+                and project.machineBinding.profileDigest == identity(self.profile),
+                "projectRecheck",
+                409,
+            )
         if self.profile.simulated:
             self.emit("; OpenLaserPi v1 / simulation / GRBL 1.1 laser mode")
         else:
             check(self.profile.protocol == "grbl" and self.ctx.physical, "physicalLocked", 403)
+            target = self.ctx.physical.target if self.ctx.physical else ""
+            check(target, "programTarget")
             self.emit("; OpenLaserPi v1 / supervised USB / GRBL 1.1 laser mode")
+            self.emit("; OLP-TARGET v1 " + target)
         self.emit("G21 G90 G17 G94 G54")
         self.emit("M5 S0")
         for index, layer in enumerate(project.layers):
@@ -171,7 +188,7 @@ class Compiler:
         return program.encode("ascii"), report
 
 
-def pattern(spec: Pattern, key: str) -> Project:
+def pattern(spec: Pattern, key: str, binding: MachineBinding | None = None) -> Project:
     check(spec.process.operation in ("line", "fill", "cut"), "imageOperation")
     if spec.type == "passes":
         check(
@@ -222,4 +239,11 @@ def pattern(spec: Pattern, key: str) -> Project:
                     override=settings,
                 )
             )
-    return Project(version=1, name=spec.name, machineId=key, layers=[layer], objects=objects)
+    return Project(
+        version=1,
+        name=spec.name,
+        machineId=key,
+        machineBinding=binding,
+        layers=[layer],
+        objects=objects,
+    )

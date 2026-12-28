@@ -21,8 +21,9 @@ from openlaserpi.materials import library
 from openlaserpi.materials.schema import Collection, Process, Recipe
 from openlaserpi.projects.compiler import Compiler, pattern, processed_image
 from openlaserpi.projects.paths import text_paths
-from openlaserpi.projects.schema import Pattern, Project, Raster
+from openlaserpi.projects.schema import MachineBinding, Pattern, Project, Raster
 from openlaserpi.projects.vector import convert
+from openlaserpi.safety.commission import identity
 from openlaserpi.service import Service
 
 router = APIRouter(prefix="/api", tags=["studio"])
@@ -132,7 +133,8 @@ async def example(who: Reader) -> Project:
 @router.get("/projects")
 async def projects(request: Request, who: Reader):
     return request.app.state.service.db.all("""SELECT id,name,revision,updated,owner,
-        json_extract(data,'$.machineId') machineId,json_array_length(data,'$.objects') objects,
+        json_extract(data,'$.machineId') machineId,json_extract(data,'$.machineBinding.revision') machineRevision,
+        json_extract(data,'$.machineBinding.profileDigest') profileDigest,json_array_length(data,'$.objects') objects,
         json_array_length(data,'$.layers') layers FROM records WHERE kind='projects' ORDER BY updated DESC,rowid DESC""")
 
 
@@ -312,7 +314,11 @@ async def prepare(svc: Service, project: Project, review: Review | None = None):
 @router.post("/studio/pattern")
 async def create_pattern(request: Request, who: Operator, data: Pattern):
     svc: Service = request.app.state.service
-    project = pattern(data, svc.machine.key)
+    project = pattern(
+        data,
+        svc.machine.key,
+        MachineBinding(revision=svc.machine.revision, profileDigest=identity(svc.machine.profile)),
+    )
     _, design, _, report = await prepare(svc, project)
     return JSONResponse({"project": design, "preview": report})
 
@@ -326,6 +332,7 @@ async def preview(request: Request, who: Operator, project: Project):
 @router.post("/studio/generate")
 async def generate(request: Request, who: Operator, data: Build):
     svc: Service = request.app.state.service
+    check(svc.machine.profile.simulated or data.review, "projectReview", 409)
     attempt, design, payload, report = await prepare(svc, data.project, data.review)
     source = {
         "version": 1,
@@ -333,6 +340,7 @@ async def generate(request: Request, who: Operator, data: Build):
         "profile": attempt.compiler.profile.model_dump(),
         "profileId": attempt.compiler.key,
         "profileRevision": attempt.compiler.revision,
+        "workOffset": list(attempt.compiler.ctx.offset),
         "material": data.material,
         "project": data.project.name,
     }
