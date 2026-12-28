@@ -1,0 +1,41 @@
+# Prerelease procedure
+
+This procedure is for the owner of the [canonical repository](https://github.com/leMax6608/OpenLaserPi). A manual run of [Verified prerelease](../../.github/workflows/release.yml) is a build rehearsal. It cannot publish a release. The publisher accepts preview versions only. It never replaces existing assets, tags or releases.
+
+## Prepare a candidate
+
+1. Review the [delivery checklist](../../ROADMAP.md), [validation matrix](validation.md), [third-party notices](../../NOTICE.md) and [security advisories](../../SECURITY.md). Record the exact limits on physical access and unsigned distribution.
+2. Keep the application, frontend, packaging metadata, installer, documentation examples and changelog consistent. For example, `0.1.0-alpha.1` is `0.1.0a1` in the Python package. Regenerate the lockfiles and reviewed runtime inventory when needed.
+3. Build from a clean public checkout. Follow [Contributing](../../CONTRIBUTING.md) and run the [native and offline checks](../../.github/workflows/linux.yml) on disposable hosts. Never target a real machine.
+4. Review the release notes in English. Include the installation paths, migration considerations, known risks, test environments and open hardware work. Use absolute URLs into the versioned source for links on GitHub's release page.
+
+## Verify the files
+
+The workflow uses the same commit for all jobs. Quality, the browser matrix, Linux packages, Setup packages, offline dependencies, workshop integrations and image verification all have to pass. The following checks run before publication.
+
+- compares Linux x64 and arm64 server archives with the server bundled by the Setup builds
+- runs the update client's bounded archive validation, compares source files with the checkout and rechecks the generated web inventory
+- verifies all six dependency packs with the native installer logic and checks the corresponding library sources and license files
+- selects the exact desktop artifacts for Windows x64 and ARM64, macOS Intel and Apple silicon, and Linux x64
+- generates a `BUILD.json` tied to the commit and workflow run, per-file checksums and a combined `SHA256SUMS`.
+
+To rehearse the collection locally, download and unpack each individual `setup-*`, `server-*` and `wheels-*` artifact into `incoming/ARTIFACT-NAME/` for one commit. Use a fresh directory, a trusted checkout of that revision and the numeric run ID. No credential is needed for the local check.
+
+```sh
+python3 -I scripts/release_files.py incoming checked "$(git rev-parse HEAD)" "$RUN_ID"
+(cd checked && shasum -a 256 -c SHA256SUMS)
+```
+
+The workflow keeps the assembled set as `checked-prerelease` for seven days. The local Raspberry Pi OS image and the Docker transfer test are excluded. [Build an image privately](../installation/image.md) or [transfer a local container](../installation/docker.md) as required.
+
+## Publish and verify
+
+To request a prerelease, the owner adds `release/vVERSION.md` in a dedicated push to `main` with the exact commit subject `chore(release): publish vVERSION`, replacing VERSION with the agreed preview version. Keep the branch still until publication finishes. This is an explicit publishing action. Editing a workflow, publishing to a fork or opening a pull request does not trigger it. Do not use a forced push.
+
+The publisher rechecks intent and commit, validates the assembled files against the read-only job's manifest hash and refuses an existing version. Only its final job has repository contents write permission. It uploads a [draft](https://cli.github.com/manual/gh_release_create), checks every [GitHub asset digest](https://docs.github.com/en/rest/releases/assets) and verifies the default branch again before publishing as a prerelease. It checks the public release metadata and tagged commit afterwards. This process supplies integrity checks relative to GitHub. It does not sign the distribution.
+
+- If a runner was never allocated, rerun the failed jobs for the unchanged commit. Do not substitute binaries from another revision.
+- If validation fails before upload, inspect the first failing step, repair it and repeat all affected checks. Prepare a new release request after changes.
+- If upload or the draft check fails, inspect the owner-visible draft, permissions, run ID and current tags. A partial draft must remain unpublished. The automation never deletes an existing draft or moves a tag.
+- If the public readback fails, check the tag and release from a separate session before taking further action. Treat any incorrect published build as a release incident. Never replace a public version in place.
+- After publication verify the tagged source, download hashes, preview channel, platform-specific offline pack selection and actual installation path. Link the release from the README only after the public check.

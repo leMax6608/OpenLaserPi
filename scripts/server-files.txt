@@ -104,6 +104,7 @@ docs/de/schnellstart.md
 docs/de/setup.md
 docs/de/sicherung.md
 docs/development/performance.md
+docs/development/release.md
 docs/development/validation.md
 docs/getting-started/studio.md
 docs/hardware/controllers.md
