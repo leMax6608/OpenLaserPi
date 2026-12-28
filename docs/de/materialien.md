@@ -44,6 +44,10 @@ Die Simulation prüft den Ablauf. Ob dein Werkstück durchtrennt wird, lässt si
 
 ## Auf der Arbeitsfläche zentrieren
 
+Ziehe auf der freien Fläche einen Rahmen, um Objekte auszuwählen. Mit der Umschalttaste oder **Mehrere Objekte auswählen** erweiterst du die Auswahl. Die Ecken skalieren proportional, die Seiten ändern einzelne Maße und der Kreis dreht um den Mittelpunkt. Halte die Umschalttaste beim Drehen für 15°-Schritte oder Alt beim Ziehen für freie Bewegung. Mit Esc brichst du das Ziehen ab. Auf dem Touchscreen verschiebst und vergrößerst du die Ansicht mit zwei Fingern.
+
+Gruppierte Teile bleiben beim Ausrichten zusammen. Ab drei unabhängigen Teilen kannst du die Zwischenräume gleichmäßig verteilen. Bei Mehrfachauswahl beziehen sich X und Y auf die linke untere Ecke der sichtbaren Auswahl. Der Drehwinkel ändert die aktuelle Ausrichtung relativ. Mit Strg oder ⌘ und C, X oder V kopierst du, schneidest aus oder fügst im selben Projekt ein. Ausgeblendete Ebenen bleiben dabei unberührt.
+
 Studio speichert die Positionen relativ zum Werkstücknullpunkt. Liegt dieser auf der simulierten Fläche von 400 × 400 mm bei X 80 und Y 50, reicht dein Zeichenbereich von X −80 bis 320 und Y −50 bis 350 mm. Das Dreieck markiert die linke untere Maschinenecke. Der aktuelle Versatz gilt auch für das Kamerabild.
 
 Wähle unter **Objekte** eine Form oder Gruppe und drücke **Auf Fläche zentrieren**. Das verschiebt die Auswahl im Entwurf und ist mit **Rückgängig** umkehrbar. Nach einer Änderung des Nullpunkts bleiben die Objektwerte erhalten. Prüfe deshalb die Lage erneut. Der Auswahlrahmen ist ein Hinweis. Bei der G-Code-Erstellung kontrolliert der Server die tatsächlichen Wege.

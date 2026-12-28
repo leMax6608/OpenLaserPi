@@ -131,7 +131,7 @@
   "showObjects": "Object list",
   "mixedSettings": "Object overrides",
   "shortcuts": "Keyboard shortcuts",
-  "shortcutHelp": "Shift-select multiple objects. Use arrows to move, Delete to remove and Ctrl or ⌘ with Z, D, G or S for undo, duplicate, group or save.",
+  "shortcutHelp": "Shift-select multiple objects. Move with arrows, remove with Delete, undo with Ctrl/⌘ Z and save with Ctrl/⌘ S. Use Ctrl/⌘ C, X and V to copy, cut and paste within the project. Hold Alt to drag without snapping.",
   "assetName": "Asset",
   "newLayer": "New layer",
   "imagePreview": "Processed image",

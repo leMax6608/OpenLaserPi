@@ -1,6 +1,6 @@
 # Studio and materials
 
-Use a simulator profile. The alpha refuses compilation for a physical controller. The supplied examples illustrate the workflow on virtual stock. Their speeds and PWM percentages have no physical validation.
+Use a simulator profile for this walkthrough. USB compilation in the development version requires a qualified, referenced controller and a separate review. The supplied examples illustrate the workflow on virtual stock. Their speeds and PWM percentages have no physical validation.
 
 ![Simulated coaster with separate line engraving and cut layers](../screenshots/studio.png)
 
@@ -17,10 +17,12 @@ Studio keeps a temporary draft per user and project in this tab's session storag
 
 ## Objects and layers
 
-- Drag shapes, enter coordinates, adjust width and height, lock the aspect ratio, rotate counterclockwise about the center and mirror locally. The ellipse tool makes a circle at equal width and height.
+- Drag an object to move it. Drag a corner to scale proportionally, or drag an edge to change a single dimension when the aspect lock is off. The opposite edge stays fixed. Drag the circular handle to rotate about the center. Hold Shift to step by 15°. The inspector also accepts numeric coordinates, dimensions, angles and mirror operations. The ellipse tool makes a circle at equal width and height.
 - Click to place path nodes and finish or close the path. Adjust imported and drawn nodes as percentages within the local box. Text is outlined using the bundled font. Re-edit text to replace the outlines.
-- Shift-click for multiple selection. Use the object list to select overlapping geometry. Use alignment controls on multiple shapes. Grouping links selection and translation. Ungroup for individual geometry. Layer and object arrows set manual order. Travel optimization may change order within a layer and within contours.
-- Use Ctrl or Command with S, D, G or Z for save, duplicate, group or undo. Shift-G ungroups and Shift-Z redoes with the same modifier. Arrow keys nudge by 1 mm and Shift uses the grid step. Delete removes selection. Escape cancels a drawn path. History stores up to 40 edits in memory.
+- Drag on empty space to enclose objects. Shift-click or enable **Select multiple objects** to add and remove items. Use the object list to select overlapping shapes. The hand tool and the middle mouse button pan. On touchscreens use two fingers to zoom and pan. **Fit selection** brings the handles back into view.
+- A group moves, scales, rotates and mirrors as one unit. Selecting any member selects the visible members. Hidden layers are excluded. For multiple objects X and Y refer to the lower left of the visible selection, the size changes proportionally and the angle is a relative rotation. Use alignment buttons or distribute at least three independent items with equal gaps. Ungroup for individual edits.
+- Layer and object arrows set manual order. Travel optimization may change order within a layer and within contours.
+- Use Ctrl or Command with S, D, G or Z for save, duplicate, group or undo. Shift-G ungroups and Shift-Z redoes with the same modifier. Arrow keys nudge by 1 mm and Shift uses the grid step. Delete removes selection. Use Ctrl or Command with C, X and V to copy, cut and paste in this project. Copies keep their source layers and get new group identifiers. Hold Alt to drag without snapping. Escape cancels a drawn path or active drag. Each completed drag is a single undo step. History stores up to 40 edits in memory.
 - Set units, grid, snap guides and project notes in **View and grid**. Guides take priority near a snap position. Changing the display to inches preserves physical dimensions.
 - The work area uses work coordinates. The final validation adds the current work offset to test the machine envelope. The preview shows machine coordinates. Changing the origin invalidates approvals.
 

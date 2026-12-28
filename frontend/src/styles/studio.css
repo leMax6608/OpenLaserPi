@@ -531,3 +531,25 @@ i.engrave {
 .zoom-row:has(.bed-limits) {
   flex-wrap: wrap;
 }
+
+.design-handles [data-grip]:hover :last-child {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+.design-handles [data-grip='rotate']:active {
+  cursor: grabbing;
+}
+.studio-dimensions {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+}

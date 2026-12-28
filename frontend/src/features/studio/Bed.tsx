@@ -2,7 +2,7 @@ import { workArea, ticks } from './workArea'
 import { localPath, objectTransform } from './drawing'
 import { cameraId, useCameras, useFrame } from '../cameras/model'
 import { memo, useEffect, useRef, useState } from 'react'
-import type { PointerEvent, WheelEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import {
   Check,
   Focus,
@@ -12,6 +12,7 @@ import {
   Maximize2,
   Minus,
   MousePointer2,
+  SquareDashedMousePointer,
   Plus,
   Scan,
   Undo2,
@@ -21,7 +22,10 @@ import { useLang } from '../../locales'
 import { useApp } from '../../components/context'
 import { request } from '../../api/http'
 import { Button, IconButton } from '../../components/ui'
-import { bounds, effective, moveSelection, snap, toggleGroup, round } from './model'
+import { bounds, effective, round } from './model'
+import { Handles } from './Handles'
+import { frame, preview, rectangle } from './selection'
+import { useCanvas, type View } from './useCanvas'
 import type { Design, Shape, Process, Point } from './model'
 
 function PixelImage({ object: o, settings }: { object: Shape; settings: Process }) {
@@ -169,32 +173,34 @@ const ObjectView = memo(function ObjectView({
     </g>
   )
 })
-type View = { x: number; y: number; width: number; height: number }
-type Drag = {
-  at: Point
-  view: View
-  ids: string[]
-  object?: Shape
-  dx: number
-  dy: number
-  touch: number
-}
 interface Props {
   project: Design
   change: (p: Design) => void
   selected: string[]
+  locked: boolean
   select: (keys: string[]) => void
   path: Point[] | null
   draw: (points: Point[] | null) => void
   finish: (closed: boolean) => void
   children: ReactNode
 }
-export function Bed({ project: p, change, selected, select, path, draw, finish, children }: Props) {
+export function Bed({
+  project: p,
+  change,
+  selected,
+  select,
+  path,
+  draw,
+  finish,
+  children,
+  locked,
+}: Props) {
   const { t, number, decimal } = useLang()
   const {
     status: { machine: m },
     canOperate,
     online,
+    notify,
   } = useApp()
   const cameras = useCameras().filter(
     (c) =>
@@ -212,8 +218,7 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
   const v = view ?? bed
   const [pan, hand] = useState(false)
   const [grid, toggleGrid] = useState(true)
-  const [pointer, show] = useState<Point>()
-  const [drag, dragging] = useState<Drag>()
+  const [multiple, extend] = useState(false)
   const svg = useRef<SVGSVGElement>(null)
   const [size, resize] = useState([700, 600])
   useEffect(() => {
@@ -228,66 +233,36 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
   const visible = p.layers.filter((l) => l.visible)
   const objects = p.objects.filter((o) => visible.some((l) => l.id === o.layer))
   const marked = objects.filter((o) => selected.includes(o.id))
-  const snapPoint = ([x, y]: Point): Point => [
-    snap(x, p, 'X', pixel * 8),
-    snap(y, p, 'Y', pixel * 8),
-  ]
-  const point = (e: PointerEvent | WheelEvent): Point => {
-    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(
-      svg.current!.getScreenCTM()!.inverse(),
-    )
-    return [pt.x, -pt.y]
-  }
-  function down(e: PointerEvent<SVGSVGElement>) {
-    if (!e.isPrimary || e.button > 1) return
-    const at = point(e)
-    if (path && !pan && e.button === 0) {
-      if (path.length < 5000) draw([...path, snapPoint(at)])
-      return
-    }
-    const id = (e.target as Element).closest('[data-object]')?.getAttribute('data-object')
-    const object = !pan && e.button === 0 && id ? objects.find((o) => o.id === id) : undefined
-    let ids = selected
-    if (object) {
-      if (e.shiftKey || !selected.includes(object.id))
-        ids = toggleGroup(objects, selected, object.id, e.shiftKey)
-      select(ids)
-    } else if (!pan && e.button === 0) select([])
-    e.currentTarget.setPointerCapture(e.pointerId)
-    dragging({ at, ids, object, view: v, dx: 0, dy: 0, touch: e.pointerId })
-  }
-  function move(e: PointerEvent<SVGSVGElement>) {
-    const at = point(e)
-    show(path ? snapPoint(at) : at)
-    if (!drag || drag.touch !== e.pointerId) return
-    const dx = at[0] - drag.at[0],
-      dy = at[1] - drag.at[1]
-    if (!drag.object) {
-      setView({ ...v, x: v.x - dx, y: v.y - dy })
-    } else if (canOperate && drag.ids.includes(drag.object.id)) {
-      const a = drag.object
-      const [x, y] = snapPoint([a.x + dx, a.y + dy])
-      if (Math.hypot(dx, dy) > pixel * 2 || drag.dx || drag.dy)
-        dragging({ ...drag, dx: x - a.x, dy: y - a.y })
-    }
-  }
-  function up(e: PointerEvent<SVGSVGElement>) {
-    if (!drag || drag.touch !== e.pointerId) return
-    if ((drag.dx || drag.dy) && canOperate) change(moveSelection(p, drag.ids, drag.dx, drag.dy))
-    dragging(undefined)
-  }
-  function zoom(factor: number, at: Point = [v.x + v.width / 2, v.y + v.height / 2]) {
-    if (v.width * factor < 0.5 || v.width * factor > bed.width * 8) return
-    setView({
-      x: at[0] + (v.x - at[0]) * factor,
-      y: at[1] + (v.y - at[1]) * factor,
-      width: v.width * factor,
-      height: v.height * factor,
-    })
-  }
+  const { pointer, drag, zoom, events } = useCanvas({
+    project: p,
+    change,
+    select,
+    selected,
+    path,
+    draw,
+    objects,
+    pan,
+    multiple,
+    editable: canOperate,
+    pixel,
+    view: v,
+    bedWidth: bed.width,
+    setView,
+    svg,
+    invalid: () => notify(t('studioChangeLimit'), true),
+  })
+  const gesture = drag?.mode === 'move' || drag?.mode === 'handle' ? drag : undefined
+  const transform = gesture?.transform
+  const visibleFrame = transform?.to ?? (marked.length ? frame(marked) : undefined)
+  const marquee =
+    drag?.mode === 'select' && drag.opposite ? rectangle(drag.at, drag.opposite) : undefined
   function fit() {
-    const b = bounds(marked.length ? marked : objects)
-    const gap = Math.max(2, Math.max(b.width, b.height) * 0.12)
+    // Also leave room for the local handles of a rotated single shape.
+    const b = bounds(
+      marked.length === 1 ? [{ ...marked[0], kind: 'rect' }] : marked.length ? marked : objects,
+    )
+    const short = Math.max(150, Math.min(...size))
+    const gap = Math.max(0.25, Math.max(b.width, b.height) * Math.max(0.15, 49 / (short - 98)))
     setView({
       x: b.minX - gap,
       y: b.minY - gap,
@@ -314,12 +289,7 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
       role="img"
       className={'design-bed ' + (pan ? 'pan' : path ? 'drawing' : '')}
       viewBox={[v.x, -v.y - v.height, v.width, v.height].join(' ')}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={() => dragging(undefined)}
-      onPointerLeave={() => show(undefined)}
-      onWheel={(e) => zoom(e.deltaY > 0 ? 1.18 : 1 / 1.18, point(e))}
+      {...events}
     >
       <defs>
         <pattern id="grid" width={step} height={step} patternUnits="userSpaceOnUse">
@@ -418,11 +388,7 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
               .map((o) => (
                 <g
                   key={o.id}
-                  transform={
-                    drag?.ids.includes(o.id)
-                      ? 'translate(' + drag.dx + ' ' + drag.dy + ')'
-                      : undefined
-                  }
+                  transform={transform && gesture?.ids.has(o.id) ? preview(transform) : undefined}
                 >
                   <ObjectView
                     object={o}
@@ -477,6 +443,27 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
             <path d="M-10 0H10 M0 -10V10" />
           </g>
         )}
+        {visibleFrame && !pan && !path && canOperate && !marquee && (
+          <Handles
+            frame={visibleFrame}
+            single={marked.length === 1}
+            pixel={pixel}
+            locked={locked}
+          />
+        )}
+        {marquee && (
+          <rect
+            className="studio-marquee"
+            {...marquee}
+            fill="var(--accent)"
+            fillOpacity=".08"
+            stroke="var(--accent-strong)"
+            strokeDasharray="5 3"
+            strokeWidth="1.5"
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        )}
       </g>
     </svg>
   )
@@ -485,13 +472,26 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
       <div className="drawing-tools" role="group" aria-label={t('draw')}>
         <IconButton
           label={t('pointer')}
-          aria-pressed={!pan && !path}
+          aria-pressed={!pan && !path && !multiple}
           onClick={() => {
             hand(false)
+            extend(false)
             draw(null)
           }}
         >
           <MousePointer2 />
+        </IconButton>
+        <IconButton
+          label={t('studioMultiple')}
+          title={t('studioSelectMore')}
+          aria-pressed={multiple && !pan && !path}
+          onClick={() => {
+            extend(!multiple || pan || !!path)
+            hand(false)
+            draw(null)
+          }}
+        >
+          <SquareDashedMousePointer />
         </IconButton>
         <IconButton label={t('pan')} aria-pressed={pan} onClick={() => hand(!pan)}>
           <Hand />
@@ -550,6 +550,13 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
         )}
         <div className="drawing-viewport">
           {figure}
+          {transform && (
+            <output className="studio-dimensions mono">
+              {number(transform.to.width / units, '', 3)} ×{' '}
+              {number(transform.to.height / units, '', 3)} {p.unit} ·{' '}
+              {number(transform.to.angle, '', 1)}°
+            </output>
+          )}
           {!objects.length && !path && !view && (
             <span className="canvas-message">{t('studioHint')}</span>
           )}

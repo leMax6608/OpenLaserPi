@@ -1,0 +1,191 @@
+import type { Page } from '@playwright/test'
+import { test, expect } from './isolated'
+import { scan, shot, signed } from './helpers'
+
+function editor(page: Page) {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const go = async (name: string) => button(name).click()
+  const field = (name: string) => page.getByLabel(name, { exact: true })
+  const number = async (name: string, value: number) => {
+    await field(name).fill(String(value))
+    await field(name).blur()
+  }
+  const screen = async (x: number, y: number) =>
+    page.locator('.design-bed').evaluate(
+      (svg, [x, y]) => {
+        const point = new DOMPoint(x, -y).matrixTransform((svg as SVGSVGElement).getScreenCTM()!)
+        return { x: point.x, y: point.y }
+      },
+      [x, y],
+    )
+  const pointer = async (key: string) => {
+    const grip = await page.locator('[data-grip=' + key + ']').boundingBox()
+    expect(grip).not.toBeNull()
+    await page.mouse.move(grip!.x + grip!.width / 2, grip!.y + grip!.height / 2)
+  }
+  const moveTo = async (x: number, y: number, steps = 1) => {
+    const pt = await screen(x, y)
+    await page.mouse.move(pt.x, pt.y, { steps })
+  }
+  const drag = async (key: string, x: number, y: number, cancel = false) => {
+    await pointer(key)
+    await page.mouse.down()
+    await moveTo(x, y, 5)
+    await expect(page.locator('.studio-dimensions')).toBeVisible()
+    if (cancel) await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await expect(page.locator('.studio-dimensions')).toHaveCount(0)
+  }
+  const box = async (left: number, bottom: number, right: number, top: number) => {
+    await moveTo(left, bottom)
+    await page.mouse.down()
+    await moveTo(right, top, 5)
+    await expect(page.locator('.studio-marquee')).toBeVisible()
+    await page.mouse.up()
+  }
+  return { button, go, number, field, moveTo, drag, box }
+}
+
+test('Drag handles produce the exact reviewed contour and process commands', async ({ page }) => {
+  await signed(page)
+  const { go, field, drag, number } = editor(page)
+  await page.goto('/#/workspace/new')
+  await go('Cut')
+  await number('Power (%)', 23)
+  await go('Rectangle')
+  await expect(field('X')).toHaveValue('160')
+  await expect(field('Y')).toHaveValue('175')
+  await drag('e', 260, 200)
+  await expect(field('Width')).toHaveValue('100')
+  await drag('n', 210, 235)
+  await expect(field('Height')).toHaveValue('60')
+  await page.keyboard.down('Shift')
+  await drag('rotate', 125, 205)
+  await page.keyboard.up('Shift')
+  await expect(field('Rotation (°)')).toHaveValue('90')
+  await go('Flip horizontally')
+  await go('Fit selection')
+  await field('Preserve aspect ratio').check()
+  await expect(page.locator('[data-grip=e]')).toHaveCount(0)
+  await shot(page, 'handles')
+  await scan(page)
+  await go('Generate G-code')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('canvas')).toBeVisible()
+  await go('Save G-code')
+  const link = dialog.getByRole('link', { name: 'Download', exact: true })
+  const href = await link.getAttribute('href')
+  const file = await page.request.get(href!)
+  expect(file.ok()).toBe(true)
+  expect((await file.text()).split('\n').filter((line) => /^G[01] /.test(line))).toEqual([
+    'G0 X240 Y255 S0',
+    'G1 X240 Y155 F600 S230',
+    'G1 X180 Y155 F600 S230',
+    'G1 X180 Y255 F600 S230',
+    'G1 X240 Y255 F600 S230',
+  ])
+})
+
+test('Selection box, grouped copy, paste, undo and cancelled drags preserve shapes', async ({
+  page,
+}) => {
+  await signed(page)
+  const { go, field, box, drag, number } = editor(page)
+  await page.goto('/#/workspace/new')
+  await go('Rectangle')
+  await drag('ne', 300, 250, true)
+  await box(140, 160, 260, 260)
+  await expect(field('Width')).toHaveValue('80')
+  await go('Ellipse')
+  await number('X', 280)
+  await box(130, 130, 350, 260)
+  await expect(field('Width')).toHaveValue('170')
+  await go('Group')
+  await number('Angle change (°)', 90)
+  await expect(field('Height')).toHaveValue('170')
+  await page.keyboard.press('Control+c')
+  await page.keyboard.press('Control+v')
+  await expect(page.locator('[data-object]')).toHaveCount(4)
+  await page.keyboard.press('Control+x')
+  await expect(page.locator('[data-object]')).toHaveCount(2)
+  await page.keyboard.press('Control+v')
+  await expect(page.locator('[data-object]')).toHaveCount(4)
+  await go('Undo')
+  await expect(page.locator('[data-object]')).toHaveCount(2)
+  await go('Redo')
+  await expect(page.locator('[data-object]')).toHaveCount(4)
+  await page.keyboard.press('Control+a')
+  await expect(field('Height')).toHaveValue('175')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await go('Fit selection')
+  await shot(page, 'handles-phone')
+  await scan(page)
+  await go('Layers')
+  await page.getByRole('button', { name: /^Hide layer/ }).click()
+  await expect(page.locator('[data-object]')).toHaveCount(0)
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Delete')
+  await page.getByRole('button', { name: /^Show layer/ }).click()
+  await expect(page.locator('[data-object]')).toHaveCount(4)
+})
+
+test.describe('Direct touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('German touch selection and path placement work without a keyboard', async ({
+    page,
+    browserName,
+  }) => {
+    await signed(page, 'de')
+    const { button, field, number } = editor(page)
+    await page.goto('/#/workspace/new')
+    await button('Rechteck').tap()
+    await number('X', 80)
+    await button('Ellipse').tap()
+    await number('X', 240)
+    await button('Mehrere Objekte auswählen').tap()
+    const pt = await page.locator('.design-bed').evaluate((svg) => {
+      const hit = new DOMPoint(80, -200).matrixTransform((svg as SVGSVGElement).getScreenCTM()!)
+      return { x: hit.x, y: hit.y }
+    })
+    await page.touchscreen.tap(pt.x, pt.y)
+    await expect(field('Breite')).toHaveValue('210')
+    await button('Gruppieren').tap()
+    await button('Auswahl einpassen').tap()
+    const bed = page.locator('.design-bed')
+    const view = await bed.getAttribute('viewBox')
+    await bed.scrollIntoViewIfNeeded()
+    const area = (await bed.boundingBox())!
+    const x = area.x + area.width / 2
+    const y = area.y + area.height / 2
+    if (browserName === 'chromium') {
+      const session = await page.context().newCDPSession(page)
+      const points = (d: number) => [
+        { x: x - d, y, id: 0 },
+        { x: x + d, y, id: 1 },
+      ]
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: points(38),
+      })
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(68) })
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await expect(bed).not.toHaveAttribute('viewBox', view!)
+      await expect(field('Breite')).toHaveValue('210')
+      await button('Auswahl einpassen').tap()
+    }
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await shot(page, 'handles-touch-de')
+    await scan(page)
+    await button('Pfad zeichnen').tap()
+    const area2 = (await bed.boundingBox())!
+    const ax = area2.x + area2.width / 2
+    const ay = area2.y + area2.height / 2
+    await page.touchscreen.tap(ax - 48, ay - 30)
+    await page.touchscreen.tap(ax, ay - 50)
+    await page.touchscreen.tap(ax + 48, ay - 30)
+    await button('Pfad beenden').tap()
+    await expect(page.locator('.design-shape')).toHaveCount(3)
+    await button('Rückgängig').tap()
+    await expect(page.locator('.design-shape')).toHaveCount(2)
+  })
+})

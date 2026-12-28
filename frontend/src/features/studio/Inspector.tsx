@@ -30,7 +30,8 @@ import { useApp } from '../../components/context'
 import { useLang } from '../../locales'
 import type { Entry } from '../../api/types'
 import {
-  align,
+  arrange,
+  unitsOf,
   appliedLabel,
   applyPreset,
   copySettings,
@@ -43,6 +44,8 @@ import {
   toggleGroup,
 } from './model'
 import type { Design, Layer, Process, Shape, Recipe, Point } from './model'
+import { BatchTransform } from './BatchTransform'
+import { visibleShapes } from './selection'
 import { MaterialPicker } from './MaterialPicker'
 import { stockLabel, stockId, appliedEntry, changedSettings } from './materials'
 import { ProcessEditor } from './ProcessEditor'
@@ -61,6 +64,8 @@ interface Props {
   remove: () => void
   group: (undo: boolean) => void
   recipes: Entry<Recipe>[]
+  locked: boolean
+  lock: (value: boolean) => void
   savePreset: (p: Process) => void
   tab: string
   show: (tab: string) => void
@@ -144,6 +149,8 @@ export function Inspector({
   invalid,
   recipes,
   savePreset,
+  locked,
+  lock,
   tab,
   show,
 }: Props) {
@@ -156,10 +163,11 @@ export function Inspector({
     notify,
   } = useApp()
   const active = p.objects.filter((o) => selected.includes(o.id))
+  const groups = unitsOf(active).length
   const obj = active.length === 1 ? active[0] : undefined
   const area = workArea(m, online)
   const frame = selectionFrame(area, active)
-  const [locked, lock] = useState(false)
+
   const idx = p.layers.indexOf(l)
   const unit = p.unit === 'in' ? 25.4 : 1
   const settings = l[l.process]
@@ -184,11 +192,17 @@ export function Inspector({
   }
   function moveLayer(dest: string) {
     update({ layer: dest })
+    if (!p.layers.find((layer) => layer.id === dest)?.visible) select([])
     setLayer(dest)
   }
+  function replace(items: Shape[]) {
+    const index = new Map(items.map((o) => [o.id, o]))
+    change({ ...p, objects: p.objects.map((o) => index.get(o.id) ?? o) })
+  }
   function alignSelected(key: string) {
-    const aligned = align(active, key)
-    change({ ...p, objects: p.objects.map((o) => aligned.find((a) => a.id === o.id) ?? o) })
+    const aligned = arrange(active, key)
+    if (aligned) replace(aligned)
+    else notify(t('studioOverlap'), true)
   }
   function choosePreset(row: Entry<Recipe>) {
     if (!row) return
@@ -435,10 +449,11 @@ export function Inspector({
                   <button
                     className="layer-select"
                     aria-pressed={selected.includes(o.id)}
+                    disabled={!layer.visible}
                     onClick={(e) =>
                       select(
                         toggleGroup(
-                          p.objects,
+                          visibleShapes(p),
                           selected,
                           o.id,
                           e.shiftKey || e.ctrlKey || e.metaKey,
@@ -478,7 +493,9 @@ export function Inspector({
             })}
           </div>
           {!active.length ? (
-            <p>{t('selectHint')}</p>
+            <p>
+              {t('selectHint')} {t('studioDragHelp')}
+            </p>
           ) : (
             <fieldset className="stack" disabled={!canOperate}>
               <div className="row small-gap">
@@ -521,7 +538,7 @@ export function Inspector({
                   </Button>
                 </>
               )}
-              {active.length > 1 && (
+              {groups > 1 && (
                 <div className="row small-gap">
                   {(
                     [
@@ -538,6 +555,15 @@ export function Inspector({
                     </IconButton>
                   ))}
                 </div>
+              )}
+              {active.length > 1 && (
+                <BatchTransform
+                  selection={active}
+                  groups={groups}
+                  unit={p.unit}
+                  apply={replace}
+                  distribute={alignSelected}
+                />
               )}
               <Field label={t('moveLayer')}>
                 <select

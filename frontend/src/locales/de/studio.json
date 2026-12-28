@@ -131,7 +131,7 @@
   "showObjects": "Objektliste",
   "mixedSettings": "Objektabweichungen",
   "shortcuts": "Tastenkürzel",
-  "shortcutHelp": "Mehrfachauswahl mit Umschalttaste. Pfeile verschieben, Entf löscht. Strg oder ⌘ mit Z, D, G oder S für Rückgängig, Duplizieren, Gruppieren oder Speichern.",
+  "shortcutHelp": "Die Umschalttaste erweitert die Auswahl. Pfeile verschieben, Entf löscht. Strg/⌘ Z macht Änderungen rückgängig, Strg/⌘ S speichert. Strg/⌘ C, X und V kopieren, schneiden aus und fügen im Projekt ein. Mit Alt ziehst du ohne Einrasten.",
   "assetName": "Grafik",
   "newLayer": "Neue Ebene",
   "imagePreview": "Verarbeitetes Bild",
