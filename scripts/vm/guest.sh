@@ -32,10 +32,12 @@ function diagnostics() {
     systemctl show "$first" -p ExecMainStartTimestampMonotonic -p Result
     cloud-init status --long 2>/dev/null | grep -E '^(status|extended_status|detail):' || true
     for item in /var/lib/cloud/instance/user-data.txt /boot/firmware/user-data; do
-        if grep -Fq '/var/lib/olp-cloud-marker' "$item" 2>/dev/null; then echo "OLP_CI marker requested in $item"; fi
+        if grep -Fq 'olp-boot-check' "$item" 2>/dev/null; then echo "OLP_CI hostname requested in $item"; fi
     done
     id -u olpci || true
-    test ! -f /boot/firmware/userconf.txt || echo "OLP_CI first-user file still present"
+    hostname || true
+    systemctl show ssh.service -p ActiveState -p Result
+    journalctl --no-pager -b -u cloud-final.service -u userconfig.service | grep -Ei 'error|fail|warning' | tail -15 || true
     journalctl --no-pager -b -u "$first" -u openlaserpi-firstboot.timer -u openlaserpi.service | tail -60
 }
 trap 'echo "OLP_CI verifier exit $?"' EXIT
@@ -58,12 +60,27 @@ systemctl is-active --quiet openlaserpi
 systemctl is-enabled --quiet openlaserpi
 test -z "$(ls -A /sys/class/net | grep -v '^lo$' || true)"
 test -e /var/lib/openlaserpi/state.sqlite
-grep -Fxq ci /var/lib/olp-cloud-marker
-echo "OLP_CI user data applied from the firmware partition"
+# Check the effect of Imager's metadata independently of the provisioner's marker.
+test "$(hostname)" = olp-boot-check
+instance=$(cat /var/lib/cloud/data/instance-id)
+[[ $instance =~ ^rpi-imager-[0-9]{13}$ ]]
+grep -Fq "ds=nocloud;i=$instance " /proc/cmdline
+grep -Fq 'olp-boot-check' /var/lib/cloud/instance/user-data.txt
 test "$(id -u olpci)" = 1000
 test "$(passwd -S olpci | cut -d' ' -f2)" = L
-test ! -s /home/olpci/.ssh/authorized_keys
-echo "OLP_CI guest account locked with no authorized keys"
+cmp /var/lib/olp-ci.pub /home/olpci/.ssh/authorized_keys
+systemctl is-enabled --quiet ssh
+systemctl is-active --quiet ssh
+auth=$(/usr/sbin/sshd -T)
+grep -Fxq "passwordauthentication no" <<< "$auth"
+grep -Fxq "pubkeyauthentication yes" <<< "$auth"
+if test -f /var/lib/olp-cloud-marker; then
+    grep -Fxq "$instance" /var/lib/olp-cloud-marker
+else
+    test ! -f /var/lib/olp-ci-boot1
+    printf '%s\n' "$instance" > /var/lib/olp-cloud-marker
+fi
+echo "OLP_CI Imager hostname, instance and locked guest with key-only SSH verified"
 test "$(stat -c %U /var/lib/openlaserpi/state.sqlite)" = openlaserpi
 test "$(systemctl show -p User --value openlaserpi)" = openlaserpi
 grep -qx 'OLP_HOST=127.0.0.1' /etc/openlaserpi/server.env

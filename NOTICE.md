@@ -23,6 +23,8 @@ Optional dependency packs contain upstream wheels with their package notices. Th
 
 The application uses no LightBurn binaries, project formats, assets or implementation code. GRBL is an external protocol target. The server distributes no controller firmware.
 
+The optional CI guest test compiles the [Raspberry Pi Imager 2.1.0 customization generator](https://github.com/raspberrypi/rpi-imager/blob/59702384339f6096b9b84c98935384564a705fd1/src/customization_generator.cpp) and its dependencies from a hash-checked source archive. The test uses the upstream code only in a temporary build container. No part of the test executable or its output is in the image kit or Setup distribution.
+
 ## Desktop distribution
 
 The setup utility includes Python and shared libraries with separate notices and corresponding source instructions. See [desktop licensing](installer/licenses/README.md). Development and CI tools are independently licensed and do not change the license of the original project. This inventory documents the reviewed versions. Recheck terms before redistributing a changed build.
