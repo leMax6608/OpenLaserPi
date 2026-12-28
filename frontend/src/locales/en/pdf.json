@@ -12,5 +12,8 @@
   "pdfPreview": "Grayscale preview of this page",
   "pdfVerify": "Check the image and dimensions. Fonts and fine details may differ. The image is for raster engraving only.",
   "pdfLoading": "Converting the page locally…",
-  "pdfAdd": "Add raster layer"
+  "pdfAdd": "Add raster layer",
+  "pdfStage.reader": "Loading the local PDF reader…",
+  "pdfStage.processor": "Starting the isolated processor…",
+  "pdfStage.checking": "Checking the document…"
 }

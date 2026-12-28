@@ -3,6 +3,8 @@ import protocolUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { ApiError } from '../../api/http'
 import type { Raster } from './model'
 
+export type ConversionStage = 'reader' | 'processor' | 'checking' | 'rendering'
+
 export interface RasterPage {
   image: Raster
   pages: number
@@ -64,6 +66,7 @@ export async function renderPage(
   pageNumber: number,
   resolution: number,
   signal: AbortSignal,
+  advance: (step: ConversionStage) => void,
 ) {
   if (file.size > 4194304) throw new ApiError('pdfLimit')
   if ((await file.slice(0, 5).text()) !== '%PDF-') throw new ApiError('pdfFailed')
@@ -75,18 +78,42 @@ export async function renderPage(
   signal.throwIfAborted()
   const { port1, port2 } = new MessageChannel()
   const frame = document.createElement('iframe')
-  frame.hidden = true
+  // Keep the frame out of the accessibility tree without suspending its document.
+  frame.setAttribute('aria-hidden', 'true')
+  frame.tabIndex = -1
+  Object.assign(frame.style, {
+    position: 'fixed',
+    inset: '0 auto auto 0',
+    width: '1px',
+    height: '1px',
+    opacity: '0',
+    pointerEvents: 'none',
+    border: '0',
+  })
   frame.setAttribute('sandbox', 'allow-scripts')
   frame.referrerPolicy = 'no-referrer'
   const lifetime = new AbortController()
   try {
     return await new Promise<RasterPage>((resolve, reject) => {
-      const fail = () => reject(new ApiError('pdfTimeout'))
+      let timeout = 'pdfTimeout'
+      const fail = () => reject(new ApiError(timeout))
       const deadline = AbortSignal.any([signal, AbortSignal.timeout(15000)])
       deadline.addEventListener('abort', fail, { once: true, signal: lifetime.signal })
       port1.onmessage = (event) => {
         try {
           if (event.data?.error) throw converterError(event.data.error)
+          const stage = event.data?.stage
+          if (
+            stage === 'reader' ||
+            stage === 'processor' ||
+            stage === 'checking' ||
+            stage === 'rendering'
+          ) {
+            timeout =
+              stage === 'reader' ? 'pdfEngine' : stage === 'processor' ? 'pdfWorker' : 'pdfTimeout'
+            advance(stage)
+            return
+          }
           resolve(pixels(event.data, pageNumber))
         } catch (e) {
           reject(e instanceof ApiError ? e : new ApiError('pdfFailed'))

@@ -12,5 +12,8 @@
   "pdfPreview": "Graustufenvorschau der Seite",
   "pdfVerify": "Prüfe Bild und Maße. Schriften und feine Details können abweichen. Das Bild ist nur für Rastergravuren geeignet.",
   "pdfLoading": "Seite wird lokal umgewandelt…",
-  "pdfAdd": "Rasterebene hinzufügen"
+  "pdfAdd": "Rasterebene hinzufügen",
+  "pdfStage.reader": "Lokaler PDF-Leser wird geladen…",
+  "pdfStage.processor": "Isolierte Verarbeitung wird gestartet…",
+  "pdfStage.checking": "Dokument wird geprüft…"
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { describe, useLang } from '../../locales'
 import { Button, Field, Modal, Notice } from '../../components/ui'
-import { renderPage, type RasterPage } from './pdf'
+import { renderPage, type ConversionStage, type RasterPage } from './pdf'
 import { round, type Imported } from './model'
 
 function Preview({ data }: { data: RasterPage }) {
@@ -44,12 +44,15 @@ export function PdfImport({
   const [page, select] = useState(1)
   const [resolution, size] = useState(768)
   const [output, setOutput] = useState<{ value: RasterPage; page: number; resolution: number }>()
+  const [stage, progress] = useState<ConversionStage>('reader')
   const [issue, fail] = useState<unknown>()
   const current =
     output?.page === page && output.resolution === resolution ? output.value : undefined
   useEffect(() => {
     const abort = new AbortController()
-    void renderPage(file, page, resolution, abort.signal)
+    void renderPage(file, page, resolution, abort.signal, (next) => {
+      if (!abort.signal.aborted) progress(next)
+    })
       .then((result) => {
         if (!abort.signal.aborted) setOutput({ value: result, page, resolution })
       })
@@ -73,6 +76,7 @@ export function PdfImport({
               onChange={(e) => {
                 select(+e.target.value)
                 fail(undefined)
+                progress('reader')
               }}
             >
               {Array.from({ length: output?.value.pages ?? 1 }, (_, i) => (
@@ -86,6 +90,7 @@ export function PdfImport({
               onChange={(e) => {
                 size(+e.target.value)
                 fail(undefined)
+                progress('reader')
               }}
             >
               {[256, 512, 768, 1000].map((v) => (
@@ -116,7 +121,7 @@ export function PdfImport({
             {interval > 10 && <Notice tone="error">{t('error.bounds')}</Notice>}
           </>
         ) : (
-          <p role="status">{t('pdfLoading')}</p>
+          <p role="status">{t(stage === 'rendering' ? 'pdfLoading' : 'pdfStage.' + stage)}</p>
         )}
         <div className="row end">
           <Button onClick={close}>{t('cancel')}</Button>

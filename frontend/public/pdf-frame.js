@@ -12,7 +12,7 @@ window.addEventListener(
     if (
       parent === window ||
       event.source !== parent ||
-      event.origin !== location.origin ||
+      event.origin !== new URL(location.href).origin ||
       event.ports.length !== 1 ||
       event.data?.type !== 'olp-document'
     )
@@ -25,6 +25,7 @@ window.addEventListener(
     // Report only a fixed failure category. Never forward PDF.js messages or input.
     let failure = 'pdfEngine'
     try {
+      port.postMessage({ stage: 'reader' })
       const { documentBytes, engine, protocol, pageNumber, resolution } = event.data
       if (
         !(documentBytes instanceof ArrayBuffer) ||
@@ -41,6 +42,7 @@ window.addEventListener(
       parser = script(protocol)
       /** @type {typeof import('pdfjs-dist')} */
       const pdf = await import(reader)
+      port.postMessage({ stage: 'processor' })
       failure = 'pdfWorker'
       // A module worker's initial request may be denied on an opaque origin.
       // Import the packaged module in a classic worker and wait for PDF.js.
@@ -59,6 +61,7 @@ window.addEventListener(
       channel.onmessage = null
       channel.onerror = () => port.postMessage({ error: 'pdfWorker' })
       pdf.GlobalWorkerOptions.workerPort = worker
+      port.postMessage({ stage: 'checking' })
       failure = 'pdfFailed'
       const task = pdf.getDocument({
         data: new Uint8Array(documentBytes),
@@ -102,6 +105,7 @@ window.addEventListener(
       const height = (box.height * 25.4) / 72
       if (!(width >= 0.1 && width <= 5000 && height >= 0.1 && height <= 5000)) throw new Error()
       const viewport = page.getViewport({ scale: resolution / Math.max(box.width, box.height) })
+      port.postMessage({ stage: 'rendering' })
       const canvas = document.createElement('canvas')
       canvas.width = Math.max(1, Math.round(viewport.width))
       canvas.height = Math.max(1, Math.round(viewport.height))
