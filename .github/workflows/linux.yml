@@ -7,6 +7,7 @@ on:
       - 'deployment/**'
       - 'scripts/package_server.py'
       - 'scripts/test_linux.sh'
+      - 'scripts/benchmark.py'
       - 'scripts/check_setup_target.py'
       - 'install.sh'
       - 'uninstall.sh'
@@ -44,6 +45,15 @@ jobs:
         with:
           version: "0.14.0"
           python-version: "3.12"
+      - name: Measure isolated startup, idle usage, preflight and status latency
+        run: |
+          uv run --locked python scripts/benchmark.py --output reports/benchmark.json
+          uv run --locked python scripts/benchmark.py --moves 240000 --output reports/large.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: performance-${{ matrix.os }}
+          path: reports/*.json
+          if-no-files-found: error
       - name: Deploy through isolated OpenSSH and verify the loopback web tunnel
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}

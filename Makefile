@@ -1,5 +1,5 @@
 SHELL := /bin/sh
-.PHONY: schemas setup dev build test check format audit e2e demo desktop desktop-check desktop-package
+.PHONY: benchmark schemas setup dev build test check format audit e2e demo desktop desktop-check desktop-package
 
 setup:
 	uv sync --locked
@@ -10,6 +10,9 @@ build:
 
 dev: build
 	uv run --locked openlaserpi
+
+benchmark: build
+	uv run --locked python scripts/benchmark.py
 
 demo: build
 	OLP_DATA="$(CURDIR)/.local/demo" uv run --locked openlaserpi

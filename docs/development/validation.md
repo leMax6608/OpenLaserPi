@@ -34,6 +34,7 @@
 | macOS 27 arm64 | 23 tests for saved firmware responses, four catalog checks, one Chromium workflow for report comparison, mobile overflow and axe checks. No serial device. | Local runs, 2026-12-28 |
 | Ubuntu 24.04 hosted runner | Report import, comparison and bilingual coverage | [Quality 52281299731](https://github.com/leMax6608/OpenLaserPi/actions/runs/52281299731) |
 | macOS 27 arm64 | 62 targeted tests including simulated XYZ and XYA travel, return, mixed units and MQTT. Two Chromium flows with inch conversion and mobile control review. | Local runs, 2026-12-28 |
+| macOS 27 arm64 | Startup, memory, process CPU, preflight and concurrent status samples at 60,002 and 240,002 blocks | [Measurements and limitations](performance.md) |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.
