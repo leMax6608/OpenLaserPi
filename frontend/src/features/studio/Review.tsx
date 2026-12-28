@@ -10,7 +10,7 @@ import type { Design } from './model'
 import { projectStock, stockLabel, stockNumber } from './materials'
 import { effective, operationName } from './model'
 
-type StudioReport = Preview & {
+export type StudioReport = Preview & {
   review: { instance: string; epoch: number; design: string; program: string }
 }
 

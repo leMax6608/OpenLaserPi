@@ -39,6 +39,8 @@ A project process may contain `stock` with the source preset `id` and `revision`
 
 POST a multipart file to `/api/studio/import`, optionally with unit (mm or in) for unitless DXF. POST a project to `/api/studio/preview` and an object containing project and optional material to `/api/studio/generate`. The latter stores the design and machine profile as source metadata next to a new content-addressed program. Neither endpoint enqueues or starts it. POST `/api/studio/pattern` returns a project and preview. It uses the same compiler and envelope validation. The editor uses `/api/studio/text` for outlines and `/api/studio/pixels` for authenticated PNG previews.
 
+The material test response lists project objects by increasing work Y, then X. The first object is A1 at the lower left. Lettered columns change power or pass count. Numbered rows change speed in the submitted unit. Each object's override contains its actual process. The review is read-only. Creating a preset, saving a project, generating a program and queueing a job are independent requests. The browser builds the cell CSV with numeric fields, generated coordinates and identifiers, and fixed enum values. It includes no operator-supplied free text.
+
 ## Archived designs
 
 Each generated program references an immutable, complete project including layer overrides and assets. The active machine profile is captured with it. Files with the same design share a SHA-256 reference. Editable project saves are independent. Changing a preset, deleting the project or removing the original program cannot alter the design retained by a queued or historical job.

@@ -1,0 +1,21 @@
+{
+  "patternReview": "Raster prüfen",
+  "patternReviewTitle": "Materialtest prüfen",
+  "patternLegend": "Wähle ein Feld, um seine Werte zu prüfen oder zu übernehmen. A1 liegt unten links. Mit den Pfeiltasten wechselst du das Feld.",
+  "patternCopy": "Feld als neue Vorlage speichern",
+  "patternCell": "Feld {id}",
+  "patternReport": "Feldwerte herunterladen",
+  "patternTable": "Felder des Materialtests in Arbeitskoordinaten",
+  "patternPassRange": "Die letzte Spalte hätte mehr als 20 Durchgänge. Reduziere die Startanzahl oder die Spaltenzahl.",
+  "patternCopied": "Feld {id} wurde als eigene Vorlage gespeichert. Das Original bleibt erhalten.",
+  "patternSource": "Simulierter Materialtest",
+  "patternUnverified": "Das sind programmierte Werte. Eine Simulation zeigt nicht, wie das Material auf den Laser reagiert. Kopien sind zunächst ungetestet.",
+  "patternInvalid": "Maschine oder Nullpunkt haben sich geändert. Gehe zurück und prüfe das Raster erneut.",
+  "patternOne": "Bei nur einer Zeile oder Spalte gilt der Startwert.",
+  "patternLaunch": "Materialtest · {name}",
+  "patternFeed": "Zeilengeschwindigkeit",
+  "patternCorner": "Unten links",
+  "patternSize": "Rastergröße",
+  "patternPassOne": "{count} Durchgang",
+  "patternPassMany": "{count} Durchgänge"
+}

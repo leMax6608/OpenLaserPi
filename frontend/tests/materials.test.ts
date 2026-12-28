@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Entry, Profile } from '../src/api/types'
+import { cellRecipe, cellValues, cellId, moveCell } from '../src/features/studio/patternModel'
 import { translator } from '../src/locales'
 import {
   appliedEntry,
@@ -92,5 +93,43 @@ describe('Personal material settings', () => {
       status: 'untested',
       settings: { power: 18, preset: '', stock: null },
     })
+  })
+})
+
+describe('Material test grid', () => {
+  it('moves from lower left to upper right without wrapping rows', () => {
+    expect(cellId(0, 4)).toBe('A1')
+    expect(cellId(5, 4)).toBe('B2')
+    expect(cellId(99, 10)).toBe('J10')
+    expect(moveCell('ArrowLeft', 4, 4, 12)).toBe(4)
+    expect(moveCell('ArrowUp', 6, 4, 12)).toBe(10)
+    expect(moveCell('ArrowUp', 10, 4, 12)).toBe(10)
+    expect(moveCell('ArrowDown', 10, 4, 12)).toBe(6)
+    expect(moveCell('End', 6, 4, 12)).toBe(7)
+    expect(moveCell('Home', 7, 4, 12)).toBe(4)
+    expect(moveCell('ArrowRight', 7, 4, 12)).toBe(7)
+    expect(moveCell('Enter', 2, 4, 12)).toBeNull()
+  })
+  it('exports only numeric or enum values and copies the original stock without a live reference', () => {
+    const project = newDesign(t, 'simulator')
+    project.name = '=1+1'
+    const layer = applyPreset(project.layers[0], single, row)
+    const shape = makeShape('rect', '@unsafe', layer.id, 22, 22)
+    shape.override = { ...layer.cut, speed: 19, power: 0, passes: 3 }
+    project.objects = [shape]
+    const copy = cellRecipe(shape, 'B2', project, t)
+    expect(copy).toMatchObject({
+      ...stock,
+      status: 'untested',
+      settings: { speed: 19, unit: 'mm/s', stock: null, power: 0, passes: 3 },
+    })
+    expect(copy.source).toContain('B2')
+    const csv = cellValues(project, 1)
+    expect(csv).toContain('A1,22,22,80,50,cut,19,mm/s,0,3,0,forward,')
+    expect(csv).not.toContain('=1+1')
+    expect(csv).not.toContain('@unsafe')
+    copy.settings.power = 4
+    expect(shape.override.power).toBe(0)
+    expect(single.settings.power).toBe(9.5)
   })
 })

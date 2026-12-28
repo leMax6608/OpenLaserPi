@@ -1,0 +1,92 @@
+.pattern-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.pattern-summary span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pattern-grid {
+  max-width: 100%;
+  max-height: min(45dvh, 410px);
+  overflow: auto;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.pattern-grid table {
+  width: 100%;
+  white-space: nowrap;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.pattern-grid :is(th, td) {
+  padding: 4px;
+  min-width: 64px;
+  text-align: center;
+  border: 0;
+}
+.pattern-grid th {
+  color: var(--muted);
+  font-weight: 500;
+  position: sticky;
+  background: var(--panel);
+  font-size: 12px;
+  z-index: 1;
+  padding: 10px 8px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.pattern-grid tr th:first-child {
+  left: 0;
+}
+.pattern-grid thead th {
+  top: 0;
+}
+.pattern-grid thead th:first-child {
+  z-index: 2;
+}
+.pattern-grid th b {
+  color: var(--text);
+  margin-right: 3px;
+}
+.pattern-cell {
+  display: block;
+  width: 100%;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  height: 39px;
+  font-weight: 550;
+  scroll-margin: 58px 8px 8px 106px;
+}
+.pattern-cell:hover {
+  background: var(--hover);
+}
+.pattern-cell[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--active);
+  color: var(--accent-strong);
+}
+.pattern-cell:focus-visible {
+  outline-offset: 1px;
+}
+.pattern-values {
+  display: grid;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+}
+@media (max-width: 600px) {
+  .pattern-cell {
+    height: 44px;
+  }
+  .pattern-grid :is(th, td) {
+    min-width: 57px;
+    padding: 4px;
+  }
+}

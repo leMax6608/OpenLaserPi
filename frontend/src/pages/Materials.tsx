@@ -8,6 +8,7 @@ import { useLang } from '../locales'
 import { stamp } from '../utils/format'
 import {
   compatible,
+  copySettings,
   newRecipe,
   newProcess,
   operationName,
@@ -201,8 +202,8 @@ export default function Materials() {
                     <>
                       {ok && m.simulation && p.operation !== 'raster' && (
                         <IconButton
-                          label={t('testPattern')}
-                          onClick={() => generate({ initial: p })}
+                          label={t('patternLaunch', { name: title })}
+                          onClick={() => generate({ initial: copySettings(d, r) })}
                         >
                           <FlaskConical />
                         </IconButton>
@@ -280,7 +281,7 @@ export default function Materials() {
           done={reload}
         />
       )}
-      {test && <Pattern initial={test.initial} close={() => generate(undefined)} />}
+      {test && <Pattern reload={reload} initial={test.initial} close={() => generate(undefined)} />}
     </>
   )
 }

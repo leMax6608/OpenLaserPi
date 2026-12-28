@@ -1,0 +1,21 @@
+{
+  "patternReview": "Review grid",
+  "patternReviewTitle": "Review material test",
+  "patternLegend": "Choose a cell to inspect or reuse its settings. A1 is at the lower left. Use the arrow keys to move.",
+  "patternCopy": "Save cell as new preset",
+  "patternCell": "Cell {id}",
+  "patternReport": "Download cell values",
+  "patternTable": "Material test cells in work coordinates",
+  "patternPassRange": "The last column would exceed 20 passes. Reduce the initial passes or the number of columns.",
+  "patternCopied": "Saved cell {id} as a separate preset. The original is unchanged.",
+  "patternSource": "Simulated material test",
+  "patternUnverified": "These are programmed settings. A simulation cannot establish whether the material will cut or engrave successfully. Copies start as untested.",
+  "patternInvalid": "The machine or origin changed. Go back and review the grid again.",
+  "patternOne": "Only the starting value is used for one row or column.",
+  "patternLaunch": "Material test · {name}",
+  "patternFeed": "Row speed",
+  "patternCorner": "Lower left",
+  "patternSize": "Grid size",
+  "patternPassOne": "{count} pass",
+  "patternPassMany": "{count} passes"
+}

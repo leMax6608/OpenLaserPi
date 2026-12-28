@@ -34,7 +34,14 @@ Use **New preset** for the full single-process form. Choose vector cut, line, fi
 
 Picking a preset copies its values to a layer. Use **Object settings** for an explicit exception, or return to layer settings. A local override takes precedence over future layer changes. **Save as preset** creates a personal entry. The compiler verifies every effective process against the current profile. A preset can never edit imported G-code.
 
-**Material test** creates a project with an override per cell. In speed/power mode the first column starts at the configured power and the last uses the end power. In cutting-pass mode the pass count increases by one per column. Speed increases or decreases from the starting row toward the final row. A single column or row uses its starting value. Review the project before compiling and use the same preflight as any other program. The generator does not start a job.
+### Compare values and keep a new preset
+
+Use the flask next to a compatible cut, line or fill preset in simulation. This copies the material, units and starting values into **Material test**. For a blank comparison use the button above the library. Set the cell size, spacing and starting position in mm.
+
+- In speed and power mode, columns range from the starting power to the final power. In **Cutting passes**, each column adds one pass, up to 20. Both use rows for speed from bottom to top, in the chosen unit. A single column or row uses its starting value.
+- Use **Review grid** to check the calculated values and bounds. A1 is at the lower left. Click a cell or use the arrow keys. **Download cell values** gives a CSV of all cells. Changes to the origin or machine invalidate the review.
+- Select **Save cell as new preset** to name and save an independent, initially untested copy. A simulation cannot establish a material's physical suitability or the result of a cut.
+- Use **Create test project** to open the full design in Studio with a separate override on each cell. Review the project before compiling and use the same preflight as any other program. The generator never starts a job.
 
 ## File support and boundaries
 

@@ -209,7 +209,7 @@ def pattern(spec: Pattern, key: str) -> Project:
                     id=f"cell{i}_{j}",
                     layer="test",
                     kind="rect",
-                    name=f"{sp} {settings.unit.replace('/', '·')} · {pct}% · {passes}×",
+                    name=f"{chr(65 + i)}{j + 1} · {sp} {settings.unit.replace('/', '·')}⁻¹ · {pct}% · {passes}×",
                     x=spec.x + i * steps,
                     y=spec.y + j * steps,
                     width=spec.cell,

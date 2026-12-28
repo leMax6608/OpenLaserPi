@@ -31,6 +31,16 @@ make demo
 
 Die Vorlagen liegen auf deinem lokalen Server und sind für dessen berechtigte Benutzer sichtbar. Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Reale Ausführung ist in dieser Alpha gesperrt.
 
+### Werte aus einem Prüfraster übernehmen
+
+1. Wähle im Simulator das Kolbensymbol neben einer passenden Schnitt-, Linien- oder Flächenvorlage. Damit übernimmst du deren Materialangaben, Einheit und Startwerte für den **Materialtest**.
+2. Vergleiche Geschwindigkeiten und Leistungsstufen oder wähle für eine Schnittvorlage **Schnittdurchgänge**. Bei dieser Auswahl erhöht sich die Anzahl der Durchgänge von Spalte zu Spalte um eins. Lege auch die Endgeschwindigkeit und die Größe des Rasters fest.
+3. Wähle **Raster prüfen**. A1 liegt unten links. Klicke ein Feld an oder wechsle mit den Pfeiltasten. **Feldwerte herunterladen** exportiert die Werte für alle Felder als CSV. Die Simulation zeigt den geplanten Ablauf. Sie kann keine Aussage über den Schnitt durch eine echte Platte treffen.
+4. Über **Feld als neue Vorlage speichern** kannst du zum Beispiel B2 einen eigenen Namen geben. Die Kopie ist zunächst ungetestet. Die ursprüngliche Vorlage bleibt erhalten.
+5. Mit **Testprojekt erstellen** öffnest du das vollständige Raster in Studio. Jedes Feld hat eigene Einstellungen. Ein Auftrag entsteht erst bei der späteren ausdrücklichen Übernahme des erzeugten Programms. Bei geändertem Nullpunkt gehe zurück und prüfe das Raster neu.
+
+![Simulierter Materialtest mit Feld B2, drei Durchgängen und null Prozent Leistung](../screenshots/material-grid-de.png)
+
 ## Auf dem Raspberry Pi
 
 1. Schreibe mit dem [offiziellen Raspberry Pi Imager](https://www.raspberrypi.com/software/) Raspberry Pi OS Lite in der 64-Bit-Variante auf eine geeignete Speicherkarte. Das ausgewählte Laufwerk wird gelöscht. Konfiguriere Benutzer, SSH-Schlüssel, Netzwerk und bei Bedarf den Hostnamen openlaserpi. Starte den Pi ohne Laser.

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Field } from './ui'
 import { useLang } from '../locales'
 
@@ -20,6 +20,7 @@ export function Decimal({
   disabled?: boolean
 }) {
   const { t } = useLang()
+  const hint = useId()
   const [draft, setDraft] = useState<string>()
   const shown = draft ?? String(+value.toFixed(5))
   const amount = Number(shown)
@@ -35,12 +36,20 @@ export function Decimal({
         type="number"
         step={step}
         disabled={disabled}
+        required
         min={min}
         max={max}
         value={shown}
         aria-invalid={!valid}
+        aria-label={label}
+        aria-describedby={valid ? undefined : hint}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => {
+        onInvalid={(e) => {
+          e.preventDefault()
+          e.currentTarget.focus()
+        }}
+        onBlur={(e) => {
+          if (!valid && e.currentTarget.form) return
           if (valid && draft != null && amount !== value) change(amount)
           setDraft(undefined)
         }}
@@ -48,11 +57,14 @@ export function Decimal({
           if (e.key === 'Enter') {
             e.preventDefault()
             e.currentTarget.blur()
-          } else if (e.key === 'Escape') setDraft(undefined)
+          } else if (e.key === 'Escape' && draft !== undefined) {
+            e.preventDefault()
+            setDraft(undefined)
+          }
         }}
       />
       {!valid && (
-        <small role="alert">
+        <small role="alert" id={hint}>
           {t('error.invalid')} {min} – {max}
         </small>
       )}

@@ -262,6 +262,8 @@ test('Studio, material copies, compiled artifacts, project revisions and complet
   await go('Cancel')
   await page.getByRole('button', { name: 'Material test', exact: true }).first().click()
   await number('Final power (%)', 10)
+  await go('Review grid')
+  await expect(page.locator('.pattern-cell')).toHaveCount(12)
   await go('Create test project')
   await expect(page.locator('.design-shape')).toHaveCount(12)
   await expect(page.locator('.top .state')).toHaveText('Idle')
@@ -1158,4 +1160,124 @@ test('Offline guide finds wood by thickness and creates an editable zero-output 
   await expect(page.locator('g[data-object]')).toHaveCount(8)
   expect((await (await page.request.get('/api/jobs')).json()).items).toEqual([])
   expect(await (await page.request.get('/api/projects')).json()).toHaveLength(1)
+})
+
+test('Material grid respects mm/s, copies a chosen cell and rejects invalid settings', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const headers = { 'X-OpenLaserPi': '1' }
+  const source = await page.request.post('/api/materials', {
+    headers,
+    data: {
+      version: 1,
+      name: 'Holz 4 mm',
+      category: 'Holz',
+      variant: 'Birke',
+      thickness: 4,
+      supplier: 'Werkstatt',
+      settings: {
+        operation: 'cut',
+        speed: 14,
+        unit: 'mm/s',
+        power: 0,
+        passes: 1,
+        profileId: 'simulator',
+      },
+    },
+  })
+  expect(source.ok()).toBe(true)
+  const original = await source.json()
+  await page.goto('/#/materials')
+  const modal = page.getByRole('dialog')
+  const go = async (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const number = async (name: string, value: string) => {
+    const field = modal.getByRole('spinbutton', { name, exact: true })
+    await field.fill(value)
+    await field.blur()
+  }
+  await go('Materialtest · Holz 4 mm')
+  await expect(modal.getByLabel('Endgeschwindigkeit (mm/s)')).toHaveValue('14')
+  await go('Schnittdurchgänge')
+  await expect(modal.getByText('Endleistung (%)')).toHaveCount(0)
+  await number('Durchgänge', '19')
+  await expect(modal.getByRole('button', { name: 'Raster prüfen' })).toBeDisabled()
+  await number('Durchgänge', '2')
+  await number('Endgeschwindigkeit (mm/s)', '24')
+  await number('Leistung (%)', '110')
+  await go('Raster prüfen')
+  await expect(
+    modal.getByRole('spinbutton', { name: 'Leistung (%)', exact: true }),
+  ).toHaveAttribute('aria-invalid', 'true')
+  await number('Leistung (%)', '0')
+  await go('Raster prüfen')
+  const grid = modal.getByRole('table')
+  await expect(grid.getByRole('button')).toHaveCount(12)
+  await grid.getByRole('button', { name: /Feld A1/ }).focus()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowRight')
+  const cell = grid.getByRole('button', { name: /Feld B2/ })
+  await expect(cell).toBeFocused()
+  await expect(cell).toHaveAttribute('aria-pressed', 'true')
+  await expect(modal.locator('.pattern-values')).toContainText('19 mm/s · 0 % · 3 Durchgänge')
+  await shot(page, 'material-grid')
+  await scan(page)
+  const file = page.waitForEvent('download')
+  await go('Feldwerte herunterladen')
+  const csv = await readFile(await (await file).path(), 'utf8')
+  expect(csv).toContain('B2,22,22,10,10,cut,19,mm/s,0,3,0,forward,')
+  expect(csv.trim().split('\n')).toHaveLength(13)
+  await page.setViewportSize({ width: 375, height: 790 })
+  await shot(page, 'material-grid-mobile')
+  await scan(page)
+  await go('Feld als neue Vorlage speichern')
+  await expect(modal.getByLabel('Kategorie', { exact: true })).toHaveValue('Holz')
+  await expect(modal.getByRole('spinbutton', { name: 'Durchgänge' })).toHaveValue('3')
+  await modal.getByLabel('Name', { exact: true }).fill('Holz 4 mm B2')
+  await go('Speichern')
+  await expect(modal.getByText(/Feld B2 wurde/)).toBeVisible()
+  const records = await (await page.request.get('/api/materials')).json()
+  const kept = records.find((r: { id: string }) => r.id === original.id)
+  const copy = records.find((r: { name: string }) => r.name === 'Holz 4 mm B2')
+  expect(kept.data).toEqual(original.data)
+  expect(copy.data).toMatchObject({
+    thickness: 4,
+    variant: 'Birke',
+    supplier: 'Werkstatt',
+    status: 'untested',
+    settings: { speed: 19, unit: 'mm/s', passes: 3, power: 0 },
+  })
+  expect((await (await page.request.get('/api/jobs')).json()).items).toHaveLength(0)
+  await go('Testprojekt erstellen')
+  await expect(page.locator('.design-shape')).toHaveCount(12)
+  const design = await (
+    await page.request.get('/api/projects/' + page.url().split('/').at(-1))
+  ).json()
+  expect(design.data.objects[5].name).toContain('B2')
+  expect(design.data.objects[5].override.stock).toMatchObject({
+    id: original.id,
+    category: 'Holz',
+    thickness: 4,
+  })
+  expect(design.data.objects[5].override.passes).toBe(3)
+})
+
+test('Material grid refuses a stale origin and lets an operator recheck it', async ({ page }) => {
+  await signed(page)
+  await page.goto('/#/materials')
+  const go = async (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await go('Material test')
+  await go('Review grid')
+  await expect(page.getByRole('button', { name: 'Create test project' })).toBeEnabled()
+  const other = await page.context().newPage()
+  await other.goto('/#/machine')
+  await other.getByRole('button', { name: 'Set work zero' }).click()
+  await expect(page.getByText('The machine or origin changed.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create test project' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Save cell as new preset' })).toBeDisabled()
+  await other.close()
+  await go('Back')
+  await go('Review grid')
+  await expect(page.getByRole('button', { name: 'Create test project' })).toBeEnabled()
+  expect(await (await page.request.get('/api/projects')).json()).toEqual([])
 })

@@ -132,3 +132,44 @@ def test_bad_partner_rolls_back_both_and_does_not_notify(client, invalid):
     assert response.status_code in {400, 422}
     assert len(client.get("/api/materials").json()) == 2
     assert client.get("/api/status").json()["materialsRevision"] == before
+
+
+def test_pattern_server_values_use_row_speeds_and_column_passes(client):
+    entry = client.post("/api/materials", json=preset("cut")).json()
+    origin = dict(id=entry["id"], revision=entry["revision"], category="Wood", thickness=4)
+    spec = dict(
+        name="Wood",
+        type="passes",
+        rows=3,
+        columns=4,
+        x=5,
+        y=6,
+        cell=7,
+        gap=1,
+        process=dict(operation="cut", power=0, passes=2, speed=14, unit="mm/s", stock=origin),
+        speedEnd=24,
+        powerEnd=80,
+    )
+    response = client.post("/api/studio/pattern", json=spec)
+    assert response.status_code == 200
+    result = response.json()
+    project = result["project"]
+    assert project["objects"][5]["name"].startswith("B2 · 19.0 mm·s⁻¹")
+    assert result["preview"]["maxFeed"] >= 1440
+    assert result["preview"]["maxPower"] == 0
+    assert len(project["objects"]) == 12
+    for i, cell in enumerate(project["objects"]):
+        r, c = divmod(i, 4)
+        assert (cell["x"], cell["y"]) == (5 + c * 8, 6 + r * 8)
+        settings = cell["override"]
+        assert settings["power"] == 0
+        assert settings["speed"] == 14 + 5 * r
+        assert settings["unit"] == "mm/s" and settings["passes"] == 2 + c
+        assert settings["stock"]["id"] == entry["id"]
+    assert client.get("/api/projects").json() == []
+    assert client.get("/api/jobs").json()["items"] == []
+    assert client.get("/api/files").json()["files"] == []
+    assert client.get("/api/materials").json()[0]["revision"] == 1
+    for patch in ({"x": 385}, {"speedEnd": 100000}, {"process": {**spec["process"], "passes": 18}}):
+        assert client.post("/api/studio/pattern", json={**spec, **patch}).status_code == 400
+    assert client.get("/api/jobs").json()["items"] == []
