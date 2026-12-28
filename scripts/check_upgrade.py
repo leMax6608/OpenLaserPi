@@ -160,13 +160,26 @@ def verify_upgrade(root):
     assert state["state"] == "idle" and state["simulation"]
     print("Blocked an upgrade while the selected machine was disconnected.", flush=True)
     install(new)
-    client.verify(version, 7)
+    schema = len(list((new / "backend/migrations").glob("*.sql")))
+    assert schema >= 8
+    client.verify(version, schema)
     assert any(
         p["id"] == preset["id"] and p["data"]["favorite"] for p in client.request("materials")
     )
     assert client.request(file + "/download", raw=True) == GCODE
     assert client.request(photo, raw=True) == jpeg
-    print("Verified first public upgrade and personalized wood settings.", flush=True)
+    # Produce a separate material version after the upgrade. Its history
+    # should exist only on the newer side of the rollback boundary.
+    oak = client.request("materials", {**preset["data"], "name": "Oak", "variant": "A"})
+    route = "materials/" + oak["id"]
+    revised = client.request(
+        route + "?revision=1",
+        {**oak["data"], "variant": "B"},
+        method="PUT",
+    )
+    versions = client.request(route + "/history")
+    assert versions["current"] == revised and versions["previous"][0]["data"]["variant"] == "A"
+    print("Verified first public upgrade, wood settings and archived revisions.", flush=True)
     client.request(photo, method="DELETE")
     client.request(file, method="DELETE")
     client.request("studio/materials/" + preset["id"] + "?revision=1", method="DELETE")
@@ -185,6 +198,7 @@ def verify_upgrade(root):
     assert client.request(file + "/download", raw=True) == GCODE
     assert client.request(photo, raw=True) == jpeg
     assert preset in client.request("materials")
+    assert all(p["id"] != oak["id"] for p in client.request("materials"))
     assert client.request("files")["folders"] == []
     assert not client.request("cameras")[0]["enabled"]
     assert client.request("status")["machine"]["state"] == "idle"
@@ -194,7 +208,7 @@ def verify_upgrade(root):
         flush=True,
     )
     install(new)
-    client.verify(version, 7)
+    client.verify(version, schema)
     assert client.request(file + "/download", raw=True) == GCODE
     backup = subprocess.check_output(["sudo", "cat", BASE / "rescue/state.olpb"], timeout=30)
     assert backup.startswith(b"OLP-BACKUP\x01")
@@ -207,7 +221,14 @@ def verify_upgrade(root):
     client.request("login", login)
     assert client.request("files")["folders"] == ["Updated"]
     assert all(p["id"] != preset["id"] for p in client.request("materials"))
-    print("Reinstalled schema 7 and restored newer changes from the encrypted rescue.", flush=True)
+    assert client.request(route + "/history") == versions
+    restored = client.request(route + "/restore", {"revision": 2, "source": 1, "confirm": True})
+    assert restored["revision"] == 3 and restored["data"]["variant"] == "A"
+    assert restored["data"]["personal"] and restored["data"]["favorite"]
+    print(
+        f"Reinstalled schema {schema} and restored newer changes from the encrypted rescue.",
+        flush=True,
+    )
     run("sudo", "bash", new / "uninstall.sh", "--purge", "--confirm-data-loss")
 
 

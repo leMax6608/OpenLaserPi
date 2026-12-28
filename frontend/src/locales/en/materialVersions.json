@@ -1,0 +1,11 @@
+{
+  "studioInputError": "Correct the marked field before saving or generating G-code. Press Esc to discard the input.",
+  "materialHistory": "Preset history",
+  "materialHistoryInfo": "Review up to ten earlier versions. Restoring adds a new, untested version. Your stars and existing projects stay unchanged.",
+  "materialHistoryExport": "Download this version as an untested personal copy",
+  "materialChanged": "This preset changed or was removed. Close this window and review the current library.",
+  "materialPreviousStatus": "Status recorded with the earlier version · {status}",
+  "materialOldProfile": "The machine profile has changed. Open a personal copy and review the profile and limits before saving.",
+  "materialPastCopy": "Edit as a personal copy",
+  "materialDeleteHistory": "Delete “{name}” and its saved versions? Existing projects and job records will keep their settings."
+}

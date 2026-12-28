@@ -1,5 +1,6 @@
+import { plainNumber, readNumber } from '../../utils/numbers'
 import type { Entry, Profile } from '../../api/types'
-import type { Translate } from '../../locales'
+import { translator, type Translate } from '../../locales'
 import type { Design, Process, Recipe, Stock } from './model'
 import { effective, newProcess, newRecipe, operationName, recipeLabel } from './model'
 
@@ -18,8 +19,7 @@ export function blankChoice(active: boolean): Choice {
 }
 
 export function numeric(s: string) {
-  const value = s.trim()
-  return /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(value) ? Number(value.replace(',', '.')) : NaN
+  return readNumber(s)
 }
 export function validStockText(s: string) {
   return (
@@ -29,10 +29,20 @@ export function validStockText(s: string) {
   )
 }
 export function stockNumber(value: number, language: string) {
-  return String(value).replace('.', language === 'de' ? ',' : '.')
+  return plainNumber(value, language)
 }
 export function stockLabel(data: StockData, language: string) {
-  return [data.category.trim(), data.variant.trim(), stockNumber(data.thickness, language) + ' mm']
+  const illustrative =
+    ('source' in data &&
+      data.source === 'OpenLaserPi Simulator' &&
+      'status' in data &&
+      data.status === 'illustrative') ||
+    ('id' in data && (data.id === 'example-line' || data.id === 'example-cut'))
+  const variant =
+    illustrative && data.category === 'Simulation' && data.variant === 'Virtual stock'
+      ? translator(language)('virtualStockVariant')
+      : data.variant.trim()
+  return [data.category.trim(), variant, stockNumber(data.thickness, language) + ' mm']
     .filter(Boolean)
     .join(' · ')
 }

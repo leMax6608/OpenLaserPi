@@ -6,7 +6,7 @@
   "profileProposed": "Nach Wiederherstellung",
   "profileHistoryNote": "Du kannst die letzten zehn Stände als neue Version speichern. Aktive Maschine und Firmware bleiben unverändert.",
   "profileUnchanged": "Beide Versionen haben identische Werte.",
-  "profileNoRecord": "Nach der ersten Bearbeitung findest du hier frühere Versionen. Änderungen aus der Zeit vor dem Profilverlauf sind nicht verfügbar.",
+  "profileNoRecord": "Nach der ersten Bearbeitung findest du hier frühere Versionen. Änderungen aus der Zeit vor Einführung des Verlaufs sind nicht verfügbar.",
   "profileChanges": "Geänderte Werte vergleichen",
   "profileApprove": "Ich habe die Änderungen geprüft und möchte Version {number} wiederherstellen.",
   "profileRestore": "Als neue Version wiederherstellen",

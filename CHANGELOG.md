@@ -4,6 +4,8 @@ Changes follow semantic versioning. The 0.x series is experimental. Store an ind
 
 ## Unreleased
 
+- Compare up to ten earlier material versions. Reuse an untested personal copy or confirm a restore with revision and visibility checks. Preserve per-account stars. Accept decimal commas and points in Studio and block output while visible fields are invalid.
+
 - Rehearse a measured or documented work area without connecting to equipment. Copy selected material entries into a private, untested simulation library with conflict checks.
 
 - Time native packaging phases separately and verify the original server digest again within each packaged Setup utility. Check the exact native distribution before running installation tests.

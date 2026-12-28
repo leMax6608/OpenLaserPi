@@ -41,6 +41,16 @@ A preset with `personal: true` is visible and mutable through the library only b
 
 A project process may contain `stock` with the source preset `id` and `revision`, `category`, `variant`, `thickness` and `supplier`. The project keeps its original copied values. These labels support traceability only. The compiler never dereferences a material ID for settings. Saving a new library preset strips this optional reference. Library recipes cannot contain a nested project stock record. Untested drafts for profiles with missing limits are allowed subject to all known constraints. Compiling still requires known feed and power ceilings and the normal machine policy.
 
+### Material versions after alpha.1
+
+The operator role is required for history and restoration. Workshop versions are visible to operators and administrators. Only the owner can access a personal record through this API, including its previous versions. A missing or hidden entry returns HTTP 404. Removing a record also removes its retained versions. Existing project and job snapshots remain independent.
+
+- `GET /api/materials/{id}/history` returns `current`, the visible record including the caller's star, and `previous`, up to ten prior `{revision,updated,data}` values, newest first. Historical entries have `favorite:false`. Stars are per-account metadata, excluded from editing history.
+- `POST /api/materials/{id}/restore` accepts for example `{"revision":3,"source":1,"confirm":true}`. This operation validates the stored digest and recipe, current visibility, profile revision and parameter limits. The selected values are saved as **untested**, under the same ID at a new revision. Ownership, visibility, everyone's stars and existing projects stay unchanged. Another edit or machine profile change can invalidate this request. Reload and review after a conflict.
+- To keep the current record, create a new entry from prior values instead. The editor defaults these copies to personal, untested and unstarred. Rebind the machine explicitly if the earlier profile changed. Exports contain the selected recipe in collection format, with notes and supplier details. Review them before sharing.
+
+Migration 008 preserves previously stored profile revisions and adds the first material snapshot on the next edit. Before this migration, changes cannot be reconstructed. Treat notes as retained until their versions expire or the record is deleted. Older backups may contain them.
+
 ### Profile version checks after alpha.1
 
 The optional `profileRevision` field in a process is a positive integer associated with a specific `profileId`. A generic process has neither a target ID nor a revision. The library stores the reviewed revision. Equipment-specific records from older clients without a revision are treated as targeting version 1. Readers on alpha.1 predate this optional field. Upgrade before importing newer collections or projects.

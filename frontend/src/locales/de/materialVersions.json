@@ -1,0 +1,11 @@
+{
+  "studioInputError": "Korrigiere das markierte Feld vor dem Speichern oder Erzeugen von G-Code. Mit Esc verwirfst du die Eingabe.",
+  "materialHistory": "Vorlagenverlauf",
+  "materialHistoryInfo": "Vergleiche bis zu zehn frühere Stände. Das Wiederherstellen legt eine neue, ungeprüfte Version an. Deine Favoriten und bestehende Projekte bleiben unverändert.",
+  "materialHistoryExport": "Diesen Stand als ungeprüfte persönliche Kopie herunterladen",
+  "materialChanged": "Diese Vorlage wurde geändert oder gelöscht. Schließe das Fenster und prüfe die aktuelle Bibliothek.",
+  "materialPreviousStatus": "Damals gespeicherter Prüfstatus · {status}",
+  "materialOldProfile": "Das Maschinenprofil wurde geändert. Öffne eine persönliche Kopie und prüfe Profil und Grenzen vor dem Speichern.",
+  "materialPastCopy": "Als persönliche Kopie bearbeiten",
+  "materialDeleteHistory": "„{name}“ und alle gespeicherten Versionen löschen? Die Werte in Projekten und Aufträgen bleiben erhalten."
+}

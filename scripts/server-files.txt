@@ -15,6 +15,7 @@ backend/migrations/004-job-size.sql
 backend/migrations/005-designs.sql
 backend/migrations/006-material-favorites.sql
 backend/migrations/007-profile-history.sql
+backend/migrations/008-material-history.sql
 backend/openlaserpi/__init__.py
 backend/openlaserpi/api/__init__.py
 backend/openlaserpi/api/accounts.py
@@ -47,6 +48,7 @@ backend/openlaserpi/controllers/reports.py
 backend/openlaserpi/controllers/simulator.py
 backend/openlaserpi/core.py
 backend/openlaserpi/database/__init__.py
+backend/openlaserpi/database/revisions.py
 backend/openlaserpi/database/store.py
 backend/openlaserpi/gcode/__init__.py
 backend/openlaserpi/gcode/model.py
@@ -133,6 +135,7 @@ docs/integrations/mqtt.md
 docs/screenshots/controls.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png
+docs/screenshots/material-versions-de.png
 docs/screenshots/materials-de.png
 docs/screenshots/overview.png
 docs/screenshots/s30-simulation-de.png

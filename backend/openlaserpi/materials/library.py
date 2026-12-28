@@ -4,7 +4,8 @@ import json
 from typing import Any
 
 from openlaserpi.configuration.profiles import Profile
-from openlaserpi.core import check, uid
+from openlaserpi.core import check, compact_json, uid
+from openlaserpi.database import revisions
 from openlaserpi.database.store import Store
 from openlaserpi.materials.schema import Recipe
 
@@ -79,6 +80,7 @@ def insert_in_transaction(db: Store, actor: str, entries: list[Recipe]) -> list[
         raise RuntimeError("An active write transaction is required")
     count = db.get("SELECT count(*) n FROM records WHERE kind='materials'")["n"]
     check(count + len(entries) <= 500, "limit")
+    db.reserve(sum(len(compact_json(item.model_dump())) for item in entries))
     result = []
     for data in entries:
         validate(db, data)
@@ -90,26 +92,46 @@ def insert_in_transaction(db: Store, actor: str, entries: list[Recipe]) -> list[
     return result
 
 
-def edit(db: Store, actor: str, key: str, revision: int, data: Recipe) -> dict[str, Any]:
+def history(db: Store, actor: str, key: str) -> dict[str, Any]:
+    current = get(db, actor, key)
+    previous = revisions.previous(db, key, current["revision"], Recipe)
+    for row in previous:
+        check(row["data"]["personal"] == current["data"]["personal"], "integrity")
+        row["data"]["favorite"] = False
+    return {"current": current, "previous": previous}
+
+
+def edit(
+    db: Store, actor: str, key: str, revision: int, replacement: Recipe | int
+) -> dict[str, Any]:
     with db.atomic():
         row = get(db, actor, key)
         check(revision >= 1 and revision == row["revision"], "conflict", 409)
         # Changing visibility creates a new copy. Existing project references
         # and other operators' workshop records must remain stable.
         personal = row["data"]["personal"]
-        if "personal" in data.model_fields_set:
-            check(data.personal == personal, "materialScope", 409)
+        if isinstance(replacement, int):
+            data = revisions.read(db, key, revision, replacement, Recipe)
+            check(data.personal == personal, "integrity")
+            data.status = "untested"
+            event = "materials.restore"
+        else:
+            data = replacement
+            if "personal" in data.model_fields_set:
+                check(data.personal == personal, "materialScope", 409)
+            event = "materials.edit"
         validate(db, data)
-        db.save(
+        revisions.replace(
+            db,
             "materials",
             key,
-            data.name,
+            revision,
             {**data.model_dump(), "favorite": False, "personal": personal},
             actor,
-            revision,
         )
-        if "favorite" in data.model_fields_set:
+        if isinstance(replacement, Recipe) and "favorite" in data.model_fields_set:
             _star(db, actor, key, data.favorite)
+        db.audit(actor, event, key, f"v{replacement}" if isinstance(replacement, int) else "ok")
         return get(db, actor, key)
 
 
