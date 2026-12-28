@@ -58,7 +58,11 @@ def test_writes_verified_image_in_a_new_folder_and_never_uses_user_drives(kit, t
     assert entry["icon"] == (repo.parent / prepare.ICON_NAME).as_uri()
     assert (repo.parent / prepare.ICON_NAME).read_bytes() == bundle.icon.read_bytes()
     assert entry["init_format"] == "cloudinit-rpi"
-    assert "ersten Start" in entry["description"]
+    assert "ersten Start" in entry["description"] and "experimentell" in entry["name"]
+    assert all(
+        "Nur Simulation" in device["description"]
+        for device in json.loads(repo.read_bytes())["imager"]["devices"]
+    )
     assert entry["release_date"] == bundle.base.published
     assert entry["image_download_size"] == image.stat().st_size
     sha = digest(image.read_bytes())

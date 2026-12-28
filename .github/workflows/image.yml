@@ -67,6 +67,17 @@ jobs:
           assert os["init_format"] == "cloudinit-rpi"
           PYTHON
           printf 'recipe_sha256=%s\n' "$(sha256sum ./*.olpi | cut -c1-64)" >> "$GITHUB_OUTPUT"
+      - name: Inspect the full local catalog with the official Raspberry Pi Imager
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash scripts/imager/check.sh .tmp/image
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: imager-catalog
+          path: .tmp/imager-evidence/
+          include-hidden-files: true
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: pi-image-kit

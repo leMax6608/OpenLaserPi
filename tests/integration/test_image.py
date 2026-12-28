@@ -165,7 +165,14 @@ def test_catalog_smoke_input_is_local_and_non_bootable(tmp_path):
     folder = tmp_path / "Local OS"
     subprocess.run([sys.executable, "-I", ROOT / "scripts/imager/sample.py", folder], check=True)
     subprocess.run(["bash", "-n", ROOT / "scripts/imager/check.sh"], check=True)
-    [entry] = json.loads((folder / image.portable.MANIFEST_NAME).read_bytes())["os_list"]
+    catalog = json.loads((folder / image.portable.MANIFEST_NAME).read_bytes())
+    [entry] = catalog["os_list"]
+    assert set(catalog["imager"]) == {"devices"}
+    assert "experimental" in entry["name"]
+    devices = catalog["imager"]["devices"]
+    assert len(devices) == len(image.OS["devices"]) > 0
+    assert all("Simulation only" in device["description"] for device in devices)
+    assert all(set(device["tags"]).intersection(entry["devices"]) for device in devices)
     sample = folder / image.portable.IMAGE_NAME
     assert entry["url"] == sample.as_uri() and "%20" in entry["url"]
     assert entry["image_download_sha256"] == image.digest(sample)
