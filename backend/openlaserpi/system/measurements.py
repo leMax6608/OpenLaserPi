@@ -85,7 +85,15 @@ def architecture() -> Architecture:
 
 
 def point(root: Path) -> dict:
-    item = health(root, INTERVAL)
+    # Establish a fresh per-thread CPU baseline. Time spent reading sensors
+    # counts toward the interval, even on hosts with slow device files.
+    psutil.cpu_percent(interval=None)
+    deadline = time.monotonic() + INTERVAL
+    item = health(root)
+    remaining = deadline - time.monotonic()
+    if remaining > 0:
+        time.sleep(remaining)
+    item["cpu"] = psutil.cpu_percent(interval=None)
     item["rss"] = psutil.Process().memory_info().rss
     return item
 

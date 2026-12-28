@@ -329,16 +329,25 @@ def test_observation_rechecks_access_and_revision_without_blocking_others(
     machine = profile(client)
     path = machine + "/validation"
     started, release = threading.Event(), threading.Event()
-    real = measurements.point
-    monkeypatch.setattr(measurements, "INTERVAL", 0.005)
+    points = []
 
     def delayed(root):
+        points.append(root)
         started.set()
         if not release.wait(5):
             pytest.fail("Sampler did not release event loop")
         if concurrent == "failure":
             raise OSError("permission on private host")
-        return real(root)
+        # Separate scheduling and cancellation from host sensor latency. The
+        # unpatched measurement path is exercised by the sampling test above.
+        return {
+            "cpu": 5,
+            "memory": 5,
+            "rss": 1024,
+            "ramTotal": 2048,
+            "free": 4096,
+            "temperature": None,
+        }
 
     monkeypatch.setattr(measurements, "point", delayed)
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -367,6 +376,7 @@ def test_observation_rechecks_access_and_revision_without_blocking_others(
         ]
     ), result.text
     assert "private" not in result.text
+    assert len(points) == 1
     if concurrent not in {"logout", "removed"}:
         assert client.get(path).json()["data"]["samples"] == {}
 
@@ -384,3 +394,31 @@ async def test_mixed_and_simulated_workloads_are_not_reported_as_idle(monkeypatc
 
     assert (await measurements.measure(tmp_path, running)).mode == "simulation"
     assert (await measurements.measure(tmp_path, transition)).mode == "mixed"
+
+
+@pytest.mark.parametrize("duration,expected_wait", [(0.0, 1.0), (0.5, 0.5), (1.5, 0.0)])
+def test_sensor_latency_counts_towards_cpu_interval(tmp_path, monkeypatch, duration, expected_wait):
+    from types import SimpleNamespace
+
+    readings = iter([0.0, 23.5])
+    calls = []
+    ticks = iter([90.0, 90.0 + duration])
+
+    def percent(interval):
+        assert interval is None
+        calls.append("cpu")
+        return next(readings)
+
+    def sensors(root):
+        assert root == tmp_path
+        calls.append("sensor")
+        return {"temperature": 42.0, "cpu": None}
+
+    monkeypatch.setattr(
+        measurements, "time", SimpleNamespace(monotonic=lambda: next(ticks), sleep=calls.append)
+    )
+    monkeypatch.setattr(measurements, "health", sensors)
+    monkeypatch.setattr(measurements.psutil, "cpu_percent", percent)
+    point = measurements.point(tmp_path)
+    assert calls == ["cpu", "sensor", *([expected_wait] if expected_wait else []), "cpu"]
+    assert point["cpu"] == 23.5 and point["temperature"] == 42 and point["rss"] > 0

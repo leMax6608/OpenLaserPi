@@ -50,13 +50,15 @@ async def measure_host(key: str, data: evidence.Match, who: Administrator, reque
     svc: Service = request.app.state.service
     svc.auth.limits.charge("measure:" + who.id, 6)
     check(not svc.measurement.locked(), "measureBusy", 409)
-    evidence.guard(svc.db, key, data)
     start = svc.instance
 
     async def observe() -> measurements.Mode:
         check(not await request.is_disconnected(), "measureFailed", 409)
         check(start == svc.instance and not svc.maintenance, "maintenance", 503)
         who.recheck(svc.db)
+        # Discard stale work as soon as the current sample returns. The final
+        # transaction still checks both revisions before persisting anything.
+        evidence.guard(svc.db, key, data)
         machine = svc.machine
         if machine.profile.simulated and machine.state == State.RUNNING and machine.run is not None:
             return "simulation"
