@@ -2,6 +2,7 @@
 
 import hashlib
 import importlib.util
+import json
 import lzma
 import struct
 import subprocess
@@ -122,3 +123,37 @@ def test_planned_swap_and_first_boot_need_separate_space():
         assert before + growth >= image.SEED_TARGET
         assert growth % unit == 0
     assert image.MINIMUM_FREE // 2 >= 1024 * image.CHUNK
+
+
+def test_linux_components_round_trip_through_portable_kit(tmp_path, monkeypatch):
+    # No Linux binary, filesystem image, USB port or card reader is needed for this parity test.
+    base = b"unchanged" * 2048
+    target = b"a" + base[1:] + b"seed" * 512
+    work = tmp_path / "work"
+    work.mkdir()
+    with lzma.open(work / "base.xz", "wb") as stream:
+        stream.write(base)
+    output = tmp_path / image.portable.IMAGE_NAME
+    output.write_bytes(lzma.compress(target))
+    for k, v in [
+        ("extract_size", len(base)),
+        ("extract_sha256", hashlib.sha256(base).hexdigest()),
+        ("size", (work / "base.xz").stat().st_size),
+        ("sha256", image.digest(work / "base.xz")),
+    ]:
+        monkeypatch.setitem(image.OS, k, v)
+    plan = image.Build(
+        image.Base(**image.OS), "1" * 64, "2" * 64, len(target), hashlib.sha256(target).hexdigest()
+    )
+    image.recipe(work, output, plan)
+    data = tmp_path / image.portable.RECIPE_NAME
+    assert (
+        tmp_path / (data.name + ".sha256")
+    ).read_text() == f"{image.digest(data)}  {data.name}\n"
+    (manifest,) = work.glob("OpenLaserPi-*/*.rpi-imager-manifest")
+
+    entry = json.loads(manifest.read_bytes())["os_list"][0]
+    assert entry["extract_sha256"] == plan.digest
+    assert entry["icon"] == (manifest.parent / image.portable.ICON_NAME).as_uri()
+    with pytest.raises(ValueError, match="exists"):
+        image.recipe(work, output, plan)

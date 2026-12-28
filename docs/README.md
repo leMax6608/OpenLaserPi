@@ -38,7 +38,7 @@ See [supported G-code](configuration/gcode.md) for limits on units, coordinates 
 
 A single FastAPI service owns the controller and job queue. SQLite stores versioned records and the server delivers the React client as static files. Browsers receive machine state over authenticated WebSockets. The Pi needs no desktop or Node.js runtime.
 
-- [Server architecture](architecture/0001-boundaries.md), [desktop setup](architecture/0002-desktop.md) and [threat and hazard model](architecture/threat-and-hazard-model.md)
+- [Server architecture](architecture/0001-boundaries.md), [desktop setup](architecture/0002-desktop.md), [image preparation](architecture/0003-image-preparation.md) and [threat and hazard model](architecture/threat-and-hazard-model.md)
 - [HTTP API and WebSocket events](api/http.md), [machine profiles](api/profiles.md), [Studio and preset formats](api/studio.md) and [extension API](../plugins/README.md)
 - [Validation log](development/validation.md), [performance measurements](development/performance.md) and [release process](development/release.md)
 - [Roadmap](../ROADMAP.md), [contribution guide](../CONTRIBUTING.md), [code of conduct](../CODE_OF_CONDUCT.md) and [security policy](../SECURITY.md)

@@ -30,6 +30,9 @@ playwright-report/
 .DS_Store
 .vscode/
 .idea/
+*.img
 *.img.xz
 *.img.xz.sha256
 *.rpi-imager-manifest
+*.olpi
+*.olpi.sha256

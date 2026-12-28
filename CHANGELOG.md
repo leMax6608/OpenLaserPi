@@ -4,6 +4,8 @@ Changes follow semantic versioning. The 0.x series is experimental. Store an ind
 
 ## Unreleased
 
+- Build a version-specific portable image recipe from a verified OS and application. Check the reconstructed bytes and validate the local manifest against the Raspberry Pi Imager schema.
+
 - Compare imported programs to compatible material presets without changing the instructions. Inspect declared and computed locations, marking feed, S commands and coordinate modes. Pin a reviewed position or expected S-value maximum to a queued job and check local exports in a temporary simulator.
 
 - Calibrate against an expiring still and compare independent reference marks with pixel adjustments and an exportable error report. Invalidate outdated camera overlays when the input geometry or camera revision changes.
