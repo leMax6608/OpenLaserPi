@@ -1,3 +1,4 @@
+import { useCameras, useFrame } from '../cameras/model'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { PointerEvent, WheelEvent, ReactNode } from 'react'
 import {
@@ -217,25 +218,22 @@ interface Props {
   draw: (points: Point[] | null) => void
   finish: (closed: boolean) => void
   children: ReactNode
-  overlay?: ReactNode
 }
-export function Bed({
-  project: p,
-  change,
-  selected,
-  select,
-  path,
-  draw,
-  finish,
-  children,
-  overlay,
-}: Props) {
+export function Bed({ project: p, change, selected, select, path, draw, finish, children }: Props) {
   const { t } = useLang()
   const {
     status: { machine: m },
     canOperate,
     online,
   } = useApp()
+  const cameras = useCameras().filter(
+    (c) =>
+      c.enabled && c.calibrated && c.profile === m.profileId && c.profileRevision === m.revision,
+  )
+  const [camera, pick] = useState('')
+  const [opacity, fade] = useState(0.4)
+  const source = cameras.find((c) => c.id === camera)
+  const { picture, error } = useFrame(source, true, online && !!m.offset)
   const w = m.profile.width ?? 400,
     h = m.profile.height ?? 400
   const margin = Math.max(w, h) * 0.085
@@ -390,7 +388,19 @@ export function Bed({
         stroke="var(--border)"
         strokeWidth={pixel * 1.2}
       />
-      {overlay}
+      {picture && source && online && m.offset && (
+        <image
+          aria-label={t('cameraOverlay')}
+          x={-m.offset[0]}
+          y={-h + m.offset[1]}
+          width={w}
+          height={h}
+          href={picture.src}
+          opacity={opacity}
+          preserveAspectRatio="none"
+          pointerEvents="none"
+        />
+      )}
       {grid && (
         <>
           <rect y={-h} width={w} height={h} fill="url(#grid)" />
@@ -527,6 +537,39 @@ export function Bed({
       </div>
       <div className="drawing-center">
         {figure}
+        {cameras.length > 0 && m.offset && (
+          <div className="camera-overlay row">
+            <select
+              aria-label={t('cameraOverlay')}
+              value={camera}
+              onChange={(e) => pick(e.target.value)}
+            >
+              <option value="">
+                {t('cameraOverlay')} · {t('off')}
+              </option>
+              {cameras.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {c.provider === 'chart' ? ' · ' + t('cameraChart') : ''}
+                </option>
+              ))}
+            </select>
+            {source && (
+              <>
+                <input
+                  aria-label={t('cameraOpacity')}
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={opacity}
+                  onChange={(e) => fade(+e.target.value)}
+                />
+                {error && <small role="alert">{t('cameraStale')}</small>}
+              </>
+            )}
+          </div>
+        )}
         {!objects.length && !path && !view && (
           <span className="canvas-message">{t('studioHint')}</span>
         )}

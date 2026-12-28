@@ -5,3 +5,4 @@ import './styles/layout.css'
 
 createRoot(document.getElementById('root')!).render(<App />)
 import './styles/studio.css'
+import './styles/cameras.css'

@@ -3,6 +3,7 @@ import logging
 from typing import Any
 
 from openlaserpi.authentication.service import Auth
+from openlaserpi.cameras.hub import Cameras
 from openlaserpi.configuration.profiles import builtin_profiles, seed_profiles
 from openlaserpi.core import Config
 from openlaserpi.database.store import Store, now
@@ -31,6 +32,9 @@ class Service:
         self.worker = asyncio.Semaphore(2)
         self.library = Library(self.db, cfg)
         self.jobs = Scheduler(self.db, self.machine, self.library, self.worker)
+        self.cameras = Cameras(self.db)
+        self.jobs.observers.append(self.cameras.job)
+        self.jobs.before_start = self.cameras.before
         self.mqtt = Publisher(self.db)
         self.jobs.observers.append(self.mqtt.job)
         self.publisher = asyncio.create_task(self.external())
@@ -58,7 +62,12 @@ class Service:
         ]
 
     def snapshot(self) -> dict[str, Any]:
-        return {"machine": self.machine.snapshot(), "host": self.host, "time": now()}
+        return {
+            "machine": self.machine.snapshot(),
+            "host": self.host,
+            "camera": self.cameras.available,
+            "time": now(),
+        }
 
     async def external(self) -> None:
         while True:
@@ -80,5 +89,6 @@ class Service:
         self.publisher.cancel()
         await asyncio.gather(self.poller, self.publisher, return_exceptions=True)
         await self.machine.shutdown()
+        await self.cameras.close()
         await self.mqtt.close()
         self.db.close()

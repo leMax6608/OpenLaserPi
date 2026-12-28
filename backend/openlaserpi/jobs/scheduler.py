@@ -5,7 +5,7 @@ import io
 import json
 import secrets
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -49,6 +49,7 @@ class Scheduler:
         self.worker = worker
         self.approvals: dict[str, Approval] = {}
         machine.finished = self.finish
+        self.before_start: Callable[[str], Awaitable[None]] | None = None
         self.observers: list[Callable[[dict[str, Any]], None]] = []
 
     def event(self, key: str, state: str, error: str | None = None) -> None:
@@ -203,6 +204,9 @@ class Scheduler:
                 speed=min(1200.0, approval.ctx.feed),
             )
             return
+        if self.before_start:
+            await self.before_start(key)
+            self.verify(approval, key, actor)
         run = Run("job", key, row["name"], report["total"], report["seconds"], time.monotonic())
         self.machine.allow("start")
         with self.db.atomic():

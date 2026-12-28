@@ -1,3 +1,4 @@
+import { DashboardCamera } from '../features/cameras/Preview'
 import { useEffect, useState } from 'react'
 import { api } from '../api/http'
 import type { JobsList, Library, Preview } from '../api/types'
@@ -304,6 +305,7 @@ export default function Dashboard() {
           </Panel>
         </div>
       </div>
+      <DashboardCamera />
       <Recent />
       <HostHealth />
     </>
