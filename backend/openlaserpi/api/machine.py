@@ -7,6 +7,7 @@ from pydantic import Field, StrictBool, StrictInt
 
 from openlaserpi.authentication.service import Administrator, Operator, Reader
 from openlaserpi.configuration.profiles import Profile, builtin_profiles
+from openlaserpi.controllers.reports import review
 from openlaserpi.controllers.simulator import Failure
 from openlaserpi.core import Model, Problem, check, uid
 from openlaserpi.machine.owner import State
@@ -100,6 +101,16 @@ async def inject(data: Inject, who: Administrator, request: Request):
     svc.machine.inject(data.kind)
     svc.db.audit(who.id, "inject", data.kind)
     return svc.snapshot()
+
+
+class SavedReport(Model):
+    text: str = Field(max_length=32768, repr=False)
+
+
+@router.post("/machine/reports")
+async def report(data: SavedReport, who: Administrator, request: Request):
+    request.app.state.service.auth.limits.charge("reports:" + who.id, 30)
+    return review(data.text)
 
 
 @router.get("/machine/ports")

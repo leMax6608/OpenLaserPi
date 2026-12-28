@@ -750,3 +750,48 @@ dialog > .surface-status {
     min-height: 0;
   }
 }
+.coords .discrepancy {
+  display: flex;
+  letter-spacing: normal;
+  font-size: 0.88rem;
+  color: var(--warn);
+  align-items: center;
+  font-weight: 600;
+  gap: 5px;
+  justify-content: flex-end;
+}
+.discrepancy svg {
+  flex-shrink: 0;
+  width: 14px;
+}
+
+.report-table {
+  overflow-wrap: anywhere;
+}
+.report-table td,
+.report-table tbody th {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 530px) {
+  .report-table tbody th,
+  .report-table td,
+  .report-table th {
+    font-size: 0.89rem;
+    padding: 8px 4px;
+  }
+  .report-table table {
+    table-layout: fixed;
+  }
+  .report-table th:first-child {
+    width: 43%;
+  }
+  .report-table th:nth-child(2) {
+    width: 25%;
+  }
+  .coords .discrepancy {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+}

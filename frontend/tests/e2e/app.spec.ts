@@ -633,3 +633,48 @@ test('Project exchange, live toolpath, controls inside dialogs and keyboard navi
   await expect(page.locator('.top .state')).toHaveText('Idle')
   expect((await (await page.request.get('/api/jobs/' + job.id)).json()).state).toBe('aborted')
 })
+
+test('Saved reports compare GRBL settings offline and scope Marlin capabilities', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const generic = (await (await page.request.get('/api/profiles')).json()).find(
+    (p: { id: string }) => p.id === 'grbl',
+  ).data
+  const created = await page.request.post('/api/profiles', {
+    headers,
+    data: { ...generic, name: 'Review only', maxPower: 500, width: 200, height: 200 },
+  })
+  expect(created.ok()).toBe(true)
+  await page.goto('/#/profiles')
+  await page.getByRole('button', { name: 'Review firmware report' }).click()
+  const modal = page.getByRole('dialog')
+  const field = modal.getByLabel('Saved response')
+  await modal.locator('input[accept=".txt"]').setInputFiles({
+    name: 'saved.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('[VER:1.1h.20190825:]\n$30=1000\n$31=0\n$32=1\n$130=200.0\nok'),
+  })
+  const analyze = () => modal.getByRole('button', { name: 'Analyze report' }).click()
+  await analyze()
+  await modal.getByLabel('Compare with profile').selectOption({ label: 'Review only' })
+  await expect(modal.getByText('Check difference')).toHaveCount(1)
+  await expect(modal.getByText('1.1h.20190825', { exact: true })).toBeVisible()
+  await shot(page, 'profiles-report')
+  await page.setViewportSize({ width: 320, height: 680 })
+  await modal.getByText('Check difference').scrollIntoViewIfNeeded()
+  expect(await modal.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+  await shot(page, 'report-small')
+  await scan(page)
+  await field.fill('FIRMWARE_NAME:Marlin 2.1.2.5\nCap:ARCS:1\nCap:EMERGENCY_PARSER:0')
+  await analyze()
+  await expect(modal.getByText('Arc commands')).toBeVisible()
+  await expect(modal.getByText(/Marlin reports build features/)).toBeVisible()
+  await page.setViewportSize({ width: 360, height: 740 })
+  await shot(page, 'profiles-mobile')
+  await modal.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Review firmware report' }).click()
+  await expect(field).toBeEmpty()
+  expect((await (await page.request.get('/api/status')).json()).machine.profileId).toBe('simulator')
+})

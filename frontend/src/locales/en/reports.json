@@ -1,0 +1,23 @@
+{
+  "reportTitle": "Review firmware report",
+  "reportRun": "Analyze report",
+  "reportHelp": "Paste an existing GRBL build or Marlin M115 response, or load a plain text file up to 32 KiB. Remove private names, identifiers and network details first.",
+  "reportSource": "Saved response",
+  "reportFile": "Load text file",
+  "reportEmpty": "This report contains no supported settings.",
+  "reportMarlin": "Marlin reports build features only. Laser mode, power scale, position and emergency stop remain unverified. There is no Marlin control or serial link.",
+  "reportBoundary": "The local server analyzes the text without opening a port or saving it. A report cannot verify machine limits or enable control. No settings are applied.",
+  "reportCompared": "Compare with profile",
+  "reportField": "Setting",
+  "reportObserved": "Reported",
+  "reportMismatch": "Check difference",
+  "reportPower": "The report does not establish a zero minimum, a positive maximum and enabled laser mode. Do not rely on its power scale.",
+  "setting.13": "Report in inches",
+  "reportFlag.MOTION_MODES": "Modal motion",
+  "reportFlag.ARCS": "Arc commands",
+  "reportFlag.AUTOREPORT_POS": "Automatic position reports",
+  "reportFlag.SERIAL_XON_XOFF": "Serial flow control",
+  "reportFlag.EMERGENCY_PARSER": "Emergency parser",
+  "reportFlag.HOST_ACTION_COMMANDS": "Host action commands",
+  "error.reportFormat": "Unrecognized or ambiguous report. Use only a single firmware response with no prompts or commands."
+}

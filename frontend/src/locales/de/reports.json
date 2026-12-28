@@ -1,0 +1,23 @@
+{
+  "reportTitle": "Firmwarebericht prüfen",
+  "reportRun": "Bericht auswerten",
+  "reportHelp": "Füge eine vorhandene GRBL-Build- oder Marlin-M115-Antwort ein oder lade eine Textdatei bis 32 KiB. Entferne vorher private Namen, Kennungen und Netzwerkdaten.",
+  "reportSource": "Gespeicherte Antwort",
+  "reportFile": "Textdatei laden",
+  "reportEmpty": "Der Bericht enthält keine unterstützten Einstellungen.",
+  "reportMarlin": "Marlin meldet hier nur Firmwarefunktionen. Lasermodus, Leistungsskala, Position und Not-Halt bleiben ungeprüft. Es gibt keine Marlin-Steuerung oder serielle Verbindung.",
+  "reportBoundary": "Der lokale Server wertet den Text aus, ohne einen Anschluss zu öffnen oder den Text zu speichern. Ein Bericht bestätigt keine Maschinenlimits und schaltet die Steuerung nicht frei. Es werden keine Einstellungen übernommen.",
+  "reportCompared": "Mit Profil vergleichen",
+  "reportField": "Einstellung",
+  "reportObserved": "Gemeldet",
+  "reportMismatch": "Abweichung prüfen",
+  "reportPower": "Der Bericht belegt kein Minimum von null, kein positives Maximum oder keinen aktiven Lasermodus. Verlasse dich nicht auf diese Leistungsskala.",
+  "setting.13": "Meldung in Zoll",
+  "reportFlag.MOTION_MODES": "Modale Bewegungen",
+  "reportFlag.ARCS": "Kreisbogenbefehle",
+  "reportFlag.AUTOREPORT_POS": "Automatische Positionsmeldungen",
+  "reportFlag.SERIAL_XON_XOFF": "Serielle Flusssteuerung",
+  "reportFlag.EMERGENCY_PARSER": "Notfall-Parser",
+  "reportFlag.HOST_ACTION_COMMANDS": "Host-Aktionsbefehle",
+  "error.reportFormat": "Unbekannter oder mehrdeutiger Bericht. Verwende die Antwort einer einzelnen Firmware ohne Eingabeaufforderungen oder Befehle."
+}

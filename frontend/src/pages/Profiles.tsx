@@ -4,6 +4,7 @@ import { api, post, jsonFile, loadJson } from '../api/http'
 import type { Entry, Profile, Port } from '../api/types'
 import { useApp } from '../components/context'
 import { useLang } from '../locales'
+import { FirmwareReport } from '../features/FirmwareReport'
 import {
   Button,
   Field,
@@ -211,6 +212,7 @@ export default function Profiles() {
       <Header title={t('profiles')}>
         {admin && (
           <>
+            <FirmwareReport profiles={list} />
             <FileButton
               label={
                 <>
