@@ -420,3 +420,95 @@ def test_existing_installation_can_still_be_explicitly_updated(
     assert len(peer.commands) == 1 and not peer.received
     wizard.trust.click()
     assert wizard.next_btn.isEnabled()
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_accept_one_os_without_moving_or_starting(wizard, app, prepared_card, language):
+    from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+    from PySide6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDragMoveEvent, QDropEvent
+
+    file, _, opened = prepared_card
+    original = file.read_bytes()
+    before = set(file.parent.iterdir())
+    wizard.page.findChild(QComboBox, "language").setCurrentIndex(int(language == "de"))
+    wizard.page.findChild(QRadioButton, "fresh").click()
+    advance(app, wizard)
+    card = wizard.card
+    assert card.method.currentIndex() == 0 and card.source is None
+    target = card.choose
+    assert target.isVisible() and target.text() == catalog(language)["cardDrop"]
+    wizard.resize(740, 550)
+    shot(app, wizard, "image-drop-" + language)
+    data = QMimeData()
+    data.setUrls([QUrl.fromLocalFile(str(file))])
+    button = Qt.MouseButton.LeftButton
+    modifiers = Qt.KeyboardModifier.ShiftModifier
+    move = Qt.DropAction.MoveAction
+    copy = Qt.DropAction.CopyAction
+    unsupported = QDragEnterEvent(QPointF(2, 2), move, data, button, modifiers)
+    target.dragEnterEvent(unsupported)
+    assert not unsupported.isAccepted()
+    offered = QDragEnterEvent(QPointF(2, 2), move | copy, data, button, modifiers)
+    target.dragEnterEvent(offered)
+    assert offered.isAccepted() and offered.dropAction() == copy
+    assert target.property("hovered") and card.source is None
+    target.dragLeaveEvent(QDragLeaveEvent())
+    assert not target.property("hovered")
+    motion = QDragMoveEvent(QPointF(3, 3), move | copy, data, button, modifiers)
+    target.dragMoveEvent(motion)
+    assert motion.isAccepted() and motion.dropAction() == copy
+    event = QDropEvent(QPointF(5.0, 5.0), move | copy, data, button, modifiers)
+    target.dropEvent(event)
+    assert event.isAccepted() and event.dropAction() == copy
+    assert card.source == file and card.method.currentIndex() == 1
+    assert not opened and not wizard.output and wizard.task is None
+    assert set(file.parent.iterdir()) == before and file.read_bytes() == original
+    assert card.file.text() == file.name and wizard.next_btn.isEnabled()
+    advance(app, wizard)
+    assert wizard.output and not opened
+    assert file.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "urls",
+    [
+        [],
+        ["https://example.invalid/test.img.xz"],
+        ["file://example.invalid/dir/test.img"],
+        ["file:relative.img"],
+        ["file:////example.invalid/share/test.img"],
+        ["file:///tmp/test.img#fragment"],
+        ["file:///tmp/test.img?x=1"],
+        ["file:///tmp/one.img", "file:///tmp/second.img.xz"],
+        ["file:///tmp/one.img.zip"],
+        ["file:///tmp/one.img%00.img"],
+        ["file:///tmp/one.img:alternate.img"],
+    ],
+)
+def test_reject_remote_or_ambiguous_os_drops(app, urls):
+    from desktop.image_input import selected_file
+    from PySide6.QtCore import QMimeData, QUrl
+
+    data = QMimeData()
+    data.setUrls([QUrl(url) for url in urls])
+    assert selected_file(data) is None
+
+
+def test_browse_or_drop_on_default_source(wizard, app, prepared_card):
+    from desktop.image_input import selected_file
+    from PySide6.QtCore import QMimeData, QUrl
+
+    file, _, opened = prepared_card
+    data = QMimeData()
+    alternate = file.parent / "my OS #2 ü.IMG.XZ"
+    data.setUrls([QUrl.fromLocalFile(str(alternate))])
+    assert selected_file(data) == alternate
+    wizard.page.findChild(QRadioButton, "fresh").click()
+    advance(app, wizard)
+    wizard.card.choose.click()
+    assert wizard.card.source == file
+    assert wizard.card.method.currentIndex() == 1
+    assert not opened and not wizard.output and not wizard.task
+    wizard.card.method.setCurrentIndex(0)
+    assert not wizard.card.file.isVisible() and wizard.next_btn.isEnabled()
+    assert wizard.card.choose.text() == catalog("en")["cardDrop"]

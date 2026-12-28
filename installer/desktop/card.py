@@ -10,6 +10,7 @@ from PySide6.QtCore import QStandardPaths, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QProgressBar
 
+from .image_input import ImageInput
 from .images.prepare import ICON_NAME, IMAGE_NAME, MANIFEST_NAME, ImageError, Kit, prepare
 from .network import Failure
 from .widgets import button, choice, edit, field, label, notice, row
@@ -52,7 +53,7 @@ class CardPage:
         self.file.setAccessibleName(t("cardName"))
         self.file.setReadOnly(True)
         self.file.setPlaceholderText(base.url.split("/")[-1])
-        self.choose = button(t("cardPick"), "chooseOs", self.pick)
+        self.choose = ImageInput(self.pick, self.select)
         w.form.addLayout(row(self.file, self.choose))
         self.expected = label(t("cardRequired") + "\n" + base.url.split("/")[-1], "text", True)
         w.form.addWidget(self.expected)
@@ -86,7 +87,9 @@ class CardPage:
 
     def changed(self, index: int):
         self.w.error.hide()
-        for item in (self.file, self.choose, self.expected):
+        self.choose.setText(self.w.t("cardPick" if index else "cardDrop"))
+        self.choose.appearance("drop", index == 0)
+        for item in (self.file, self.expected):
             item.setVisible(index == 1)
         self.w.next_btn.setEnabled(index == 0 or bool(self.source))
 
@@ -95,10 +98,16 @@ class CardPage:
             self.w, self.w.t("cardPick"), str(self.directory), self.w.t("cardFilter")
         )
         if file:
-            self.source = Path(file)
-            self.file.setText(self.source.name)
-            self.file.setToolTip(file)
-            self.changed(1)
+            self.select(Path(file))
+
+    def select(self, file: Path):
+        if self.w.task is not None:
+            return
+        self.source = file
+        self.file.setText(file.name)
+        self.file.setToolTip(display_path(file))
+        self.method.setCurrentIndex(1)
+        self.changed(1)
 
     def folder(self):
         folder = QFileDialog.getExistingDirectory(

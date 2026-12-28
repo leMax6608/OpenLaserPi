@@ -165,6 +165,8 @@ docs/screenshots/s30-simulation-de.png
 docs/screenshots/setup-card-de.png
 docs/screenshots/setup-card-en.png
 docs/screenshots/setup-de.png
+docs/screenshots/setup-os-de.png
+docs/screenshots/setup-os-en.png
 docs/screenshots/setup.png
 docs/screenshots/studio.png
 docs/screenshots/welcome.png
