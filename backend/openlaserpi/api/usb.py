@@ -7,6 +7,10 @@ from fastapi import APIRouter, Request
 from pydantic import Field, StrictBool, StrictInt, ValidationError
 
 from openlaserpi.authentication.service import Administrator, Operator
+from openlaserpi.configuration.profiles import Baud
+from openlaserpi.configuration.simulations import source
+from openlaserpi.controllers import esp32
+from openlaserpi.controllers.qualification import validate_limits
 from openlaserpi.core import Model, Problem, check
 from openlaserpi.database.store import now
 from openlaserpi.safety import commission, enrollment
@@ -32,6 +36,11 @@ class Stamp(Model):
 class Isolated(Stamp):
     present: StrictBool
     isolated: StrictBool
+
+
+class Survey(Isolated):
+    ticket: str = Field(min_length=32, max_length=32, repr=False)
+    baud: Baud
 
 
 class Enrollment(Isolated):
@@ -224,6 +233,7 @@ async def enroll(data: Enrollment, who: Administrator, request: Request):
     who.recheck(svc.db)
     data.verify(svc)
     check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
+    check(evidence["firmware"] == m.profile.firmware, "firmware", 409)
     proposed = commission.Installation.model_validate(
         {
             **review.model_dump(),
@@ -232,7 +242,11 @@ async def enroll(data: Enrollment, who: Administrator, request: Request):
         }
     )
     candidate = enrollment.Candidate(
-        record=proposed, created=now(), profile=m.profile, settings=evidence["settings"]
+        record=proposed,
+        created=now(),
+        profile=m.profile,
+        settings=evidence["settings"],
+        named=evidence.get("named", {}),
     )
     code = candidate.save(svc.cfg.root)
     svc.db.audit(who.id, "usb.proposal." + data.stage, m.key)
@@ -240,8 +254,90 @@ async def enroll(data: Enrollment, who: Administrator, request: Request):
         "code": code,
         "stage": proposed.stage,
         "settings": candidate.settings,
+        "named": candidate.named,
         "firmware": evidence["firmware"],
         "position": evidence["position"],
         "origin": evidence["origin"],
         "expires": candidate.created + 900,
+    }
+
+
+def survey_ready(svc: Service, stamp: Stamp) -> None:
+    stamp.verify(svc)
+    m = svc.machine
+    check(
+        svc.cfg.serial_enabled and svc.cfg.serial_control and m.profile.protocol == "grbl",
+        "physicalLocked",
+        403,
+    )
+    check(not m.busy and not m.fault and m.state == State.DISCONNECTED, "unsafeState", 409)
+
+
+@router.get("/inventory")
+async def inventory(instance: str, epoch: int, who: Administrator, request: Request):
+    """Offer one-shot survey tickets for unique USB devices. Never open a port."""
+    svc: Service = request.app.state.service
+    check(len(instance) == 32 and 0 <= epoch <= 2**63 - 1, "invalid")
+    stamp = Stamp(instance=instance, epoch=epoch)
+    survey_ready(svc, stamp)
+    svc.auth.limits.charge("ports:" + who.id, 30)
+    devices = await asyncio.to_thread(ports)
+    who.recheck(svc.db)
+    survey_ready(svc, stamp)
+    m = svc.machine
+    _, _, frames = source(svc.db, m.key)
+    eligible = []
+    for device in devices[:24]:
+        try:
+            commission.usb(device)
+        except Problem:
+            continue
+        if sum(d.get("usb") == device["usb"] or d["path"] == device["path"] for d in devices) != 1:
+            continue
+        eligible.append(
+            {
+                "path": device["path"],
+                "description": device.get("description", device["device"]),
+                "ticket": m.diagnostics.review(who.key, m.epoch, device, survey=True),
+            }
+        )
+    return {"ports": eligible, "frames": frames, "named": esp32.CHANNELS}
+
+
+@router.post("/survey")
+async def survey(data: Survey, who: Administrator, request: Request):
+    """Measure without selecting a profile, opening a session or creating a local review."""
+    svc: Service = request.app.state.service
+    survey_ready(svc, data)
+    check(data.present and data.isolated, "isolateFirst", 409)
+    svc.auth.limits.charge("serial:" + who.id, 6)
+    m = svc.machine
+    svc.db.audit(who.id, "usb.survey", m.key)
+    task = m.diagnostics.begin(data.ticket, who.key, m.epoch, m.profile, survey_baud=data.baud)
+    found = await asyncio.shield(task)
+    who.recheck(svc.db)
+    survey_ready(svc, data)
+    settings = found["settings"]
+    named = found.get("named", {})
+    issue = None
+    home = None
+    try:
+        validate_limits(settings)
+        if found["firmware"] == esp32.BUILD:
+            esp32.validate(named, settings, air=False)
+            if settings[22]:
+                home = [esp32.travel(settings, named, i)[2] for i in range(2)]
+        else:
+            check(not named, "espReport", 409)
+    except Problem as exc:
+        issue = exc.code
+    return {
+        "firmware": found["firmware"],
+        "settings": settings,
+        "named": named,
+        "state": found["state"],
+        "position": found["position"],
+        "origin": found["origin"],
+        "issue": issue,
+        "home": home,
     }

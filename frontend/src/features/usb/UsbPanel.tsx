@@ -5,6 +5,7 @@ import { useApp } from '../../components/context'
 import { Button, KeyValue, Modal, Notice, Panel } from '../../components/ui'
 import { useLang } from '../../locales'
 import { Enrollment, utility, type SetupInfo } from './Enrollment'
+import { ProfileSurvey } from './ProfileSurvey'
 import './usb.css'
 
 function Begin({ recover, close }: { recover: boolean; close: () => void }) {
@@ -183,7 +184,7 @@ export function UsbPanel() {
   } = useApp()
   const { t, language } = useLang()
   const usb = m.usb
-  const [dialog, open] = useState<'recover' | 'open' | 'setup'>()
+  const [dialog, open] = useState<'recover' | 'open' | 'setup' | 'survey'>()
   const [result, display] = useState<SetupInfo>()
   const [loading, scan] = useState(false)
   const config =
@@ -303,6 +304,16 @@ export function UsbPanel() {
                   {t('usbOpen')}
                 </Button>
               )}
+              {admin && !config.stage && (
+                <Button
+                  variant={config.custom ? 'secondary' : 'primary'}
+                  disabled={!check || m.inspection || loading}
+                  onClick={() => open('survey')}
+                >
+                  <Cable />
+                  {t('surveyTitle')}
+                </Button>
+              )}
               {admin &&
                 (config.custom ? (
                   <Button
@@ -330,6 +341,7 @@ export function UsbPanel() {
                 </pre>
               </details>
             )}
+            {dialog === 'survey' && <ProfileSurvey close={close} />}
             {dialog === 'setup' && <Enrollment config={config} close={close} reload={reload} />}
             {dialog === 'open' && <Begin recover={false} close={close} />}
             {config.stage && (

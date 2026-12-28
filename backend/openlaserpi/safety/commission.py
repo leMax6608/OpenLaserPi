@@ -138,6 +138,11 @@ def identity(profile: Profile) -> str:
 
 
 def usb(device: dict[str, str]) -> str:
+    check(
+        re.fullmatch(r"/dev/tty(?:ACM|USB)[0-9]{1,4}", device.get("device", "")),
+        "serialReview",
+        409,
+    )
     location = device.get("usb", "")
     check(
         re.fullmatch(r"[0-9]{1,5}:[0-9]{1,5}:[0-9]+-[0-9]+(?:\.[0-9]+)*(?::[0-9.]+)?", location),
@@ -147,8 +152,9 @@ def usb(device: dict[str, str]) -> str:
     return digest(compact_json([location, device.get("serial", "")]))
 
 
-def settings_digest(settings: dict[int, float]) -> str:
-    return digest(compact_json([(key, float(settings[key])) for key in sorted(settings)]))
+def settings_digest(settings: dict[int, float], named: dict[str, str] | None = None) -> str:
+    numbers = [(key, float(settings[key])) for key in sorted(settings)]
+    return digest(compact_json([numbers, sorted(named.items())] if named else numbers))
 
 
 def _trusted(info: os.stat_result, directory: bool = False) -> None:

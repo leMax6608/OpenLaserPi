@@ -9,7 +9,7 @@ from typing import Any
 from pydantic import Field, StrictInt
 
 from openlaserpi.configuration.profiles import Profile
-from openlaserpi.controllers.qualification import validate_settings, verified_window
+from openlaserpi.controllers.qualification import verified_window
 from openlaserpi.core import Model, Problem, check, digest
 from openlaserpi.safety import commission, local_key
 from openlaserpi.safety.commission import Installation, settings_digest
@@ -29,11 +29,13 @@ class Candidate(Model):
     profile: Profile
     settings: dict[int, float] = Field(min_length=1, max_length=96)
 
+    named: dict[str, str] = Field(default_factory=dict, max_length=32)
+
     def verify(self) -> None:
         record = self.record
         check(0 <= time.time() - self.created < 900, "usbReviewExpired", 409)
         record.bind(record.profileId, record.revision, self.profile)
-        verified_window(self.settings, record, self.profile)
+        verified_window(self.settings, record, self.profile, self.named)
         if record.stage == "laser":
             previous = commission.installed()
             check(
@@ -86,12 +88,11 @@ def measure(profile: Profile, expected: dict[str, str]) -> dict[str, Any]:
         check(expected in ports(), "serialReview", 409)
     except (OSError, ValueError) as exc:
         raise Problem("linkLost", 503) from exc
-    check(found.firmware == profile.firmware, "firmware", 409)
-    validate_settings(found.settings, profile)
     return {
         "firmware": found.firmware,
         "settings": found.settings,
-        "settingsDigest": settings_digest(found.settings),
+        "settingsDigest": settings_digest(found.settings, found.named),
+        "named": found.named,
         "usbDigest": fingerprint,
         "state": found.report.state,
         "position": found.report.machine,

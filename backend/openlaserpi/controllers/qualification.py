@@ -2,9 +2,10 @@
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from openlaserpi.configuration.profiles import Profile
+from openlaserpi.controllers import esp32
 from openlaserpi.controllers.grbl import Grbl, Report, numbers
 from openlaserpi.core import check
 from openlaserpi.gcode.model import Context, Point, Resolution
@@ -42,6 +43,8 @@ def verify_modes(line: str, air: bool = False, *, ready: bool = False) -> None:
         check(
             len(match) == 1 and re.fullmatch(r"[FST][0-9]+(?:\.[0-9]+)?", match[0]), "usbModes", 409
         )
+        if prefix == "T":
+            check(match[0] == "T0", "usbModes", 409)
         if prefix == "S" and ready:
             check(float(match[0][1:]) == 0, "usbModes", 409)
     check(len(words) == len(modes) + 3, "usbModes", 409)
@@ -72,23 +75,34 @@ def offsets(records: list[str]) -> Point:
     return (round(a[0] + b[0], 3), round(a[1] + b[1], 3), round(a[2] + b[2], 3))
 
 
-def validate_settings(settings: dict[int, float], profile: Profile) -> None:
+def validate_limits(settings: dict[int, float]) -> None:
     check(REQUIRED <= settings.keys(), "reportIncomplete")
     check(
         settings[13] == 0
         and settings[10] in (1, 3)
         and settings[32] == 1
         and settings[31] == 0
-        and settings[30] == profile.maxPower
-        and settings[30] > 0
+        and 1 <= settings[30] <= 65535
+        and float(settings[30]).is_integer()
         and all(settings[k] in (0, 1) for k in (20, 21, 22))
+        and (not settings[20] or settings[22])
+        and all(0 <= settings[k] <= 7 and float(settings[k]).is_integer() for k in (3, 23))
+        and (not settings[22] or 0 < settings[27] <= min(settings[130], settings[131]))
+        and all(1 <= settings[k] <= 100000 for k in (100, 101, 110, 111, 120, 121))
+        and 0 < settings[130] <= 5000
+        and 0 < settings[131] <= 5000,
+        "usbSettings",
+        409,
+    )
+
+
+def validate_settings(settings: dict[int, float], profile: Profile) -> None:
+    validate_limits(settings)
+    check(
+        settings[30] == profile.maxPower
         and bool(settings[22]) == profile.capabilities.homing
         and (not profile.capabilities.homing or profile.capabilities.limits)
-        and (not settings[20] or settings[22])
         and (not settings[21] or profile.capabilities.limits)
-        and 0 <= settings[23] <= 7
-        and 0 <= settings[3] <= 7
-        and all(1 <= settings[k] <= 100000 for k in (100, 101, 110, 111, 120, 121))
         and 0 < (profile.width or 0) <= settings[130] <= 5000
         and 0 < (profile.height or 0) <= settings[131] <= 5000
         and profile.maxFeed
@@ -99,11 +113,28 @@ def validate_settings(settings: dict[int, float], profile: Profile) -> None:
 
 
 def verified_window(
-    settings: dict[int, float], record: Installation, profile: Profile
+    settings: dict[int, float],
+    record: Installation,
+    profile: Profile,
+    named: dict[str, str] | None = None,
 ) -> Resolution:
     validate_settings(settings, profile)
-    check(record.settingsDigest == settings_digest(settings), "commissionChanged", 409)
-    if settings[20]:
+    check(record.settingsDigest == settings_digest(settings, named), "commissionChanged", 409)
+    if profile.firmware == esp32.BUILD:
+        fields = named or {}
+        esp32.validate(fields, settings, air=profile.capabilities.air)
+        if settings[20] or settings[22]:
+            for axis, (lower, size) in enumerate(
+                ((record.minX, profile.width), (record.minY, profile.height))
+            ):
+                low, high, home = esp32.travel(settings, fields, axis)
+                top = lower + (size or 0)
+                check(low <= lower <= top <= high, "usbSettings", 409)
+                if settings[22]:
+                    check(lower <= home <= top, "espHoming", 409)
+    elif named:
+        check(False, "espReport", 409)
+    elif settings[20]:
         # Standard GRBL soft limits occupy negative machine space. Never
         # guess a positive-space firmware modification from a profile.
         check(
@@ -129,10 +160,16 @@ class Evidence:
     settings: dict[int, float]
     origin: Point
     report: Report
+    named: dict[str, str] = field(default_factory=dict)
 
     def resolution(self, record: Installation, profile: Profile) -> Resolution:
         check(self.firmware == profile.firmware, "firmware", 409)
-        return verified_window(self.settings, record, profile)
+        return verified_window(self.settings, record, profile, self.named)
+
+    def expected_home(self, start: Point) -> Point | None:
+        if self.firmware == esp32.BUILD and self.settings[22]:
+            return esp32.home(self.settings, self.named, start)
+        return None
 
 
 def stationary(report: Report, *, alarm: bool = False, air: bool = False) -> Point:

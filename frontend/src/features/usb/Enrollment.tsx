@@ -24,6 +24,7 @@ interface Proposal {
   code: string
   firmware: string
   settings: Record<string, number>
+  named: Record<string, string>
   origin: number[]
   position: number[]
 }
@@ -134,7 +135,7 @@ export function Enrollment({
             <details>
               <summary>{t('usbSettingsLabel')}</summary>
               <pre>
-                {Object.entries(file.settings)
+                {Object.entries({ ...file.settings, ...file.named })
                   .map(([id, value]) => '$' + id + '=' + value)
                   .join('\n')}
               </pre>
@@ -271,7 +272,7 @@ export function Enrollment({
               </>
             )}
             <p>
-              {t('usbOnlyReads')} <code>? $I $N $$ $G $# ?</code>
+              {t('usbOnlyReads')} <code>? $I $N $$ $G $# ?</code> {t('usbEspChecked')}
             </p>
             <label className="check">
               <input

@@ -113,7 +113,7 @@ class Peer:
         self.settings = SETTINGS.copy()
         self.overrides = {}
         self.skip = None
-        self.position = (-99.0, -99.0, 0.0)
+        self.home = self.position = (-99.0, -99.0, 0.0)
         self.origin = (-100.0, -100.0, 0.0)
         self.state = "Idle"
         self.air = False
@@ -176,7 +176,7 @@ class Peer:
             return
         if line == "$H":
             self.state = "Idle"
-            self.position = (-99.0, -99.0, 0.0)
+            self.position = self.home
         elif line == "G92X0Y0":
             self.origin = self.position
         elif line in ("M8", "M9"):
@@ -265,3 +265,60 @@ class Lab:
         os.close(self.slave)
         if self.peer.error:
             raise self.peer.error
+
+
+# Protocol fixtures derived from documented behavior. No board, transcript or
+# proprietary file is required. Values are test inputs, never a user profile.
+ESP_NAMED = {
+    "Radio/Mode": "NONE",
+    "Spindle/Type": "LASER",
+    "Laser/FullPower": "1000",
+    "Spindle/PWM/Invert": "Off",
+    "Spindle/PWM/Off": "0.000",
+    "Spindle/PWM/Min": "0.000",
+    "Spindle/PWM/Max": "100.000",
+    "Spindle/PWM/Frequency": "1000.000",
+    "Homing/Squared": "",
+    "Homing/Cycle0": "XY",
+    **{f"Homing/Cycle{i}": "" for i in range(1, 6)},
+    "X/Home/Mpos": "-2.000",
+    "Y/Home/Mpos": "-2.000",
+    "Air": "250",
+}
+ESP_PROFILE = PROFILE.model_copy(
+    update={
+        "firmware": "1.1h.20220925",
+        "width": 380.0,
+        "height": 385.0,
+        "name": "Virtual USB test · ESP32",
+    }
+)
+ESP_SETTINGS = {
+    **SETTINGS,
+    3: 4,
+    20: 0,
+    23: 7,
+    27: 2,
+    100: 80,
+    101: 80,
+    120: 1000,
+    121: 1000,
+    130: 400,
+    131: 410,
+}
+
+
+def esp32_peer(peer, fields=None):
+    peer.home = peer.position = peer.origin = (0.0, 0.0, 0.0)
+    peer.settings = ESP_SETTINGS.copy()
+    peer.overrides["$I"] = ["[VER:1.1h.20220925:]", "[OPT:V,15,128]", "ok"]
+    peer.overrides["$#"] = [
+        "[G54:0.000,0.000,0.000]",
+        "[G92:0.000,0.000,0.000]",
+        "[TLO:0.000]",
+        "[PRB:0.000,0.000,0.000:0]",
+        "ok",
+    ]
+    peer.overrides["M2"] = ["ok"]
+    for key, value in {**ESP_NAMED, **(fields or {})}.items():
+        peer.overrides[f"[{key}]"] = [f"${key}={value}", "ok"]

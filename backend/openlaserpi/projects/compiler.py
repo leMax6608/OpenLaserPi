@@ -1,4 +1,4 @@
-"""Compile immutable, explicit laser-mode programs for the simulation gate."""
+"""Compile immutable laser-mode programs against the selected machine context."""
 
 import base64
 import io

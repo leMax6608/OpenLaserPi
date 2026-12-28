@@ -11,19 +11,30 @@ from openlaserpi.gcode.model import Context, Resolution
 from openlaserpi.gcode.parser import parse
 from openlaserpi.machine.operations import Operation, Permit, manual
 from openlaserpi.machine.usb import Mailbox, serve
-from usb_lab import MIXED, PROFILE, Lab, installation, wait
+from openlaserpi.safety.commission import settings_digest
+from usb_lab import (
+    ESP_NAMED,
+    ESP_PROFILE,
+    ESP_SETTINGS,
+    MIXED,
+    PROFILE,
+    Lab,
+    esp32_peer,
+    installation,
+    wait,
+)
 
 FIRST_MOVE = "G1X7Y6F600S300"
 
 
 class Workshop:
-    def __init__(self, lab):
+    def __init__(self, lab, profile=PROFILE):
         self.lab = lab
         self.peer = lab.peer
         self.box = Mailbox()
         self.thread = threading.Thread(
             target=serve,
-            args=(self.box, lab.record, PROFILE, lab),
+            args=(self.box, lab.record, profile, lab),
             kwargs={"settle": 0.0},
             daemon=True,
         )
@@ -144,6 +155,7 @@ def test_pause_waits_for_hold_zero_and_requires_a_new_physical_confirmation():
         ("$I", ["[VER:1.1h.20190825:]", "[FIRMWARE:grblHAL]", "[OPT:V,15,128]", "ok"], "firmware"),
         ("$N", ["$N0=G1 X1", "$N1=", "ok"], "usbStartup"),
         ("$N", ["$N0=", "ok"], "usbStartup"),
+        ("$G", ["[GC:G0 G54 G17 G21 G90 G94 M5 M9 T1 F0 S0]", "ok"], "usbModes"),
         ("$G", ["[GC:G0 G55 G17 G21 G90 G94 M5 M9 T0 F0 S0]", "ok"], "usbModes"),
         ("$G", ["[GC:G0 G54 G17 G21 G90 G94 M4 M9 T0 F0 S100]", "ok"], "usbModes"),
         ("?", ["<Idle|MPos:0,0,0|FS:0,0|Pn:D>"], "door"),
@@ -354,3 +366,155 @@ def test_startup_homing_lock_requires_banner_and_explicit_home():
         box.disconnect.set()
         thread.join(2)
         lab.dispose()
+
+
+@contextmanager
+def compatibility(fields=None, prepare=None, *, reviewed=None):
+    record = installation("laser", ESP_PROFILE).model_copy(
+        update={
+            "settingsDigest": settings_digest(
+                ESP_SETTINGS, {**ESP_NAMED, **(reviewed if reviewed is not None else fields or {})}
+            ),
+            "minX": 0.0,
+            "minY": 0.0,
+        }
+    )
+    lab = Lab(record)
+    esp32_peer(lab.peer, fields)
+    if prepare:
+        prepare(lab.peer)
+    shop = Workshop(lab, ESP_PROFILE)
+    try:
+        yield shop
+    finally:
+        shop.box.disconnect.set()
+        if shop.box.view and shop.box.view.phase not in ("idle", "reference"):
+            shop.box.abort.set()
+        shop.thread.join(3)
+        lab.dispose()
+        assert not shop.thread.is_alive()
+
+
+@pytest.mark.parametrize("end", [["ok"], ["[MSG:Program End]", "ok"]])
+def test_esp32_model_checks_named_settings_and_positive_bed_before_motion(end):
+    with compatibility(prepare=lambda p: p.overrides.update({"M2": end})) as s:
+        s.await_state(lambda v: v.phase == "reference")
+        assert [x for x in s.peer.events if x.startswith("[")] == [f"[{k}]" for k in ESP_NAMED]
+        assert not any("=" in x or x.startswith(("G", "M", "$H")) for x in s.peer.events)
+        home = s.perform("home")
+        assert home.ctx.position == (0.0, 0.0, 0.0) and home.raw == home.ctx.position
+        assert (home.ctx.width, home.ctx.height) == (380, 385)
+        assert s.perform("air", enabled=True).air
+        assert not s.perform("air", enabled=False).air
+        s.job(payload=MIXED.split(b"\n", 1)[1])
+        result = s.await_state(lambda v: v.completed == 4)
+        assert result.executed == result.accepted == result.sent == 16
+        assert result.raw == (10.0, 10.0, 0.0) and result.phase == "idle"
+        assert s.peer.events.count("[Radio/Mode]") == 5
+        assert not any("=" in x for x in s.peer.events)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "code"),
+    [
+        ("Radio/Mode", "BT", "espRadio"),
+        ("Radio/Mode", "STA", "espRadio"),
+        ("Radio/Mode", "AP", "espRadio"),
+        ("Spindle/Type", "PWM", "espScale"),
+        ("Laser/FullPower", "0", "espFullPower"),
+        ("Laser/FullPower", "255", "espFullPower"),
+        ("Laser/FullPower", "1001", "espFullPower"),
+        ("Laser/FullPower", "1000.000", "espReport"),
+        ("Laser/FullPower", "-1", "espReport"),
+        ("Spindle/PWM/Invert", "On", "espScale"),
+        ("Spindle/PWM/Off", "0.1", "espScale"),
+        ("Spindle/PWM/Min", "1.000", "espScale"),
+        ("Spindle/PWM/Max", "20.000", "espScale"),
+        ("Spindle/PWM/Frequency", "0", "espScale"),
+        ("Homing/Squared", "X", "espHoming"),
+        ("Homing/Cycle2", "Z", "espHoming"),
+        ("Homing/Cycle0", "XYA", "espHoming"),
+        ("Homing/Cycle1", "Y", "espHoming"),
+        ("Homing/Cycle0", "", "espHoming"),
+        ("X/Home/Mpos", "-3.000", "espHoming"),
+        ("Y/Home/Mpos", "-40", "usbSettings"),
+        ("Air", "0", "espAir"),
+        ("Air", "502", "espAir"),
+        ("Air", "150.5", "espAir"),
+        ("X/Home/Mpos", "nan", "espReport"),
+        ("Homing/Cycle0", "?", "espReport"),
+        ("Spindle/PWM/Invert", "Off;", "espReport"),
+    ],
+)
+def test_esp32_never_trusts_a_matching_digest_alone(name, value, code):
+    with compatibility({name: value}) as s:
+        s.fault(code, stop=False)
+        assert not any(line.startswith(("G", "M", "$H", "$X")) for line in s.peer.events)
+
+
+def test_esp32_checks_the_actual_home_position():
+    with compatibility(prepare=lambda p: setattr(p, "home", (10, 0, 0))) as s:
+        s.await_state(lambda v: v.phase == "reference")
+        s.box.commands.put_nowait(manual("home", s.confirm(), None))
+        s.fault("positionChange")
+        assert s.peer.events.count("$H") == 1
+        assert not any(line.startswith(("G", "M")) for line in s.peer.events)
+
+
+def test_esp32_rechecks_every_named_setting_before_dispatch():
+    with compatibility() as s:
+        s.await_state(lambda v: v.phase == "reference")
+        s.peer.overrides["[Air]"] = ["$Air=251", "ok"]
+        s.box.commands.put_nowait(manual("home", s.confirm(), None))
+        s.fault("commissionChanged")
+        assert "$H" not in s.peer.events
+
+
+@pytest.mark.parametrize(
+    "reply", [["ok"], ["$Air=4", "ok"], ["$Radio/Mode=NONE", "$Radio/Mode=NONE", "ok"]]
+)
+def test_esp32_exactly_one_reply_per_read(reply):
+    with compatibility(prepare=lambda p: p.overrides.update({"[Radio/Mode]": reply})) as s:
+        s.fault("espReport" if len(reply) <= 2 else "badFrame", stop=False)
+        assert s.peer.events[-1] == "[Radio/Mode]"
+
+
+def test_esp32_extension_requires_exact_declaration():
+    with compatibility(
+        prepare=lambda p: p.overrides.update(
+            {"$I": ["[VER:1.1h.20220925:custom]", "[OPT:V,15,128]", "ok"]}
+        )
+    ) as s:
+        s.fault("firmware", stop=False)
+        assert s.peer.events == ["?", "$I"]
+
+
+@pytest.mark.parametrize(
+    ("driver", "feed", "power", "flag", "fault"),
+    [
+        ("esp", 600, 300, "S", None),
+        ("esp", 600, 300, "C", "uncertain"),
+        ("esp", 600, 0, "S", "uncertain"),
+        ("esp", 0, 300, "S", "stationaryPower"),
+        ("grbl", 600, 300, "C", None),
+        ("grbl", 600, 300, "S", "uncertain"),
+    ],
+)
+def test_live_pwm_reporting_is_specific_to_the_qualified_driver(driver, feed, power, flag, fault):
+    with compatibility() if driver == "esp" else workshop(home=False) as s:
+        s.await_state(lambda v: v.phase == "reference")
+        s.perform("home")
+        s.peer.skip = FIRST_MOVE
+        s.job()
+        wait(lambda: s.peer.pending)
+        mpos = s.peer.coords(s.peer.position)
+        s.peer.overrides["?"] = [f"<Run|MPos:{mpos}|FS:{feed},{power}|Ov:100,100,100|A:{flag}>"]
+        if fault is not None:
+            s.fault(fault)
+        else:
+            current = s.await_state(lambda v: v.spindle == power)
+            assert current.feed == feed and current.phase == "running"
+            s.peer.overrides.pop("?")
+            s.peer.release.set()
+            assert s.await_state(lambda v: v.completed == 2).executed == 16
+        assert not any(line.startswith("M3") for line in s.peer.events)

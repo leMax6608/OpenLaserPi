@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from openlaserpi.configuration.profiles import Profile
+from openlaserpi.controllers import esp32
 from openlaserpi.controllers.grbl import HOLD, RESUME, Report
 from openlaserpi.controllers.qualification import (
     close_to,
@@ -220,15 +221,17 @@ class Controller:
             )
             check(self.active == "laser" or report.spindle == 0, "uncertain", 409)
             check(not report.spindle or report.feed > 0, "stationaryPower", 409)
-            check(
-                set(report.accessories or "")
-                <= set(
-                    ("C" if self.active == "laser" else "")
-                    + ("F" if self.profile.capabilities.air else "")
-                ),
-                "uncertain",
-                409,
-            )
+            # Grbl_Esp32's laser driver has no direction pin. Its status
+            # encodes nonzero duty as S even in dynamic mode. The motion
+            # parser and wire allow only M4 for both firmware families.
+            esp = self.profile.firmware == esp32.BUILD
+            flags = "F" if self.profile.capabilities.air else ""
+            if self.active == "laser":
+                if not esp:
+                    flags += "C"
+                elif report.spindle:
+                    flags += "S"
+            check(set(report.accessories or "") <= set(flags), "uncertain", 409)
             pos = translated(report.machine, self.resolution)
             check(
                 self.ctx and self.ctx.valid(*pos[:2]) and pos[2] == self.ctx.position[2],
@@ -281,6 +284,7 @@ class Controller:
         self.resolution = snapshot.resolution(self.record, self.profile)
         self.origin = snapshot.origin
         self.reference = stationary(snapshot.report, alarm=self.wire.lock_notice)
+        self.expected_home = snapshot.expected_home(self.reference)
         self.wire.stoppable = True
         self.gate.connected = True
         self.transition("reference")
@@ -329,6 +333,8 @@ class Controller:
         self.offset_change = False
         self.wire.modes(ready=True)
         self.reference = stationary(self.wire.status())
+        if self.expected_home:
+            close_to(self.reference, self.expected_home, self.resolution)
         self.ctx = context(self.profile, self.resolution, self.reference, self.origin)
         self.gate.referenced = True
 

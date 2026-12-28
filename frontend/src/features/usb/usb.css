@@ -104,3 +104,53 @@
     text-align: right;
   }
 }
+
+.usb-survey .survey-path,
+.usb-survey .notice {
+  overflow-wrap: anywhere;
+}
+.usb-survey .survey-frame {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px 15px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.survey-frame strong {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.survey-frame a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.usb-survey summary {
+  padding-block: 4px;
+}
+.usb-survey details[open] > summary {
+  margin-bottom: 10px;
+}
+.usb-survey .form-grid {
+  min-width: 0;
+}
+.usb-survey .form-grid > * {
+  min-width: 0;
+}
+.usb-survey select,
+.usb-survey input {
+  max-width: 100%;
+}
+.usb-survey .btn {
+  white-space: normal;
+}
+.usb-survey .check {
+  align-items: flex-start;
+}
+.usb-survey .check input {
+  margin-top: 3px;
+}

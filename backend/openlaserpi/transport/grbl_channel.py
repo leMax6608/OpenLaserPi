@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable
 from typing import Protocol
 
+from openlaserpi.controllers import esp32
 from openlaserpi.controllers.grbl import (
     DRAIN,
     HOLD,
@@ -64,6 +65,7 @@ class Channel:
         self.stoppable = False
         self.lock_notice = False
         self.received_banner = False
+        self.program_end = "[MSG:Pgm End]"
         self.closed = False
 
     def _frame(self) -> bytes | None:
@@ -170,6 +172,24 @@ class Channel:
             results.append(event)
         raise Problem("badFrame")
 
+    def _named(self, key: str) -> str:
+        # This build's bracket form requests a named setting with no payload.
+        # Neither the key nor the value is taken from an HTTP request.
+        check(key in esp32.CHANNELS, "query")
+        self._send(f"[{key}]")
+        value = None
+        deadline = time.monotonic() + STALE
+        while True:
+            self.pulse()
+            raw = self._frame()
+            check(time.monotonic() < deadline, "timeout", 503)
+            if raw is None:
+                continue
+            if value is not None:
+                check(self._event(raw).kind == "ack", "espReport", 409)
+                return value
+            value = esp32.parse_field(key, raw)
+
     def modes(self, air: bool = False, *, ready: bool = False) -> None:
         records = self._query("$G")
         check(len(records) == 1, "reportIncomplete")
@@ -211,7 +231,9 @@ class Channel:
         self._boot(settle)
         before = self.status()
         initial = stationary(before, alarm=self.lock_notice, air=air)
-        firmware = version([e.value for e in self._query("$I")])
+        identity = [e.value for e in self._query("$I")]
+        firmware = version(identity)
+        extra = esp32.queries(identity, firmware)
         startup = self._query("$N")
         check([e.value for e in startup] == ["$N0=", "$N1="], "usbStartup", 409)
         settings: dict[int, float] = {}
@@ -219,6 +241,17 @@ class Channel:
             code, value = e.value
             check(code not in settings and value >= 0, "usbSettings", 409)
             settings[code] = value
+        named: dict[str, str] = {}
+        for key in extra:
+            if time.monotonic() - self.last_poll >= INTERVAL:
+                middle = self.status()
+                check(
+                    middle.state == before.state
+                    and stationary(middle, alarm=self.lock_notice, air=air) == initial,
+                    "positionChange",
+                    409,
+                )
+            named[key] = self._named(key)
         self.modes(air, ready=True)
         origin = self.origin()
         report = self.status()
@@ -233,7 +266,8 @@ class Channel:
         )
         if "WCO" in report.fields:
             check(report.offset == origin, "usbModes", 409)
-        return Evidence(firmware, settings, origin, report)
+        self.program_end = "[MSG:Program End]" if extra else "[MSG:Pgm End]"
+        return Evidence(firmware, settings, origin, report, named)
 
     def signal(self, value: bytes) -> None:
         check(self.stoppable and value in (HOLD, RESUME), "unsafeState", 409)
@@ -316,7 +350,7 @@ class Channel:
                 check(not accepted, "badFrame")
                 accepted = True
             elif (
-                end and not accepted and event.kind == "message" and event.value == "[MSG:Pgm End]"
+                end and not accepted and event.kind == "message" and event.value == self.program_end
             ):
                 end = False
             else:

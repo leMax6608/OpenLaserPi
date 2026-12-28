@@ -146,6 +146,7 @@ def apply(candidate: Candidate, gid: int, de: bool) -> None:
                 "usb": device["device"],
                 "review": record.model_dump(exclude_none=True),
                 "settings": candidate.settings,
+                "named": candidate.named,
             },
             indent=2,
             ensure_ascii=True,

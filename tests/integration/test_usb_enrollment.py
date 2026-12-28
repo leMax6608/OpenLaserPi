@@ -265,3 +265,119 @@ def test_revoking_the_session_during_measurement_prevents_enrollment(
             release.set()
         assert result.result().status_code == 401
     assert calls == [PROFILE] and not (tmp_path / "private" / enrollment.PENDING).exists()
+
+
+def catalog(client, payload):
+    result = client.get(API + "inventory", params={k: payload[k] for k in ("instance", "epoch")})
+    assert result.status_code == 200, result.text
+    return result.json()
+
+
+def inspect_data(payload):
+    return {k: payload[k] for k in ("instance", "epoch", "present", "isolated")} | {"baud": 115200}
+
+
+def test_read_only_survey_never_updates_settings_profile_or_enrollment(station, tmp_path):
+    c, payload, calls, key = station
+    before = c.get("/api/profiles").json()
+    listing = catalog(c, payload)
+    assert len(listing["ports"]) == 1 and not calls
+    assert "serial" not in listing["ports"][0] and "usb" not in listing["ports"][0]
+    assert all("=" not in k for k in listing["named"])
+    request = inspect_data(payload) | {"ticket": listing["ports"][0]["ticket"]}
+    assert c.post(API + "survey", json={**request, "present": False}).status_code == 409
+    assert c.post(API + "survey", json={**request, "isolated": False}).status_code == 409
+    assert c.post(API + "survey", json={**request, "port": "/dev/ttyUSB0"}).status_code >= 400
+    assert not calls
+    result = c.post(API + "survey", json=request)
+    assert result.status_code == 200, result.text
+    assert result.json()["settings"]["30"] == 1000
+    assert result.json()["home"] is None
+    assert result.json()["issue"] is None
+    assert "settingsDigest" not in result.json()
+    assert c.post(API + "survey", json=request).json()["code"] == "serialReview"
+    assert c.get("/api/profiles").json() == before
+    machine = c.get("/api/status").json()["machine"]
+    assert machine["profileId"] == key and not machine["connected"]
+    assert calls == [PROFILE] and not (tmp_path / "private" / enrollment.PENDING).exists()
+
+
+def test_enrollment_and_survey_tickets_are_not_interchangeable(station):
+    c, payload, calls, _ = station
+    ticket = catalog(c, payload)["ports"][0]["ticket"]
+    assert (
+        c.post(API + "survey", json=inspect_data(payload) | {"ticket": payload["ticket"]}).json()[
+            "code"
+        ]
+        == "serialReview"
+    )
+    assert (
+        c.post(API + "enroll", json={**payload, "ticket": ticket}).json()["code"] == "serialReview"
+    )
+    assert not calls
+
+
+def test_inventory_rejects_bad_or_ambiguous_devices_and_expired_selection(station, monkeypatch):
+    c, payload, calls, _ = station
+    for devices in ([PORT, PORT], [dict(PORT, usb="?")], [dict(PORT, device="/dev/not-serial")]):
+        monkeypatch.setattr("openlaserpi.api.usb.ports", lambda items=devices: items)
+        assert not catalog(c, payload)["ports"]
+    for change in ({"instance": "X" * 128}, {"epoch": -1}, {"epoch": 999}):
+        resp = c.get(
+            API + "inventory", params={k: payload[k] for k in ("instance", "epoch")} | change
+        )
+        assert 400 <= resp.status_code < 500
+    assert not calls
+
+
+@pytest.mark.parametrize("changed", ["radio", "mode", "scale", "ok"])
+def test_survey_separates_illustrative_dimensions_from_the_controller(
+    station, monkeypatch, changed
+):
+    from usb_lab import ESP_NAMED, ESP_PROFILE, ESP_SETTINGS
+
+    c, payload, calls, _ = station
+    state = c.post("/api/profiles/sculpfun-s30/select").json()
+    payload.update(epoch=state["machine"]["epoch"])
+    listing = catalog(c, payload)
+    frame = next(f for f in listing["frames"] if f["id"] == "s30-5")
+    assert (frame["watts"], frame["width"], frame["height"]) == (5, 380, 385)
+
+    def read(profile, expected):
+        assert profile.port == PORT["path"] and profile.baud == 115200 and expected == PORT
+        assert profile.width is None and profile.firmware == ""
+        calls.append(profile)
+        return dict(
+            firmware=ESP_PROFILE.firmware,
+            position=(0, 0, 0),
+            origin=(0, 0, 0),
+            state="Idle",
+            named=ESP_NAMED | ({"Radio/Mode": "BT"} if changed == "radio" else {}),
+            settings=ESP_SETTINGS | {"mode": {32: 0}, "scale": {30: 255}}.get(changed, {}),
+        )
+
+    monkeypatch.setattr(enrollment, "measure", read)
+    data = c.post(
+        API + "survey", json=inspect_data(payload) | {"ticket": listing["ports"][0]["ticket"]}
+    ).json()
+    assert data["settings"]["130"] == 400 and data["settings"]["131"] == 410
+    assert data["home"] == ([0.0, 0.0] if changed == "ok" else None)
+    assert (
+        data["issue"]
+        == {"mode": "usbSettings", "radio": "espRadio", "scale": "espFullPower", "ok": None}[
+            changed
+        ]
+    )
+    assert len(calls) == 1 and c.get("/api/status").json()["machine"]["profile"]["width"] is None
+
+
+def test_enrollment_refuses_a_mismatched_firmware_even_after_a_survey(
+    station, monkeypatch, tmp_path
+):
+    c, payload, calls, _ = station
+    measure = enrollment.measure
+    monkeypatch.setattr(
+        enrollment, "measure", lambda *a: measure(*a) | {"firmware": "1.1h.20220925"}
+    )
+    assert c.post(API + "enroll", json=payload).json()["code"] == "firmware"
+    assert calls == [PROFILE] and not (tmp_path / "private" / enrollment.PENDING).exists()

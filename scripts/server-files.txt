@@ -47,6 +47,7 @@ backend/openlaserpi/configuration/profiles.py
 backend/openlaserpi/configuration/simulations.py
 backend/openlaserpi/controllers/__init__.py
 backend/openlaserpi/controllers/dialogue.py
+backend/openlaserpi/controllers/esp32.py
 backend/openlaserpi/controllers/fluidnc.py
 backend/openlaserpi/controllers/grbl.py
 backend/openlaserpi/controllers/grblhal.py
@@ -153,6 +154,7 @@ docs/development/validation.md
 docs/getting-started/first-job.md
 docs/getting-started/studio.md
 docs/hardware/controllers.md
+docs/hardware/grbl-esp32.md
 docs/hardware/validation.md
 docs/installation/card.md
 docs/installation/docker.md
@@ -184,6 +186,7 @@ docs/screenshots/setup-os-de.png
 docs/screenshots/setup-os-en.png
 docs/screenshots/setup.png
 docs/screenshots/studio.png
+docs/screenshots/usb-survey-de.png
 docs/screenshots/welcome.png
 docs/troubleshooting/README.md
 examples/compass.openlaserpi.json

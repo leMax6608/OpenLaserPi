@@ -11,7 +11,7 @@ from openlaserpi.safety import commission, enrollment
 from openlaserpi.transport.grbl_channel import Channel
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
-from usb_lab import PORT, PROFILE, Lab  # noqa: E402
+from usb_lab import PORT, PROFILE, Lab, esp32_peer  # noqa: E402
 
 KEY = "f" * 64
 DEVICES = [{**PORT, "description": "Virtual USB test device"}]
@@ -29,16 +29,28 @@ class Fixture:
         return self.record
 
     def measure(self, profile, expected):
-        assert profile == PROFILE and expected == DEVICES[0]
+        assert profile.port == PROFILE.port and expected == DEVICES[0]
         lab = Lab()
         try:
+            if profile.model == "S30":
+                esp32_peer(lab.peer)
+            else:
+                assert profile == PROFILE
             channel = Channel(lab.link, lambda: None, lambda _: None)
             evidence = channel.identify(settle=0)
-            assert all(cmd in ("?", "$G", "$I", "$#", "$N", "$$") for cmd in lab.peer.events)
+            assert all(
+                cmd in ("?", "$G", "$I", "$#", "$N", "$$")
+                or cmd.startswith("[")
+                and cmd.endswith("]")
+                and "=" not in cmd
+                for cmd in lab.peer.events
+            )
             return {
                 "settings": evidence.settings,
                 "firmware": evidence.firmware,
-                "settingsDigest": commission.settings_digest(evidence.settings),
+                "state": evidence.report.state,
+                "named": evidence.named,
+                "settingsDigest": commission.settings_digest(evidence.settings, evidence.named),
                 "usbDigest": commission.usb(expected),
                 "position": evidence.report.machine,
                 "origin": evidence.origin,
@@ -48,9 +60,14 @@ class Fixture:
 
     def run(self, box, record, profile):
         try:
-            assert profile == PROFILE and record == self.record
+            assert record == self.record and profile.port == PROFILE.port
+            record.bind(record.profileId, record.revision, profile)
             lab = self.lab = Lab(record)
-            lab.peer.skip = "G1X7Y6F600S300"
+            if profile.model == "S30":
+                esp32_peer(lab.peer)
+            else:
+                assert profile == PROFILE
+                lab.peer.skip = "G1X7Y6F600S300"
             try:
                 usb.serve(box, record, profile, lab, settle=0.0)
             finally:
@@ -66,7 +83,7 @@ class Fixture:
             )
             assert (
                 self.lab is None
-                and candidate.profile == PROFILE
+                and candidate.profile.port == PROFILE.port
                 and candidate.record.localKey == KEY
             )
             candidate.verify()

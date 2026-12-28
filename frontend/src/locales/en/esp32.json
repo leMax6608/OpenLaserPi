@@ -1,0 +1,10 @@
+{
+  "surveyFullPower": "Laser full scale (S)",
+  "error.espFullPower": "Laser/FullPower and $30 must report the same valid scale. Output could exceed the requested percentage. Have the values checked on site.",
+  "usbEspChecked": "For the supported Grbl_ESP32 build the server also reads the radio mode, homing sequence, axis references, spindle type, PWM configuration and air setting.",
+  "error.espReport": "The Grbl_ESP32 report is incomplete or does not match the reviewed firmware. Check the exact build and controller documentation.",
+  "error.espRadio": "The controller reports another control channel. The USB driver requires exclusive control. Check for other senders and active radio connections locally.",
+  "error.espScale": "This build’s laser mode or PWM configuration differs from the supported configuration. Have the module and firmware checked locally.",
+  "error.espHoming": "The reported homing sequence or position is incompatible with the reviewed XY area. Check the reference, pull-off and switches.",
+  "error.espAir": "The reported air pump setting is not supported. Verify the pump independently before using air assist."
+}

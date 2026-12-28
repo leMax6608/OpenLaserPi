@@ -265,9 +265,16 @@ async def delete_profile(key: str, revision: int, who: Administrator, request: R
 
 @router.post("/profiles/{key}/select")
 async def select_profile(
-    key: str, who: Administrator, request: Request, revision: int | None = None
+    key: str,
+    who: Administrator,
+    request: Request,
+    revision: int | None = None,
+    instance: str | None = None,
+    epoch: int | None = None,
 ):
     svc = request.app.state.service
+    if instance is not None or epoch is not None:
+        check(instance == svc.instance and epoch == svc.machine.epoch, "changedState", 409)
     if revision is not None:
         check(svc.db.record("profiles", key)["revision"] == revision, "conflict", 409)
     svc.machine.select(key)

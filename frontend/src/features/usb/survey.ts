@@ -1,0 +1,113 @@
+import type { Profile } from '../../api/types'
+import { readNumber } from '../../utils/numbers'
+
+export type Frame = {
+  id: string
+  name: string
+  watts: number
+  width: number
+  height: number
+  url: string
+}
+export type PortChoice = { path: string; description: string; ticket: string }
+export type Inventory = { ports: PortChoice[]; frames: Frame[]; named: string[] }
+export type Survey = {
+  firmware: string
+  settings: Record<string, number>
+  named: Record<string, string>
+  origin: number[]
+  position: number[]
+  home: number[] | null
+  issue: string | null
+}
+export interface Label {
+  name: string
+  model: string
+  manufacturer: string
+  variant: string
+  module: string
+  watts: string
+}
+export interface Measurements {
+  width: string
+  height: string
+  axes: boolean
+  limits: boolean
+  air: boolean
+  feedback: boolean
+}
+
+export function labelFor(profile: Profile, frame?: Frame): Label {
+  const { manufacturer } = profile
+  const module = frame ? frame.name + ' ' + frame.watts + ' W' : ''
+  return {
+    manufacturer,
+    model: frame?.name ?? profile.model,
+    name: (frame ? manufacturer + ' ' + module : profile.name + ' · USB').slice(0, 96),
+    variant: module,
+    module,
+    watts: frame ? String(frame.watts) : '',
+  }
+}
+
+export function draftProfile(
+  report: Survey,
+  label: Label,
+  checked: Measurements,
+  port: string,
+  baud: number,
+  frame?: Frame,
+) {
+  const limits = report.settings
+  const width = readNumber(checked.width),
+    height = readNumber(checked.height)
+  const watts = label.watts.trim() ? readNumber(label.watts) : null
+  const homing = limits[22] === 1
+  const needsLimits = homing || limits[21] === 1
+  const error = !(width > 0 && height > 0 && width <= limits[130] && height <= limits[131])
+    ? 'surveyRange'
+    : frame && (width > frame.width || height > frame.height)
+      ? 'surveyFrameExceeded'
+      : null
+  const measured = !!checked.width && !!checked.height
+  const named = [label.name, label.model, label.manufacturer, label.module, label.variant].every(
+    (v) => v.trim().length > 0 && v.length <= 96 && !/[/\\]/.test(v),
+  )
+  const valid =
+    !!port &&
+    !report.issue &&
+    named &&
+    !error &&
+    checked.axes &&
+    (!needsLimits || checked.limits) &&
+    (watts === null || (watts > 0 && watts <= 1000))
+  const profile: Profile = {
+    version: 1,
+    ...label,
+    watts,
+    protocol: 'grbl',
+    port,
+    baud,
+    firmware: report.firmware,
+    width,
+    height,
+    maxFeed: Math.max(limits[110], limits[111]),
+    maxPower: limits[30],
+    axes: 'XY',
+    origin: 'bottom-left',
+    xDirection: 1,
+    yDirection: 1,
+    zTravel: null,
+    notes: '',
+    capabilities: {
+      air: checked.air,
+      homing,
+      limits: checked.limits,
+      rotary: false,
+      localEnable: checked.feedback,
+      door: checked.feedback,
+      emergencyStop: checked.feedback,
+    },
+  }
+  return { profile, valid, error: measured ? error : null, needsLimits }
+}

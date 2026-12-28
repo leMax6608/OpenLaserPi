@@ -6,7 +6,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any
 
-from openlaserpi.configuration.profiles import Profile
+from openlaserpi.configuration.profiles import Baud, Profile
 from openlaserpi.core import Problem, check, uid
 from openlaserpi.safety import enrollment
 from openlaserpi.transport.observation import Observation
@@ -19,6 +19,7 @@ class Review:
     epoch: int
     expires: float
     device: dict[str, str]
+    survey: bool
 
 
 class Diagnostics:
@@ -31,9 +32,11 @@ class Diagnostics:
     def busy(self) -> bool:
         return bool(self.pending and not self.pending.done())
 
-    def review(self, session: str, epoch: int, device: dict[str, str]) -> str:
+    def review(
+        self, session: str, epoch: int, device: dict[str, str], *, survey: bool = False
+    ) -> str:
         key = uid()
-        self.reviews[key] = Review(session, epoch, time.monotonic() + 120, device.copy())
+        self.reviews[key] = Review(session, epoch, time.monotonic() + 120, device.copy(), survey)
         if len(self.reviews) > 32:
             self.reviews.popitem(last=False)
         return key
@@ -47,11 +50,13 @@ class Diagnostics:
         watch: bool = False,
         *,
         qualify: bool = False,
+        survey_baud: Baud | None = None,
     ) -> asyncio.Task[dict[str, Any]]:
         check(not self.busy, "unsafeState", 409)
         review = self.reviews.pop(ticket, None)
         if (
             not review
+            or review.survey != (survey_baud is not None)
             or review.session != session
             or review.epoch != epoch
             or time.monotonic() >= review.expires
@@ -59,7 +64,11 @@ class Diagnostics:
             raise Problem("serialReview", 409)
         self.reviews.clear()
         # The owning task must survive a disconnected HTTP client until the port closes.
-        if qualify:
+        if qualify or survey_baud is not None:
+            if survey_baud is not None:
+                profile = profile.model_copy(
+                    update={"port": review.device["path"], "baud": survey_baud}
+                )
             check(not watch and profile.protocol == "grbl", "capability")
             self.observation = None
             work = asyncio.to_thread(enrollment.measure, profile, review.device)
