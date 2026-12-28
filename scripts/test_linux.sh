@@ -9,6 +9,11 @@ sha256sum --check *.tar.gz.sha256
 tar -xzf openlaserpi-*-server.tar.gz
 cd openlaserpi-*/
 sha256sum --check --quiet SHA256SUMS
+# A modified file with an otherwise valid bundle must fail before installation.
+cp README.md original
+printf '\nModified local file\n' >> README.md
+if sudo bash install.sh --check; then exit 1; fi
+mv original README.md
 sudo bash install.sh --install-deps
 sudo bash install.sh --check
 sudo systemctl is-active --quiet openlaserpi

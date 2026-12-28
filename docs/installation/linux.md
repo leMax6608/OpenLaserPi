@@ -13,8 +13,7 @@ On a build computer with Git, uv, pnpm and Node 24, build from the selected revi
 ```sh
 git clone https://github.com/leMax6608/OpenLaserPi.git
 cd OpenLaserPi
-make setup build
-python3 scripts/package_server.py
+make setup package
 cd artifacts
 shasum -a 256 -c openlaserpi-0.1.0-alpha.1-server.tar.gz.sha256
 scp openlaserpi-0.1.0-alpha.1-server.tar.gz* YOUR_USER@openlaserpi.local:

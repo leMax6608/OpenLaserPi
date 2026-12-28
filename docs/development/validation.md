@@ -49,6 +49,8 @@
 | Ubuntu 24.04 hosted runner | Pre-body authorization, bounded transfers and control under contention | [Quality 52287104935](https://github.com/leMax6608/OpenLaserPi/actions/runs/52287104935) |
 | macOS 27 arm64 | 129 focused checks, four PySerial PTY sessions with user stop, alarm, session revocation and link loss. Chromium with a private PTY plus a separate scripted USB setup. Software-only duration test produced 29 samples in 29.25 seconds. | Local runs, 2026-12-28 |
 | macOS 27 arm64 | Checked 36 documentation files and reviewed the rendered repository graphic in Chromium | Local run, 2026-12-28 |
+| Ubuntu 24.04 hosted runner | 369 backend and script tests passed, two optional desktop modules skipped by the server job. 23 Vitest cases, 14 Chromium workflows including PTY status observation. | [Quality 52288712352](https://github.com/leMax6608/OpenLaserPi/actions/runs/52288712352) |
+| macOS 27 arm64 | Two byte-identical complete builds from the same web output. SHA-256, 172 manifest entries, extraction, update verifier. 29 packaging, deployment and release checks, including unexpected local files and link rejection. | Local runs, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

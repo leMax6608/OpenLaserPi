@@ -49,7 +49,7 @@ if (( rollback )); then
     exit 0
 fi
 [[ -f $src/frontend/dist/index.html ]] || fail "Download a server archive or run make build on the build host."
-if [[ -f "$src/SHA256SUMS" ]]; then (cd "$src" && sha256sum --check --quiet SHA256SUMS); fi
+if [[ -f "$src/SHA256SUMS" ]]; then python3 -I "$src/scripts/package_server.py" --verify; fi
 [[ $(df -Pk /var | awk 'END {print $4}') -ge 524288 ]] || fail "At least 512 MiB of free space required."
 version=$(python3 -I "$src/scripts/package_server.py" --version)
 build_id=$(python3 -I "$src/scripts/package_server.py" --manifest | sha256sum | cut -c1-16)

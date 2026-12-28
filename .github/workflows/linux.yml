@@ -37,7 +37,10 @@ jobs:
           npm install -g pnpm@11.25.0
           pnpm --dir frontend install --frozen-lockfile
           make build
+          python3 scripts/package_server.py --check-inventory
           python3 scripts/package_server.py
+          python3 scripts/package_server.py --output .tmp/repeat
+          cmp artifacts/*-server.tar.gz .tmp/repeat/*-server.tar.gz
       - run: bash scripts/test_linux.sh
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}

@@ -22,8 +22,7 @@ make demo
 3. Erstelle auf dem Entwicklungsrechner im Projektordner das Serverpaket und kopiere es auf den Pi.
 
 ```sh
-make setup build
-python3 scripts/package_server.py
+make setup package
 cd artifacts
 shasum -a 256 -c openlaserpi-0.1.0-alpha.1-server.tar.gz.sha256
 scp openlaserpi-0.1.0-alpha.1-server.tar.gz* BENUTZER@openlaserpi.local:
