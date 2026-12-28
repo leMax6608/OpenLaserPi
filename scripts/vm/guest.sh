@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installed only in a throwaway copy of the root filesystem. Never run on the host.
 set -euo pipefail
+export LC_ALL=C
 grep -qw 'openlaserpi.ci=guest' /proc/cmdline
 test "$(uname -m)" = aarch64
 test -e /sys/class/block/vda
@@ -22,6 +23,12 @@ function diagnostics() {
     systemctl --no-pager --failed
     systemctl show userconfig.service -p ActiveState -p Result
     systemctl show cloud-final.service -p ActiveState -p Result
+    systemctl show "$first" -p ExecMainStartTimestampMonotonic -p Result
+    cloud-init status --long 2>/dev/null | grep -E '^(status|extended_status|detail):' || true
+    for item in /var/lib/cloud/instance/user-data.txt /boot/firmware/user-data; do
+        if grep -Fq '/var/lib/olp-cloud-marker' "$item" 2>/dev/null; then echo "OLP_CI marker requested in $item"; fi
+    done
+    id -u olpci || true
     test ! -f /boot/firmware/userconf.txt || echo "OLP_CI first-user file still present"
     journalctl --no-pager -b -u "$first" -u openlaserpi-firstboot.timer -u openlaserpi.service | tail -60
 }
@@ -30,7 +37,8 @@ trap 'diagnostics "$LINENO"' ERR
 for attempt in $(seq 1 325); do
     if [[ $attempt -eq 1 ]]; then echo "OLP_CI waiting for the real installer or the existing service"; fi
     if systemctl is-failed --quiet "$first"; then false; fi
-    if [[ -s $seed/completed ]] && systemctl is-active --quiet openlaserpi; then break; fi
+    if [[ -s $seed/completed ]] && systemctl is-active --quiet openlaserpi &&
+        [[ $(systemctl show -p ActiveState --value "$first") == inactive ]]; then break; fi
     if (( attempt % 15 == 0 )); then
         echo "OLP_CI waiting $attempt $(systemctl show -p ActiveState "$first") $(systemctl show -p ActiveState cloud-final.service)"
     fi
@@ -44,7 +52,8 @@ systemctl is-active --quiet openlaserpi
 systemctl is-enabled --quiet openlaserpi
 test -z "$(ls -A /sys/class/net | grep -v '^lo$' || true)"
 test -e /var/lib/openlaserpi/state.sqlite
-test -s /var/lib/olp-cloud-marker
+grep -Fxq ci /var/lib/olp-cloud-marker
+echo "OLP_CI user data applied from the firmware partition"
 test "$(id -u olpci)" = 1000
 test "$(passwd -S olpci | cut -d' ' -f2)" = L
 test ! -s /home/olpci/.ssh/authorized_keys

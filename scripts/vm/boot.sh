@@ -21,11 +21,6 @@ test ! -e modules.ext4 && test ! -L modules.ext4
 test -f modules.ext4 && test ! -L modules.ext4
 partuuid=$(python3 -I -c 'import struct; print("%08x-02" % struct.unpack_from("<I",open("../boot","rb").read(512),440)[0])')
 cat > commands <<'CFG'
-mkdir /var/lib/cloud
-mkdir /var/lib/cloud/seed
-mkdir /var/lib/cloud/seed/nocloud
-write user-data /var/lib/cloud/seed/nocloud/user-data
-write meta-data /var/lib/cloud/seed/nocloud/meta-data
 write seed.cfg /etc/cloud/cloud.cfg.d/99-olp-ci.cfg
 write firstboot-check.service /etc/systemd/system/firstboot-check.service
 write guest.sh /var/lib/openlaserpi-ci.sh
@@ -43,8 +38,12 @@ offset=$(python3 -I -c 'import struct; print(512 * struct.unpack_from("<I",open(
 test "$offset" -gt 0
 test "$offset" -lt "$(stat -c %s ../boot)"
 printf '%s\n' 'olpci:!' > userconf.txt
-mcopy -i "disk.raw@@$offset" userconf.txt ::/userconf.txt
-mtype -i "disk.raw@@$offset" ::/userconf.txt | grep -Fxq 'olpci:!'
+# Raspberry Pi OS sets NoCloud's seedfrom to the firmware partition.
+# Only this throwaway VM gets CI metadata. Never change the Imager input.
+for item in user-data meta-data userconf.txt; do
+    mcopy -o -i "disk.raw@@$offset" "$item" "::/$item"
+    mtype -i "disk.raw@@$offset" "::/$item" | cmp - "$item"
+done
 for phase in first second; do
     echo "Booting offline guest ($phase)."
     rc=0
