@@ -10,6 +10,9 @@ on:
       - 'deployment/docker/**'
       - 'scripts/package_server.py'
       - 'scripts/test_linux.sh'
+      - 'scripts/package_container.py'
+      - 'scripts/check_container.py'
+      - 'scripts/check_wheels.py'
       - 'scripts/benchmark.py'
       - 'scripts/check_setup_target.py'
       - 'install.sh'
@@ -80,3 +83,7 @@ jobs:
           docker compose -f docker-compose.yml up -d --wait --wait-timeout 120
           curl -fsS http://127.0.0.1:8787/api/health
           docker compose -f docker-compose.yml down -v
+      - name: Save and reload a standalone image, check offline operation and data retention
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 scripts/check_container.py
