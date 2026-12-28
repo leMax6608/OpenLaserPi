@@ -23,7 +23,17 @@ evidence=$(pwd -P)/guest-memory.json
 mkdir guest
 cp --reflink=auto root guest/root
 cd guest
-cp "$scripts"/{user-data,meta-data,seed.cfg,guest.sh,firstboot-check.service,memory.py} .
+cp "$scripts"/{seed.cfg,guest.sh,firstboot-check.service,memory.py} .
+# Generate test-only data on the native runner. This build never sees the OS image.
+docker build --progress plain -o type=local,dest=cloud "$scripts/../imager/seed"
+test "$(find cloud -type f | wc -l)" = 4
+for item in user-data meta-data cmdline guest.pub; do
+    test -f "cloud/$item" && test ! -L "cloud/$item"
+    test "$(stat -c %s "cloud/$item")" -lt 4096
+done
+datasource=$(cat cloud/cmdline)
+[[ $datasource =~ ^\ ds=nocloud\;i=rpi-imager-[0-9]{13}$ ]]
+grep -Fxq "instance-id: ${datasource##*=}" cloud/meta-data
 cp "$scripts/../benchmark.py" .
 chmod 0644 memory.py benchmark.py
 docker build --platform "$platform" --progress plain -f "$scripts/Dockerfile" \
@@ -36,6 +46,7 @@ test -f modules.ext4 && test ! -L modules.ext4
 partuuid=$(python3 -I -c 'import struct; print("%08x-02" % struct.unpack_from("<I",open("../boot","rb").read(512),440)[0])')
 cat > commands <<'CFG'
 write seed.cfg /etc/cloud/cloud.cfg.d/99-olp-ci.cfg
+write cloud/guest.pub /var/lib/olp-ci.pub
 write firstboot-check.service /etc/systemd/system/firstboot-check.service
 write guest.sh /var/lib/openlaserpi-ci.sh
 write memory.py /var/lib/olp-ci-memory.py
@@ -47,18 +58,14 @@ CFG
 # Boot with the exact deployment partition sizes. Only the test files differ.
 ( set -o noclobber; cat ../boot root ../tail > disk.raw )
 rm root
-# With no keyboard the stock first-user dialog would wait forever. Give only
-# the disposable guest a locked account using the OS's first-user mechanism.
+# Only the disposable guest gets the key-only user. No legacy userconf file.
 test -f disk.raw && test ! -L disk.raw
 offset=$(python3 -I -c 'import struct; print(512 * struct.unpack_from("<I",open("disk.raw","rb").read(512),454)[0])')
 test "$offset" -gt 0
 test "$offset" -lt "$(stat -c %s ../boot)"
-printf '%s\n' 'olpci:!' > userconf.txt
-# Raspberry Pi OS sets NoCloud's seedfrom to the firmware partition.
-# Only this throwaway VM gets CI metadata. Never change the Imager input.
-for item in user-data meta-data userconf.txt; do
-    mcopy -o -i "disk.raw@@$offset" "$item" "::/$item"
-    mtype -i "disk.raw@@$offset" "::/$item" | cmp - "$item"
+for item in user-data meta-data; do
+    mcopy -o -i "disk.raw@@$offset" "cloud/$item" "::/$item"
+    mtype -i "disk.raw@@$offset" "::/$item" | cmp - "cloud/$item"
 done
 for phase in first second; do
     echo "Booting offline guest ($phase)."
@@ -67,7 +74,7 @@ for phase in first second; do
         -machine virt,accel=tcg -cpu "$cpu" -m 512 -smp 2 \
         -no-reboot -nodefaults -display none -nic none -monitor none -serial stdio \
         -kernel linux/kernel -initrd linux/initrd \
-        -append "console=ttyAMA0 root=PARTUUID=$partuuid rw rootwait panic=10 ds=nocloud openlaserpi.ci=guest openlaserpi.arch=$arch systemd.getty_auto=no systemd.show_status=yes systemd.log_color=no systemd.unit=multi-user.target" \
+        -append "console=ttyAMA0 root=PARTUUID=$partuuid rw rootwait panic=10$datasource openlaserpi.ci=guest openlaserpi.arch=$arch systemd.getty_auto=no systemd.show_status=yes systemd.log_color=no systemd.unit=multi-user.target" \
         -drive file=disk.raw,format=raw,if=none,id=os -device virtio-blk-device,drive=os \
         -drive file=modules.ext4,format=raw,if=none,id=modules,readonly=on -device virtio-blk-device,drive=modules \
         -device virtio-rng-device > "$phase.log" 2>&1 || rc=$?
