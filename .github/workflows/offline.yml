@@ -1,0 +1,67 @@
+name: Offline dependencies
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/offline.yml'
+      - 'deployment/offline/**'
+      - 'deployment/requirements.txt'
+      - 'deployment/raspberry-pi/offline.py'
+      - 'scripts/build_wheels.py'
+      - 'scripts/check_wheels.py'
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [bookworm, trixie]
+        arch: [amd64, arm64, armhf]
+        include:
+          - distro: bookworm
+            base: debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
+          - distro: trixie
+            base: debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+          - arch: amd64
+            os: ubuntu-24.04
+            platform: linux/amd64
+          - arch: arm64
+            os: ubuntu-24.04-arm
+            platform: linux/arm64
+          - arch: armhf
+            os: ubuntu-24.04
+            platform: linux/arm/v7
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Register ARMv7 emulation on this hosted runner
+        if: matrix.arch == 'armhf'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm
+          image: tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          cache-image: false
+      - name: Build, install and exercise offline in a fresh container
+        env:
+          BASE: ${{ matrix.base }}
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+          DISTRO: ${{ matrix.distro }}
+        run: |
+          docker build --progress plain --platform "$PLATFORM" --build-arg "BASE=$BASE" \
+            -f deployment/offline/Dockerfile -o type=local,dest=artifacts .
+          cd artifacts
+          test -f openlaserpi-*-wheels-"$DISTRO"-"$ARCH"-cp*.zip
+          sha256sum --check *.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: wheels-${{ matrix.distro }}-${{ matrix.arch }}
+          path: artifacts/*.zip*
+          compression-level: 0
+          if-no-files-found: error

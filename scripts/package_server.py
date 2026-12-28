@@ -44,6 +44,7 @@ FILES = {
     "deployment/systemd/openlaserpi.service",
     "deployment/raspberry-pi/maintenance.sh",
     "deployment/raspberry-pi/apply_update.py",
+    "deployment/raspberry-pi/offline.py",
     "scripts/package_server.py",
     INVENTORY,
     WEB + "index.html",
