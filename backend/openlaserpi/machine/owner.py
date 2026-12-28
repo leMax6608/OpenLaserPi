@@ -19,6 +19,7 @@ from openlaserpi.database.store import Store, now
 from openlaserpi.gcode.model import Block, Context, Point
 from openlaserpi.machine.diagnostics import Diagnostics
 from openlaserpi.machine.direct import Direct
+from openlaserpi.machine.travel import TARGETED, TravelTarget, plan_target, rectangle
 from openlaserpi.safety.commission import identity
 from openlaserpi.safety.policy import Policy, State
 
@@ -189,7 +190,7 @@ class Machine:
             "connected": bool(live),
             "position": live.position if live else None,
             "offset": self.offset if live else None,
-            "work": [p - o for p, o in zip(live.position, self.offset, strict=True)]
+            "work": [round(p - o, 10) for p, o in zip(live.position, self.offset, strict=True)]
             if live
             else None,
             "feed": live.feed if live and not turning else None,
@@ -244,8 +245,11 @@ class Machine:
         angularSpeed: float = 180,
         enabled: bool = False,
         bounds: list[float] | None = None,
+        target: TravelTarget | None = None,
     ) -> None:
         self.allow(action)
+        if action not in ("pause", "abort"):
+            check((target is not None) == (action in TARGETED), "invalid")
         # Attempt a hold or stop before any storage work, even on a full disk.
         if action not in ("abort", "pause"):
             self.db.audit(actor, "control." + action, self.key)
@@ -292,7 +296,9 @@ class Machine:
             check(1 <= speed <= ctx.feed and 1 <= angularSpeed <= 3600, "feed")
             x, y, z = ctx.position
             path: list[Point] = []
-            if action == "jog":
+            if action in TARGETED:
+                path = plan_target(action, ctx, target)
+            elif action == "jog":
                 check(axis in list(self.profile.axes) and 0 < abs(delta) <= 100, "axis")
                 path = [
                     (
@@ -307,7 +313,7 @@ class Machine:
                 path = [self.offset]
             elif action == "frame" and bounds and len(bounds) == 4:
                 x1, y1, x2, y2 = bounds
-                path = [(x1, y1, z), (x2, y1, z), (x2, y2, z), (x1, y2, z), (x1, y1, z)]
+                path = rectangle(x1, y1, x2, y2, z)
             else:
                 raise Problem("invalid")
             # Travel and angular distance have distinct units and feed limits.

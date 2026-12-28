@@ -14,6 +14,7 @@ from openlaserpi.core import Problem, check, uid
 from openlaserpi.gcode.model import Context
 from openlaserpi.machine import usb
 from openlaserpi.machine.operations import Operation, Permit, manual
+from openlaserpi.machine.travel import TARGETED, TravelTarget
 from openlaserpi.safety import commission
 from openlaserpi.safety.commission import Installation
 from openlaserpi.safety.policy import Policy, State
@@ -232,12 +233,14 @@ class Direct:
         delta: float = 0,
         speed: float = 600,
         enabled: bool = False,
+        target: TravelTarget | None = None,
     ) -> Review:
         self._session(who)
         m = self.m
         if action == "resume":
             emitting = self.emitting
         box, view = self._ready(action, emitting)
+        check((target is not None) == (action in TARGETED), "invalid")
         check(bool(job and approval) == (action in ("start", "frame")), "invalid")
         # Never move an earlier confirmation to a different action.
         permission = Permit(time.monotonic_ns(), view.generation)
@@ -246,7 +249,14 @@ class Direct:
             if action == "air":
                 check(view.air is not None and enabled != view.air, "unsafeState", 409)
             op = manual(
-                action, permission, view.ctx, axis=axis, delta=delta, speed=speed, enabled=enabled
+                action,
+                permission,
+                view.ctx,
+                axis=axis,
+                delta=delta,
+                speed=speed,
+                enabled=enabled,
+                target=target,
             )
         review = Review(
             uid(), uid(), permission, m.epoch, who.key, action, emitting, approval, job, op
@@ -378,7 +388,7 @@ class Direct:
         if done:
             check(run.kind != "job" or run.executed == run.total, "uncertain", 409)
             if (
-                run.kind == "frame"
+                run.kind in ("frame", "dryFrame")
                 and run.total > 2
                 and self.record
                 and self.record.stage == "motion"
@@ -546,6 +556,9 @@ class Direct:
                 "sampleMs": max(0, int((time.monotonic() - view.captured) * 1000))
                 if view and fresh
                 else None,
+                "steps": [ctx.physical.steps_x, ctx.physical.steps_y]
+                if ctx and ctx.physical
+                else None,
                 "reviewMs": max(0, (pending_until - now) // 1_000_000),
                 "confirmationMs": max(0, (confirmed_until - now) // 1_000_000),
                 "enabled": m.cfg.serial_control,
@@ -577,7 +590,9 @@ class Direct:
             "connected": bool(view),
             "position": ctx.position if ctx else None,
             "offset": ctx.offset if ctx else None,
-            "work": [p - o for p, o in zip(ctx.position, ctx.offset, strict=True)] if ctx else None,
+            "work": [round(p - o, 10) for p, o in zip(ctx.position, ctx.offset, strict=True)]
+            if ctx
+            else None,
             "feed": view.feed if view and fresh else None,
             "pwm": view.spindle if view and fresh else None,
             "air": view.air if view and fresh and m.profile.capabilities.air else None,

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from openlaserpi.core import Problem, check, digest
 from openlaserpi.gcode.model import Block, Context, Point
 from openlaserpi.gcode.parser import parse
+from openlaserpi.machine.travel import TARGETED, TravelTarget, plan_target, rectangle
 from openlaserpi.safety.gate import Mode
 
 
@@ -49,7 +50,7 @@ class Operation:
     def verify(self, pulse: Callable[[], None]) -> None:
         # Even an invalid last block prevents the first instruction. The bytes are
         # immutable across this pass and the bounded streaming pass.
-        check(self.kind in ("job", "jog", "return", "frame"), "invalid")
+        check(self.kind in ("job", "jog", "return", "frame", *TARGETED), "invalid")
         check(digest(self.content) == self.checksum, "integrity")
         count = 0
         emitting = False
@@ -76,7 +77,9 @@ def manual(
     speed: float = 600,
     enabled: bool = False,
     bounds: list[float] | None = None,
+    target: TravelTarget | None = None,
 ) -> Operation:
+    check((target is not None) == (kind in TARGETED), "invalid")
     if kind == "home":
         return Operation(kind, permission, ctx)
     if ctx is None or not ctx.physical:
@@ -90,30 +93,29 @@ def manual(
     x, y, z = ctx.position
     ox, oy, _ = ctx.offset
     path: list[Point] = []
-    if kind == "jog":
+    if kind in TARGETED:
+        path = plan_target(kind, ctx, target)
+    elif kind == "jog":
         check(axis in ("X", "Y") and 0 < abs(delta) <= 100, "axis")
         path = [(x + (delta if axis == "X" else 0), y + (delta if axis == "Y" else 0), z)]
     elif kind == "return":
         path = [(ox, oy, z)]
     elif kind == "frame" and bounds and len(bounds) == 4:
         a, b, c, d = bounds
-        check(a <= c and b <= d and (c > a or d > b), "bounds")
-        path = [(a, b, z), (c, b, z), (c, d, z), (a, d, z), (a, b, z)]
+        path = rectangle(a, b, c, d, z)
     else:
         raise Problem("invalid")
     # Use absolute, feed-limited linear travel with output disabled. No rapid,
     # M3/M4, arbitrary text, incremental distance or persistent work shift.
     commands = ["G21G90G17G94G54", "M5S0"]
     previous = ctx.position
-    for target in path:
-        check(ctx.valid(*target[:2]), "bounds")
-        if target == previous:
+    for point in path:
+        check(ctx.valid(*point[:2]), "bounds")
+        if point == previous:
             continue
-        check(ctx.physical and ctx.physical.moves(previous, target), "usbStep", 409)
-        commands.append(
-            f"G1X{decimal(target[0] - ox)}Y{decimal(target[1] - oy)}F{decimal(speed)}S0"
-        )
-        previous = target
+        check(ctx.physical and ctx.physical.moves(previous, point), "usbStep", 409)
+        commands.append(f"G1X{decimal(point[0] - ox)}Y{decimal(point[1] - oy)}F{decimal(speed)}S0")
+        previous = point
     payload = ("\n".join(commands) + "\n").encode("ascii")
     result = Operation(kind, permission, ctx, payload, digest(payload), len(commands))
     result.verify(lambda: None)

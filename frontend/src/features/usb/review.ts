@@ -1,4 +1,5 @@
 import type { Machine } from '../../api/types'
+import type { Target } from '../machine/travel'
 import { post } from '../../api/http'
 
 export type Stamp = { instance: string; epoch: number }
@@ -9,6 +10,7 @@ export type Review = Confirmation &
     axis?: string
     delta?: number
     speed?: number
+    target?: Target
     enabled?: boolean
     job?: string
     approval?: string
@@ -30,8 +32,9 @@ export async function plan(
   options: Record<string, unknown>,
   stamp: Stamp,
 ): Promise<Review> {
-  const { axis, delta, speed, enabled, job, approval, name } = options
+  const { axis, delta, speed, enabled, job, approval, name, target } = options
   const args = {
+    target: action === 'moveTo' || action === 'dryFrame' ? (target as Target) : undefined,
     axis: typeof axis === 'string' ? axis : undefined,
     delta: typeof delta === 'number' ? delta : undefined,
     speed: typeof speed === 'number' ? speed : undefined,

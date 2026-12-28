@@ -344,15 +344,17 @@ def test_full_usb_identification_is_read_only_and_refuses_milling_defaults(board
             validate_settings(snapshot.settings, builtin_profiles()["sculpfun-s30"])
 
 
-def test_qualified_serial_channel_against_laser_mode_in_the_disposable_cpu(board):
+@pytest.mark.parametrize("scenario", ["program", "frame"])
+def test_qualified_serial_channel_against_laser_mode_in_the_disposable_cpu(board, scenario):
     from openlaserpi.configuration.profiles import Profile
     from openlaserpi.controllers.qualification import context, stationary
     from openlaserpi.core import digest
-    from openlaserpi.machine.operations import Operation, Permit
+    from openlaserpi.machine.operations import Operation, Permit, manual
+    from openlaserpi.machine.travel import TravelTarget
     from openlaserpi.safety.commission import Installation, identity, settings_digest
     from openlaserpi.transport.grbl_channel import Channel
 
-    with pair(board, "program") as (link, _):
+    with pair(board, scenario) as (link, _):
         link.timeout = 0.012
         reports = []
         wire = Channel(link, lambda: None, reports.append)
@@ -380,7 +382,7 @@ def test_qualified_serial_channel_against_laser_mode_in_the_disposable_cpu(board
         record = Installation.model_validate(
             dict(
                 version=1,
-                stage="laser",
+                stage="motion" if scenario == "frame" else "laser",
                 profileId="d" * 32,
                 revision=1,
                 reviewId="a" * 32,
@@ -408,13 +410,28 @@ def test_qualified_serial_channel_against_laser_mode_in_the_disposable_cpu(board
         assert start == (0, 0, 0)
         ctx = context(profile, resolution, start, evidence.origin)
         data = b"G21 G90 G17 G94 G54\nM5 S0\nG0 X1 Y0 S0\nM4 S0\nG1 X2 Y0 F300 S250\nM5 S0\nM2\n"
-        op = Operation("job", Permit(0, 0), ctx, data, digest(data), 7, True)
+        if scenario == "frame":
+            op = manual(
+                "dryFrame",
+                Permit(0, 0),
+                ctx,
+                speed=300,
+                target=TravelTarget(x=0.24, y=0.32, width=0.48, height=0.32),
+            )
+            expected = (0.24, 0.32, 0)
+        else:
+            op = Operation("job", Permit(0, 0), ctx, data, digest(data), 7, True)
+            expected = (2.0, 0.0, 0.0)
         op.verify(lambda: None)
         wire.stoppable = True
         for block in op.blocks(lambda: None):
             wire.execute(block.code, end=block.program_end)
         wire.execute("M5S0")
-        assert stationary(wire.drain()) == (2, 0, 0)
+        assert stationary(wire.drain()) == expected
         wire.modes(ready=True)
         assert wire.origin() == evidence.origin
-        assert stationary(wire.status()) == (2, 0, 0)
+        assert stationary(wire.status()) == expected
+        if scenario == "frame":
+            wire.set_origin()
+            assert wire.origin() == expected
+            assert stationary(wire.status()) == expected

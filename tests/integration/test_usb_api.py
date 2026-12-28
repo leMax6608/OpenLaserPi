@@ -635,3 +635,45 @@ def test_only_the_owner_can_release_a_hold_requested_by_a_second_operator(statio
     s.peer.release.set()
     s.until("idle")
     assert s.job(job)["state"] == "completed" and s.peer.events.count("~") == 1
+
+
+@pytest.mark.parametrize("station", ["motion"], indirect=True)
+def test_user_position_and_isolated_frame_use_local_confirmation_and_exact_work_space(station):
+    s = station
+    ready = s.ready()
+    assert ready["work"] == [1, 1, 0]
+    starts = len(s.peer.events)
+    wrong = s.call("plan", action="dryFrame", target={"x": 2, "y": 1, "width": 99, "height": 3})
+    assert wrong.json()["code"] == "bounds"
+    assert s.call("plan", action="moveTo").json()["code"] == "invalid"
+    assert s.call("plan", action="moveTo", target={"x": 4, "y": 1, "power": 12}).status_code >= 400
+    assert (
+        s.call("plan", action="jog", target={"x": 4, "y": 1}, delta=1).json()["code"] == "invalid"
+    )
+    assert s.call("plan", action="moveTo", target={"x": 1.001, "y": 1}).json()["code"] == "usbStep"
+    move = dict(action="moveTo", target={"x": 12, "y": 8.5}, speed=400)
+    assert s.client.post("/api/machine/control", json=s.stamp(**move)).status_code == 403
+    plan = ok(s.call("plan", **move))
+    assert not plan["emitting"] and s.execute(plan["token"]).json()["code"] == "localConfirm"
+    assert [v for v in s.peer.events[starts:] if v != "?"] == []
+    state = s.perform(**move)
+    assert state["position"] == [12, 8.5, 0]
+    assert s.execute(plan["token"]).status_code == 409
+    s.perform("origin")
+    assert s.state()["offset"] == [12, 8.5, 0]
+    before = len(s.peer.events)
+    state = s.perform("dryFrame", target={"x": -2, "y": -1.25, "width": 10, "height": 5}, speed=300)
+    assert state["position"] == [10, 7.25, 0] and state["work"] == [-2, -1.25, 0]
+    assert [v for v in s.peer.events[before:] if v.startswith("G1")] == [
+        "G1X-2Y-1.25F300S0",
+        "G1X8Y-1.25F300S0",
+        "G1X8Y3.75F300S0",
+        "G1X-2Y3.75F300S0",
+        "G1X-2Y-1.25F300S0",
+    ]
+    assert not [v for v in s.peer.events[starts:] if v.startswith(("G0", "M3", "M4"))]
+    assert (
+        s.client.portal.call(s.client.app.state.service.db.setting, "usbMotion")
+        == s.lab.record.binding()
+    )
+    assert state["pwm"] == 0 and not state["air"]

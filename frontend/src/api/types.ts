@@ -84,6 +84,7 @@ export interface UsbStatus {
   owned: boolean
   sessionSeconds: number | null
   sampleMs: number | null
+  steps: [number, number] | null
   reviewMs: number
   confirmationMs: number
   enabled: boolean

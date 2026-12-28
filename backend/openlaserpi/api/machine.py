@@ -14,6 +14,7 @@ from openlaserpi.controllers.simulator import Failure
 from openlaserpi.core import Model, Problem, check
 from openlaserpi.database.revisions import Restore
 from openlaserpi.machine.owner import State
+from openlaserpi.machine.travel import TravelTarget
 from openlaserpi.transport.serial import planned_queries, ports
 
 router = APIRouter(prefix="/api", tags=["machine"])
@@ -32,7 +33,10 @@ class Command(Model):
         "return",
         "air",
         "jog",
+        "moveTo",
+        "dryFrame",
     ]
+    target: TravelTarget | None = None
     axis: Literal["X", "Y", "Z", "A"] = "X"
     delta: float = 0
     speed: float = 600
@@ -78,7 +82,11 @@ async def control(data: Command, who: Operator, request: Request):
                 "changedState",
                 409,
             )
-        svc.machine.control(actor=who.id, **data.model_dump(exclude={"epoch", "instance"}))
+        svc.machine.control(
+            actor=who.id,
+            target=data.target,
+            **data.model_dump(exclude={"epoch", "instance", "target"}),
+        )
         if data.action in ("pause", "resume"):
             svc.jobs.checkpoint()
     except sqlite3.Error as exc:

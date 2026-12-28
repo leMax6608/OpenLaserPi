@@ -5,7 +5,7 @@
 Mit OpenLaserPi entwirfst du Werkstücke im Browser, legst eigene Werte für Schnitt und Gravur fest und prüfst den Auftrag im Simulator. Deine Projekte bleiben auf deinem Rechner oder Raspberry Pi.
 
 > [!IMPORTANT]
-> In der Alpha sind reale Fahrten und Laserleistung gesperrt. Lass den Laser getrennt. Für die ersten Schritte brauchst du nur den Simulator.
+> Die veröffentlichte Version 0.1.0-alpha.1 unterstützt ausschließlich den Simulator und optionale USB-Diagnosen. Der Entwicklungsstand enthält außerdem eine experimentelle, separat einzurichtende GRBL-Steuerung. Für diese Anleitung bleibt der Laser getrennt.
 
 ## Auf dem Raspberry Pi
 
@@ -36,6 +36,14 @@ make demo
 4. Öffne unter **Aufträge** die **Vorprüfung**. Prüfe die Angaben, bestätige deine Anwesenheit und klicke auf **Simulation starten**. Jeder weitere Auftrag braucht eine neue Bestätigung.
 
 Du kannst auch [outline.gcode](../../examples/outline.gcode) unter **Dateien** hochladen und in der Vorschau ansehen.
+
+## Werkstück ausrichten
+
+Wähle im Simulator **Maschine → Position und Rahmen**. Setze einen Zielpunkt auf der Karte oder gib X und Y direkt ein. So kannst du die Position kontrollieren, bevor du **Bewegung simulieren** wählst. Mit den Pfeiltasten verschiebst du die Auswahl auf der Karte. **Nullpunkt setzen** übernimmt die aktuelle Kopfposition als Werkstücknullpunkt.
+
+Unter **Rechteck** gibst du die untere linke Ecke, Breite und Höhe an. Der gestrichelte Weg führt vom Kopf zum Start. Die Umrandung zeigt die weitere Fahrt. Die Positionsänderung und die gesamte Fahrstrecke stehen getrennt unter der Vorschau. Die Bedienoberfläche übernimmt Einheit und Geschwindigkeit aus der manuellen Steuerung.
+
+![Rechteck mit versetztem Werkstücknullpunkt in der Simulation](../screenshots/travel-de.png)
 
 ## Eigene Vorlagen für Holz und andere Materialien
 

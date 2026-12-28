@@ -43,7 +43,17 @@ class Policy:
             "pause": {State.RUNNING},
             **{
                 name: {State.IDLE}
-                for name in ("preflight", "start", "jog", "return", "origin", "frame", "air")
+                for name in (
+                    "preflight",
+                    "start",
+                    "jog",
+                    "return",
+                    "origin",
+                    "frame",
+                    "air",
+                    "moveTo",
+                    "dryFrame",
+                )
             },
         }
         check(state in allowed.get(action, set()), "unsafeState", 409)
@@ -74,6 +84,8 @@ class Policy:
             "pause": {State.RUNNING},
             "resume": {State.PAUSED},
             "jog": {State.IDLE},
+            "moveTo": {State.IDLE},
+            "dryFrame": {State.IDLE},
             "home": {State.IDLE},
             "origin": {State.IDLE},
             "return": {State.IDLE},

@@ -19,6 +19,8 @@ import { useLang } from '../locales'
 import { stamp } from '../utils/format'
 import { UsbPanel } from '../features/usb/UsbPanel'
 import { Inspection } from '../features/Inspection'
+import { jogIssue } from '../features/machine/travel'
+import { TravelPicker } from '../features/machine/TravelPicker'
 
 export default function Control() {
   const { t, language, number, decimal } = useLang()
@@ -57,6 +59,7 @@ export default function Control() {
   const free =
     online && m.state === 'idle' && canOperate && m.connected && (m.simulation || !!m.usb?.owned)
   const idle = free && (m.simulation || !m.air)
+  const smallStep = !!m.usb?.steps?.some((steps) => steps * delta < 1)
   const jog = (axis: string, sign: number) =>
     control('jog', { axis, delta: sign * (axis === 'A' ? angle : delta), ...motion })
   const refresh = async () => display(await api('/machine/log'))
@@ -90,7 +93,19 @@ export default function Control() {
                 )
               }
             >
-              {!idle && <p>{t(!canOperate ? 'readOnly' : 'needIdle')}</p>}
+              {!idle && (
+                <p>
+                  {t(
+                    !canOperate
+                      ? 'readOnly'
+                      : m.usb?.active && !m.usb.owned
+                        ? 'error.usbOwner'
+                        : m.air
+                          ? 'error.airActive'
+                          : 'needIdle',
+                  )}
+                </p>
+              )}
               <div className="jog-position" aria-label={t('workPosition')} role="group">
                 <small>{t('workPosition')}</small>
                 <div className="row between">
@@ -117,18 +132,22 @@ export default function Control() {
                       ['X', 1, ArrowRight, 'right'],
                       ['Y', -1, ArrowDown, 'down'],
                     ] as const
-                  ).map(([axis, sign, Icon, where]) => (
-                    <Button
-                      key={where}
-                      className={where}
-                      disabled={!ready}
-                      onClick={() => jog(axis, sign)}
-                    >
-                      <Icon />
-                      {axis}
-                      {sign === 1 ? '+' : '−'}
-                    </Button>
-                  ))}
+                  ).map(([axis, sign, Icon, where]) => {
+                    const issue = idle ? jogIssue(m, axis, sign * delta) : ''
+                    return (
+                      <Button
+                        key={where}
+                        className={where}
+                        disabled={!ready || !!issue}
+                        title={issue ? t(issue) : undefined}
+                        onClick={() => jog(axis, sign)}
+                      >
+                        <Icon />
+                        {axis}
+                        {sign === 1 ? '+' : '−'}
+                      </Button>
+                    )
+                  })}
                   <Button
                     className="center"
                     title={t(m.profile.capabilities.homing ? 'home' : 'unsupportedHome')}
@@ -215,7 +234,14 @@ export default function Control() {
                 </div>
               </fieldset>
               {rotary && <small>{t('rotaryLimit')}</small>}
+              {smallStep && idle && <small role="status">{t('jogShort')}</small>}
               <div className="row">
+                <TravelPicker
+                  enabled={idle && validLinear}
+                  speed={speed}
+                  unit={unit}
+                  step={delta}
+                />
                 <Button disabled={!idle} onClick={() => control('origin')}>
                   <Crosshair />
                   {t('origin')}

@@ -28,6 +28,12 @@ Use **Pause** and **Resume** to follow a normal pause. **Stop** cancels the soft
 
 **Sent** counts blocks passed to the controller. **Accepted** counts acknowledgments. **Executed** records completed work reported by the simulator. The job ends only after execution is confirmed.
 
+## Practice positioning
+
+In the simulator, open **Machine → Position & frame**. Clicking the bed changes the preview. With the map focused, use the arrows to nudge the target by the selected jog step. Enter centers it. You can also enter signed coordinates relative to the current work zero. With **Rectangle**, enter its lower left, width and height. Compare the dashed approach and the perimeter with the available work range before choosing **Simulate movement**. **Set work zero** changes the offset. It does not move the head.
+
+For job-specific framing, use the preflight on that job. Drawing your own rectangle cannot validate the imported toolpath.
+
 ## Try your own design
 
 - [Make the Summit coaster](studio.md#make-the-summit-coaster) from an SVG. Keep the outline and artwork on separate layers.

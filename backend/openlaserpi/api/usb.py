@@ -13,6 +13,7 @@ from openlaserpi.controllers import esp32
 from openlaserpi.controllers.qualification import REQUIRED, validate_limits
 from openlaserpi.core import Model, Problem, check, uid
 from openlaserpi.database.store import now
+from openlaserpi.machine.travel import TravelTarget
 from openlaserpi.safety import commission, enrollment, local_key
 from openlaserpi.safety.policy import State
 from openlaserpi.service import Service
@@ -54,7 +55,10 @@ class Enrollment(Isolated):
 
 
 class Plan(Stamp):
-    action: Literal["home", "origin", "jog", "return", "air", "start", "frame", "resume"]
+    action: Literal[
+        "home", "origin", "jog", "return", "air", "start", "frame", "resume", "moveTo", "dryFrame"
+    ]
+    target: TravelTarget | None = None
     axis: Literal["X", "Y"] = "X"
     speed: float = Field(default=600, ge=1)
     delta: float = Field(default=0, ge=-100, le=100)
@@ -107,7 +111,10 @@ async def plan(data: Plan, who: Operator, request: Request):
     else:
         check(not data.job and not data.approval, "invalid")
     review = svc.machine.usb.plan(
-        who, emitting=emitting, **data.model_dump(exclude={"epoch", "instance"})
+        who,
+        emitting=emitting,
+        target=data.target,
+        **data.model_dump(exclude={"epoch", "instance", "target"}),
     )
     return {
         "token": review.token,

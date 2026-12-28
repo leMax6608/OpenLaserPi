@@ -74,6 +74,7 @@ backend/openlaserpi/machine/diagnostics.py
 backend/openlaserpi/machine/direct.py
 backend/openlaserpi/machine/operations.py
 backend/openlaserpi/machine/owner.py
+backend/openlaserpi/machine/travel.py
 backend/openlaserpi/machine/usb.py
 backend/openlaserpi/main.py
 backend/openlaserpi/materials/__init__.py
@@ -187,6 +188,7 @@ docs/screenshots/setup-os-en.png
 docs/screenshots/setup.png
 docs/screenshots/studio.png
 docs/screenshots/target-copy-de.png
+docs/screenshots/travel-de.png
 docs/screenshots/usb-survey-de.png
 docs/screenshots/welcome.png
 docs/troubleshooting/README.md

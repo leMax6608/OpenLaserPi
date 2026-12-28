@@ -55,6 +55,23 @@ export default function Confirmation({ review: r, close }: { review: Review; clo
             [t('profile'), m.profile.name],
             [t('mode'), t(r.emitting ? 'usbLaser' : 'usbMotion')],
             ...(hint ? [[label, hint] as [string, string]] : []),
+            ...(r.target
+              ? ([
+                  [
+                    t(r.action === 'dryFrame' ? 'travelCorner' : 'travelPoint'),
+                    'X ' + number(r.target.x, ' mm', 4) + ' · Y ' + number(r.target.y, ' mm', 4),
+                  ],
+                  ...(r.action === 'dryFrame'
+                    ? [
+                        [
+                          t('size'),
+                          number(r.target.width, '', 4) + ' × ' + number(r.target.height, ' mm', 4),
+                        ],
+                      ]
+                    : []),
+                  [t('speed'), number(r.speed, ' mm/min', 4)],
+                ] as [string, string][])
+              : []),
           ]}
         />
         {stale ? (

@@ -62,6 +62,14 @@ All routes in this section are relative to `/api/machine/usb`. Requests tied to 
 
 For a job, use the normal preflight first. Include its approval and job ID in the plan. Submit the fresh local token as `localToken` together with the original approval, `present` and `protections` on the job's start or frame endpoint. Manual execution cannot substitute for these endpoints. Each frame, start and resume needs its own review. The backend checks the profile, file, epoch, reference, input and session again.
 
+### Position and frame
+
+On the machine page, **Position & frame** previews a point or an axis-aligned rectangle in work coordinates. Selecting a location never sends a request. The simulator accepts `moveTo` and `dryFrame` on the control route. On supervised USB, both are manual actions under the plan and execute protocol above.
+
+- A `target` has absolute `x` and `y` in mm, signed, as finite JSON numbers with up to four decimal places. For `dryFrame` add positive `width` and `height` in mm. The target is the lower left. No Z, power, raw command or stored offset is accepted.
+- The server maps the start and every corner into the active bed using the referenced offset. It checks feed, envelope, step resolution and generated blocks. The physical commands use absolute linear travel with output disabled. The travel path starts at the current position. It ends at the target, also after a frame.
+- The review covers the whole approach. The operator must independently isolate emission and check the route, fixtures and clearance. A completed motion-stage rectangle can record the isolated frame check. It cannot change the approved stage or the work origin. Framing a particular job still requires its own current preflight and local approval.
+
 ### Multiple clients
 
 The session that explicitly opens the link owns it. A second login by the same person is a different session. Other operators can request a pause or stop. Only the owner can initiate motion or release a confirmed normal hold. An API token cannot own the connection. In `GET /status` and the `/events` stream, `machine.usb.owned` is specific to the viewer. Only the owning session sees `sessionSeconds`, `request`, `requestId`, `confirmed`, `reviewMs`, `confirmationMs` and resume eligibility. The control token never appears in telemetry. Browser tabs sharing a cookie share the session. They still need the exact one-shot token for the current plan. `sampleMs` measures the age of the last available status at the server when the snapshot was made.

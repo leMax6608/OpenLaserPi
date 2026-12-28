@@ -14,8 +14,8 @@
 
 static avr_t *board;
 static avr_irq_t *uart;
-static unsigned x_steps, other_steps, pwm, compare_count;
-static int model_compare, forwarding, virtual_output;
+static unsigned x_steps, y_steps, other_steps, pwm, compare_count;
+static int model_compare, forwarding, virtual_output, virtual_xy;
 
 static void require(int ok, const char *reason) {
     if (!ok) {
@@ -72,7 +72,8 @@ static void advance(unsigned cycles) {
         int state = avr_run(board);
         require(state != cpu_Done && state != cpu_Crashed, "board halted");
     }
-    require(!other_steps && (virtual_output || !pwm), "unexpected virtual output");
+    require(!other_steps && (virtual_xy || !y_steps) && (virtual_output || !pwm),
+            "unexpected virtual output");
 }
 
 static void inject(const char *command, unsigned cycles) {
@@ -90,7 +91,7 @@ static void expect(const char *command, unsigned cycles) {
     for (const char *p = command; *p; ++p) {
         int c = getchar();
         /* Periodic read-only polling can interleave with an outstanding ack. */
-        while (virtual_output && p == command && c == '?' && *p != '?') {
+        while ((virtual_output || virtual_xy) && p == command && c == '?' && *p != '?') {
             inject("?", 250000);
             c = getchar();
         }
@@ -135,7 +136,7 @@ static void start(void) {
     avr_irq_register_notify(out, transmit, NULL);
     watch('B', 3, &pwm);
     watch('D', 2, &x_steps);
-    watch('D', 3, &other_steps);
+    watch('D', 3, &y_steps);
     watch('D', 4, &other_steps);
 }
 
@@ -144,14 +145,15 @@ int main(int argc, char **argv) {
     require(argc == 2 && isatty(0) && isatty(1), "private PTY required");
     const char *mode = argv[1];
     int program = !strcmp(mode, "program");
-    model_compare = !strcmp(mode, "motion") || program;
+    int frame = !strcmp(mode, "frame");
+    model_compare = !strcmp(mode, "motion") || program || frame;
     start();
     forwarding = !strcmp(mode, "cold");
     /* Let GRBL initialize its own blank, in-memory EEPROM. */
     advance(20000000);
     /* Only the disposable CPU receives this fixture setup. Nothing is read
      * from the host, transferred over a serial device or persisted. */
-    if (program) {
+    if (program || frame) {
         require(!forwarding, "unisolated setup");
         inject("$32=1\n", 3000000);
     }
@@ -175,6 +177,31 @@ int main(int argc, char **argv) {
     } else if (!strcmp(mode, "connect")) {
         identify();
         require(!x_steps, "step during controller qualification");
+    } else if (frame) {
+        identify();
+        require(!x_steps && !y_steps && !pwm, "unexpected output during qualification");
+        virtual_xy = 1;
+        expect("G21G90G17G94G54\n", fast);
+        expect("M5S0\n", fast);
+        expect("G1X0.24Y0.32F300S0\n", 6000000);
+        expect("G1X0.72Y0.32F300S0\n", 6000000);
+        expect("G1X0.72Y0.64F300S0\n", 6000000);
+        expect("G1X0.24Y0.64F300S0\n", 6000000);
+        expect("G1X0.24Y0.32F300S0\n", 6000000);
+        expect("M5S0\n", 8000000);
+        expect("G4 P0.01\n", 5500000);
+        expect("?", fast);
+        require(x_steps == 300 && y_steps == 240, "wrong virtual XY frame");
+        require(!pwm && compare_count == 1, "unexpected frame output");
+        check_off();
+        expect("$G\n", fast);
+        expect("$#\n", 1200000);
+        expect("?", fast);
+        expect("G92X0Y0\n", fast);
+        expect("$#\n", 1200000);
+        expect("?", fast);
+        require(x_steps == 300 && y_steps == 240 && !pwm, "virtual work zero moved axes");
+        check_off();
     } else if (program) {
         identify();
         require(!x_steps && !pwm, "unexpected output during qualification");
@@ -258,7 +285,7 @@ int main(int argc, char **argv) {
         require(!strcmp(mode, "cold"), "unexpected scenario");
     }
     avr_terminate(board);
-    fprintf(stderr, "%s: X=%u, YZ=%u, PWM=%u, synthetic compares=%u\n",
-            mode, x_steps, other_steps, pwm, compare_count);
+    fprintf(stderr, "%s: X=%u, Y=%u, Z=%u, PWM=%u, synthetic compares=%u\n",
+            mode, x_steps, y_steps, other_steps, pwm, compare_count);
     return 0;
 }
