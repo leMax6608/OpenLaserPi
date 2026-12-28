@@ -4,10 +4,10 @@ import asyncio
 import platform
 import sqlite3
 import tempfile
-from collections.abc import AsyncIterator, Awaitable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal, TypeVar
+from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
@@ -15,6 +15,7 @@ from pydantic import Field
 
 from openlaserpi import VERSION
 from openlaserpi.authentication.service import Administrator, Principal, Reauthenticate
+from openlaserpi.background import finish
 from openlaserpi.core import Problem, check
 from openlaserpi.database.store import now
 from openlaserpi.service import Service
@@ -22,22 +23,11 @@ from openlaserpi.system import releases
 from openlaserpi.system.vault import available, vault_errors
 
 router = APIRouter(prefix="/api/system", tags=["maintenance"])
-T = TypeVar("T")
 
 
 class Restore(Reauthenticate):
     confirmation: Literal["RESTORE"]
     sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-
-
-async def finish(work: Awaitable[T]) -> T:
-    """Hold the maintenance lock until disk writes end, even on client cancellation."""
-    task = asyncio.ensure_future(work)
-    try:
-        return await asyncio.shield(task)
-    except asyncio.CancelledError:
-        await task
-        raise
 
 
 @asynccontextmanager

@@ -27,7 +27,14 @@ def interpret(content: bytes, ctx: Context) -> Iterator[Block]:
         yield from parse(lines, ctx)
 
 
-def evaluate(library: Library, sha: str, ctx: Context) -> tuple[bytes, dict[str, Any]]:
+def evaluate(library: Library, sha: str, ctx: Context) -> dict[str, Any]:
+    """Stream previews from the same verified file handle without pinning a full copy."""
+    with library.verified(sha) as f, io.TextIOWrapper(f, encoding="ascii") as lines:
+        return preview(iter(lambda: lines.readline(4097), ""), ctx)
+
+
+def prepare(library: Library, sha: str, ctx: Context) -> tuple[bytes, dict[str, Any]]:
+    """Only execution retains immutable instructions for the lifetime of the run."""
     content = library.read(sha)
     with io.TextIOWrapper(io.BytesIO(content), encoding="ascii") as lines:
         return content, preview(lines, ctx)
@@ -109,8 +116,8 @@ class Scheduler:
         profile = {"id": m.key, "revision": m.revision, "data": m.profile.model_dump()}
         with self.db.atomic():
             self.db.execute(
-                """INSERT INTO jobs(id,name,file_id,hash,instructions,profile,metadata,state,created,owner)
-             VALUES(?,?,?,?,?,?,?,'queued',?,?)""",
+                """INSERT INTO jobs(id,name,file_id,hash,instructions,profile,metadata,state,created,owner,size)
+             VALUES(?,?,?,?,?,?,?,'queued',?,?,?)""",
                 key,
                 name,
                 file,
@@ -120,6 +127,7 @@ class Scheduler:
                 json.dumps(meta),
                 now(),
                 actor,
+                meta["size"],
             )
             self.db.execute("UPDATE files SET used=? WHERE id=?", now(), file)
             self.db.audit(actor, "job.queue", key)
@@ -150,7 +158,7 @@ class Scheduler:
         )
         try:
             async with self.worker:
-                _, report = await asyncio.to_thread(evaluate, self.library, row["hash"], ctx)
+                report = await asyncio.to_thread(evaluate, self.library, row["hash"], ctx)
             self.verify(approval, key, who)
         except Problem as exc:
             self.db.execute("UPDATE jobs SET error=? WHERE id=? AND state='queued'", exc.code, key)
@@ -204,7 +212,7 @@ class Scheduler:
         row = self.verify(approval, key, who)
         async with self.worker:
             content, report = await asyncio.to_thread(
-                evaluate, self.library, row["hash"], approval.ctx
+                prepare, self.library, row["hash"], approval.ctx
             )
         self.verify(approval, key, who)
         if frame:

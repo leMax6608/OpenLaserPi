@@ -5,7 +5,7 @@ import io
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageDraw
 from pydantic import Field
 
@@ -172,7 +172,7 @@ async def thumbnail(request: Request, who: Reader, key: str):
         image = Image.new("RGB", (144, 104), "#f3f7f6")
         pen = ImageDraw.Draw(image)
         if ctx:
-            _, result = evaluate(svc.library, row["hash"], ctx)
+            result = evaluate(svc.library, row["hash"], ctx)
             x, y, r, b = result["bounds"]
             scale = min(128 / max(r - x, 0.01), 88 / max(b - y, 0.01))
             for a, c, d, e, power, *_ in result["segments"]:
@@ -242,7 +242,7 @@ async def preview(request: Request, who: Operator, project: Project):
     async with svc.worker:
         _, report = await asyncio.to_thread(maker.generate, project)
     check(svc.machine.epoch == epoch, "expired", 409)
-    return report
+    return JSONResponse(report)
 
 
 @router.post("/studio/generate")
@@ -261,6 +261,14 @@ async def generate(request: Request, who: Operator, data: Build):
         "project": data.project.name,
     }
     filename = data.project.name[:60] + "-" + uid()[:8] + ".gcode"
-    file = svc.library.add(filename, "", "gcode", payload, who.id, source)
-    svc.db.audit(who.id, "studio.generate", file["id"])
-    return {"file": file, "preview": report}
+    async with svc.worker:
+        file = await svc.library.add(
+            filename,
+            "",
+            io.BytesIO(payload),
+            who,
+            source,
+            lambda: check(svc.machine.epoch == epoch, "expired", 409),
+        )
+
+    return JSONResponse({"file": file, "preview": report})

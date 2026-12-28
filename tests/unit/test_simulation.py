@@ -165,11 +165,19 @@ async def test_drain_requires_consistent_explicit_final_status(frame):
 
 
 async def test_periodic_checkpoint_is_bounded_and_excludes_pauses(tmp_path):
+    from io import BytesIO
+
+    from openlaserpi.authentication.service import Login
     from openlaserpi.service import Service
 
     svc = Service(Config(tmp_path, tmp_path))
     try:
-        job = svc.library.add("test.nc", "", "gcode", b"G21 G90 G0 X5", "test")
+        import secrets
+
+        login = Login(name="Tester", password=secrets.token_urlsafe(16))
+        key = svc.auth.add(login, await svc.auth.hash_new(login), "operator", "en")
+        who = svc.auth.authenticate(svc.auth.issue(key, "session", "", 60))
+        job = await svc.library.add("test.nc", "", BytesIO(b"G21 G90 G0 X5"), who)
         key = svc.jobs.queue(job["id"], "test")["id"]
         run = Run("job", key, "test", 2, 60, time.monotonic())
         pause = asyncio.Event()

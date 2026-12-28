@@ -1,16 +1,23 @@
 """Immutable content-addressed files and editable library metadata."""
 
+import asyncio
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
-import tempfile
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
-from openlaserpi.core import Config, Problem, check, digest, uid
+from openlaserpi.authentication.service import Principal
+from openlaserpi.background import finish
+from openlaserpi.core import Config, Problem, check, uid
 from openlaserpi.database.store import Store, now
+from openlaserpi.gcode.parser import MAX_BLOCKS, PAREN
 
 GCODE = {".gc", ".nc", ".gcode"}
 DESIGN = {".svg", ".dxf", ".bmp", ".jpg", ".jpeg", ".png"}
@@ -35,22 +42,36 @@ def extension(name: str) -> str:
     return Path(safe_name(name)).suffix.lower()
 
 
-def validate_upload(name: str, content: bytes) -> str:
-    suffix = extension(name)
-    check(content, "emptyFile")
-    if suffix in GCODE:
-        check(content.isascii() and not re.search(rb"[^\x09\x0a\x0d\x20-\x7e]", content), "syntax")
-        check(
-            re.search(rb"(?i)(?:^|[\s\d])G\s*0*(?:0|1|2|3|20|21|90|91)\b|G0?[0123][XY]", content),
-            "syntax",
-        )
-        return "gcode"
-    if suffix in DESIGN:
-        from openlaserpi.projects.importers import read_design
+COMMAND = re.compile(r"G0*(?:0|1|2|3|20|21|90|91)(?=[^0-9.]|$)", re.I)
+FORBIDDEN = re.compile(r"[^\x09\x0a\x0d\x20-\x7e]")
 
-        read_design(name, content)
-        return "design"
-    raise Problem("format")
+
+def validate_gcode(path: Path) -> None:
+    """Check ASCII and require a recognized G word outside comments.
+
+    Full modal validation is deliberately deferred to preflight with a known
+    machine, pose and origin. Allow editing the library after a failed check.
+    """
+    recognized = False
+    with path.open("r", encoding="ascii") as stream:
+        try:
+            for number, line in enumerate(iter(lambda: stream.readline(4097), ""), 1):
+                check(number <= MAX_BLOCKS * 2 and len(line) <= 4096, "limit", line=number)
+                check(not FORBIDDEN.search(line), "syntax", line=number)
+                if not recognized:
+                    body = PAREN.sub("", line.split(";", 1)[0]).replace(" ", "").replace("\t", "")
+                    recognized = bool(COMMAND.search(body))
+        except UnicodeDecodeError as exc:
+            raise Problem("syntax") from exc
+    check(recognized, "syntax")
+
+
+@dataclass(frozen=True)
+class Intake:
+    sha: str
+    size: int
+    kind: str
+    source: str | None
 
 
 class Library:
@@ -58,6 +79,10 @@ class Library:
         self.db = db
         self.cfg = cfg
         self.root = cfg.root / "blobs"
+        # Sole data owner at startup. Never reuse an interrupted upload.
+        for path in self.root.glob(".incoming-*"):
+            if re.fullmatch(r"\.incoming-[a-f0-9]{32}", path.name):
+                path.unlink(missing_ok=True)
 
     def path(self, sha: str) -> Path:
         check(re.fullmatch(r"[a-f0-9]{64}", sha), "integrity")
@@ -68,45 +93,130 @@ class Library:
             self.db.get("""SELECT coalesce(sum(size),0) n FROM (
          SELECT hash,max(size) size FROM (
          SELECT hash,size FROM files UNION ALL
-         SELECT hash, CAST(json_extract(metadata,'$.size') AS INTEGER) FROM jobs
+         SELECT hash,size FROM jobs
          ) GROUP BY hash)""")["n"]
         )
 
-    def read(self, sha: str) -> bytes:
+    @contextmanager
+    def verified(self, sha: str) -> Iterator[io.BufferedReader]:
         path = self.path(sha)
         try:
+            check(not path.is_symlink() and path.is_file(), "integrity")
             with path.open("rb") as f:
-                data = f.read(self.cfg.max_file + 1)
+                check(0 < os.fstat(f.fileno()).st_size <= self.cfg.max_file, "integrity")
+                check(hashlib.file_digest(f, "sha256").hexdigest() == sha, "integrity")
+                f.seek(0)
+                yield f
         except OSError as exc:
             raise Problem("integrity") from exc
-        check(len(data) <= self.cfg.max_file and digest(data) == sha, "integrity")
-        return data
 
-    def put(self, content: bytes) -> str:
-        check(0 < len(content) <= self.cfg.max_file, "tooLarge", 413)
-        key = digest(content)
-        path = self.path(key)
-        if path.exists():
-            check(hashlib.sha256(path.read_bytes()).hexdigest() == key, "integrity")
-        else:
+    def verify(self, sha: str) -> None:
+        with self.verified(sha):
+            pass
+
+    def read(self, sha: str) -> bytes:
+        with self.verified(sha) as f:
+            data = f.read(self.cfg.max_file + 1)
             check(
-                self.usage() + len(content) <= self.cfg.quota
-                and shutil.disk_usage(self.root).free > len(content) + 32 * 1024**2,
-                "storage",
-                413,
+                len(data) <= self.cfg.max_file and hashlib.sha256(data).hexdigest() == sha,
+                "integrity",
             )
-            temp = None
-            try:
-                with tempfile.NamedTemporaryFile(dir=self.root, delete=False) as handle:
-                    temp = Path(handle.name)
-                    handle.write(content)
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                os.replace(temp, path)
-            finally:
-                if temp:
-                    temp.unlink(missing_ok=True)
-        return key
+            return data
+
+    def stage(
+        self, tmp: Path, name: str, stream: BinaryIO, source: dict[str, Any] | None
+    ) -> Intake:
+        """Hash and persist on a worker thread. This method has no database access."""
+        suffix = extension(name)
+        check(suffix in GCODE or suffix in DESIGN, "format")
+        encoded = json.dumps(source, allow_nan=False, separators=(",", ":")) if source else None
+        check(not encoded or len(encoded) <= 4_000_000, "tooLarge")
+        available = shutil.disk_usage(self.root).free - 32 * 1024**2
+        size = 0
+        hasher = hashlib.sha256()
+        with tmp.open("xb") as target:
+            while data := stream.read(65536):
+                size += len(data)
+                check(size <= self.cfg.max_file, "tooLarge", 413)
+                check(size < available, "storage", 507)
+                hasher.update(data)
+                target.write(data)
+            check(size, "emptyFile")
+            target.flush()
+            os.fsync(target.fileno())
+        kind = "gcode" if suffix in GCODE else "design"
+        if kind == "gcode":
+            validate_gcode(tmp)
+        else:
+            from openlaserpi.projects.importers import read_design
+
+            read_design(name, tmp.read_bytes())
+        key = hasher.hexdigest()
+        if self.path(key).exists():
+            self.verify(key)
+        return Intake(key, size, kind, encoded)
+
+    async def add(
+        self,
+        name: str,
+        folder: str,
+        stream: BinaryIO,
+        who: Principal,
+        source: dict[str, Any] | None = None,
+        validate: Callable[[], None] | None = None,
+    ) -> dict[str, Any]:
+        self.target(name, folder)
+        tmp = self.root / (".incoming-" + uid())
+        try:
+            intake = await finish(asyncio.to_thread(self.stage, tmp, name, stream, source))
+            who.recheck(self.db)
+            who.allow("operate")
+            if validate:
+                validate()
+            return self.commit(tmp, name, folder, intake, who.id)
+        except OSError as exc:
+            raise Problem("storage", 507) from exc
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    def commit(
+        self, tmp: Path, name: str, folder: str, intake: Intake, actor: str
+    ) -> dict[str, Any]:
+        """Serialize quota, target and metadata changes on the owner loop."""
+        self.target(name, folder)
+        check(self.db.get("SELECT count(*) n FROM files")["n"] < 5000, "limit")
+        key = uid()
+        sha = intake.sha
+        dest = self.path(sha)
+        shared = self.db.one(
+            "SELECT 1 FROM files WHERE hash=? UNION ALL SELECT 1 FROM jobs WHERE hash=? LIMIT 1",
+            sha,
+            sha,
+        )
+        check(shared or self.usage() + intake.size <= self.cfg.quota, "storage", 413)
+        # Replacing an unreferenced blob handles a crash between rename and DB commit.
+        if not shared or not dest.exists():
+            os.replace(tmp, dest)
+        try:
+            with self.db.atomic():
+                self.db.execute(
+                    """INSERT INTO files(id,name,folder,kind,hash,size,created,owner,source)
+                    VALUES (?,?,?,?,?,?,?,?,?)""",
+                    key,
+                    name,
+                    folder,
+                    intake.kind,
+                    sha,
+                    intake.size,
+                    now(),
+                    actor,
+                    intake.source,
+                )
+                self.db.audit(actor, "studio.generate" if intake.source else "file.upload", key)
+        except BaseException:
+            self.gc(sha)
+            raise
+        return self.file(key)
 
     def gc(self, sha: str) -> None:
         if not self.db.one(
@@ -121,40 +231,6 @@ class Library:
 
     def origin(self, key: str) -> dict[str, Any]:
         return json.loads(self.db.get("SELECT source FROM files WHERE id=?", key)["source"] or "{}")
-
-    def add(
-        self,
-        name: str,
-        folder: str,
-        kind: str,
-        content: bytes,
-        actor: str,
-        source: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        key = uid()
-        self.target(name, folder)
-        check(self.db.get("SELECT count(*) n FROM files")["n"] < 5000, "limit")
-        encoded = json.dumps(source, allow_nan=False) if source else None
-        check(not encoded or len(encoded) <= 4_000_000, "tooLarge")
-        sha = self.put(content)
-        try:
-            self.db.execute(
-                """INSERT INTO files(id,name,folder,kind,hash,size,created,owner,source)
-              VALUES (?,?,?,?,?,?,?,?,?)""",
-                key,
-                name,
-                folder,
-                kind,
-                sha,
-                len(content),
-                now(),
-                actor,
-                encoded,
-            )
-        except BaseException:
-            self.gc(sha)
-            raise
-        return self.file(key)
 
     def target(self, name: str, folder: str) -> None:
         safe_name(name)

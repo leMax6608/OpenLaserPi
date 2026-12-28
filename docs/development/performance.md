@@ -16,3 +16,16 @@ Local baseline on 2026-12-28 at `42cad9c`, macOS 27 arm64, ten logical CPUs, Pyt
 Both inputs produced 7,500 sampled preview segments. Every block passed through the interpreter. At this revision, gzip at level six across all JavaScript files, including deferred routes, totaled 163 KiB.
 
 RSS is the resident size of the child process, including mapped libraries. The peak column samples the post-upload and preflight phases, not the password setup, camera, rendering, browser or desktop installer. A short-lived allocation may be missed. Process CPU is a percentage of one logical core. Startup varies with storage cache and other activity. The numerical workload does not model every input, parser branch or serial timing. There is no real-time guarantee or Raspberry Pi qualification here. Record separate physical measurements of memory pressure, thermal throttling, USB timing and sustained operation on each host.
+
+## Hosted Linux results
+
+[Linux packages 52282614680](https://github.com/leMax6608/OpenLaserPi/actions/runs/52282614680) at `050a034` on 2026-12-28. GitHub-hosted Ubuntu 24.04 with kernel 7.0.0-1020-azure, four logical CPUs and Python 3.12.3. Temporary state on the runner. No USB or camera. Both jobs also exercised the separately installed native service and container.
+
+| System | Blocks | Health (ms) | Idle CPU | Idle RSS (MiB) | Sampled peak RSS (MiB) | Preflight (s) | Probes | Median / p95 / max (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [aarch64](https://github.com/leMax6608/OpenLaserPi/actions/runs/52282614680/job/161686342714) | 60,002 | 1,178 | 0.2% | 70.4 | 74.7 | 0.799 | 12 | 47.50 / 52.99 / 52.99 |
+| aarch64 | 240,002 | 469 | 0.1% | 66.1 | 78.0 | 2.903 | 41 | 47.48 / 57.68 / 63.18 |
+| [x86_64](https://github.com/leMax6608/OpenLaserPi/actions/runs/52282614680/job/161686343045) | 60,002 | 990 | 0.1% | 72.0 | 76.4 | 0.710 | 12 | 36.82 / 52.31 / 52.31 |
+| x86_64 | 240,002 | 384 | 0.1% | 67.6 | 79.6 | 2.573 | 38 | 44.01 / 57.36 / 67.96 |
+
+After streaming verified preview inputs and eliminating duplicate JSON conversion, an additional local run of 240,002 blocks took 1.742 s. Startup took 436 ms, idle CPU was 0.2%, RSS was 70.2 MiB at idle and up to 109.9 MiB sampled. For 23 probes median / p95 / maximum were 41.98 / 63.82 / 65.83 ms. The same shared macOS host was used. These individual measurements do not establish a speedup.

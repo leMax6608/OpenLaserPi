@@ -2,14 +2,14 @@ import asyncio
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, Query, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import Field, StrictBool
 
 from openlaserpi.authentication.service import Operator, Reader
 from openlaserpi.core import Model, check
 from openlaserpi.database.store import now
 from openlaserpi.gcode.model import Context
-from openlaserpi.jobs.library import VISIBLE, safe_name, validate_upload
+from openlaserpi.jobs.library import VISIBLE, safe_name
 from openlaserpi.jobs.scheduler import COLUMNS, evaluate
 
 router = APIRouter(prefix="/api", tags=["library"])
@@ -75,12 +75,7 @@ async def upload(
     svc = request.app.state.service
     name = safe_name(file.filename or "")
     async with svc.worker:
-        data = await file.read(svc.cfg.max_file + 1)
-        check(len(data) <= svc.cfg.max_file, "tooLarge", 413)
-        kind = await asyncio.to_thread(validate_upload, name, data)
-    result = svc.library.add(name, folder, kind, data, who.id)
-    svc.db.audit(who.id, "file.upload", result["id"])
-    return result
+        return await svc.library.add(name, folder, file.file, who)
 
 
 @router.put("/files/{key}")
@@ -103,7 +98,8 @@ async def delete(request: Request, who: Operator, key: str):
 async def download_file(request: Request, who: Reader, key: str):
     lib = request.app.state.service.library
     row = lib.file(key)
-    await asyncio.to_thread(lib.read, row["hash"])
+    async with request.app.state.service.worker:
+        await asyncio.to_thread(lib.verify, row["hash"])
     return FileResponse(
         lib.path(row["hash"]), media_type="application/octet-stream", filename=row["name"]
     )
@@ -116,8 +112,8 @@ async def file_preview(request: Request, who: Reader, key: str):
     check(row["kind"] == "gcode", "compiled")
     ctx = svc.machine.ctx()
     async with svc.worker:
-        _, report = await asyncio.to_thread(evaluate, svc.library, row["hash"], ctx)
-    return report
+        report = await asyncio.to_thread(evaluate, svc.library, row["hash"], ctx)
+    return JSONResponse(report)
 
 
 @router.get("/jobs")
@@ -159,7 +155,8 @@ async def detail(request: Request, who: Reader, key: str):
 async def download_job(request: Request, who: Reader, key: str):
     svc = request.app.state.service
     job = svc.jobs.job(key)
-    await asyncio.to_thread(svc.library.read, job["hash"])
+    async with svc.worker:
+        await asyncio.to_thread(svc.library.verify, job["hash"])
     return FileResponse(
         svc.library.path(job["hash"]), media_type="application/octet-stream", filename=job["name"]
     )
@@ -184,8 +181,8 @@ async def job_preview(request: Request, who: Reader, key: str):
             profile["capabilities"]["air"],
         )
     async with svc.worker:
-        _, report = await asyncio.to_thread(evaluate, svc.library, row["hash"], ctx)
-    return report
+        report = await asyncio.to_thread(evaluate, svc.library, row["hash"], ctx)
+    return JSONResponse(report)
 
 
 @router.post("/jobs/{key}/repeat")
@@ -195,7 +192,7 @@ async def repeat(request: Request, who: Operator, key: str):
 
 @router.post("/jobs/{key}/preflight")
 async def preflight(request: Request, who: Operator, key: str):
-    return await request.app.state.service.jobs.preflight(key, who)
+    return JSONResponse(await request.app.state.service.jobs.preflight(key, who))
 
 
 @router.post("/jobs/{key}/{operation}")
