@@ -1,4 +1,4 @@
-<img align="right" src="frontend/public/mark.svg" alt="" width="76" height="76">
+<img align="right" src="frontend/public/mark.svg" alt="" width="64" height="64">
 
 # OpenLaserPi
 
@@ -7,7 +7,7 @@
 
 **OpenLaserPi** is a self-hosted web app for laser cutting and engraving. Draw in your browser, save your own material presets and simulate a job on a Raspberry Pi or a computer. Projects stay on your machine and work offline.
 
-[Download](docs/installation/downloads.md) · [Getting started](#getting-started) · [Documentation](docs/README.md) · [Deutsch](docs/de/schnellstart.md)
+[Download](docs/installation/downloads.md) · [Start here](#getting-started) · [Docs](docs/README.md) · [Deutsch](docs/de/schnellstart.md)
 
 > [!IMPORTANT]
 > **Alpha · Simulation only.** Physical motion and laser output are disabled. Keep your laser disconnected during setup. [Hardware status](docs/hardware/validation.md)
