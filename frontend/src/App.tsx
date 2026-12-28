@@ -1,0 +1,415 @@
+import { createPortal } from 'react-dom'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from 'react'
+import {
+  Box,
+  Check,
+  CircleHelp,
+  Cpu,
+  FlaskConical,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings2,
+  SlidersHorizontal,
+  Usb,
+  X,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { api, post } from './api/http'
+import type { Language, Theme, User, Snapshot, Setup } from './api/types'
+import { describe, LocaleContext, translator, useLang } from './locales'
+import { AppContext } from './components/context'
+import { Brand, Button, Header, IconButton, Notice, Panel } from './components/ui'
+import { JobControls, MachineState } from './components/Status'
+import { Welcome } from './pages/Welcome'
+import Dashboard from './pages/Dashboard'
+const Control = lazy(() => import('./pages/Control'))
+const Settings = lazy(() => import('./pages/Settings'))
+const Profiles = lazy(() => import('./pages/Profiles'))
+
+const pages: Record<string, React.ComponentType> = {
+  dashboard: Dashboard,
+  machine: Control,
+  settings: Settings,
+  profiles: Profiles,
+  help: Help,
+}
+const groups: [string, [string, LucideIcon][]][] = [
+  [
+    'control',
+    [
+      ['dashboard', LayoutDashboard],
+      ['machine', SlidersHorizontal],
+    ],
+  ],
+  [
+    'manage',
+    [
+      ['profiles', Box],
+      ['settings', Settings2],
+      ['help', CircleHelp],
+    ],
+  ],
+]
+
+function Help() {
+  const { t } = useLang()
+  const { status } = useApp()
+  return (
+    <>
+      <Header title={t('help')} subtitle={'OpenLaserPi ' + (status.host.version ?? '')} />
+      <Panel title={t('safety')}>
+        <p>{t('safetyBody')}</p>
+        <Notice>{t('safetyStop')}</Notice>
+      </Panel>
+      <Panel title={t('simulation')}>
+        <p>{t('simulationHelp')}</p>
+        <p>{t('jobInfo')}</p>
+        <p>{t('powerHelp')}</p>
+      </Panel>
+      <Panel title={t('diagnostics')}>
+        <p>{t('diagnosticHelp')}</p>
+        <p>{t('profileHelp')}</p>
+        <Notice>{t('uncertain')}</Notice>
+      </Panel>
+    </>
+  )
+}
+
+function useLive() {
+  const [status, setStatus] = useState<Snapshot>()
+  const [online, setOnline] = useState(false)
+  const refresh = useCallback(async () => {
+    setStatus(await api<Snapshot>('/status'))
+  }, [])
+  useEffect(() => {
+    let stopped = false,
+      socket: WebSocket,
+      timer: number,
+      timeout: number
+    function connect() {
+      if (stopped) return
+      socket = new WebSocket(
+        (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/events',
+      )
+      socket.onmessage = (e) => {
+        if (stopped) return
+        setStatus(JSON.parse(e.data))
+        setOnline(true)
+        window.clearTimeout(timeout)
+        timeout = window.setTimeout(() => {
+          setOnline(false)
+          socket.close()
+        }, 4500)
+      }
+      socket.onclose = () => {
+        if (stopped) return
+        setOnline(false)
+        window.clearTimeout(timeout)
+        timer = window.setTimeout(() => {
+          void refresh().catch(() => {})
+          connect()
+        }, 1800)
+      }
+    }
+    connect()
+    void refresh().catch(() => {})
+    return () => {
+      stopped = true
+      socket.close()
+      window.clearTimeout(timer)
+      window.clearTimeout(timeout)
+    }
+  }, [refresh])
+  return { status, online, refresh }
+}
+
+const route = () => location.hash.replace(/^#\/?/, '').split('/')[0] || 'dashboard'
+function Shell({
+  user,
+  setUser,
+  logout,
+}: {
+  user: User
+  setUser: (v: User) => void
+  logout: () => void
+}) {
+  const { t } = useLang()
+  const { status, online, refresh } = useLive()
+  const [page, show] = useState(route)
+  const [drawer, toggle] = useState(false)
+  const [notice, setNotice] = useState<{ text: string; error: boolean }>()
+  const content = useRef<HTMLElement>(null)
+  const admin = user.role === 'admin',
+    canOperate = user.role !== 'monitor'
+  const notify = useCallback((text: string, error = false) => setNotice({ text, error }), [])
+  const action = useCallback(
+    async (work: () => Promise<unknown>, message?: string) => {
+      try {
+        await work()
+        if (message) notify(message)
+        void refresh().catch(() => {})
+        return true
+      } catch (e) {
+        notify(describe(e, t), true)
+        return false
+      }
+    },
+    [t, notify, refresh],
+  )
+  useEffect(() => {
+    if (!notice) return
+    const id = setTimeout(() => setNotice(undefined), notice.error ? 9000 : 3500)
+    return () => clearTimeout(id)
+  }, [notice])
+  useEffect(() => {
+    const change = () => {
+      show(route())
+      toggle(false)
+      content.current?.focus()
+      window.scrollTo(0, 0)
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') toggle(false)
+    }
+    window.addEventListener('hashchange', change)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('hashchange', change)
+      window.removeEventListener('keydown', key)
+    }
+  }, [])
+  const navigate = useCallback((to: string) => {
+    location.hash = '/' + to
+    toggle(false)
+  }, [])
+  const control = useCallback(
+    (cmd: string, extra?: Record<string, unknown>) => {
+      void action(() => post('/machine/control', { action: cmd, ...extra }))
+    },
+    [action],
+  )
+  const Page = pages[page] ?? Dashboard
+  if (!status)
+    return (
+      <main className="loader">
+        <Brand />
+        <p>{t(online ? 'loading' : 'offline')}</p>
+        <Button onClick={() => location.reload()}>{t('retry')}</Button>
+      </main>
+    )
+  const m = status.machine
+  return (
+    <AppContext.Provider
+      value={{
+        user,
+        setUser,
+        status,
+        online,
+        admin,
+        canOperate,
+        action,
+        control,
+        notify,
+        navigate,
+        refresh,
+        logout,
+      }}
+    >
+      <div className={'shell ' + (drawer ? 'drawer-open' : '')}>
+        <a
+          className="skip"
+          href="#content"
+          onClick={(e) => {
+            e.preventDefault()
+            content.current?.focus()
+          }}
+        >
+          {t('skip')}
+        </a>
+        {drawer && (
+          <button className="scrim" onClick={() => toggle(false)} aria-label={t('close')} />
+        )}
+        <aside className="sidebar">
+          <div className="side-logo">
+            <Brand />
+            <IconButton label={t('close')} onClick={() => toggle(false)}>
+              <X />
+            </IconButton>
+          </div>
+          <nav aria-label={t('menu')}>
+            {groups.map(([group, items]) => (
+              <div key={group}>
+                <span className="section-label">{t(group)}</span>
+                {items.map(([id, Icon]) => (
+                  <a
+                    href={'#/' + id}
+                    key={id}
+                    onClick={() => toggle(false)}
+                    aria-current={page === id ? 'page' : undefined}
+                  >
+                    <Icon />
+                    {t(id)}
+                  </a>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className="account">
+            <div className="avatar">{user.name[0].toUpperCase()}</div>
+            <div className="grow">
+              <b>{user.name}</b>
+              <small>{t(user.role)}</small>
+            </div>
+            <IconButton label={t('logout')} onClick={logout}>
+              <LogOut />
+            </IconButton>
+          </div>
+        </aside>
+        <div className="main-column">
+          <div className="top">
+            <div className="top-row">
+              <IconButton label={t('menu')} aria-expanded={drawer} onClick={() => toggle(!drawer)}>
+                <Menu />
+              </IconButton>
+              <span className="machine-name">
+                <Cpu />
+                {m.profile.name}
+              </span>
+              <span className={'mode ' + (!m.simulation ? 'physical' : '')}>
+                {m.simulation ? <FlaskConical /> : <Usb />}
+                {t(m.simulation ? 'simulation' : 'diagnostics')}
+              </span>
+              <MachineState />
+              <div className="spacer" />
+              {m.job && online && (
+                <span className="top-job">
+                  {m.job.name || t(m.job.kind)} · {m.job.progress.toFixed(0)}%
+                </span>
+              )}
+              <JobControls />
+            </div>
+            {!online && (
+              <Notice tone="error" alert>
+                {t('stale')} {t('uncertain')}
+              </Notice>
+            )}
+            {online && m.fault && (
+              <Notice tone="error" alert>
+                {t('error.' + m.fault)}{' '}
+                {canOperate && <Button onClick={() => control('recover')}>{t('recover')}</Button>}
+              </Notice>
+            )}
+          </div>
+          <main id="content" ref={content} tabIndex={-1} className="content">
+            <Suspense fallback={<p>{t('loading')}</p>}>
+              <Page />
+            </Suspense>
+          </main>
+        </div>
+        {notice &&
+          createPortal(
+            <div
+              className={'toast ' + (notice.error ? 'failure' : '')}
+              role={notice.error ? 'alert' : 'status'}
+            >
+              {!notice.error && <Check />}
+              {notice.text}
+              <IconButton label={t('close')} onClick={() => setNotice(undefined)}>
+                <X />
+              </IconButton>
+            </div>,
+            document.querySelector('dialog[open]') ?? document.body,
+          )}
+      </div>
+    </AppContext.Provider>
+  )
+}
+import { useApp } from './components/context'
+
+export default function App() {
+  const [language, setLanguage] = useState<Language>(
+    localStorage.getItem('language') === 'de' ? 'de' : 'en',
+  )
+  const [theme, setTheme] = useState<Theme>((localStorage.getItem('theme') as Theme) || 'system')
+  const [setup, setSetup] = useState<Setup>()
+  const [user, setUser] = useState<User>()
+  const [error, setError] = useState<unknown>()
+  const t = useMemo(() => translator(language), [language])
+  useEffect(() => {
+    document.documentElement.lang = language
+    localStorage.setItem('language', language)
+  }, [language])
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const update = () => {
+      document.documentElement.dataset.theme =
+        theme === 'system' ? (media.matches ? 'dark' : 'light') : theme
+    }
+    update()
+    media.addEventListener('change', update)
+    localStorage.setItem('theme', theme)
+    return () => media.removeEventListener('change', update)
+  }, [theme])
+  function signedIn(value: User) {
+    setUser(value)
+    setLanguage(value.language)
+    setTheme(value.theme)
+    setSetup({ ready: true })
+  }
+  useEffect(() => {
+    let active = true
+    async function load() {
+      try {
+        const first = await api<Setup>('/setup')
+        if (!active) return
+        if (first.ready) {
+          const current = await api<User>('/me').catch(() => undefined)
+          if (!active) return
+          if (current) {
+            signedIn(current)
+            return
+          }
+        }
+        setSetup(first)
+      } catch (e) {
+        if (active) setError(e)
+      }
+    }
+    void load()
+    const expired = () => setUser(undefined)
+    window.addEventListener('sessionexpired', expired)
+    return () => {
+      active = false
+      window.removeEventListener('sessionexpired', expired)
+    }
+  }, [])
+  const logout = () =>
+    void post('/logout')
+      .then(() => {
+        location.hash = ''
+        setUser(undefined)
+      })
+      .catch((e) => setError(e))
+  return (
+    <LocaleContext.Provider value={{ language, theme, t, setLanguage, setTheme }}>
+      {error || !setup ? (
+        <main className="loader">
+          <Brand />
+          {error ? (
+            <>
+              <Notice alert>{describe(error, t)}</Notice>
+              <Button onClick={() => location.reload()}>{t('retry')}</Button>
+            </>
+          ) : (
+            <p>{t('loading')}</p>
+          )}
+        </main>
+      ) : user ? (
+        <Shell user={user} setUser={setUser} logout={logout} />
+      ) : (
+        <Welcome setup={setup} signedIn={signedIn} />
+      )}
+    </LocaleContext.Provider>
+  )
+}

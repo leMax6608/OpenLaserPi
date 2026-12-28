@@ -3,8 +3,8 @@
 A check means there is an implementation and recorded software evidence. See the validation matrix before relying on any target.
 
 ### A · Foundation
-- [ ] Local build, versioned storage, access control, bilingual setup and diagnostics
-- [ ] GRBL protocol, single owner, safe simulator and failure injection
+- [x] Local build, versioned storage, access control, bilingual setup and diagnostics
+- [x] GRBL protocol, single owner, safe simulator and failure injection
 - [ ] Responsive control surface, original branding and CI
 
 ### B · Control

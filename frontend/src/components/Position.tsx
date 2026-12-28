@@ -1,0 +1,61 @@
+import { KeyValue } from './ui'
+import { useApp } from './context'
+import { useLang } from '../locales'
+import { number } from '../utils/format'
+
+export function Position({ compact = false }: { compact?: boolean }) {
+  const {
+    status: { machine: m },
+    online,
+  } = useApp()
+  const { t } = useLang()
+  const axes = m.profile.axes.split('')
+  return (
+    <div className="coords">
+      <table>
+        <thead>
+          <tr>
+            <th>{t('axis')}</th>
+            <th>{t('workPosition')}</th>
+            {!compact && <th>{t('machinePosition')}</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {axes.map((axis, i) => (
+            <tr key={axis}>
+              <th>{axis}</th>
+              {[m.work, ...(compact ? [] : [m.position])].map((p, j) => (
+                <td key={j}>
+                  {online && p ? number(p[i], '', 2) : '—'}{' '}
+                  <small>{axis === 'A' ? '°' : 'mm'}</small>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function Metrics() {
+  const {
+    status: { machine: m },
+    online,
+  } = useApp()
+  const { t } = useLang()
+  return (
+    <KeyValue
+      items={[
+        [t('feed'), online ? number(m.feed, ' mm/min', 0) : '—'],
+        [
+          <abbr title={t('powerHelp')}>{t('pwm')}</abbr>,
+          online && m.pwm != null && m.profile.maxPower
+            ? number((m.pwm / m.profile.maxPower) * 100, ' %')
+            : '—',
+        ],
+        [t('air'), online && m.air != null ? t(m.air ? 'on' : 'off') : '—'],
+      ]}
+    />
+  )
+}

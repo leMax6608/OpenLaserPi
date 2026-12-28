@@ -1,0 +1,202 @@
+import {
+  Activity,
+  ArrowUpRight,
+  Box,
+  Clock,
+  HardDrive,
+  Server,
+  SlidersHorizontal,
+  Thermometer,
+} from 'lucide-react'
+import { useApp } from '../components/context'
+import { JobReadout, MachineState } from '../components/Status'
+import { Position } from '../components/Position'
+import { Button, Header, Panel, KeyValue, Notice } from '../components/ui'
+import { useLang } from '../locales'
+import { bytes, duration, number } from '../utils/format'
+import { Metrics } from '../components/Position'
+
+export function HostHealth() {
+  const {
+    status: { host: h },
+    online,
+  } = useApp()
+  const { t } = useLang()
+  return (
+    <Panel
+      title={
+        <>
+          <Server />
+          {t('host')}
+        </>
+      }
+      action={<small>{h.version}</small>}
+    >
+      {!online || !h.version ? (
+        <p>{t('unavailable')}</p>
+      ) : (
+        <>
+          <div className="meters">
+            {(
+              [
+                ['cpu', h.cpu, Activity],
+                ['ram', h.memory, Box],
+                ['disk', h.disk, HardDrive],
+              ] as const
+            ).map(([k, n, Icon]) => (
+              <div key={k}>
+                <span>
+                  <Icon />
+                  {t(k)}
+                </span>
+                <b>{number(n, ' %')}</b>
+                <meter min={0} max={100} value={n ?? 0} aria-label={t(k)} />
+              </div>
+            ))}
+          </div>
+          <KeyValue
+            items={[
+              [
+                <>
+                  <Thermometer />
+                  {t('temperature')}
+                </>,
+                h.temperature == null ? t('unavailable') : number(h.temperature, ' °C'),
+              ],
+              [
+                <>
+                  <Clock />
+                  {t('uptime')}
+                </>,
+                duration(h.uptime),
+              ],
+              [
+                <>
+                  <HardDrive />
+                  {t('disk')}
+                </>,
+                bytes(h.free) + ' ' + t('free'),
+              ],
+            ]}
+          />
+          {h.lowStorage && <Notice>{t('lowStorage')}</Notice>}
+        </>
+      )}
+    </Panel>
+  )
+}
+export function Bed() {
+  const {
+    status: { machine: m },
+    online,
+  } = useApp()
+  const { t } = useLang()
+  if (!m.profile.width || !m.profile.height || !online || !m.position)
+    return (
+      <div className="blank">
+        <p>{t('unavailable')}</p>
+      </div>
+    )
+  const w = m.profile.width,
+    h = m.profile.height,
+    r = Math.max(w, h) / 80
+  const sx = m.position[0],
+    sy = h - m.position[1]
+  return (
+    <div className="bed">
+      <svg
+        role="img"
+        aria-label={t('area')}
+        viewBox={[-r * 6, -r * 4, w + 12 * r, h + 9 * r].join(' ')}
+      >
+        <defs>
+          <pattern id="cells" width={w / 20} height={h / 20} patternUnits="userSpaceOnUse">
+            <path
+              d={'M0 ' + h / 20 + 'V0H' + w / 20}
+              fill="none"
+              stroke="var(--line)"
+              strokeWidth={r * 0.2}
+            />
+          </pattern>
+        </defs>
+        <rect
+          width={w}
+          height={h}
+          fill="url(#cells)"
+          stroke="var(--border)"
+          strokeWidth={r * 0.25}
+        />
+        {[0, 1, 2, 3, 4].map((n) => (
+          <g key={n} fontSize={r * 2.9} fill="var(--muted)">
+            <text textAnchor="middle" x={(n * w) / 4} y={h + 4 * r}>
+              {+((n * w) / 4).toFixed(1)}
+            </text>
+            <text x={-2 * r} textAnchor="end" y={h - (n * h) / 4 + r}>
+              {+((n * h) / 4).toFixed(1)}
+            </text>
+          </g>
+        ))}
+        <g stroke="var(--accent)" fill="none" strokeWidth={r * 0.5}>
+          <path d={'M0 ' + sy + 'H' + w + 'M' + sx + ' 0V' + h} strokeDasharray={r * 1.5} />
+          <circle cx={sx} cy={sy} r={r * 2.5} fill="var(--surface)" />
+          <circle cx={sx} cy={sy} r={r} fill="var(--accent)" />
+        </g>
+      </svg>
+    </div>
+  )
+}
+export default function Dashboard() {
+  const {
+    status: { machine: m },
+    navigate,
+    online,
+  } = useApp()
+  const { t } = useLang()
+  return (
+    <>
+      <Header
+        title={t('dashboard')}
+        subtitle={t(m.simulation ? 'simulationOnly' : 'diagnosticsOnly')}
+      >
+        <Button onClick={() => navigate('machine')}>
+          <SlidersHorizontal />
+          {t('openControls')}
+        </Button>
+      </Header>
+      <div className="overview">
+        <Panel title={m.profile.name} action={<MachineState />} className="main-bed">
+          <Bed />
+          <div className="row between">
+            <small>
+              {t('area')} ·{' '}
+              {m.profile.width && m.profile.height
+                ? m.profile.width + ' × ' + m.profile.height + ' mm'
+                : t('unknown')}
+            </small>
+            <Button variant="ghost" onClick={() => navigate('machine')}>
+              {t('control')}
+              <ArrowUpRight />
+            </Button>
+          </div>
+        </Panel>
+        <div className="stack">
+          <Panel title={t('activeJob')}>
+            {m.job && online ? (
+              <JobReadout />
+            ) : (
+              <>
+                <h3>{t(online ? 'noJob' : 'unknown')}</h3>
+                <p>{t('jobInfo')}</p>
+              </>
+            )}
+          </Panel>
+          <Panel title={t('position')}>
+            <Position />
+            <Metrics />
+          </Panel>
+        </div>
+      </div>
+      <HostHealth />
+    </>
+  )
+}

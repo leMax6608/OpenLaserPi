@@ -1,0 +1,224 @@
+import { useEffect, useState } from 'react'
+import { KeyRound, Plus, UserRound } from 'lucide-react'
+import { api, post } from '../api/http'
+import { useLang } from '../locales'
+import { useApp } from '../components/context'
+import {
+  Button,
+  Field,
+  Header,
+  LanguageSelect,
+  Modal,
+  Notice,
+  Panel,
+  ThemeSelect,
+} from '../components/ui'
+import type { Token, User } from '../api/types'
+import { stamp } from '../utils/format'
+
+export default function Settings() {
+  const { t, language, theme } = useLang()
+  const { user, setUser, action, admin, canOperate, logout, navigate } = useApp()
+  const [users, listUsers] = useState<(User & { disabled: boolean })[]>([])
+  const [tokens, listTokens] = useState<Token[]>([])
+  const [secret, setSecret] = useState('')
+  const [modal, open] = useState('')
+  const [name, setName] = useState('')
+  const [days, setDays] = useState(30)
+  const [scope, setScope] = useState('read')
+  const [role, setRole] = useState('monitor')
+  const [password, setPassword] = useState('')
+  useEffect(() => {
+    void action(async () => {
+      listTokens(await api('/tokens'))
+      if (admin) listUsers(await api('/users'))
+    })
+  }, [admin, action])
+  const close = () => {
+    open('')
+    setName('')
+    setPassword('')
+    setSecret('')
+  }
+  async function add() {
+    if (modal === 'users') {
+      await post('/users', { name, password, role, language })
+      listUsers(await api('/users'))
+      close()
+    } else {
+      const data = await post<{ token: string }>('/tokens', { name, scope, days })
+      setSecret(data.token)
+      listTokens(await api('/tokens'))
+    }
+  }
+  return (
+    <>
+      <Header title={t('settings')}>
+        <Button onClick={logout}>{t('logout')}</Button>
+      </Header>
+      <div className="two-col">
+        <div className="stack">
+          <Panel title={t('preferences')}>
+            <Field label={t('language')}>
+              <LanguageSelect />
+            </Field>
+            <div className="field">
+              <span>{t('theme')}</span>
+              <ThemeSelect />
+            </div>
+            <div className="row">
+              <Button
+                variant="primary"
+                onClick={() =>
+                  void action(
+                    async () => setUser(await api('/me', 'PUT', { language, theme })),
+                    t('saved'),
+                  )
+                }
+              >
+                {t('save')}
+              </Button>
+              {admin && <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>}
+            </div>
+          </Panel>
+          {admin && (
+            <Panel
+              title={t('users')}
+              action={
+                <Button onClick={() => open('users')}>
+                  <Plus />
+                  {t('create')}
+                </Button>
+              }
+            >
+              {users.map((u) => (
+                <div key={u.id} className="list-item">
+                  <UserRound />
+                  <div className="grow">
+                    <b>{u.name}</b>
+                    <small>{t(u.role)}</small>
+                  </div>
+                  {user.id !== u.id && (
+                    <Button
+                      onClick={() =>
+                        void action(async () => {
+                          await api('/users/' + u.id + '?disabled=' + !u.disabled, 'PUT')
+                          listUsers(await api('/users'))
+                        })
+                      }
+                    >
+                      {t(u.disabled ? 'enable' : 'disable')}
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </Panel>
+          )}
+        </div>
+        <Panel
+          title={t('tokens')}
+          action={
+            <Button onClick={() => open('tokens')}>
+              <Plus />
+              {t('create')}
+            </Button>
+          }
+        >
+          {!tokens.length && <p>{t('empty')}</p>}
+          {tokens.map((k) => (
+            <div className="list-item" key={k.id}>
+              <KeyRound />
+              <div className="grow">
+                <b>{k.name}</b>
+                <small>
+                  {t(k.scope)} · {t('expires')} {stamp(k.expires, language)}
+                </small>
+              </div>
+              <Button
+                onClick={() =>
+                  void action(async () => {
+                    await api('/tokens/' + k.id, 'DELETE')
+                    listTokens(await api('/tokens'))
+                  })
+                }
+              >
+                {t('revoke')}
+              </Button>
+            </div>
+          ))}
+        </Panel>
+      </div>
+      {modal && (
+        <Modal title={t(modal)} close={close}>
+          {secret ? (
+            <>
+              <Notice>{t('copyToken')}</Notice>
+              <pre>{secret}</pre>
+              <Button onClick={close}>{t('close')}</Button>
+            </>
+          ) : (
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void action(add)
+              }}
+            >
+              <Field label={t(modal === 'users' ? 'username' : 'name')}>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="off"
+                  required
+                />
+              </Field>
+              {modal === 'users' ? (
+                <>
+                  <Field label={t('role')}>
+                    <select value={role} onChange={(e) => setRole(e.target.value)}>
+                      {['monitor', 'operator', 'admin'].map((r) => (
+                        <option key={r} value={r}>
+                          {t(r)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t('password')} help={t('adminInfo')}>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field label={t('access')}>
+                    <select value={scope} onChange={(e) => setScope(e.target.value)}>
+                      <option value="read">{t('read')}</option>
+                      {canOperate && <option value="operate">{t('operate')}</option>}
+                    </select>
+                  </Field>
+                  <Field label={t('days')}>
+                    <input
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={days || ''}
+                      onChange={(e) => setDays(+e.target.value)}
+                    />
+                  </Field>
+                </>
+              )}
+              <Button type="submit" variant="primary">
+                {t('create')}
+              </Button>
+            </form>
+          )}
+        </Modal>
+      )}
+    </>
+  )
+}
