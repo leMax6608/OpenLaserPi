@@ -4,6 +4,8 @@ Changes follow semantic versioning. The 0.x series is experimental. Store an ind
 
 ## Unreleased
 
+- Prepare a microSD image on Windows, macOS or Linux using the bundled installer data and a verified local or downloaded OS. Open the custom manifest in Raspberry Pi Imager. Reconnect to an existing server through SSH without installing again.
+
 - Build a version-specific portable image recipe from a verified OS and application. Check the reconstructed bytes and validate the local manifest against the Raspberry Pi Imager schema.
 
 - Compare imported programs to compatible material presets without changing the instructions. Inspect declared and computed locations, marking feed, S commands and coordinate modes. Pin a reviewed position or expected S-value maximum to a queued job and check local exports in a temporary simulator.

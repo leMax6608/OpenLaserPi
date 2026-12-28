@@ -25,14 +25,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import deploy, network
+from . import deploy, image_kit, network
+from .card import IMAGER, CardPage
 from .deploy import Installed, Package, Session
+from .images.prepare import Kit
+from .images.recipe import ImageError
 from .network import Failure, Found, Identity, Login
 from .packs import Pack
 from .tunnel import Tunnel
 from .widgets import Worker, button, catalog, choice, edit, field, icon, label, notice, row
 
-IMAGER = "https://www.raspberrypi.com/software/"
 RECOVERY = "https://github.com/leMax6608/OpenLaserPi/blob/main/docs/installation/recovery.md"
 
 
@@ -63,6 +65,12 @@ class Wizard(QWidget):
         self.port = 22
         self.username = ""
         self.fresh = False
+        self.kit: Kit | None = None
+        self.card: CardPage | None = None
+        self.output: tuple[Path, str] | None = None
+        self.attach = False
+        self.updating = False
+        self.awaiting = False
         self.key_mode = True
         self.identity: Identity | None = None
         self.verified_identity: Identity | None = None
@@ -150,6 +158,7 @@ class Wizard(QWidget):
         self.busy.hide()
 
     def build_page(self):
+        self.card = None
         previous = self.viewport_area.takeWidget()
         if previous:
             previous.deleteLater()
@@ -242,8 +251,15 @@ class Wizard(QWidget):
         )
         self.busy.hide()
         task.deleteLater()
+        if self.card:
+            self.card.reset()
         if self.step == 4:
-            self.can_install()
+            if self.awaiting:
+                self.next_btn.setText(self.t("cardRetry"))
+            elif self.attach:
+                self.next_btn.setText(self.t("web"))
+            else:
+                self.can_install()
         if task.error:
             self.warn("error." + task.error)
             if self.step == 5 and not self.installed:
@@ -255,10 +271,13 @@ class Wizard(QWidget):
         callback(task.result)
 
     def goto(self, step: int):
+        self.kit = None
         self.step = step
         self.build_page()
 
     def close_link(self):
+        self.attach = False
+        self.updating = False
         if self.tunnel:
             self.tunnel.close()
             self.tunnel = None
@@ -268,6 +287,8 @@ class Wizard(QWidget):
 
     def back(self):
         if self.task:
+            if self.card:
+                self.card.cancel()
             return
         if self.step == 1:
             self.hostname = self.host_field.text().strip()
@@ -282,7 +303,17 @@ class Wizard(QWidget):
         if self.task:
             return
         if self.step == 0:
-            self.goto(1)
+            if self.card:
+                self.card.advance()
+            elif self.fresh and image_kit.available():
+                try:
+                    self.kit = image_kit.bundled(Package.bundled().release.sha256)
+                except (Failure, ImageError, OSError):
+                    self.warn("error.imageRecipeError")
+                    return
+                self.build_page()
+            else:
+                self.goto(1)
         elif self.step == 1:
             self.hostname = self.host_field.text().strip()
             self.port = self.port_field.value()
@@ -296,7 +327,14 @@ class Wizard(QWidget):
         elif self.step == 3:
             self.sign_in()
         elif self.step == 4:
-            self.install()
+            if self.awaiting:
+                session = self.session
+                assert session
+                self.run(lambda _: session.refresh_host(), lambda _: self.goto(4))
+            elif self.attach:
+                self.open_web()
+            else:
+                self.install()
         elif self.installed:
             self.open_web()
         elif self.session and self.session.link.is_active():
@@ -306,6 +344,9 @@ class Wizard(QWidget):
             self.goto(1)
 
     def welcome(self):
+        if self.kit:
+            self.card = CardPage(self, self.kit)
+            return
         self.form.addWidget(label(self.t("welcome")))
         lang = choice("language", ["English", "Deutsch"], int(self.language == "de"))
         field(self.form, self.t("language"), lang)
@@ -319,12 +360,14 @@ class Wizard(QWidget):
         fresh.setChecked(self.fresh)
         self.form.addWidget(existing)
         self.form.addWidget(fresh)
-        self.instructions = notice(self.form, self.t("imageHelp"), "guide")
+        self.instructions = notice(
+            self.form, self.t("cardIntro" if image_kit.available() else "imageHelp"), "guide"
+        )
         self.imager = button(
             self.t("imager"), "imager", lambda: QDesktopServices.openUrl(QUrl(IMAGER))
         )
         self.form.addWidget(self.imager)
-        notice(self.form, self.t("requires"))
+        self.requirements = notice(self.form, self.t("requires"))
         fresh.toggled.connect(self.imager_choice)
         self.imager_choice(self.fresh)
 
@@ -332,6 +375,8 @@ class Wizard(QWidget):
         self.fresh = enabled
         self.instructions.setVisible(enabled)
         self.imager.setVisible(enabled)
+        self.requirements.setVisible(not enabled or not image_kit.available())
+        self.next_btn.setText(self.t("cardNext" if enabled and image_kit.available() else "next"))
 
     def change_language(self, index: int):
         self.language = "de" if index else "en"
@@ -453,6 +498,7 @@ class Wizard(QWidget):
 
     def authorized(self, session: Session):
         self.session = session
+        self.updating = False
         self.goto(4)
 
     def review(self):
@@ -465,6 +511,30 @@ class Wizard(QWidget):
         text += f"Python {host.python}   ·   {host.free // 1024**2} MiB {self.t('available')}\n"
         text += f"{self.t('previous')}   ·   {version}" if host.installed else version
         notice(self.form, text)
+        self.attach = bool(host.managed and host.installed and not self.updating)
+        self.awaiting = bool(self.output and not host.installed and not self.updating)
+        if self.awaiting:
+            self.title.setText(self.t("cardFirstBoot"))
+            self.form.addWidget(label(self.t("existingWait")))
+            notice(self.form, self.t("cardProvision"), "guide")
+            self.form.addWidget(
+                button(self.t("guide"), "guide", lambda: QDesktopServices.openUrl(QUrl(RECOVERY)))
+            )
+            self.form.addWidget(
+                button(self.t("cardAdvanced"), "updateExisting", self.show_installer)
+            )
+            self.next_btn.setText(self.t("cardRetry"))
+            return
+        if self.attach:
+            self.title.setText(self.t("existingTitle"))
+            self.form.addWidget(label(self.t("existingHint")))
+            self.form.addWidget(
+                button(self.t("existingEdit"), "updateExisting", self.show_installer)
+            )
+            self.next_btn.setText(self.t("web"))
+            return
+        if self.output and not host.installed:
+            notice(self.form, self.t("existingWait"), "guide")
         self.source = choice(
             "source", [self.t(k) for k in ("bundle", "stable", "preview", "local")]
         )
@@ -535,6 +605,10 @@ class Wizard(QWidget):
         self.zip_path.textChanged.connect(self.invalidate_pack)
         self.source.currentIndexChanged.connect(self.source_changed)
         self.source_changed(0)
+
+    def show_installer(self):
+        self.updating = True
+        self.goto(4)
 
     def source_changed(self, index: int):
         self.invalidate()
@@ -738,6 +812,9 @@ class Wizard(QWidget):
 
     @Slot(str, int)
     def progress(self, stage: str, percent: int):
+        if self.card:
+            self.card.progress(stage, percent)
+            return
         self.bar.setValue(percent)
         self.state.setText(f"{percent}%   ·   " + self.t("stage." + stage))
         if stage not in self.completed_steps:
@@ -758,9 +835,15 @@ class Wizard(QWidget):
 
     def open_web(self):
         session = self.session
-        installed = self.installed
+        assert session
+        connecting = self.step == 4
+        if connecting:
+            assert self.attach and session.host and session.host.installed
+            installed = Installed(session.host.installed, False, 8787)
+        else:
+            assert self.installed
+            installed = self.installed
         existing = self.tunnel
-        assert session and installed
 
         def start(_progress: Any):
             tunnel = existing or Tunnel(session.link, installed.port)
@@ -786,7 +869,17 @@ class Wizard(QWidget):
                     tunnel.close()
                 raise Failure("tunnel") from exc
 
-        self.run(start, self.open_link)
+        def verified(tunnel: Tunnel):
+            if connecting:
+                self.goto(5)
+                self.success(installed)
+                self.title.setText(self.t("existingOnline"))
+                self.bar.setValue(100)
+                self.state.setText(self.t("existingVerified"))
+                self.log.hide()
+            self.open_link(tunnel)
+
+        self.run(start, verified)
 
     def open_link(self, tunnel: Tunnel):
         self.tunnel = tunnel

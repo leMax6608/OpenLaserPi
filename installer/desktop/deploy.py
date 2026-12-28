@@ -82,6 +82,8 @@ class Host:
                 or type(host.free) is not int
                 or type(host.sudo) is not bool
                 or type(host.managed) is not bool
+                or type(host.installed) is not str
+                or (host.installed and not host.managed)
             ):
                 raise Failure("protocol")
             if host.installed:
@@ -177,11 +179,15 @@ class Session:
     def sign_in(cls, identity: Identity, login: Login, compared: bool) -> "Session":
         session = cls(identity, authenticate(identity, login, compared))
         try:
-            session.host = Host.read(session.request(["probe"]))
+            session.refresh_host()
         except BaseException:
             session.close()
             raise
         return session
+
+    def refresh_host(self) -> Host:
+        self.host = Host.read(self.request(["probe"]))
+        return self.host
 
     def close(self):
         self.link.close()

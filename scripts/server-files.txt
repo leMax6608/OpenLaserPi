@@ -123,6 +123,7 @@ docs/de/materialien.md
 docs/de/schnellstart.md
 docs/de/setup.md
 docs/de/sicherung.md
+docs/de/speicherkarte.md
 docs/de/verbindungen.md
 docs/development/performance.md
 docs/development/release.md
@@ -131,6 +132,7 @@ docs/getting-started/first-job.md
 docs/getting-started/studio.md
 docs/hardware/controllers.md
 docs/hardware/validation.md
+docs/installation/card.md
 docs/installation/docker.md
 docs/installation/downloads.md
 docs/installation/https.md
@@ -152,6 +154,8 @@ docs/screenshots/material-versions-de.png
 docs/screenshots/materials-de.png
 docs/screenshots/overview.png
 docs/screenshots/s30-simulation-de.png
+docs/screenshots/setup-card-de.png
+docs/screenshots/setup-card-en.png
 docs/screenshots/setup-de.png
 docs/screenshots/setup.png
 docs/screenshots/studio.png

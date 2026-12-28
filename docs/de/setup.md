@@ -2,7 +2,9 @@
 
 Der Assistent installiert den Server über SSH auf dem Raspberry Pi. Danach arbeitest du im Browser. Das Entfernen des Assistenten auf deinem Computer lässt die Pi-Installation unverändert.
 
-Für eine neue Installation ohne Internetzugang auf dem Pi gibt es den experimentellen [Bau eines lokalen Abbilds](abbild.md).
+Eine neue microSD-Karte kannst du im Entwicklungsstand nach Alpha 1 [direkt in Setup vorbereiten](speicherkarte.md). Für Linux gibt es auch den [manuellen Imagebau](abbild.md).
+
+Wenn der Server bereits installiert ist, bietet diese Version nach der Anmeldung **Weboberfläche öffnen** an. Setup prüft die Verbindung auf dem Standardport 8787 durch einen SSH-Tunnel. Der separate Weg über **Installation aktualisieren oder reparieren** führt zur Paketwahl.
 
 ![Deutscher Assistent mit Anleitung für Raspberry Pi Imager](../screenshots/setup-de.png)
 

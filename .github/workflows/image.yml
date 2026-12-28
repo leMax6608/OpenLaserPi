@@ -1,24 +1,5 @@
 name: Pi image verification
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/image.yml'
-      - 'deployment/image/**'
-      - 'scripts/prepare_image.py'
-      - 'scripts/check_pi_image.sh'
-      - 'scripts/vm/**'
-      - 'installer/desktop/images/**'
-      - 'installer/tests/test_image_files.py'
-  pull_request:
-    paths:
-      - '.github/workflows/image.yml'
-      - 'deployment/image/**'
-      - 'scripts/prepare_image.py'
-      - 'scripts/check_pi_image.sh'
-      - 'scripts/vm/**'
-      - 'installer/desktop/images/**'
-      - 'installer/tests/test_image_files.py'
   workflow_dispatch:
   workflow_call:
     outputs:

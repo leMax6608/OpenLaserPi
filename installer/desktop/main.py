@@ -10,6 +10,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
 
+from desktop import image_kit
 from desktop.deploy import Package
 from desktop.widgets import ROOT, catalog, icon
 from desktop.wizard import Wizard
@@ -60,6 +61,17 @@ def main() -> int:
                 or info.get("notarized") is not False
             ):
                 return 6
+            if (
+                image_kit.available()
+                or "OLP_TEST_IMAGE_HASH" in os.environ
+                or info.get("imageRecipeSha256")
+            ):
+                kit = image_kit.bundled(release.sha256)
+                if os.environ.get("OLP_TEST_IMAGE_HASH", kit.digest) != kit.digest:
+                    return 7
+                with kit.open() as (record, _):
+                    if record.server != release.sha256:
+                        return 8
         for code in ("de", "en"):
             wizard = Wizard(code)
             wizard.show()

@@ -15,7 +15,8 @@ from pathlib import Path
 from package_server import ROOT, package, version
 from setup_sources import notice_files
 
-sys.path.insert(0, str(ROOT / "backend"))
+sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "installer")]
+from desktop import image_kit  # noqa: E402
 from openlaserpi.system import releases  # noqa: E402
 
 NAME = "OpenLaserPi Setup"
@@ -72,7 +73,7 @@ def inspect_server(server: Path) -> str:
     return sha
 
 
-def metadata(folder: Path, sha: str) -> None:
+def metadata(folder: Path, sha: str, kit: image_kit.Kit | None = None) -> None:
     folder.mkdir()
     for path in notice_files():
         shutil.copyfile(path, folder / path.name)
@@ -116,6 +117,9 @@ def metadata(folder: Path, sha: str) -> None:
         "serverSha256": sha,
         "dependencies": versions,
     }
+    if kit:
+        data["imageRecipeSha256"] = kit.digest
+        data["osSha256"] = kit.base.sha256
     (folder / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
@@ -132,7 +136,14 @@ def freeze() -> Path:
     sha = inspect_server(server)
     print(f"Checked {server.name} SHA-256 {sha}", flush=True)
     notices = WORK / "licenses"
-    metadata(notices, sha)
+    kit = None
+    wanted = os.environ.get("OLP_TEST_IMAGE_HASH") or os.environ.get("OLP_SETUP_IMAGE_SHA256")
+    if os.environ.get("GITHUB_ACTIONS") == "true" and not wanted:
+        raise RuntimeError("The native job requires a verified image recipe")
+    if wanted:
+        kit = image_kit.packaging(sha, wanted, ARTIFACTS, ROOT)
+        print(f"Checked portable image recipe SHA-256 {kit.digest}", flush=True)
+    metadata(notices, sha, kit)
     args = [
         sys.executable,
         "-m",
@@ -179,6 +190,9 @@ def freeze() -> Path:
         "fontTools",
     ):
         args += ["--exclude-module", dependency]
+    if kit:
+        for image_item in [kit.recipe, ROOT / "deployment/image" / image_kit.OS_FILE]:
+            args += ["--add-data", f"{image_item}:desktop/bundle"]
     for path, dest in [
         (server, "desktop/bundle"),
         (server.with_suffix(".gz.sha256"), "desktop/bundle"),
