@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "Capabilities": {
+      "additionalProperties": false,
+      "properties": {
+        "air": {
+          "default": false,
+          "title": "Air",
+          "type": "boolean"
+        },
+        "door": {
+          "default": false,
+          "title": "Door",
+          "type": "boolean"
+        },
+        "emergencyStop": {
+          "default": false,
+          "title": "Emergencystop",
+          "type": "boolean"
+        },
+        "homing": {
+          "default": false,
+          "title": "Homing",
+          "type": "boolean"
+        },
+        "limits": {
+          "default": false,
+          "title": "Limits",
+          "type": "boolean"
+        },
+        "localEnable": {
+          "default": false,
+          "title": "Localenable",
+          "type": "boolean"
+        },
+        "rotary": {
+          "default": false,
+          "title": "Rotary",
+          "type": "boolean"
+        }
+      },
+      "title": "Capabilities",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/leMax6608/OpenLaserPi/main/docs/api/schemas/machine-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "axes": {
+      "default": "XY",
+      "enum": [
+        "XY",
+        "XYZ",
+        "XYA"
+      ],
+      "title": "Axes",
+      "type": "string"
+    },
+    "baud": {
+      "default": 115200,
+      "enum": [
+        9600,
+        19200,
+        38400,
+        57600,
+        115200,
+        230400,
+        250000
+      ],
+      "title": "Baud",
+      "type": "integer"
+    },
+    "capabilities": {
+      "$ref": "#/$defs/Capabilities"
+    },
+    "firmware": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Firmware",
+      "type": "string"
+    },
+    "height": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 5000,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Height"
+    },
+    "manufacturer": {
+      "maxLength": 96,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+      "title": "Manufacturer",
+      "type": "string"
+    },
+    "maxFeed": {
+      "anyOf": [
+        {
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Maxfeed"
+    },
+    "maxPower": {
+      "anyOf": [
+        {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Maxpower"
+    },
+    "model": {
+      "maxLength": 96,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+      "title": "Model",
+      "type": "string"
+    },
+    "module": {
+      "default": "",
+      "maxLength": 96,
+      "title": "Module",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 96,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+      "title": "Name",
+      "type": "string"
+    },
+    "notes": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Notes",
+      "type": "string"
+    },
+    "origin": {
+      "default": "unknown",
+      "enum": [
+        "bottom-left",
+        "top-left",
+        "bottom-right",
+        "top-right",
+        "unknown"
+      ],
+      "title": "Origin",
+      "type": "string"
+    },
+    "port": {
+      "default": "",
+      "maxLength": 250,
+      "title": "Port",
+      "type": "string"
+    },
+    "protocol": {
+      "enum": [
+        "simulator",
+        "grbl",
+        "grblhal",
+        "fluidnc"
+      ],
+      "title": "Protocol",
+      "type": "string"
+    },
+    "variant": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Variant",
+      "type": "string"
+    },
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "watts": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Watts"
+    },
+    "width": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 5000,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Width"
+    },
+    "xDirection": {
+      "default": 1,
+      "enum": [
+        -1,
+        1
+      ],
+      "title": "Xdirection",
+      "type": "integer"
+    },
+    "yDirection": {
+      "default": 1,
+      "enum": [
+        -1,
+        1
+      ],
+      "title": "Ydirection",
+      "type": "integer"
+    },
+    "zTravel": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 5000,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ztravel"
+    }
+  },
+  "required": [
+    "version",
+    "name",
+    "manufacturer",
+    "model",
+    "protocol"
+  ],
+  "title": "Profile",
+  "type": "object"
+}

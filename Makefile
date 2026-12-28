@@ -1,5 +1,5 @@
 SHELL := /bin/sh
-.PHONY: setup dev build test check format audit e2e demo desktop desktop-check desktop-package
+.PHONY: schemas setup dev build test check format audit e2e demo desktop desktop-check desktop-package
 
 setup:
 	uv sync --locked
@@ -18,7 +18,11 @@ test:
 	uv run --locked pytest
 	pnpm --dir frontend test
 
+schemas:
+	uv run --locked python scripts/export_schemas.py
+
 check:
+	uv run --locked python scripts/export_schemas.py --check
 	uv run --locked ruff check backend tests scripts installer deployment/raspberry-pi
 	uv run --locked ruff format --check backend tests scripts installer deployment/raspberry-pi
 	uv run --locked mypy backend

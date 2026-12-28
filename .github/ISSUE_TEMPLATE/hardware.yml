@@ -1,0 +1,40 @@
+name: Hardware compatibility record
+description: Document host, adapter, machine or camera evidence
+title: "[Hardware] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        See the [validation record](https://github.com/leMax6608/OpenLaserPi/blob/main/docs/hardware/validation.md). This form does not authorize hardware tests. Never bypass safeguards, post private identifiers or attach raw controller dumps.
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Evidence level
+      options:
+        - Research only
+        - Simulator
+        - Integration fixture
+        - Host hardware without a laser
+        - Approved read-only test with energy isolated
+    validations:
+      required: true
+  - type: textarea
+    id: target
+    attributes:
+      label: Host and machine configuration
+      description: Record software commit, OS, architecture, exact model, relevant firmware family and known modifications.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Manufacturer documentation or protocol specification
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence, failures and open questions
+      description: Include what was approved locally and what was not tested. Remove serial numbers and personal information.
+    validations:
+      required: true

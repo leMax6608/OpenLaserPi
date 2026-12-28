@@ -23,6 +23,8 @@
 | Ubuntu 24.04 hosted runner | Six browser workflows, simulator, serial permission regression tests and quality checks | [Quality 52275334460](https://github.com/leMax6608/OpenLaserPi/actions/runs/52275334460) |
 | macOS 27 arm64 | 227 Python tests including desktop tests, role changes, session revocation and approval binding. Seven disposable Chromium environments including account management | Local run, 2026-12-28 |
 | macOS 26 arm64 hosted runner | Not run. GitHub could not allocate a machine after repeated attempts. Retrying with a macOS 15 arm64 image and an explicit architecture check. | [Queue cancellation](https://github.com/leMax6608/OpenLaserPi/actions/runs/52273664821/job/161656816323) |
+| Ubuntu 24.04 hosted runner | Server tests, credentials, seven isolated Chromium journeys and dependency checks | [Quality 52277040896](https://github.com/leMax6608/OpenLaserPi/actions/runs/52277040896) |
+| macOS 27 arm64 | Six generated exchange schemas verified, 32 local document link checks and three issue forms parsed | Local run, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

@@ -1,0 +1,32 @@
+# Contributing to OpenLaserPi
+
+Read [community expectations](CODE_OF_CONDUCT.md), [engineering rules](AGENTS.md) and the [threat and hazard model](docs/architecture/threat-and-hazard-model.md). Use a feature branch and a pull request. Discuss protocol extensions, new dependencies and changes to machine authorization before implementation.
+
+## Build and test
+
+Use Python 3.12 with uv 0.14.0, Node 24.24.0, pnpm 11.25.0, Git and GNU Make or a compatible make. Use an isolated checkout with no connected laser.
+
+```sh
+make setup
+make check test audit
+pnpm --dir frontend exec playwright install chromium --only-shell
+make e2e
+make desktop-check
+make demo
+```
+
+On Linux the browser may need operating-system dependencies. The [quality workflow](.github/workflows/quality.yml) records the verified runner commands. Desktop checks require Qt dependencies as documented in [Setup](docs/installation/setup.md). Use `make format` before submitting. Use `make build` for static assets. The demo uses a persistent local directory under .local. Automated browser tests always start fresh, private loopback servers.
+
+- Keep code, comments, primary docs, issues and commit messages in English. Use conventional commits such as `fix(jobs): invalidate approval after origin change`. Keep unrelated changes separate.
+- Add an English and a German entry for every visible message and error. Verify dynamic labels and placeholders in both languages. Test keyboard operation, touch widths, dark and light contrast. Provide screenshots from the actual application when they clarify a review.
+- Keep migrations additive and numbered. Include a backup and recovery path. Preserve versioned exchange formats. Investigate a lockfile change before committing it and review third-party notices. When backend runtime dependencies change, regenerate deployment/requirements.txt with `uv export --locked --no-dev --no-emit-project --no-header --no-annotate --output-file deployment/requirements.txt`.
+- Test failures as well as success. Update [the validation log](docs/development/validation.md). Mark skipped platforms and untested hardware explicitly. Run destructive installation tests only on the fresh hosted runner indicated by the scripts.
+- Never submit private data, credentials, controller serials, real customer drawings or personal camera captures. Submit only material you have the right to contribute under the project's [MIT license](LICENSE). Keep third-party licenses and attribution intact.
+
+## Profiles, presets and extensions
+
+Submit a focused data file with a simulator fixture, source and version. Keep unknown fields unknown. A controller name, material name or rated module power never establishes compatibility. Do not supply unverified emission defaults. Link the manual for the exact variant, list remaining assumptions and follow the [validation record](docs/hardware/validation.md). For new extension capabilities, see [the extension contract](plugins/README.md).
+
+## Releases
+
+Use semantic versions and mark all unqualified builds as prereleases. The Python distribution version uses the corresponding PEP 440 spelling. Record changes in the changelog and preserve interoperability. Verify cold installation, browser tests, hashes, third-party notices and recovery before publishing. Release preparation never authorizes firmware changes or a physical test.

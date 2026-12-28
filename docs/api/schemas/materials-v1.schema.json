@@ -1,0 +1,251 @@
+{
+  "$defs": {
+    "Process": {
+      "additionalProperties": false,
+      "properties": {
+        "air": {
+          "default": false,
+          "title": "Air",
+          "type": "boolean"
+        },
+        "direction": {
+          "default": "forward",
+          "enum": [
+            "forward",
+            "reverse",
+            "alternate"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "interval": {
+          "default": 0.25,
+          "maximum": 10,
+          "minimum": 0.025,
+          "title": "Interval",
+          "type": "number"
+        },
+        "invert": {
+          "default": false,
+          "title": "Invert",
+          "type": "boolean"
+        },
+        "mode": {
+          "default": "gray",
+          "enum": [
+            "gray",
+            "threshold",
+            "dither"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "module": {
+          "default": "",
+          "maxLength": 96,
+          "title": "Module",
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "cut",
+            "line",
+            "fill",
+            "raster"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "optimize": {
+          "default": false,
+          "title": "Optimize",
+          "type": "boolean"
+        },
+        "passes": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Passes",
+          "type": "integer"
+        },
+        "power": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Power",
+          "type": "number"
+        },
+        "preset": {
+          "default": "",
+          "maxLength": 96,
+          "title": "Preset",
+          "type": "string"
+        },
+        "profileId": {
+          "default": "",
+          "maxLength": 80,
+          "title": "Profileid",
+          "type": "string"
+        },
+        "protocol": {
+          "anyOf": [
+            {
+              "enum": [
+                "simulator",
+                "grbl",
+                "grblhal",
+                "fluidnc"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Protocol"
+        },
+        "speed": {
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "title": "Speed",
+          "type": "number"
+        },
+        "threshold": {
+          "default": 128,
+          "maximum": 255,
+          "minimum": 0,
+          "title": "Threshold",
+          "type": "integer"
+        },
+        "unit": {
+          "default": "mm/min",
+          "enum": [
+            "mm/min",
+            "mm/s"
+          ],
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation",
+        "speed",
+        "power"
+      ],
+      "title": "Process",
+      "type": "object"
+    },
+    "Recipe": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Category",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Description",
+          "type": "string"
+        },
+        "favorite": {
+          "default": false,
+          "title": "Favorite",
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "settings": {
+          "$ref": "#/$defs/Process"
+        },
+        "source": {
+          "default": "",
+          "maxLength": 180,
+          "title": "Source",
+          "type": "string"
+        },
+        "status": {
+          "default": "untested",
+          "enum": [
+            "illustrative",
+            "untested",
+            "tested"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "supplier": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Supplier",
+          "type": "string"
+        },
+        "thickness": {
+          "maximum": 500,
+          "minimum": 0,
+          "title": "Thickness",
+          "type": "number"
+        },
+        "variant": {
+          "default": "",
+          "maxLength": 96,
+          "title": "Variant",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "name",
+        "category",
+        "thickness",
+        "settings"
+      ],
+      "title": "Recipe",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/leMax6608/OpenLaserPi/main/docs/api/schemas/materials-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "presets": {
+      "items": {
+        "$ref": "#/$defs/Recipe"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Presets",
+      "type": "array"
+    },
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "presets"
+  ],
+  "title": "Collection",
+  "type": "object"
+}

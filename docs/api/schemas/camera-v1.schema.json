@@ -1,0 +1,202 @@
+{
+  "$defs": {
+    "Calibration": {
+      "additionalProperties": false,
+      "properties": {
+        "corners": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Corners",
+          "type": "array"
+        }
+      },
+      "required": [
+        "corners"
+      ],
+      "title": "Calibration",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/leMax6608/OpenLaserPi/main/docs/api/schemas/camera-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "calibration": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Calibration"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "dashboard": {
+      "default": false,
+      "title": "Dashboard",
+      "type": "boolean"
+    },
+    "enabled": {
+      "default": false,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "fps": {
+      "default": 1,
+      "maximum": 4,
+      "minimum": 0.2,
+      "title": "Fps",
+      "type": "number"
+    },
+    "height": {
+      "default": 480,
+      "maximum": 1080,
+      "minimum": 120,
+      "title": "Height",
+      "type": "integer"
+    },
+    "interval": {
+      "default": 0,
+      "maximum": 600,
+      "minimum": 0,
+      "title": "Interval",
+      "type": "integer"
+    },
+    "lens": {
+      "default": 0,
+      "maximum": 0.3,
+      "minimum": -0.3,
+      "title": "Lens",
+      "type": "number"
+    },
+    "name": {
+      "maxLength": 96,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+      "title": "Name",
+      "type": "string"
+    },
+    "provider": {
+      "enum": [
+        "chart",
+        "usb",
+        "pi",
+        "network"
+      ],
+      "title": "Provider",
+      "type": "string"
+    },
+    "rotation": {
+      "default": 0,
+      "enum": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "title": "Rotation",
+      "type": "integer"
+    },
+    "snapshots": {
+      "default": false,
+      "title": "Snapshots",
+      "type": "boolean"
+    },
+    "source": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Source",
+      "type": "string"
+    },
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "width": {
+      "default": 640,
+      "maximum": 1920,
+      "minimum": 160,
+      "title": "Width",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "name",
+    "provider"
+  ],
+  "title": "Camera",
+  "type": "object"
+}

@@ -1,0 +1,12 @@
+# SCULPFUN S30 vor Ort prüfen
+
+**Stand der Alpha** · Bisher wurde keine reale Maschine geprüft. Das Profil enthält bewusst keine freigegebene Arbeitsfläche, Motorgrenzen oder optische Leistung. Die Software bewegt nur den Simulator.
+
+1. Lass den Laser getrennt. Notiere bei ausgeschalteter Anlage die genaue S30-Variante, Modulbezeichnung, Platine, Rahmen, Erweiterungen, Endschalter und Zubehör. Vergleiche die Typenschilder mit dem passenden Handbuch. Die Herstellerwerte der [verschiedenen Varianten](../hardware/validation.md) sind keine vermessene Freigabe.
+2. Installiere auf dem Pi zunächst nur den Simulator. Halte Pi-Modell, Betriebssystem, Architektur, Paketversion, Speicherverbrauch, Temperatur und Ergebnisse der Fehler- und Wiederanlauftests fest.
+3. Beauftrage eine fachkundige Person mit der lokalen Prüfung. Dazu gehören die unabhängige Energieabschaltung, der Not-Aus, eine geeignete Einhausung, Verriegelungen, lokale Freigabe, Augenschutz, Absaugung, geeignete Materialien und Brandschutz. Eine Kamera und Softwaretasten ersetzen keine dieser Maßnahmen.
+4. Eine Leseabfrage braucht eine gesonderte ausdrückliche Freigabe vor Ort. Laser und Motoren müssen unabhängig stromlos und gegen Wiedereinschalten gesichert sein. Prüfe auch die mögliche Versorgung über USB. Bereits das Öffnen des Anschlusses kann die Platine zurücksetzen und Startbefehle auslösen. Bei Unklarheit bleibt die Schnittstelle geschlossen.
+5. Prüfe im zugelassenen Diagnoseumfang Anschluss, Baudrate, Firmwarekennung, Einheiten, Achsen, Nullpunkt, Grenzwerte und Leistungsskala anhand der tatsächlichen Konfiguration. Aktive Eingänge, Alarme, unerwartete Antworten oder Verbindungsverlust beenden den Test. Verändere keine Einstellungen und überbrücke keine Schutzfunktion.
+6. Reale Fahrten und Laserbetrieb bleiben gesperrt. Eine spätere Bewegungsprüfung bei unabhängig deaktiviertem Strahl braucht eine eigene geprüfte Steuerung, ein freigegebenes Verfahren und persönliche Aufsicht. Vorher ist keine Aussage über reale Kompatibilität möglich.
+
+Dokumentiere Ergebnisse und offene Punkte im [englischen Prüfprotokoll](../hardware/validation.md). Entferne vor einer Veröffentlichung Seriennummern, Adressen, Zugangsdaten, persönliche Angaben und vertrauliche Bilder.

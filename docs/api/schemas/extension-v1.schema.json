@@ -1,0 +1,1342 @@
+{
+  "$defs": {
+    "Analysis": {
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "enum": [
+            "seconds",
+            "burn",
+            "travel",
+            "total"
+          ],
+          "title": "Metric",
+          "type": "string"
+        },
+        "threshold": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000.0,
+          "title": "Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "metric",
+        "threshold"
+      ],
+      "title": "Analysis",
+      "type": "object"
+    },
+    "Calibration": {
+      "additionalProperties": false,
+      "properties": {
+        "corners": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Corners",
+          "type": "array"
+        }
+      },
+      "required": [
+        "corners"
+      ],
+      "title": "Calibration",
+      "type": "object"
+    },
+    "Camera": {
+      "additionalProperties": false,
+      "properties": {
+        "calibration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Calibration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "dashboard": {
+          "default": false,
+          "title": "Dashboard",
+          "type": "boolean"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "fps": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 0.2,
+          "title": "Fps",
+          "type": "number"
+        },
+        "height": {
+          "default": 480,
+          "maximum": 1080,
+          "minimum": 120,
+          "title": "Height",
+          "type": "integer"
+        },
+        "interval": {
+          "default": 0,
+          "maximum": 600,
+          "minimum": 0,
+          "title": "Interval",
+          "type": "integer"
+        },
+        "lens": {
+          "default": 0,
+          "maximum": 0.3,
+          "minimum": -0.3,
+          "title": "Lens",
+          "type": "number"
+        },
+        "name": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "chart",
+            "usb",
+            "pi",
+            "network"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "rotation": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Rotation",
+          "type": "integer"
+        },
+        "snapshots": {
+          "default": false,
+          "title": "Snapshots",
+          "type": "boolean"
+        },
+        "source": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Source",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "width": {
+          "default": 640,
+          "maximum": 1920,
+          "minimum": 160,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "provider"
+      ],
+      "title": "Camera",
+      "type": "object"
+    },
+    "Capabilities": {
+      "additionalProperties": false,
+      "properties": {
+        "air": {
+          "default": false,
+          "title": "Air",
+          "type": "boolean"
+        },
+        "door": {
+          "default": false,
+          "title": "Door",
+          "type": "boolean"
+        },
+        "emergencyStop": {
+          "default": false,
+          "title": "Emergencystop",
+          "type": "boolean"
+        },
+        "homing": {
+          "default": false,
+          "title": "Homing",
+          "type": "boolean"
+        },
+        "limits": {
+          "default": false,
+          "title": "Limits",
+          "type": "boolean"
+        },
+        "localEnable": {
+          "default": false,
+          "title": "Localenable",
+          "type": "boolean"
+        },
+        "rotary": {
+          "default": false,
+          "title": "Rotary",
+          "type": "boolean"
+        }
+      },
+      "title": "Capabilities",
+      "type": "object"
+    },
+    "Collection": {
+      "additionalProperties": false,
+      "properties": {
+        "presets": {
+          "items": {
+            "$ref": "#/$defs/Recipe"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Presets",
+          "type": "array"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "presets"
+      ],
+      "title": "Collection",
+      "type": "object"
+    },
+    "Contribution": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Analysis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "camera": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Camera"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "dashboard": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Meter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "importer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Csv"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "materials": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Collection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mqttEvent": {
+          "anyOf": [
+            {
+              "enum": [
+                "lighting",
+                "exhaust",
+                "notification"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mqttevent"
+        },
+        "notifications": {
+          "items": {
+            "enum": [
+              "running",
+              "completed",
+              "aborted",
+              "failed",
+              "interrupted"
+            ],
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Notifications",
+          "type": "array"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Profile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "project": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Project"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "Contribution",
+      "type": "object"
+    },
+    "Csv": {
+      "additionalProperties": false,
+      "properties": {
+        "closed": {
+          "default": false,
+          "title": "Closed",
+          "type": "boolean"
+        },
+        "separator": {
+          "default": ",",
+          "enum": [
+            ",",
+            ";"
+          ],
+          "title": "Separator",
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "mm",
+            "in"
+          ],
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit"
+      ],
+      "title": "Csv",
+      "type": "object"
+    },
+    "Guide": {
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "enum": [
+            "X",
+            "Y"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "position": {
+          "maximum": 10000,
+          "minimum": -10000,
+          "title": "Position",
+          "type": "number"
+        }
+      },
+      "required": [
+        "axis",
+        "position"
+      ],
+      "title": "Guide",
+      "type": "object"
+    },
+    "Layer": {
+      "additionalProperties": false,
+      "properties": {
+        "cut": {
+          "$ref": "#/$defs/Process"
+        },
+        "engrave": {
+          "$ref": "#/$defs/Process"
+        },
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "process": {
+          "default": "engrave",
+          "enum": [
+            "cut",
+            "engrave"
+          ],
+          "title": "Process",
+          "type": "string"
+        },
+        "visible": {
+          "default": true,
+          "title": "Visible",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "cut",
+        "engrave"
+      ],
+      "title": "Layer",
+      "type": "object"
+    },
+    "Meter": {
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "enum": [
+            "cpu",
+            "temperature",
+            "memory",
+            "disk",
+            "feed",
+            "pwm"
+          ],
+          "title": "Metric",
+          "type": "string"
+        },
+        "threshold": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000.0,
+          "title": "Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "metric",
+        "threshold"
+      ],
+      "title": "Meter",
+      "type": "object"
+    },
+    "Process": {
+      "additionalProperties": false,
+      "properties": {
+        "air": {
+          "default": false,
+          "title": "Air",
+          "type": "boolean"
+        },
+        "direction": {
+          "default": "forward",
+          "enum": [
+            "forward",
+            "reverse",
+            "alternate"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "interval": {
+          "default": 0.25,
+          "maximum": 10,
+          "minimum": 0.025,
+          "title": "Interval",
+          "type": "number"
+        },
+        "invert": {
+          "default": false,
+          "title": "Invert",
+          "type": "boolean"
+        },
+        "mode": {
+          "default": "gray",
+          "enum": [
+            "gray",
+            "threshold",
+            "dither"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "module": {
+          "default": "",
+          "maxLength": 96,
+          "title": "Module",
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "cut",
+            "line",
+            "fill",
+            "raster"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "optimize": {
+          "default": false,
+          "title": "Optimize",
+          "type": "boolean"
+        },
+        "passes": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Passes",
+          "type": "integer"
+        },
+        "power": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Power",
+          "type": "number"
+        },
+        "preset": {
+          "default": "",
+          "maxLength": 96,
+          "title": "Preset",
+          "type": "string"
+        },
+        "profileId": {
+          "default": "",
+          "maxLength": 80,
+          "title": "Profileid",
+          "type": "string"
+        },
+        "protocol": {
+          "anyOf": [
+            {
+              "enum": [
+                "simulator",
+                "grbl",
+                "grblhal",
+                "fluidnc"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Protocol"
+        },
+        "speed": {
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "title": "Speed",
+          "type": "number"
+        },
+        "threshold": {
+          "default": 128,
+          "maximum": 255,
+          "minimum": 0,
+          "title": "Threshold",
+          "type": "integer"
+        },
+        "unit": {
+          "default": "mm/min",
+          "enum": [
+            "mm/min",
+            "mm/s"
+          ],
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation",
+        "speed",
+        "power"
+      ],
+      "title": "Process",
+      "type": "object"
+    },
+    "Profile": {
+      "additionalProperties": false,
+      "properties": {
+        "axes": {
+          "default": "XY",
+          "enum": [
+            "XY",
+            "XYZ",
+            "XYA"
+          ],
+          "title": "Axes",
+          "type": "string"
+        },
+        "baud": {
+          "default": 115200,
+          "enum": [
+            9600,
+            19200,
+            38400,
+            57600,
+            115200,
+            230400,
+            250000
+          ],
+          "title": "Baud",
+          "type": "integer"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/Capabilities"
+        },
+        "firmware": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Firmware",
+          "type": "string"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "manufacturer": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Manufacturer",
+          "type": "string"
+        },
+        "maxFeed": {
+          "anyOf": [
+            {
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maxfeed"
+        },
+        "maxPower": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maxpower"
+        },
+        "model": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Model",
+          "type": "string"
+        },
+        "module": {
+          "default": "",
+          "maxLength": 96,
+          "title": "Module",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "origin": {
+          "default": "unknown",
+          "enum": [
+            "bottom-left",
+            "top-left",
+            "bottom-right",
+            "top-right",
+            "unknown"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "port": {
+          "default": "",
+          "maxLength": 250,
+          "title": "Port",
+          "type": "string"
+        },
+        "protocol": {
+          "enum": [
+            "simulator",
+            "grbl",
+            "grblhal",
+            "fluidnc"
+          ],
+          "title": "Protocol",
+          "type": "string"
+        },
+        "variant": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Variant",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "watts": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Watts"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "xDirection": {
+          "default": 1,
+          "enum": [
+            -1,
+            1
+          ],
+          "title": "Xdirection",
+          "type": "integer"
+        },
+        "yDirection": {
+          "default": 1,
+          "enum": [
+            -1,
+            1
+          ],
+          "title": "Ydirection",
+          "type": "integer"
+        },
+        "zTravel": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ztravel"
+        }
+      },
+      "required": [
+        "version",
+        "name",
+        "manufacturer",
+        "model",
+        "protocol"
+      ],
+      "title": "Profile",
+      "type": "object"
+    },
+    "Project": {
+      "additionalProperties": false,
+      "properties": {
+        "grid": {
+          "default": 5,
+          "maximum": 100,
+          "minimum": 0.1,
+          "title": "Grid",
+          "type": "number"
+        },
+        "guides": {
+          "items": {
+            "$ref": "#/$defs/Guide"
+          },
+          "maxItems": 80,
+          "title": "Guides",
+          "type": "array"
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/Layer"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Layers",
+          "type": "array"
+        },
+        "machineId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "title": "Machineid",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Notes",
+          "type": "string"
+        },
+        "objects": {
+          "items": {
+            "$ref": "#/$defs/Shape"
+          },
+          "maxItems": 1000,
+          "title": "Objects",
+          "type": "array"
+        },
+        "snap": {
+          "default": true,
+          "title": "Snap",
+          "type": "boolean"
+        },
+        "unit": {
+          "default": "mm",
+          "enum": [
+            "mm",
+            "in"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "name",
+        "machineId",
+        "layers",
+        "objects"
+      ],
+      "title": "Project",
+      "type": "object"
+    },
+    "Raster": {
+      "additionalProperties": false,
+      "properties": {
+        "cols": {
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Cols",
+          "type": "integer"
+        },
+        "pixels": {
+          "maxLength": 1340000,
+          "minLength": 4,
+          "title": "Pixels",
+          "type": "string"
+        },
+        "rows": {
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cols",
+        "rows",
+        "pixels"
+      ],
+      "title": "Raster",
+      "type": "object"
+    },
+    "Recipe": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Category",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Description",
+          "type": "string"
+        },
+        "favorite": {
+          "default": false,
+          "title": "Favorite",
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "settings": {
+          "$ref": "#/$defs/Process"
+        },
+        "source": {
+          "default": "",
+          "maxLength": 180,
+          "title": "Source",
+          "type": "string"
+        },
+        "status": {
+          "default": "untested",
+          "enum": [
+            "illustrative",
+            "untested",
+            "tested"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "supplier": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Supplier",
+          "type": "string"
+        },
+        "thickness": {
+          "maximum": 500,
+          "minimum": 0,
+          "title": "Thickness",
+          "type": "number"
+        },
+        "variant": {
+          "default": "",
+          "maxLength": 96,
+          "title": "Variant",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "name",
+        "category",
+        "thickness",
+        "settings"
+      ],
+      "title": "Recipe",
+      "type": "object"
+    },
+    "Shape": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "maximum": 5000,
+          "title": "Height",
+          "type": "number"
+        },
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Raster"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "enum": [
+            "rect",
+            "ellipse",
+            "line",
+            "polygon",
+            "path",
+            "text",
+            "image"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "layer": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "title": "Layer",
+          "type": "string"
+        },
+        "mirrorX": {
+          "default": false,
+          "title": "Mirrorx",
+          "type": "boolean"
+        },
+        "mirrorY": {
+          "default": false,
+          "title": "Mirrory",
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "override": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Process"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "paths": {
+          "items": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1.000001,
+                  "minimum": -1e-06,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1.000001,
+                  "minimum": -1e-06,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "maxItems": 5000,
+          "title": "Paths",
+          "type": "array"
+        },
+        "rotation": {
+          "default": 0,
+          "maximum": 3600,
+          "minimum": -3600,
+          "title": "Rotation",
+          "type": "number"
+        },
+        "sides": {
+          "default": 6,
+          "maximum": 128,
+          "minimum": 3,
+          "title": "Sides",
+          "type": "integer"
+        },
+        "source": {
+          "default": "",
+          "maxLength": 160,
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 120,
+          "title": "Text",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 5000,
+          "title": "Width",
+          "type": "number"
+        },
+        "x": {
+          "maximum": 10000,
+          "minimum": -10000,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 10000,
+          "minimum": -10000,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "layer",
+        "name",
+        "kind",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "title": "Shape",
+      "type": "object"
+    },
+    "Text": {
+      "additionalProperties": false,
+      "properties": {
+        "de": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[^<>\\x00-\\x1f]+$",
+          "title": "De",
+          "type": "string"
+        },
+        "en": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[^<>\\x00-\\x1f]+$",
+          "title": "En",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "de"
+      ],
+      "title": "Text",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/leMax6608/OpenLaserPi/main/docs/api/schemas/extension-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "api": {
+      "const": 1,
+      "title": "Api",
+      "type": "integer"
+    },
+    "contributes": {
+      "$ref": "#/$defs/Contribution"
+    },
+    "description": {
+      "$ref": "#/$defs/Text"
+    },
+    "id": {
+      "maxLength": 72,
+      "minLength": 3,
+      "pattern": "^[a-z][a-z0-9.-]*[a-z0-9]$",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "$ref": "#/$defs/Text"
+    },
+    "version": {
+      "pattern": "^(?:0|[1-9]\\d{0,4})\\.(?:0|[1-9]\\d{0,4})\\.(?:0|[1-9]\\d{0,4})$",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "api",
+    "id",
+    "version",
+    "name",
+    "description",
+    "contributes"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

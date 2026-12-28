@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible problem in the web app, simulator or installer
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security and safety vulnerabilities follow [SECURITY.md](https://github.com/leMax6608/OpenLaserPi/blob/main/SECURITY.md). Stop using affected equipment, follow your site's emergency procedures and do not recreate hazardous behavior.
+  - type: input
+    id: version
+    attributes:
+      label: OpenLaserPi version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include OS, architecture, browser, installation method and whether the simulator was selected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction using the simulator or a disposable setup
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Optional sanitized evidence
+      description: Remove secrets, tokens, private keys, identifying details and private designs. Do not upload backups or raw logs.

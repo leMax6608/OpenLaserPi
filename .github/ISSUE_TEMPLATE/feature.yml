@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a workflow or improvement
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe the workshop task and where the current product gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Desired behavior and alternatives
+    validations:
+      required: true
+  - type: textarea
+    id: limits
+    attributes:
+      label: Safety, privacy and resource considerations
+      description: Include failure modes, permissions, offline support and any low-memory targets.
+  - type: textarea
+    id: checks
+    attributes:
+      label: How could we verify this in simulation?
