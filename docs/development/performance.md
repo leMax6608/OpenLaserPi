@@ -29,3 +29,18 @@ RSS is the resident size of the child process, including mapped libraries. The p
 | x86_64 | 240,002 | 384 | 0.1% | 67.6 | 79.6 | 2.573 | 38 | 44.01 / 57.36 / 67.96 |
 
 After streaming verified preview inputs and eliminating duplicate JSON conversion, an additional local run of 240,002 blocks took 1.742 s. Startup took 436 ms, idle CPU was 0.2%, RSS was 70.2 MiB at idle and up to 109.9 MiB sampled. For 23 probes median / p95 / maximum were 41.98 / 63.82 / 65.83 ms. The same shared macOS host was used. These individual measurements do not establish a speedup.
+
+## Alpha 2 workload
+
+Local development runs on 2026-12-28 at `2fe928c` with the shared measurement function, macOS 27 arm64, ten logical CPUs, Python 3.12.16 and the production web build. Each row used a fresh empty directory and an independent simulator. Combined gzip size across JavaScript files was 215.6 KiB.
+
+| Blocks | Health (ms) | Idle CPU | Idle RSS (MiB) | Sampled peak RSS (MiB) | Preflight (s) | Probes | Median / p95 / max (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 60,002 | 374 | 0.1% | 72.0 | 109.3 | 0.537 | 7 | 61.17 / 72.77 / 72.77 |
+| 240,002 | 334 | 0.2% | 72.1 | 111.7 | 2.075 | 21 | 75.56 / 87.20 / 88.53 |
+
+### Constrained offline guest
+
+The image workflow boots an isolated QEMU virt guest twice with two virtual CPUs, 512 MiB of RAM, software emulation and a Debian test kernel. It checks the installed service and empty account tables on both starts. Only then does a test script in the private guest copy use a temporary administrator and run the same 60,002-block preflight against the installed systemd service. No job starts. It checks that the simulator stays idle and the service PID remains unchanged. The application, OS image and desktop recipe contain neither the workload nor the account.
+
+The `guest-memory-ARCH` workflow artifact records guest observations in JSON. The service high water mark uses Linux [VmHWM](https://docs.kernel.org/filesystems/proc.html) and covers the whole server process lifetime including password hashing. Guest swap usage is a system-wide sample at the end. Reported usable memory excludes kernel reservations. Emulation, guest time and the host runner influence the timings. These figures cannot predict physical Pi performance or serial timing.

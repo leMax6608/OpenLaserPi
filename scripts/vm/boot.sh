@@ -8,23 +8,24 @@ case "$arch:$(uname -m)" in
     arm64:aarch64)
         platform=linux/arm64
         emulator=qemu-system-aarch64
-        cpu=cortex-a72
-        ram=1536 ;;
+        cpu=cortex-a72 ;;
     armhf:x86_64)
         platform=linux/arm/v7
         emulator=qemu-system-arm
-        cpu=cortex-a15
-        ram=1024 ;;
+        cpu=cortex-a15 ;;
     *) echo "Unexpected architecture or host" >&2; exit 1 ;;
 esac
 test "$(id -u)" != 0
 test -f root && test ! -L root
 test -f boot && test ! -L boot
 scripts=$(dirname "$(realpath "$0")")
+evidence=$(pwd -P)/guest-memory.json
 mkdir guest
 cp --reflink=auto root guest/root
 cd guest
-cp "$scripts"/{user-data,meta-data,seed.cfg,guest.sh,firstboot-check.service} .
+cp "$scripts"/{user-data,meta-data,seed.cfg,guest.sh,firstboot-check.service,memory.py} .
+cp "$scripts/../benchmark.py" .
+chmod 0644 memory.py benchmark.py
 docker build --platform "$platform" --progress plain -f "$scripts/Dockerfile" \
     -o type=local,dest=linux "$scripts"
 file linux/kernel linux/initrd
@@ -37,6 +38,8 @@ cat > commands <<'CFG'
 write seed.cfg /etc/cloud/cloud.cfg.d/99-olp-ci.cfg
 write firstboot-check.service /etc/systemd/system/firstboot-check.service
 write guest.sh /var/lib/openlaserpi-ci.sh
+write memory.py /var/lib/olp-ci-memory.py
+write benchmark.py /var/lib/olp-ci-benchmark.py
 symlink /etc/systemd/system/multi-user.target.wants/firstboot-check.service ../firstboot-check.service
 CFG
 /usr/sbin/debugfs -w -f commands root
@@ -61,7 +64,7 @@ for phase in first second; do
     echo "Booting offline guest ($phase)."
     rc=0
     timeout --kill-after=20s 1440s "$emulator" \
-        -machine virt,accel=tcg -cpu "$cpu" -m "$ram" -smp 2 \
+        -machine virt,accel=tcg -cpu "$cpu" -m 512 -smp 2 \
         -no-reboot -nodefaults -display none -nic none -monitor none -serial stdio \
         -kernel linux/kernel -initrd linux/initrd \
         -append "console=ttyAMA0 root=PARTUUID=$partuuid rw rootwait panic=10 ds=nocloud openlaserpi.ci=guest openlaserpi.arch=$arch systemd.getty_auto=no systemd.show_status=yes systemd.log_color=no systemd.unit=multi-user.target" \
@@ -83,3 +86,5 @@ for phase in first second; do
     fi
     grep 'OLP_CI' "$phase.log" || true
 done
+# This evidence belongs to the CI workspace and never to the source image.
+sed -n 's/^OLP_CI sample //p' checks.log | python3 -I -m json.tool > "$evidence"
