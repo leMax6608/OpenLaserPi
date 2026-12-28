@@ -16,13 +16,20 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "deployment/raspberry-pi")]
+sys.path[:0] = [
+    str(ROOT / "backend"),
+    str(ROOT / "deployment/raspberry-pi"),
+    str(ROOT / "installer"),
+]
 import offline  # noqa: E402
+from desktop.images import prepare as portable  # noqa: E402
+from desktop.images.recipe import Base, Build, encode  # noqa: E402
 from openlaserpi import VERSION  # noqa: E402
 from openlaserpi.system import releases  # noqa: E402
 
 MEDIA = ROOT / "deployment/image"
 OS = json.loads((MEDIA / "raspios-lite.json").read_text())
+ICON = ROOT / "frontend/public/icon.png"
 SEED = "/usr/local/share/openlaserpi-seed"
 UNIT = "openlaserpi-firstboot.service"
 TIMER = "openlaserpi-firstboot.timer"
@@ -215,33 +222,44 @@ def inject(work: Path):
 
 
 def manifest(image: Path, raw_size: int, raw_hash: str, compressed_size: int, compressed_hash: str):
-    devices = [
-        {"name": device, "tags": [tag], "matching_type": "inclusive"}
-        for device, tag in OS["devices"].items()
-    ]
-    return {
-        "imager": {"devices": devices},
-        "os_list": [
-            {
-                "name": "OpenLaserPi " + VERSION + " (experimental)",
-                "description": "Raspberry Pi OS Lite 64-bit, local simulation. First boot provisions the server.",
-                "url": image.resolve().as_uri(),
-                "extract_size": raw_size,
-                "extract_sha256": raw_hash,
-                "image_download_size": compressed_size,
-                "image_download_sha256": compressed_hash,
-                "init_format": OS["init_format"],
-                "devices": sorted(set(OS["devices"].values())),
-            }
-        ],
-    }
+    return portable.manifest(
+        image, Base(**OS), raw_size, raw_hash, compressed_size, compressed_hash
+    )
+
+
+def recipe(work: Path, image: Path, plan: Build) -> None:
+    """Only keep the portable recipe after a full desktop reconstruction."""
+    target = image.with_name(portable.RECIPE_NAME)
+    checks = target.with_name(target.name + ".sha256")
+    require(not target.exists() and not checks.exists(), "Recipe output exists")
+    draft = work / "image.olpi"
+    print("Comparing the verified base and final image", flush=True)
+    with lzma.open(work / "base.xz") as source, lzma.open(image) as result, draft.open("xb") as out:
+        encode(plan, source, result, out)
+    sha = digest(draft)
+    kit = portable.Kit(plan.system, draft, sha, plan.server, ICON)
+    # Use the same portable implementation and private output layout as Setup.
+    print("Reconstructing the image with the packaged algorithm", flush=True)
+    repo = portable.prepare(kit, work, work / "base.xz")
+    entry = json.loads(repo.read_bytes())["os_list"][0]
+    require(
+        entry["extract_sha256"] == plan.digest and entry["extract_size"] == plan.size,
+        "Desktop image mismatch",
+    )
+    with kit.open() as (metadata, _):
+        require(metadata == plan, "Desktop input mismatch")
+    with checks.open("x", encoding="ascii") as output:
+        output.write(f"{sha}  {target.name}\n")
+    os.link(draft, target)
+    print("Verified portable input, raw image digest and recipe", plan.digest, sha, flush=True)
 
 
 def pack(work: Path, output: Path):
-    image = output / f"openlaserpi-{VERSION}-trixie-arm64.img.xz"
+    image = output / portable.IMAGE_NAME
     checks = output / (image.name + ".sha256")
-    repo = output / "OpenLaserPi.rpi-imager-manifest"
-    for dest in [image, checks, repo]:
+    repo = output / portable.MANIFEST_NAME
+    icon = output / portable.ICON_NAME
+    for dest in [image, checks, repo, icon]:
         require(not dest.exists() and not dest.is_symlink(), "Output already exists")
     temp = work / "result.xz"
     raw_hash = hashlib.sha256()
@@ -277,9 +295,16 @@ def pack(work: Path, output: Path):
     local = manifest(image, size, raw_hash.hexdigest(), temp.stat().st_size, sha)
     (work / "checks").write_text(f"{sha}  {image.name}\n")
     (work / "manifest").write_text(json.dumps(local, indent=2) + "\n")
-    for src, dest in [(temp, image), (work / "checks", checks), (work / "manifest", repo)]:
+    shutil.copyfile(ICON, work / "icon.png")
+    for src, dest in [
+        (work / "icon.png", icon),
+        (temp, image),
+        (work / "checks", checks),
+        (work / "manifest", repo),
+    ]:
         os.link(src, dest)
     print("Verified local image and Imager manifest", image, sha, flush=True)
+    return image, size, raw_hash.hexdigest()
 
 
 def build(args):
@@ -301,7 +326,13 @@ def build(args):
         inject(work)
         if args.check_userspace:
             subprocess.run(["bash", str(ROOT / "scripts/check_pi_image.sh"), str(work)], check=True)
-        pack(work, output)
+        image, size, raw_hash = pack(work, output)
+        if args.setup_recipe:
+            recipe(
+                work,
+                image,
+                Build(Base(**OS), args.server_sha256, args.wheels_sha256, size, raw_hash),
+            )
 
 
 if __name__ == "__main__":
@@ -315,6 +346,11 @@ if __name__ == "__main__":
     cli.add_argument("--wheels-sha256", required=True)
     cli.add_argument("--output", type=Path, required=True)
     cli.add_argument("--check-userspace", action="store_true")
+    cli.add_argument(
+        "--setup-recipe",
+        action="store_true",
+        help="Reconstruct, compare and retain the desktop input",
+    )
     try:
         build(cli.parse_args())
     except (

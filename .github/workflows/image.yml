@@ -8,14 +8,31 @@ on:
       - 'scripts/prepare_image.py'
       - 'scripts/check_pi_image.sh'
       - 'scripts/vm/**'
+      - 'installer/desktop/images/**'
+      - 'installer/tests/test_image_files.py'
+  pull_request:
+    paths:
+      - '.github/workflows/image.yml'
+      - 'deployment/image/**'
+      - 'scripts/prepare_image.py'
+      - 'scripts/check_pi_image.sh'
+      - 'scripts/vm/**'
+      - 'installer/desktop/images/**'
+      - 'installer/tests/test_image_files.py'
   workflow_dispatch:
   workflow_call:
+    outputs:
+      recipe_sha256:
+        description: Digest of the verified portable image recipe
+        value: ${{ jobs.image.outputs.recipe_sha256 }}
 permissions:
   contents: read
 jobs:
   image:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 53
+    timeout-minutes: 58
+    outputs:
+      recipe_sha256: ${{ steps.review.outputs.recipe_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -36,7 +53,7 @@ jobs:
       - name: Prepare the disposable ARM guest
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-arm mtools
+          sudo apt-get install -y --no-install-recommends qemu-system-arm mtools python3-jsonschema
           qemu-system-aarch64 --version
       - name: Verify the image file, exercise its userspace and boot an offline VM twice
         env:
@@ -46,7 +63,34 @@ jobs:
           python3 scripts/prepare_image.py --download-base \
             --server artifacts/*-server.tar.gz --server-sha256 "$(cut -c1-64 artifacts/*-server.tar.gz.sha256)" \
             --wheels artifacts/*-cp313.zip --wheels-sha256 "$(cut -c1-64 artifacts/*-cp313.zip.sha256)" \
-            --output .tmp/image --check-userspace
+            --output .tmp/image --check-userspace --setup-recipe
           cd .tmp/image
           sha256sum --check *.sha256
           test -f OpenLaserPi.rpi-imager-manifest
+      - id: review
+        name: Check both Imager metadata and the portable recipe
+        run: |
+          cd .tmp/image
+          curl --proto '=https' --proto-redir '=https' -fLsS --retry 3 --max-time 60 \
+            https://raw.githubusercontent.com/raspberrypi/rpi-imager/59702384339f6096b9b84c98935384564a705fd1/doc/json-schema/os-list-schema.json -o imager.schema.json
+          echo "ca63312ada48a4a662043dc6f0492e226dda1183caddf83ad9a971cb8fefcf02  imager.schema.json" | sha256sum --check
+          /usr/bin/python3 -I - <<'PYTHON'
+          import json, jsonschema
+          from pathlib import Path
+          schema = json.loads(Path("imager.schema.json").read_bytes())
+          data = json.loads(Path("OpenLaserPi.rpi-imager-manifest").read_bytes())
+          jsonschema.Draft7Validator(schema).validate(data)
+          [os] = data["os_list"]
+          assert os["url"] == next(Path.cwd().glob("*.img.xz")).as_uri()
+          assert os["icon"] == (Path.cwd()/"OpenLaserPi.png").as_uri()
+          assert os["init_format"] == "cloudinit-rpi"
+          PYTHON
+          printf 'recipe_sha256=%s\n' "$(sha256sum ./*.olpi | cut -c1-64)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pi-image-kit
+          path: .tmp/image/*.olpi*
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

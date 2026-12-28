@@ -112,6 +112,7 @@ docs/api/schemas/reference-v1.schema.json
 docs/api/studio.md
 docs/architecture/0001-boundaries.md
 docs/architecture/0002-desktop.md
+docs/architecture/0003-image-preparation.md
 docs/architecture/threat-and-hazard-model.md
 docs/configuration/accounts.md
 docs/configuration/gcode.md

@@ -116,6 +116,7 @@
 | macOS 27 arm64, Chromium and WebKit | In-process checks of five posted GRBL texts, three simulator completions with identical downloads and two expected preview rejections. German 4 mm comparison, private notes and pinned placement in both engines | [Sources, hashes and limits](../integrations/lightburn.md#posted-program-texts-tested-on-2026-12-28), 2026-12-28 |
 | Ubuntu 24.04 x64, offline Debian container | Synthetic FFmpeg test source, subprocess JPEG output, rotation, lens correction and perspective overlay | [Workshop CI](https://github.com/leMax6608/OpenLaserPi/actions/runs/52347534079/job/161906408572), 2026-12-28. No camera device |
 | macOS 27 arm64 | 113 document, archive and distribution checks including local links within the server inventory. Extracted the archive and verified its full manifest. | Local runs, 2026-12-28 |
+| macOS 27 arm64 | Verified the real 555,581,064-byte Raspberry Pi OS Lite download and 3,120,562,176 expanded bytes. Validated sample local metadata against the pinned upstream Imager schema. 850 Python and 44 web tests passed, including 40 file/recipe tests with disposable data and no media access. | Local runs, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.
