@@ -130,6 +130,7 @@ docs/de/setup.md
 docs/de/sicherung.md
 docs/de/speicherkarte.md
 docs/de/verbindungen.md
+docs/development/firmware.md
 docs/development/performance.md
 docs/development/release.md
 docs/development/validation.md

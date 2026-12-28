@@ -126,6 +126,7 @@ class Observation:
                     continue
                 check(raw.endswith(b"\n"), "badFrame")
                 event = adapter.parse(raw)
+                event.check_feedback()
                 if event.kind != "status":
                     raise Problem(
                         {"reset": "reset", "alarm": "alarm", "error": "controllerError"}.get(

@@ -3,7 +3,7 @@
 | Target | Implemented | Evidence |
 | --- | --- | --- |
 | OpenLaserPi Virtual 400 | Simulated XY, configurable supplemental Z or A jogging, feed, commanded PWM, air, alarms, jobs | Python and Chromium |
-| GRBL 1.1 | Diagnostic serial subset, status snapshot and temporary read-only observation, build, selected settings, modal report | Software tests with a real PySerial port on a PTY |
+| GRBL 1.1 | Diagnostic serial subset, status snapshot and temporary read-only observation, build, selected settings, modal report | [GRBL 1.1h in a virtual ATmega328P](../development/firmware.md) and PySerial on a private PTY |
 | grblHAL | Experimental extended-axis status and family identification | Synthetic build and status responses over a private PTY |
 | FluidNC | Experimental family identification and compatible status subset, no network configuration dump | Synthetic build and status responses over a private PTY |
 | Marlin | Offline build report only. No transport or control support. | Synthetic M115 fixtures |
@@ -14,6 +14,8 @@ Discovery enumerates USB ports and resolves persistent Linux by-id links. No por
 For the simulator, one line is outstanding. Acceptance, planner execution and the final dwell fence plus an idle report are distinct. Feed hold affects the simulation only. Flush and reset do not prove physical motion has stopped. No real recovery, unlock, homing, firmware write or laser emission command path is enabled.
 
 ### Ordering and fault tests
+
+The adapter stops on [GRBL messages](https://github.com/gnea/grbl/blob/master/grbl/report.c) about the door, limits, an alarm lock, a reset requirement or unexpected state changes. A delayed acknowledgment following an alarm can belong to the interrupted command. It cannot satisfy a new request. The [firmware test guide](../development/firmware.md) records this case and distinguishes the unassisted timer stall from the separate simulated timer event.
 
 The receive-only dialogue handles the controller's [push and response messages](https://github.com/gnea/grbl/wiki/Grbl-v1.1-Interface) separately. A status push cannot pay for an outstanding line. The adapter limits the response window to 32 frames. A program-end message is only acceptable for an explicit M2 or M30, once. A duplicate or unsolicited acknowledgment, door report, reset, alarm or malformed input interrupts streaming. Pending input is also checked during holds, between blocks and before an operator can resume.
 

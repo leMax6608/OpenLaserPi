@@ -1,0 +1,24 @@
+# Test the serial adapter with GRBL firmware
+
+Run `make firmware-check` after [developer setup](../../CONTRIBUTING.md#build-and-test) on macOS or Linux. Use a normal account, Python 3.12, curl and a C compiler. The test accepts no port name or device configuration. No connected hardware is needed.
+
+The [fixture](https://github.com/leMax6608/OpenLaserPi/tree/main/tests/firmware) downloads two public inputs on demand. It checks lengths and SHA-256 digests before using either. The temporary directory and the locally linked test executable are discarded when the test ends. No controller is flashed. Neither upstream program ships in OpenLaserPi.
+
+| Input | SHA-256 |
+| --- | --- |
+| [GRBL 1.1h, 2019-08-25](https://github.com/gnea/grbl/releases/tag/v1.1h.20190825), `grbl_v1.1h.20190825.hex` | `1198b33233d0d89e5798916b1d3125d16dd520bf10cfaa44caaee6074673165d` |
+| [simavr 1.8](https://github.com/buserror/simavr/tree/f44723e8c42431136d5b4de81f789ded56d7e8fa), GitHub source archive at `f44723e` | `0e968df73535618eef7ebda38d33e3e0392efba46a1743871f8854f94551cda6` |
+
+## What the tests cover
+
+The emulator runs a 16 MHz ATmega328P model. Each test opens a new private pseudo-terminal and starts a fresh process. Only the emulator receives the master descriptor. PySerial operates the other side at 115200 baud. The peer checks every complete request against the expected sequence before delivering it to the emulated UART. All response bytes come from the firmware. The peer counts virtual step and PWM transitions on the [default pin map](https://github.com/gnea/grbl/blob/master/grbl/cpu_map.h). A PWM rising edge or unexpected Y or Z step fails the test.
+
+1. With empty virtual EEPROM the cold firmware reports an error. The adapter rejects it. For subsequent scenarios the firmware initializes its own temporary EEPROM before a virtual reboot.
+2. The diagnostic adapter reads status, build, settings and parser modes, then monitors two additional reports. This particular build reports `$32=0`. Its defaults do not describe an S30.
+3. An unsupported test instruction produces a controller error, never a successful acknowledgment.
+4. simavr 1.8 stalls on the initial Timer1 comparison. GRBL accepts a line and reports `Run`, but no steps occur. The host times out waiting for the dwell. After a reset, the firmware can return a late `ok` **after** `ALARM:3`. The host must reject it and discard the old connection. It must never answer a request to unlock.
+5. In a separate case the peer supplies **one synthetic Timer1 compare interrupt** when GRBL first enables the interrupt in CTC mode with OCR1A at zero. See the [timer documentation](https://onlinedocs.microchip.com/oxy/GUID-74F8229E-4C43-4FA0-BE7D-1AA303C6F8A4-en-US-6/GUID-7C1B7365-526C-4958-811C-4D504621972A.html). The firmware bytes remain unchanged. The test checks an early acknowledgment, dwell, fresh idle status, program end, decelerating hold, stationary hold, explicit virtual resume and reset during motion. It checks for 250 virtual X steps at 1 mm and 1,500 at 6 mm before starting the interrupted segment.
+
+## Limits
+
+The simulated clock advances in controlled increments between requests. The timer input and the emulated peripherals limit the conclusions to protocol behavior. This test cannot establish USB timing, motion accuracy, the state of a real output pin, optical power or interlock performance. The private test executable has no connection to the deployed control path. See the [hardware validation checklist](../hardware/validation.md).
