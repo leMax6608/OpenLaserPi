@@ -16,6 +16,8 @@ Always validate a hash using a trusted source independent of the downloaded file
 
 ## Existing Pi
 
+After alpha 1, select **Open web interface** when Setup detects a managed installation on the default port 8787. It checks the running version over SSH without uploading files or reinstalling. **Update or repair the installation** returns to the package choices.
+
 1. Keep the machine disconnected. Use a private IPv4 LAN, a personal account with sudo, SSH with SFTP enabled, a Debian-family system with systemd, Python 3.11–3.14 and at least 512 MiB free. Use arm64 or amd64. Experimental armhf requires an ARMv7 or newer kernel and an offline dependency pack. The default 64-bit workflow downloads OS packages and Python dependencies directly on the Pi.
 2. Select English or German and choose an existing OS. Enter the hostname or IPv4 address and SSH port. Discovery is optional. It listens for [mDNS SSH service advertisements](https://python-zeroconf.readthedocs.io/en/latest/api.html). Other computers can appear. A Pi can be reachable even when absent from the list.
 3. On a trusted console directly on the Pi, run the exact `ssh-keygen -lf` command shown. Compare the entire fingerprint. Stop on any discrepancy. Setup checks relevant known_hosts entries, pins the verified key and address for this session and repeats verification before authentication. It does not update known_hosts.
@@ -36,6 +38,8 @@ The offline options use the same verified SSH session and a private copy on the 
 
 ## Fresh microSD card
 
+After alpha 1 the packaged desktop app can [prepare a local image](card.md) with the server and its offline packages. The following manual path remains available using a regular Raspberry Pi OS installation.
+
 Choose the second option in Setup. Use the linked [official Raspberry Pi Imager](https://www.raspberrypi.com/software/) to select the correct model and Raspberry Pi OS Lite 64-bit. Set hostname, time zone, Wi-Fi if required, a unique account and SSH with your public key. Inspect the target device, back up needed contents and explicitly authorize erasure in Imager. Complete verification before removing media. Boot, wait for the network, then follow the existing Pi workflow. Setup never enumerates, flashes or erases drives.
 
 ## Recovery
@@ -54,4 +58,6 @@ uv run --locked --group setup pytest installer/tests
 uv run --locked --group setup python scripts/package_setup.py
 ```
 
-PyInstaller builds a native directory bundle with shared libraries. Packaging runs the frozen executable with `--self-test` without any network connections. On CI, the server archive is built once. Each native job checks its original digest before freezing. The self-test checks the bundled archive and its recorded digest in the packaged app again after installation or extraction. Build logs identify the timed stages. A timeout requires inspection and a fresh run against the same commit. The output directory is artifacts. Publish the corresponding source archive with the binaries. See [desktop licenses](../../installer/licenses/README.md).
+PyInstaller builds a native directory bundle with shared libraries. Packaging runs the frozen executable with `--self-test` without any network connections. On CI, one server archive is shared by the native jobs. An independent ARM64 build produces a portable image recipe. Each native job verifies the original digests and checks that both inputs reference exactly the same server before freezing. The self-test checks the bundled archive and its recorded digest in the packaged app again after installation or extraction. Build logs identify the timed stages. A timeout requires inspection and a fresh run against the same commit. The output directory is artifacts. Publish the corresponding source archive with the binaries. See [desktop licenses](../../installer/licenses/README.md).
+
+For a local build with the image option, generate the [portable recipe](../architecture/0003-image-preparation.md) with the Linux builder and the exact same server archive. Put the .olpi file and its .sha256 record in artifacts. Set OLP_SETUP_IMAGE_SHA256 to the trusted digest from the independent build before running the development utility or packaging. Without this input local developer builds keep the standard SSH and Imager instructions. Published builds require the matching recipe from the image job.

@@ -245,3 +245,174 @@ def test_missing_offline_prerequisites_are_explained(wizard, app, peer, package,
     wizard.dependencies.setCurrentIndex(wizard.modes.index("packOnPi"))
     wizard.trust.click()
     assert wizard.next_btn.isEnabled()
+
+
+@pytest.fixture
+def prepared_card(wizard, app, tmp_path, monkeypatch, package):
+    from desktop import image_kit
+    from image_sample import make_kit
+    from PySide6.QtCore import QStandardPaths
+    from PySide6.QtGui import QDesktopServices
+    from PySide6.QtWidgets import QFileDialog
+
+    kit, file, raw = make_kit(tmp_path)
+    opened = []
+    monkeypatch.setattr(image_kit, "available", lambda: True)
+    monkeypatch.setattr(
+        image_kit, "bundled", lambda sha: kit if sha == package.release.sha256 else None
+    )
+    monkeypatch.setattr(deploy.Package, "bundled", lambda: package)
+    monkeypatch.setattr(QStandardPaths, "writableLocation", lambda *_: str(tmp_path))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(file), ""))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url) is None)
+    wizard.build_page()
+    app.processEvents()
+    return file, raw, opened
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_prepare_card_and_open_only_the_verified_manifest(wizard, app, prepared_card, language):
+    import lzma
+
+    from desktop.images.prepare import IMAGE_NAME
+
+    file, raw, opened = prepared_card
+    wizard.page.findChild(QComboBox, "language").setCurrentIndex(int(language == "de"))
+    wizard.page.findChild(QRadioButton, "fresh").click()
+    assert wizard.next_btn.text() == catalog(language)["cardNext"]
+    shot(app, wizard, "card-start-" + language)
+    advance(app, wizard)
+    assert wizard.card.method.currentIndex() == 0 and wizard.next_btn.isEnabled()
+    wizard.card.method.setCurrentIndex(1)
+    assert not wizard.next_btn.isEnabled()
+    wizard.card.choose.click()
+    assert wizard.card.file.text() == file.name and wizard.next_btn.isEnabled()
+    wizard.page.findChild(type(wizard.next_btn), "chooseFolder").click()
+    shot(app, wizard, "card-file-" + language)
+    wizard.resize(740, 550)
+    shot(app, wizard, "card-compact-" + language)
+    advance(app, wizard)
+    assert wizard.output and not opened
+    repo = wizard.output[0]
+    assert lzma.decompress((repo.parent / IMAGE_NAME).read_bytes()) == raw
+    assert not wizard.error.isVisible()
+    shot(app, wizard, "card-finished-compact-" + language)
+    wizard.resize(900, 724)
+    shot(app, wizard, "card-finished-" + language)
+    wizard.card.launch()
+    assert [Path(uri.toLocalFile()) for uri in opened] == [repo]
+    wizard.card.folder_link()
+    assert Path(opened[-1].toLocalFile()) == repo.parent
+    repo.write_bytes(b"replaced")
+    wizard.card.launch()
+    assert len(opened) == 2 and wizard.error.text() == catalog(language)["error.imageMissing"]
+    wizard.prev.click()
+    assert wizard.page.findChild(QRadioButton, "fresh").isChecked()
+    advance(app, wizard)
+    wizard.card.again()
+    assert not wizard.output
+    assert wizard.card.method.currentIndex() == 0
+    assert repo.read_bytes() == b"replaced"
+
+
+def test_invalid_local_os_retry_and_cancel_during_download(wizard, app, prepared_card, monkeypatch):
+    import threading
+
+    from desktop.images import prepare
+
+    file, _, opened = prepared_card
+    wizard.page.findChild(QRadioButton, "fresh").click()
+    advance(app, wizard)
+    wizard.card.method.setCurrentIndex(1)
+    wizard.card.choose.click()
+    file.write_bytes(b"unexpected edition")
+    advance(app, wizard)
+    assert not wizard.output and wizard.error.text() == catalog("en")["error.imageSourceError"]
+    assert wizard.next_btn.isEnabled()
+    wizard.card.method.setCurrentIndex(0)
+    paused = threading.Event()
+    release = threading.Event()
+
+    def downloading(base, f, progress):
+        paused.set()
+        release.wait(5)
+        progress("imageDownload", 20)
+        pytest.fail("worker did not honour cancellation")
+
+    monkeypatch.setattr(prepare, "download", downloading)
+    wizard.next_btn.click()
+    try:
+        assert paused.wait(3)
+        assert wizard.prev.isEnabled() and not wizard.exit.isEnabled()
+        assert not wizard.close()
+        wizard.prev.click()
+        assert not wizard.prev.isEnabled()
+    finally:
+        release.set()
+    wait(app, wizard)
+    assert not wizard.output and wizard.error.text() == catalog("en")["error.imageCancelled"]
+    assert not opened and not list(file.parent.glob("OpenLaserPi-*"))
+    assert wizard.exit.isEnabled() and wizard.prev.isEnabled() and wizard.next_btn.isEnabled()
+
+
+def test_first_boot_then_existing_tunnel_without_install_or_sudo(wizard, app, prepared_card, peer):
+    from openlaserpi import VERSION
+
+    _, _, opened = prepared_card
+    wizard.page.findChild(QRadioButton, "fresh").click()
+    advance(app, wizard)
+    wizard.card.method.setCurrentIndex(1)
+    wizard.card.choose.click()
+    advance(app, wizard)
+    advance(app, wizard)
+    wizard.host_field.setText("127.0.0.1")
+    wizard.port_field.setValue(peer.port)
+    advance(app, wizard)
+    wizard.confirm.click()
+    advance(app, wizard)
+    wizard.user_field.setText(peer.login.username)
+    wizard.page.findChild(QComboBox, "method").setCurrentIndex(1)
+    wizard.secret.setText(peer.secret)
+    peer.spec["sudo"] = False
+    advance(app, wizard)
+    assert wizard.awaiting and wizard.step == 4 and not wizard.attach
+    assert wizard.next_btn.text() == catalog("en")["cardRetry"]
+    peer.spec.update(managed=True, installed=VERSION)
+    advance(app, wizard)
+    assert wizard.attach and not wizard.awaiting
+    assert not opened and wizard.next_btn.isEnabled()
+    shot(app, wizard, "installed-existing")
+    peer.health = {"ok": True, "version": "0.0.0"}
+    advance(app, wizard)
+    assert not opened and wizard.error.text() == catalog("en")["error.tunnel"]
+    assert wizard.next_btn.text() == catalog("en")["web"]
+    peer.health = {"ok": True, "version": VERSION}
+    advance(app, wizard)
+    assert wizard.installed.version == VERSION and wizard.step == 5
+    assert len(opened) == 1 and opened[0].toString() == wizard.tunnel.url
+    assert len(peer.commands) == 2
+    assert all(
+        c.startswith(b"/usr/bin/python3 -I -c") and c.endswith(b" probe") for c in peer.commands
+    )
+    assert peer.destinations == [("127.0.0.1", 8787)] * 2
+    assert not peer.received and not peer.upload.exists()
+    assert wizard.state.text() == catalog("en")["existingVerified"]
+    shot(app, wizard, "verified-existing")
+
+
+def test_existing_installation_can_still_be_explicitly_updated(
+    wizard, app, peer, package, monkeypatch
+):
+    monkeypatch.setattr(deploy.Package, "bundled", lambda: package)
+    peer.spec.update(managed=True, installed=package.release.version)
+    session = deploy.Session.sign_in(peer.fingerprint(), peer.login, True)
+    wizard.authorized(session)
+    assert wizard.attach
+    wizard.page.findChild(type(wizard.next_btn), "updateExisting").click()
+    app.processEvents()
+    assert not wizard.attach and not wizard.next_btn.isEnabled()
+    assert not wizard.lan.isEnabled()
+    assert len(peer.commands) == 1 and not peer.received
+    wizard.trust.click()
+    assert wizard.next_btn.isEnabled()

@@ -10,7 +10,7 @@ OpenLaserPi runs on a local server. Choose English or German during setup or cha
 
 | I want to… | Guide |
 | --- | --- |
-| Set up a Pi from Windows, macOS or Linux | [OpenLaserPi Setup](installation/setup.md) |
+| Set up a Pi from Windows, macOS or Linux | [OpenLaserPi Setup](installation/setup.md) or [a new microSD card](installation/card.md) |
 | Use the terminal on Raspberry Pi OS Lite | [Native installation](installation/linux.md) |
 | Install without internet on the Pi | [Offline packages](installation/offline.md) or [a local OS image](installation/image.md) |
 | Run a container | [Docker Compose](installation/linux.md#optional-docker) and [offline transfer](installation/docker.md) |

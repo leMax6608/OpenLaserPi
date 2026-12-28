@@ -48,12 +48,8 @@ jobs:
     needs: request
     uses: ./.github/workflows/workshop.yml
 
-  image:
-    needs: request
-    uses: ./.github/workflows/image.yml
-
   collect:
-    needs: [quality, browsers, linux, setup, offline, workshop, image]
+    needs: [quality, browsers, linux, setup, offline, workshop]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:

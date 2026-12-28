@@ -13,7 +13,7 @@ Mit OpenLaserPi entwirfst du Werkstücke im Browser, legst eigene Werte für Sch
 2. Öffne [Setup](setup.md), wähle **Deutsch** und folge der Anleitung für ein neues oder vorhandenes Raspberry Pi OS. Du brauchst einen eigenen Benutzer und SSH-Zugriff auf den Pi.
 3. Prüfe den SSH-Fingerabdruck direkt am Pi. Melde dich an, bestätige die Installation und öffne die Weboberfläche. Lass Setup während der Verbindung geöffnet.
 
-Alternativ kannst du [direkt auf dem Pi installieren](installation.md#auf-dem-raspberry-pi) oder [ein eigenes SD-Karten-Image erstellen](abbild.md).
+Alternativ kannst du [direkt auf dem Pi installieren](installation.md#auf-dem-raspberry-pi) oder im Entwicklungsstand nach Alpha 1 [ein Image direkt in Setup erstellen](speicherkarte.md).
 
 ## Ohne Raspberry Pi ausprobieren
 

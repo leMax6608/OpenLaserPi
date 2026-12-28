@@ -120,6 +120,9 @@ Subsystem sftp internal-sftp
             print(f"Verify an offline install over SFTP with {pack.name}", flush=True)
             server = session.install(build, "", False, True, event, pack=pack)
             assert not server.lan and server.version == version()
+            active = session.refresh_host()
+            assert active.managed and active.installed == server.version
+            print("Reconnected to the managed server without reinstalling", flush=True)
             with contextlib.closing(Tunnel(session.link, server.port)) as tunnel:
                 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
                 with opener.open(tunnel.url + "api/health", timeout=10) as response:

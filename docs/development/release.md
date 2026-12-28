@@ -26,7 +26,7 @@ python3 -I scripts/release_files.py incoming checked "$(git rev-parse HEAD)" "$R
 (cd checked && shasum -a 256 -c SHA256SUMS)
 ```
 
-The workflow keeps the assembled set as `checked-prerelease` for seven days. The local Raspberry Pi OS image and the Docker transfer test are excluded. [Build an image privately](../installation/image.md) or [transfer a local container](../installation/docker.md) as required.
+The workflow keeps the assembled set as `checked-prerelease` for seven days. Setup now calls the reusable image verification workflow. The native jobs compare its recipe digest with the job output and confirm the recipe targets the same server as the SSH installer. Only the changes travel inside the native packages. The complete local Raspberry Pi OS image and the Docker transfer test are excluded. [Build an image privately](../installation/image.md) or [transfer a local container](../installation/docker.md) as required.
 
 ## Publish and verify
 

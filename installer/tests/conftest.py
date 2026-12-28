@@ -126,6 +126,7 @@ def peer(tmp_path):
             self.commands = []
             self.errors = []
             self.failure = None
+            self.health = None
             self.spec = dict(
                 os="debian",
                 release="13",
@@ -174,8 +175,15 @@ def peer(tmp_path):
                         self.channels.append(channel)
                         if channel.get_name() in set(self._forwards):
                             channel.settimeout(3)
-                            if channel.recv(8192).startswith(b"GET /"):
-                                channel.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+                            request = channel.recv(8192)
+                            if request.startswith(b"GET /"):
+                                body = (
+                                    json.dumps(self.health).encode()
+                                    if request.startswith(b"GET /api/health ")
+                                    else b"ok"
+                                )
+                                header = f"HTTP/1.1 200 OK\r\nContent-Length: {len(body)}\r\n\r\n".encode()
+                                channel.sendall(header + body)
                             channel.close()
 
         _forwards = []

@@ -2,6 +2,8 @@
 
 **Experimental, 64-bit only.** This is an alternative to [installing on an existing system](linux.md). It prepares a private image **file** for the [official Raspberry Pi Imager](https://www.raspberrypi.com/software/). OpenLaserPi never selects a drive or writes a card. See the [validation matrix](../development/validation.md) for what has actually been exercised. No board, removable media or laser has been qualified.
 
+The packaged development version after alpha 1 can also [prepare a microSD image in Setup](card.md). The instructions below cover the manual Linux build.
+
 ## Inputs
 
 Use a non-root account on Linux with Python 3.11 or newer, e2fsprogs, xz-utils, a filesystem supporting hard links and at least 8 GiB free in a personal folder. Obtain the source checkout, server archive and Debian 13 **arm64 cp313** [wheel pack](offline.md) for exactly the same build. The builder is in the source checkout. It is not a desktop installer.
