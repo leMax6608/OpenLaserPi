@@ -1,4 +1,27 @@
-# Validation log
+# Compatibility and test results
+
+**Simulation only.** Physical motion and laser output are disabled in every build. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
+
+## Published preview
+
+[Alpha 1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) was published on 28 December 2026. Its [22 release jobs](https://github.com/leMax6608/OpenLaserPi/actions/runs/52318136699) passed, including a retry on Intel macOS. We verified all 28 files after publication. A second [independent download](release.md#verify-the-first-preview) matched all 427,556,628 bytes and the original build manifest.
+
+| Area | Tested | Limits |
+| --- | --- | --- |
+| Browser | Chromium, Firefox and WebKit on Linux, 23 journeys per engine | English and German. Device sizes are simulated. |
+| Server | [Native installation](https://github.com/leMax6608/OpenLaserPi/actions/runs/52332438560), restart, backup and removal on Ubuntu 24.04 x64 and ARM64 | Hosted machines. No Pi board or serial controller. |
+| Desktop Setup | Windows x64 and ARM64, macOS Intel and Apple silicon, Linux x64 | Unsigned. SSH tests use a private test host. |
+| Raspberry Pi OS | Two offline starts of a [64-bit guest](https://github.com/leMax6608/OpenLaserPi/actions/runs/52309584007) | QEMU and a Debian kernel. No card writing, Pi firmware or Wi-Fi. |
+| Machine | Simulator, protocol fixtures and serial loopback | SCULPFUN S30, physical controls and protective equipment remain unverified. |
+
+## Development builds
+
+- [Native upgrade and rollback](https://github.com/leMax6608/OpenLaserPi/actions/runs/52377170497) on x64 and ARM64 recovered a deleted program, snapshot and private preset. Restoring the rescue copy recovered the newer material history.
+- The [controller tests](firmware.md) run GRBL 1.1h in a virtual microcontroller. One test supplements the simulated timer.
+- The [performance report](performance.md) gives hardware context, test inputs, memory use and timings. Timings from virtual guests cannot predict speeds on a Pi.
+
+<details>
+<summary>Detailed results and earlier failures by revision</summary>
 
 The [firmware fixture](firmware.md) passed five tests on macOS 27 arm64 with Python 3.12.16 and Apple Clang 21 on 2026-12-28. An unassisted stalled planner returned a late acknowledgment after an alarm. The separate one-interrupt case reached both expected step counts with zero virtual PWM edges. No physical target was accessed. The [Linux run](https://github.com/leMax6608/OpenLaserPi/actions/runs/52370223825) repeated the five scenarios in 10.65 seconds.
 
@@ -136,3 +159,5 @@ On 2026-12-28 the original public alpha 1 validator on macOS 27 arm64 extracted 
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.
+
+</details>

@@ -23,8 +23,10 @@ Optional dependency packs contain upstream wheels with their package notices. Th
 
 The application uses no LightBurn binaries, project formats, assets or implementation code. GRBL is an external protocol target. The server distributes no controller firmware.
 
-The optional [protocol tests](docs/development/firmware.md) fetch [GRBL](https://github.com/gnea/grbl/blob/master/COPYING) and [simavr](https://github.com/buserror/simavr/blob/v1.8/COPYING) under their respective GPL terms. The fixture builds an emulator locally for the test. The upstream files, temporary executable and firmware are excluded from release archives.
-
 ## Desktop distribution
 
 The setup utility includes Python and shared libraries with separate notices and corresponding source instructions. See [desktop licensing](installer/licenses/README.md). Development and CI tools are independently licensed and do not change the license of the original project. This inventory documents the reviewed versions. Recheck terms before redistributing a changed build.
+
+## Optional test dependencies
+
+The optional [protocol tests](docs/development/firmware.md) fetch [GRBL](https://github.com/gnea/grbl/blob/master/COPYING) and [simavr](https://github.com/buserror/simavr/blob/v1.8/COPYING) under their respective GPL terms. The fixture builds an emulator locally for the test. The upstream files, temporary executable and firmware are excluded from release archives.
