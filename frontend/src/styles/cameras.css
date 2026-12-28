@@ -57,12 +57,6 @@
   gap: 5px;
   border-bottom: 1px solid var(--line);
 }
-.camera-overlay select {
-  max-width: 240px;
-}
-.camera-overlay input[type='range'] {
-  width: 90px;
-}
 @media (max-width: 500px) {
   .calibration-inputs {
     grid-template-columns: 1fr 1fr;
@@ -74,8 +68,16 @@
     max-height: 350px;
   }
 }
-.camera-overlay {
-  position: absolute;
-  inset: 0 0 auto;
-  opacity: 0.95;
+.camera-overlay > select {
+  max-width: 240px;
+  min-width: 0;
+  flex: 1 1 175px;
+}
+.camera-overlay > input[type='range'] {
+  width: 90px;
+  max-width: 230px;
+  flex: 1 1 90px;
+}
+.camera-overlay small {
+  flex-basis: 100%;
 }

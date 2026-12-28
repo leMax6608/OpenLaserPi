@@ -1,3 +1,4 @@
+import { workArea, ticks } from './workArea'
 import { localPath, objectTransform } from './drawing'
 import { useCameras, useFrame } from '../cameras/model'
 import { memo, useEffect, useRef, useState } from 'react'
@@ -100,6 +101,7 @@ function PixelImage({ object: o, settings }: { object: Shape; settings: Process 
       height="1"
       transform="translate(0 1) scale(1 -1)"
       preserveAspectRatio="none"
+      role="img"
       aria-label={t(canOperate ? 'imagePreview' : 'sourceDesign')}
     />
   ) : (
@@ -202,10 +204,10 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
   const [opacity, fade] = useState(0.4)
   const source = cameras.find((c) => c.id === camera)
   const { picture, error } = useFrame(source, true, online && !!m.offset)
-  const w = m.profile.width ?? 400,
-    h = m.profile.height ?? 400
+  const { w, h, minX, minY, maxX, maxY, known } = workArea(m, online)
+  const shifted = known && (minX !== 0 || minY !== 0)
   const margin = Math.max(w, h) * 0.085
-  const bed = { x: -margin, y: -margin, width: w + margin * 2, height: h + margin * 2 }
+  const bed = { x: minX - margin, y: minY - margin, width: w + margin * 2, height: h + margin * 2 }
   const [view, setView] = useState<View>()
   const v = view ?? bed
   const [pan, hand] = useState(false)
@@ -303,16 +305,6 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
   const tickUnit = 10 ** Math.floor(Math.log10((64 * pixel) / units))
   const tick =
     ([1, 2, 5, 10].find((i) => i * tickUnit >= (56 * pixel) / units) ?? 10) * tickUnit * units
-  function ticks(start: number, length: number, max: number) {
-    const items: number[] = []
-    for (
-      let a = Math.max(0, Math.ceil(start / tick) * tick);
-      a <= Math.min(start + length, max + 1e-8) && items.length < 150;
-      a += tick
-    )
-      items.push(a)
-    return items
-  }
   const padX = (pixel * size[0] - v.width) / 2,
     padY = (pixel * size[1] - v.height) / 2
   const figure = (
@@ -348,19 +340,22 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
         </pattern>
       </defs>
       <rect
-        x={0}
-        y={-h}
+        className="work-surface"
+        x={minX}
+        y={-maxY}
         width={w}
         height={h}
         fill="var(--surface)"
         stroke="var(--border)"
         strokeWidth={pixel * 1.2}
+        strokeDasharray={known ? undefined : 5 * pixel}
       />
-      {picture && source && online && m.offset && (
+      {picture && source && known && (
         <image
+          role="img"
           aria-label={t('cameraOverlay')}
-          x={-m.offset[0]}
-          y={-h + m.offset[1]}
+          x={minX}
+          y={-maxY}
           width={w}
           height={h}
           href={picture.src}
@@ -371,8 +366,8 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
       )}
       {grid && (
         <>
-          <rect y={-h} width={w} height={h} fill="url(#grid)" />
-          <rect y={-h} width={w} height={h} fill="url(#major)" />
+          <rect x={minX} y={-maxY} width={w} height={h} fill="url(#grid)" />
+          <rect x={minX} y={-maxY} width={w} height={h} fill="url(#major)" />
         </>
       )}
       <g
@@ -383,30 +378,34 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
         fill="var(--muted)"
         textAnchor="middle"
       >
-        {ticks(v.x - padX + 45 * pixel, v.width + 2 * padX - 65 * pixel, w).map((x) => (
-          <text key={x} x={x} y={Math.min(17 * pixel, -v.y + padY - 4 * pixel)}>
-            {round(x / units)}
-          </text>
-        ))}
-        {ticks(v.y - padY + 24 * pixel, v.height + 2 * padY - 35 * pixel, h).map((y) => (
-          <text
-            key={y}
-            x={Math.max(-8 * pixel, v.x - padX + 32 * pixel)}
-            textAnchor="end"
-            y={-y + pixel * 3}
-          >
-            {round(y / units)}
-          </text>
-        ))}
+        {ticks(v.x - padX + 45 * pixel, v.width + 2 * padX - 65 * pixel, tick, minX, maxX).map(
+          (x) => (
+            <text key={x} x={x} y={Math.min(-minY + 17 * pixel, -v.y + padY - 4 * pixel)}>
+              {decimal(round(x / units))}
+            </text>
+          ),
+        )}
+        {ticks(v.y - padY + 24 * pixel, v.height + 2 * padY - 35 * pixel, tick, minY, maxY).map(
+          (y) => (
+            <text
+              key={y}
+              x={Math.max(minX - 8 * pixel, v.x - padX + 32 * pixel)}
+              textAnchor="end"
+              y={-y + pixel * 3}
+            >
+              {decimal(round(y / units))}
+            </text>
+          ),
+        )}
       </g>
       <g transform="scale(1 -1)">
         {p.guides.map((g, i) => (
           <line
             key={i}
-            x1={g.axis === 'X' ? g.position : 0}
-            x2={g.axis === 'X' ? g.position : w}
-            y1={g.axis === 'Y' ? g.position : 0}
-            y2={g.axis === 'Y' ? g.position : h}
+            x1={g.axis === 'X' ? g.position : minX}
+            x2={g.axis === 'X' ? g.position : maxX}
+            y1={g.axis === 'Y' ? g.position : minY}
+            y2={g.axis === 'Y' ? g.position : maxY}
             stroke="var(--focus)"
             strokeDasharray="6 3"
             vectorEffect="non-scaling-stroke"
@@ -447,12 +446,24 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
             ))}
           </g>
         )}
+        {shifted && (
+          <g
+            className="machine-zero"
+            transform={'translate(' + minX + ' ' + minY + ') scale(' + pixel + ')'}
+            pointerEvents="none"
+          >
+            <title>{t('studioMachineZero')}</title>
+            <path d="M0 0 H10 L0 10Z" fill="var(--text)" />
+          </g>
+        )}
         <path
           d={'M0 ' + pixel * 12 + 'V0H' + pixel * 12}
           fill="none"
           stroke="var(--accent)"
           strokeWidth={pixel * 2}
-        />
+        >
+          <title>{t('studioDesignZero')}</title>
+        </path>
         {online && m.work && (
           <g
             pointerEvents="none"
@@ -504,8 +515,7 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
         )}
       </div>
       <div className="drawing-center">
-        {figure}
-        {cameras.length > 0 && m.offset && (
+        {cameras.length > 0 && known && (
           <div className="camera-overlay row">
             <select
               aria-label={t('cameraOverlay')}
@@ -538,9 +548,12 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
             )}
           </div>
         )}
-        {!objects.length && !path && !view && (
-          <span className="canvas-message">{t('studioHint')}</span>
-        )}
+        <div className="drawing-viewport">
+          {figure}
+          {!objects.length && !path && !view && (
+            <span className="canvas-message">{t('studioHint')}</span>
+          )}
+        </div>
         {path && (
           <div className="path-menu row">
             <span>{t('pathHint')}</span>
@@ -565,6 +578,15 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
         )}
       </div>
       <div className="zoom-row row">
+        {shifted && (
+          <small className="bed-limits mono">
+            <span>{t('studioBedWork')}</span>{' '}
+            <span>
+              X {decimal(round(minX / units))} … {decimal(round(maxX / units))} · Y{' '}
+              {decimal(round(minY / units))} … {decimal(round(maxY / units))} {p.unit}
+            </span>
+          </small>
+        )}
         <small className="grow mono">
           {pointer
             ? 'X ' +
@@ -573,7 +595,9 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
               number(pointer[1] / units, '', 2) +
               ' ' +
               p.unit
-            : decimal(w) + ' × ' + decimal(h) + ' mm'}
+            : known
+              ? decimal(round(w / units)) + ' × ' + decimal(round(h / units)) + ' ' + p.unit
+              : t('studioNominal')}
         </small>
         <IconButton label={t('zoomOut')} onClick={() => zoom(1.25)}>
           <Minus />

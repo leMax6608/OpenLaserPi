@@ -24,6 +24,14 @@ Studio keeps a temporary draft per user and project in this tab's session storag
 - Set units, grid, snap guides and project notes in **View and grid**. Guides take priority near a snap position. Changing the display to inches preserves physical dimensions.
 - The work area uses work coordinates. The final validation adds the current work offset to test the machine envelope. The preview shows machine coordinates. Changing the origin invalidates approvals.
 
+### Work zero and bed limits
+
+The Studio editor stores a design in work coordinates. The preview and backend validate machine positions. For a virtual 400 × 400 mm bed with work zero at machine X 80 and Y 50, you can draw from X −80 to 320 and Y −50 to 350 mm. The small triangle identifies the machine corner. The axis marker is the work origin. The rulers, guides, grid limits and optional calibrated camera share the same offset. A dashed planning grid means that current limits are unavailable.
+
+![A shifted work zero with a simulated camera chart behind a centered rectangle](../screenshots/bed-offset.png)
+
+Changing work zero keeps the design coordinates. Review the placement again. **Objects → Center on bed** moves the selected design objects together, without motion commands. Undo reverses this edit. Oversized selection frames cannot be centered. Frame warnings use the enclosing boxes of rotated shapes. The compiler checks the actual transformed paths, including travel. A frame warning alone cannot determine whether a job will pass. Changing the origin after a successful review invalidates it.
+
 ## Material workflow
 
 For a matched pair, use **Materials → New material**. Enter the material, thickness in millimeters, optional grade and supplier once. For example, enter *Wood* and *4 mm*. Activate Cut, Engrave or both. Supply independent speeds, units, powers, pass counts and optional Air Assist. There are no power or speed defaults in this form. Saving both produces two independent entries or neither if validation fails. A category and thickness alone do not describe the composition or qualify a process.

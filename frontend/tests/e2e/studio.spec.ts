@@ -500,3 +500,108 @@ test('PDF sandbox enforces its storage and connection boundary', async ({ page }
     seen: [],
   })
 })
+
+test('The bed, ruler, camera and compiler use the same shifted work coordinates', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const status = async () => (await page.request.get('/api/status')).json()
+  const virtual = async (action: string, axis = 'X', delta = 0) => {
+    const state = await status()
+    expect(state.machine.simulation).toBe(true)
+    const result = await page.request.post('/api/machine/control', {
+      headers,
+      data: {
+        action,
+        axis,
+        delta,
+        speed: 5000,
+        instance: state.instance,
+        epoch: state.machine.epoch,
+      },
+    })
+    expect(result.ok()).toBe(true)
+    await expect.poll(async () => (await status()).machine.state).toBe('idle')
+  }
+  await virtual('jog', 'X', 80)
+  await virtual('jog', 'Y', 50)
+  await virtual('origin')
+  const camera = await page.request.post('/api/cameras', {
+    headers,
+    data: {
+      name: 'Bed check',
+      provider: 'chart',
+      enabled: true,
+      calibration: {
+        corners: [
+          [0.1, 0.1],
+          [0.9, 0.1],
+          [0.9, 0.9],
+          [0.1, 0.9],
+        ],
+      },
+    },
+  })
+  expect(camera.ok()).toBe(true)
+  const machineCalls: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/api/machine/control')) machineCalls.push(req.url())
+  })
+  await page.goto('/#/workspace/new')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const bed = page.locator('svg.design-bed')
+  const surface = bed.locator('.work-surface')
+  await expect(surface).toHaveAttribute('x', '-80')
+  await expect(surface).toHaveAttribute('y', '-350')
+  await expect(bed.locator('text').filter({ hasText: '-50' }).first()).toBeVisible()
+  await expect(page.locator('.bed-limits')).toContainText('X -80 … 320 · Y -50 … 350 mm')
+  await page.getByRole('combobox', { name: 'Camera overlay' }).selectOption({ index: 1 })
+  const image = bed.locator('image')
+  await expect(image).toHaveAttribute('x', '-80')
+  await expect(image).toHaveAttribute('y', '-350')
+  await button('Rectangle').click()
+  const x = page.getByLabel('X', { exact: true })
+  const y = page.getByLabel('Y', { exact: true })
+  await expect(x).toHaveValue('80')
+  await expect(y).toHaveValue('125')
+  const center = button('Center on bed')
+  await expect(center).toBeDisabled()
+  await x.fill('290')
+  await x.blur()
+  await expect(page.getByText(/selection frame extends/)).toBeVisible()
+  await button('Generate G-code').click()
+  await expect(page.getByRole('dialog')).toContainText('The path leaves the machine work area.')
+  await page.keyboard.press('Escape')
+  await center.click()
+  await expect(x).toHaveValue('80')
+  await expect(page.getByText(/selection frame extends/)).toHaveCount(0)
+  await shot(page, 'bed-offset')
+  await scan(page)
+  const preview = page.waitForResponse((r) => r.url().endsWith('/api/studio/preview'))
+  await button('Generate G-code').click()
+  const report = await (await preview).json()
+  expect(report.offset).toEqual([80, 50, 0])
+  expect(report.bounds.slice(2)).toEqual([240, 225])
+  await page.keyboard.press('Escape')
+  await button('Undo').click()
+  await button('Objects (1)').click()
+  await page
+    .getByRole('button', { name: /Rectangle 1/ })
+    .first()
+    .click()
+  await expect(x).toHaveValue('290')
+  await center.click()
+  await page.setViewportSize({ width: 375, height: 812 })
+  const top = await surface.boundingBox()
+  const bar = await page.locator('.camera-overlay').boundingBox()
+  expect(top!.y).toBeGreaterThan(bar!.y + bar!.height)
+  await shot(page, 'bed-offset-mobile')
+  await scan(page)
+  expect(machineCalls).toEqual([])
+  await virtual('jog', 'X', 10)
+  await virtual('origin')
+  await expect(surface).toHaveAttribute('x', '-90')
+  await expect(x).toHaveValue('80')
+  await expect(center).toBeEnabled()
+})

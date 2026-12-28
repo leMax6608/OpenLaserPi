@@ -1,0 +1,10 @@
+{
+  "studioBedWork": "Bed limits in work coordinates",
+  "studioMachineZero": "Machine zero",
+  "studioDesignZero": "Design origin in work coordinates",
+  "studioNominal": "Planning grid · limits unknown",
+  "studioCenter": "Center on bed",
+  "studioCenterHelp": "Reposition the selected design objects together. The machine stays still.",
+  "studioOutside": "The selection frame extends beyond the bed. Check the actual paths in the preview.",
+  "studioOversize": "The selection frame is larger than the bed. Review the size, angle and paths."
+}

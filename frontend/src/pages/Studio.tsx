@@ -21,6 +21,7 @@ import { useApp } from '../components/context'
 import { Button, Field, FileButton, IconButton, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
 import { PdfImport } from '../features/studio/PdfImport'
+import { initialPosition, workArea } from '../features/studio/workArea'
 import { Bed } from '../features/studio/Bed'
 import { DecimalScope, useDecimalErrors } from '../components/decimalScope'
 import { Inspector } from '../features/studio/Inspector'
@@ -244,7 +245,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   }
   function add(kind: Kind, patch: Partial<Shape> = {}) {
     const label = t(kind === 'line' ? 'lineShape' : kind)
-    const offset = (project.objects.length % 10) * 5
+    const area = workArea(m, online)
     const width = Math.min(80, (m.profile.width ?? 400) * 0.5)
     const height = Math.min(50, (m.profile.height ?? 400) * 0.5)
     const target =
@@ -264,8 +265,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       ...shape,
       width: w,
       height: h,
-      x: Math.round(((m.profile.width ?? 400) - w) / 2) + offset,
-      y: Math.round(((m.profile.height ?? 400) - h) / 2) + offset,
+      ...initialPosition(area, w, h, project.objects.length),
       ...patch,
     }
     const layers =
@@ -537,6 +537,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       )}
       <div className="studio-grid" inert={busy}>
         <Bed
+          key={[m.profileId, m.revision, m.offset?.[0], m.offset?.[1]].join('|')}
           project={project}
           change={change}
           selected={selected}

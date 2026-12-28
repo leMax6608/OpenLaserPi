@@ -1,0 +1,10 @@
+{
+  "studioBedWork": "Arbeitsfläche in Werkstückkoordinaten",
+  "studioMachineZero": "Maschinennullpunkt",
+  "studioDesignZero": "Werkstücknullpunkt im Entwurf",
+  "studioNominal": "Planungsraster · Grenzen unbekannt",
+  "studioCenter": "Auf Fläche zentrieren",
+  "studioCenterHelp": "Verschiebt die ausgewählten Objekte im Entwurf gemeinsam. Die Maschine bleibt stehen.",
+  "studioOutside": "Der Auswahlrahmen ragt über die Arbeitsfläche. Prüfe die tatsächlichen Wege in der Vorschau.",
+  "studioOversize": "Der Auswahlrahmen ist größer als die Arbeitsfläche. Prüfe Maße, Winkel und Wege."
+}
