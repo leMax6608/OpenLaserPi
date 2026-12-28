@@ -693,3 +693,88 @@ tr > :last-child {
     transition: none !important;
   }
 }
+.btn {
+  text-decoration: none;
+}
+.link {
+  display: inline-block;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.link:hover {
+  text-decoration: underline;
+  color: var(--accent);
+}
+.drop {
+  background: var(--panel);
+  padding: 24px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  gap: 7px;
+  text-align: center;
+}
+.drop > * {
+  pointer-events: none;
+}
+.drop.over {
+  border-color: var(--accent);
+  background: var(--active);
+}
+.drop .lucide {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+.toolpath {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.toolpath canvas {
+  background: var(--panel);
+  touch-action: none;
+  width: 100%;
+  height: clamp(270px, 44vh, 540px);
+  cursor: grab;
+  border-radius: 6px;
+  max-width: 100%;
+}
+.toolpath canvas:active {
+  cursor: grabbing;
+}
+.toolpath.compact canvas {
+  cursor: default;
+  touch-action: pan-y;
+}
+.toolpath .check {
+  font-size: 0.87rem;
+  gap: 5px;
+}
+.toolpath .row {
+  column-gap: 11px;
+}
+details {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+summary {
+  font-weight: 550;
+  color: var(--accent);
+  padding-block: 5px;
+}
+details .row {
+  margin-top: 12px;
+}
+.state.failed,
+.state.interrupted {
+  color: var(--red);
+}
+.state.completed {
+  color: var(--green);
+}

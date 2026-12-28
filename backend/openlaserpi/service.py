@@ -6,6 +6,8 @@ from openlaserpi.authentication.service import Auth
 from openlaserpi.configuration.profiles import builtin_profiles, seed_profiles
 from openlaserpi.core import Config
 from openlaserpi.database.store import Store, now
+from openlaserpi.jobs.library import Library
+from openlaserpi.jobs.scheduler import Scheduler
 from openlaserpi.machine.owner import Machine
 from openlaserpi.system.health import health
 
@@ -23,6 +25,8 @@ class Service:
         self.host = health(cfg.root)
         self.clients = 0
         self.worker = asyncio.Semaphore(2)
+        self.library = Library(self.db, cfg)
+        self.jobs = Scheduler(self.db, self.machine, self.library, self.worker)
         self.poller = asyncio.create_task(self.monitor())
 
     def profiles(self) -> list[dict[str, Any]]:

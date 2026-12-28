@@ -1,0 +1,11 @@
+; OpenLaserPi simulation fixture, power disabled
+G21 G90 G17 G94
+M5
+G0 X20 Y20
+G1 X80 Y20 F1200 S0
+G1 X80 Y60
+G1 X20 Y60
+G1 X20 Y20
+M5
+G0 X0 Y0
+M2

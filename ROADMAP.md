@@ -5,11 +5,11 @@ A check means there is an implementation and recorded software evidence. See the
 ### A · Foundation
 - [x] Local build, versioned storage, access control, bilingual setup and diagnostics
 - [x] GRBL protocol, single owner, safe simulator and failure injection
-- [ ] Responsive control surface, original branding and CI
+- [x] Responsive control surface, original branding and CI
 
 ### B · Control
-- [ ] Machine profiles, read-only USB inspection, simulated controls and interlocks
-- [ ] Strict parsing, preview, approvals, persistent queue and history
+- [x] Machine profiles, read-only USB inspection, simulated controls and interlocks
+- [x] Strict parsing, preview, approvals, persistent queue and history
 - [ ] Native installation and recovery
 
 ### C · Studio

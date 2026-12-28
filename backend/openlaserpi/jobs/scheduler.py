@@ -1,0 +1,235 @@
+"""Persistent job intent and expiring, single-use approvals."""
+
+import asyncio
+import io
+import json
+import secrets
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass
+from typing import Any
+
+from openlaserpi.core import Problem, check, uid
+from openlaserpi.database.store import Store, now
+from openlaserpi.gcode.model import Block, Context
+from openlaserpi.gcode.parser import parse
+from openlaserpi.gcode.preview import preview
+from openlaserpi.jobs.library import Library
+from openlaserpi.machine.owner import Machine, Run
+
+COLUMNS = "id,name,file_id,hash,state,created,started,finished,duration,accepted,total,error,owner,executed,sent,estimate"
+
+
+def interpret(content: bytes, ctx: Context) -> Iterator[Block]:
+    with io.TextIOWrapper(io.BytesIO(content), encoding="ascii") as lines:
+        yield from parse(lines, ctx)
+
+
+def evaluate(library: Library, sha: str, ctx: Context) -> tuple[bytes, dict[str, Any]]:
+    content = library.read(sha)
+    with io.TextIOWrapper(io.BytesIO(content), encoding="ascii") as lines:
+        return content, preview(lines, ctx)
+
+
+@dataclass(frozen=True)
+class Approval:
+    actor: str
+    job: str
+    epoch: int
+    stamp: float
+    fingerprint: tuple[Any, ...]
+    ctx: Context
+
+
+class Scheduler:
+    def __init__(self, db: Store, machine: Machine, library: Library, worker: asyncio.Semaphore):
+        self.db = db
+        self.machine = machine
+        self.library = library
+        self.worker = worker
+        self.approvals: dict[str, Approval] = {}
+        machine.finished = self.finish
+
+    def job(self, key: str) -> dict[str, Any]:
+        row = self.db.get("SELECT * FROM jobs WHERE id=?", key)
+        row["metadata"] = json.loads(row["metadata"])
+        row["profile"] = json.loads(row["profile"])
+        return row
+
+    def queue(self, key: str, actor: str, material: str = "", project: str = "") -> dict[str, Any]:
+        item = self.library.file(key)
+        check(item["kind"] == "gcode", "compiled")
+        source = self.library.origin(key)
+        meta = {
+            "size": item["size"],
+            "source": source,
+            "material": material or source.get("material", ""),
+            "project": project or source.get("project", ""),
+        }
+        return self._insert(item["name"], key, item["hash"], meta, actor)
+
+    def repeat(self, job: str, actor: str) -> dict[str, Any]:
+        row = self.job(job)
+        check(row["state"] not in ("queued", "running", "paused", "aborting"), "unsafeState", 409)
+        return self._insert(
+            row["name"], row["file_id"], row["hash"], {**row["metadata"], "repeat": job}, actor
+        )
+
+    def _insert(
+        self, name: str, file: str, sha: str, meta: dict[str, Any], actor: str
+    ) -> dict[str, Any]:
+        m = self.machine
+        check(m.profile.simulated, "physicalLocked", 403)
+        if source := meta.get("source"):
+            if source.get("profile"):
+                check(source["profile"] == m.profile.model_dump(), "profileMismatch")
+        check(self.db.get("SELECT count(*) n FROM jobs WHERE state='queued'")["n"] < 100, "limit")
+        key = uid()
+        profile = {"id": m.key, "revision": m.revision, "data": m.profile.model_dump()}
+        with self.db.atomic():
+            self.db.execute(
+                """INSERT INTO jobs(id,name,file_id,hash,instructions,profile,metadata,state,created,owner)
+             VALUES(?,?,?,?,?,?,?,'queued',?,?)""",
+                key,
+                name,
+                file,
+                sha,
+                sha,
+                json.dumps(profile),
+                json.dumps(meta),
+                now(),
+                actor,
+            )
+            self.db.execute("UPDATE files SET used=? WHERE id=?", now(), file)
+            self.db.audit(actor, "job.queue", key)
+        return self.db.get(f"SELECT {COLUMNS} FROM jobs WHERE id=?", key)
+
+    def current(self, row: dict[str, Any]) -> tuple[Any, ...]:
+        m = self.machine
+        check(row["state"] == "queued", "unsafeState", 409)
+        check(
+            row["profile"] == {"id": m.key, "revision": m.revision, "data": m.profile.model_dump()},
+            "profileMismatch",
+        )
+        file = self.db.one("SELECT revision,hash FROM files WHERE id=?", row["file_id"])
+        return (
+            row["hash"],
+            m.key,
+            m.revision,
+            file["revision"] if file else None,
+            file["hash"] if file else None,
+        )
+
+    async def preflight(self, key: str, actor: str) -> dict[str, Any]:
+        row = self.job(key)
+        ctx = self.machine.ctx()
+        approval = Approval(
+            actor, key, self.machine.epoch, time.monotonic(), self.current(row), ctx
+        )
+        try:
+            async with self.worker:
+                _, report = await asyncio.to_thread(evaluate, self.library, row["hash"], ctx)
+            self.verify(approval, key, actor)
+        except Problem as exc:
+            self.db.execute("UPDATE jobs SET error=? WHERE id=? AND state='queued'", exc.code, key)
+            self.db.audit(actor, "job.check", key, exc.code)
+            raise
+        while len(self.approvals) >= 32:
+            self.approvals.pop(next(iter(self.approvals)))
+        nonce = secrets.token_urlsafe(32)
+        self.approvals[nonce] = approval
+        self.db.execute(
+            "UPDATE jobs SET total=?,estimate=?,error=NULL WHERE id=?",
+            report["total"],
+            report["seconds"],
+            key,
+        )
+        self.db.audit(actor, "job.check", key)
+        return {
+            "approval": nonce,
+            "expires": now() + int(120 - (time.monotonic() - approval.stamp)),
+            "preview": report,
+        }
+
+    def verify(self, approval: Approval, key: str, actor: str) -> dict[str, Any]:
+        check(
+            approval.actor == actor
+            and approval.job == key
+            and self.machine.epoch == approval.epoch
+            and time.monotonic() - approval.stamp < 120,
+            "expired",
+            409,
+        )
+        row = self.job(key)
+        check(
+            self.machine.ctx() == approval.ctx and self.current(row) == approval.fingerprint,
+            "expired",
+            409,
+        )
+        return row
+
+    async def approved(
+        self, key: str, actor: str, nonce: str, present: bool, frame: bool = False
+    ) -> None:
+        check(present, "safety")
+        approval = self.approvals.pop(nonce, None)
+        if not approval:
+            raise Problem("expired", 409)
+        row = self.verify(approval, key, actor)
+        async with self.worker:
+            content, report = await asyncio.to_thread(
+                evaluate, self.library, row["hash"], approval.ctx
+            )
+        self.verify(approval, key, actor)
+        if frame:
+            self.machine.control(
+                "frame",
+                actor,
+                bounds=report["markBounds"] or report["bounds"],
+                speed=min(1200.0, approval.ctx.feed),
+            )
+            return
+        run = Run("job", key, row["name"], report["total"], report["seconds"], time.monotonic())
+        self.machine.allow("start")
+        with self.db.atomic():
+            changed = self.db.execute(
+                "UPDATE jobs SET state='running',started=?,owner=?,metadata=json_set(metadata,'$.position',json(?),'$.offset',json(?)) WHERE id=? AND state='queued'",
+                now(),
+                actor,
+                json.dumps(approval.ctx.position),
+                json.dumps(approval.ctx.offset),
+                key,
+            )
+            check(changed.rowcount == 1, "unsafeState", 409)
+            self.db.audit(actor, "job.start", key)
+        self.machine.start(run, interpret(content, approval.ctx))
+        self.approvals.clear()
+
+    def checkpoint(self) -> None:
+        if (run := self.machine.run) and run.kind == "job":
+            elapsed = run.public(self.machine.cfg.simulation_rate)["elapsed"]
+            self.db.execute(
+                "UPDATE jobs SET state=?,accepted=?,sent=?,executed=?,duration=? WHERE id=?",
+                self.machine.state.value,
+                run.accepted,
+                run.sent,
+                run.executed,
+                elapsed,
+                run.id,
+            )
+
+    def finish(self, run: Run, state: str, error: str | None) -> None:
+        duration = run.public(self.machine.cfg.simulation_rate)["elapsed"]
+        with self.db.atomic():
+            self.db.execute(
+                "UPDATE jobs SET state=?,finished=?,duration=?,sent=?,accepted=?,executed=?,error=? WHERE id=?",
+                state,
+                now(),
+                duration,
+                run.sent,
+                run.accepted,
+                run.executed,
+                error,
+                run.id,
+            )
+            self.db.audit("scheduler", "job." + state, run.id, error or "ok")

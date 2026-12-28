@@ -111,3 +111,68 @@ export interface Port {
   device: string
   serial: string
 }
+export interface Asset {
+  id: string
+  name: string
+  folder: string
+  kind: 'gcode' | 'design'
+  hash: string
+  size: number
+  created: number
+  used: number | null
+  revision: number
+}
+export interface Library {
+  files: Asset[]
+  folders: string[]
+  usage: number
+  quota: number
+  maxFile: number
+}
+export type Bounds = [number, number, number, number]
+export type Segment = [number, number, number, number, number, number, number, number]
+export interface Preview {
+  bounds: Bounds
+  markBounds: Bounds | null
+  total: number
+  seconds: number
+  burn: number
+  travel: number
+  maxFeed: number
+  maxPower: number
+  segments: Segment[]
+  sampled: boolean
+  layers: string[]
+  offset: number[]
+  position: number[]
+}
+export interface Job {
+  id: string
+  name: string
+  file_id: string
+  hash: string
+  created: number
+  state: string
+  started: number | null
+  finished: number | null
+  duration: number
+  accepted: number
+  sent: number
+  executed: number
+  total: number
+  error: string | null
+  estimate: number | null
+}
+export interface JobDetails extends Job {
+  profile: { id: string; revision: number; data: Profile }
+  metadata: { material: string; project: string; size: number; source: Record<string, unknown> }
+}
+export interface JobsList {
+  items: Job[]
+  stats: { total: number; completed: number; failed: number; queued: number; duration: number }
+}
+export interface Proof {
+  approval: string
+  expires: number
+  preview: Preview
+}

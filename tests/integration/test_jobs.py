@@ -1,0 +1,220 @@
+import secrets
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+from openlaserpi.database.store import Store
+
+SIMPLE = b"G21 G90\nM5\nG0 X2 Y2\nM4 S200\nG1 X12 F1200\nM5\n"
+SLOW = b"G21 G90\nG0 X5 Y5\nM4 S100\nG1 X250 F120\nM5\n"
+
+
+def upload(client, data=SIMPLE, name="test.gcode", folder=""):
+    response = client.post("/api/files", files={"file": (name, data)}, data={"folder": folder})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def queue(client, file):
+    res = client.post("/api/jobs", json={"file": file["id"], "material": "Test only"})
+    assert res.status_code == 200, res.text
+    return "/api/jobs/" + res.json()["id"]
+
+
+def check_job(client, route):
+    response = client.post(route + "/preflight")
+    assert response.status_code == 200, response.text
+    return {"approval": response.json()["approval"], "present": True}
+
+
+def wait_for(client, route, state):
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        row = client.get(route).json()
+        if row.get("state") == state:
+            return row
+        time.sleep(0.025)
+    raise AssertionError(row)
+
+
+def test_lifecycle_and_immutable_history(client):
+    f = upload(client)
+    first = queue(client, f)
+    second = queue(client, f)
+    proof = check_job(client, first)
+    assert client.post(first + "/start", json={**proof, "present": False}).status_code == 400
+    assert client.post(first + "/start", json=proof).status_code == 200
+    assert client.post(first + "/start", json=proof).status_code == 409
+    final = wait_for(client, first, "completed")
+    assert final["executed"] == final["accepted"] == final["sent"] == final["total"] == 6
+    assert final["duration"] > 0
+    assert client.get(second).json()["state"] == "queued"
+    assert client.get("/api/jobs").json()["stats"]["completed"] == 1
+    assert client.delete("/api/files/" + f["id"]).status_code == 200
+    assert client.get(first + "/download").content == SIMPLE
+    assert client.get(first + "/preview").json()["markBounds"] == [2, 2, 12, 2]
+    clone = client.post(first + "/repeat").json()
+    assert clone["state"] == "queued" and clone["id"] != final["id"]
+    assert client.get("/api/status").json()["machine"]["job"] is None
+    assert client.delete(second).status_code == 200
+
+
+def test_pausing_blocks_other_clients_and_requires_resume(client):
+    job = queue(client, upload(client, SLOW))
+    first = check_job(client, job)
+    second = check_job(client, job)
+
+    def start(body):
+        return client.post(job + "/start", json=body).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(start, [first, second])) == [200, 409]
+    route = "/api/machine/control"
+    assert client.post(route, json={"action": "pause"}).status_code == 200
+    assert client.get(job).json()["state"] == "paused"
+    assert client.post(route, json={"action": "jog", "delta": 3}).status_code == 409
+    assert client.post(route, json={"action": "resume"}).status_code == 200
+    assert client.get(job).json()["state"] == "running"
+    assert client.post(route, json={"action": "abort"}).status_code == 200
+    assert client.get(job).json()["state"] == "aborted"
+    assert client.post(route, json={"action": "resume"}).status_code == 409
+
+
+def test_invalidate_after_origin_profile_rename_and_tamper(client, tmp_path):
+    file = upload(client)
+    job = queue(client, file)
+    route = "/api/files/" + file["id"]
+    proof = check_job(client, job)
+    assert client.post("/api/machine/control", json={"action": "origin"}).status_code == 200
+    assert client.post(job + "/start", json=proof).json()["code"] == "expired"
+    proof = check_job(client, job)
+    assert client.put(route, json={"name": "new.gcode"}).status_code == 200
+    assert client.post(job + "/start", json=proof).json()["code"] == "expired"
+    proof = check_job(client, job)
+    assert client.post("/api/profiles/grbl/select").status_code == 200
+    assert client.post(job + "/start", json=proof).status_code == 409
+    assert client.post("/api/profiles/simulator/select").status_code == 200
+    proof = check_job(client, job)
+    (tmp_path / "blobs" / file["hash"]).write_bytes(b"invalid")
+    assert client.post(job + "/start", json=proof).json()["code"] == "integrity"
+    assert client.get(job).json()["state"] == "queued"
+
+
+def test_expiry_and_other_operator(client):
+    job = queue(client, upload(client))
+    proof = check_job(client, job)
+    access = client.app.state.service.jobs.approvals
+    from dataclasses import replace
+
+    key = proof["approval"]
+    access[key] = replace(access[key], stamp=time.monotonic() - 125)
+    assert client.post(job + "/start", json=proof).json()["code"] == "expired"
+    proof = check_job(client, job)
+    account = {"name": "op2", "password": secrets.token_urlsafe(16)}
+    client.post("/api/users", json={**account, "role": "operator"})
+    assert client.post("/api/login", json=account).status_code == 200
+    assert client.post(job + "/start", json=proof).json()["code"] == "expired"
+
+
+def test_frame_uses_zero_and_forces_fresh_approval(client):
+    key = queue(client, upload(client))
+    approval = check_job(client, key)
+    assert client.post(key + "/frame", json=approval).status_code == 200
+    deadline = time.monotonic() + 1
+    while time.monotonic() < deadline:
+        m = client.get("/api/status").json()["machine"]
+        assert m["pwm"] == 0
+        if not m["job"]:
+            break
+        time.sleep(0.01)
+    assert m["position"] == [2, 2, 0]
+    assert client.post(key + "/start", json=approval).status_code == 409
+    assert client.get(key).json()["state"] == "queued"
+
+
+@pytest.mark.parametrize(
+    "event", ["alarm", "linkLost", "reset", "controllerError", "badFrame", "stall"]
+)
+def test_failed_job_never_resumes(client, event):
+    job = queue(client, upload(client, SLOW))
+    assert client.post(job + "/start", json=check_job(client, job)).status_code == 200
+    client.post("/api/machine/inject", json={"kind": event})
+    record = wait_for(client, job, "failed")
+    assert record["error"] == ("timeout" if event == "stall" else event)
+    assert client.post("/api/machine/control", json={"action": "resume"}).status_code == 409
+
+
+@pytest.mark.parametrize(
+    "data,code",
+    [
+        (b"G21G90\nG0 X900\n", "bounds"),
+        (b"G90\nG0 X1", "missingMode"),
+        (b"G21 G90\n$X\nG0 X1", "syntax"),
+        (b"G0 X1 G21 G90\nM4\n", "unsafeEnd"),
+    ],
+)
+def test_bad_program_not_approved(client, data, code):
+    job = queue(client, upload(client, data))
+    result = client.post(job + "/preflight")
+    assert result.status_code == 400
+    assert result.json()["code"] == code
+    assert result.json()["line"] >= 1
+    assert client.get(job).json()["error"] == code
+
+
+def test_file_management(client):
+    assert client.post("/api/folders", json={"name": "Demo"}).status_code == 200
+    f = upload(client, folder="Demo")
+    route = "/api/files/" + f["id"]
+    assert client.delete("/api/folders", params={"name": "Demo"}).status_code == 409
+    assert client.get(route + "/download").content == SIMPLE
+    assert client.get(route + "/preview").json()["maxPower"] == 200
+    dupe = client.put(route, json={"duplicate": True, "name": "clone.gcode"}).json()
+    assert dupe["id"] != f["id"] and dupe["hash"] == f["hash"]
+    assert client.put(route, json={"name": "x.svg"}).status_code == 400
+    assert client.put(route, json={"name": "move.gcode", "folder": ""}).status_code == 200
+    assert client.delete("/api/folders", params={"name": "Demo"}).status_code == 200
+    listing = client.get("/api/files").json()
+    assert len(listing["files"]) == 2 and listing["usage"] == len(SIMPLE)
+
+
+def test_hostile_uploads(client):
+    cases = [
+        ("../run.nc", SIMPLE),
+        ("a\\bad.nc", SIMPLE),
+        ("test.gcode", b"\x00"),
+        ("test.zip", b"PK"),
+        ("test.svg", b"<svg><script>alert()</script></svg>"),
+        ("test.svg", b'<svg><path onclick="go()"/></svg>'),
+        ("test.svg", b'<svg><image href="https://invalid"/></svg>'),
+        ("test.svg", b'<!DOCTYPE svg [<!ENTITY a "a">]><svg>&a;</svg>'),
+        ("test.png", b"not an image"),
+        ("test.bmp", b"GIF89a"),
+        ("test.dxf", b"not a DXF"),
+    ]
+    for name, payload in cases:
+        res = client.post("/api/files", files={"file": (name, payload)})
+        assert res.status_code == 400, (name, res.text)
+    assert not client.get("/api/files").json()["files"]
+    r = client.post("/api/files", headers={"Content-Length": "50000000"}, content=b"x")
+    assert r.status_code == 413
+
+
+def test_crash_reconciliation(tmp_path: Path):
+    db = Store(tmp_path)
+    for state in ("running", "paused", "aborting", "queued"):
+        db.execute(
+            """INSERT INTO jobs(id,name,file_id,hash,instructions,profile,metadata,state,created,owner)
+            VALUES(?, 'test','f','h','h','{}','{}',?,1,'me')""",
+            state,
+            state,
+        )
+    db.close()
+    db = Store(tmp_path)
+    assert (
+        db.get("SELECT count(*) n FROM jobs WHERE state='interrupted' AND error='restart'")["n"]
+        == 3
+    )
+    assert db.get("SELECT state FROM jobs WHERE id='queued'")["state"] == "queued"
+    db.close()

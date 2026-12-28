@@ -1,3 +1,8 @@
+import { useEffect, useState } from 'react'
+import { api } from '../api/http'
+import type { JobsList, Library, Preview } from '../api/types'
+import { Toolpath } from '../components/Toolpath'
+import { stamp } from '../utils/format'
 import {
   Activity,
   ArrowUpRight,
@@ -128,10 +133,10 @@ export function Bed() {
         />
         {[0, 1, 2, 3, 4].map((n) => (
           <g key={n} fontSize={r * 2.9} fill="var(--muted)">
-            <text textAnchor="middle" x={(n * w) / 4} y={h + 4 * r}>
+            <text textAnchor="middle" x={(n * w) / 4} y={h + 5.5 * r}>
               {+((n * w) / 4).toFixed(1)}
             </text>
-            <text x={-2 * r} textAnchor="end" y={h - (n * h) / 4 + r}>
+            <text x={-3.5 * r} textAnchor="end" y={h - (n * h) / 4 + r}>
               {+((n * h) / 4).toFixed(1)}
             </text>
           </g>
@@ -143,6 +148,101 @@ export function Bed() {
         </g>
       </svg>
     </div>
+  )
+}
+function Recent() {
+  const { t, language } = useLang()
+  const {
+    navigate,
+    action,
+    status: { machine: m },
+  } = useApp()
+  const [jobs, showJobs] = useState<JobsList>()
+  const [files, showFiles] = useState<Library>()
+  useEffect(() => {
+    void action(async () => {
+      const [jobs, files] = await Promise.all([
+        api<JobsList>('/jobs?limit=4'),
+        api<Library>('/files'),
+      ])
+      showJobs(jobs)
+      showFiles(files)
+    })
+  }, [action, m.epoch])
+  return (
+    <div className="form-grid recent">
+      <Panel
+        title={t('recentJobs')}
+        action={
+          <Button variant="ghost" onClick={() => navigate('jobs')}>
+            {t('jobs')}
+            <ArrowUpRight />
+          </Button>
+        }
+      >
+        {jobs?.items.map((j) => (
+          <div className="list-item" key={j.id}>
+            <div className="grow">
+              <button className="link" onClick={() => navigate('jobs/' + j.id)}>
+                {j.name}
+              </button>
+              <small>{stamp(j.created, language)}</small>
+            </div>
+            <span className={'state ' + j.state}>
+              <i />
+              {t(j.state)}
+            </span>
+          </div>
+        ))}
+        {!jobs?.items.length && <p>{t('empty')}</p>}
+      </Panel>
+      <Panel
+        title={t('recentFiles')}
+        action={
+          <Button variant="ghost" onClick={() => navigate('files')}>
+            {t('files')}
+            <ArrowUpRight />
+          </Button>
+        }
+      >
+        {files?.files.slice(0, 4).map((f) => (
+          <div className="list-item" key={f.id}>
+            <div className="grow">
+              <button className="link" onClick={() => navigate('files/' + f.id)}>
+                {f.name}
+              </button>
+              <small>{stamp(f.created, language)}</small>
+            </div>
+            <small>{bytes(f.size)}</small>
+          </div>
+        ))}
+        {!files?.files.length && <p>{t('empty')}</p>}
+      </Panel>
+    </div>
+  )
+}
+function LiveBed() {
+  const {
+    status: { machine: m },
+  } = useApp()
+  const [report, set] = useState<Preview>()
+  const key = m.job?.id
+  useEffect(() => {
+    let active = true
+    if (key)
+      void api<Preview>('/jobs/' + key + '/preview')
+        .then((p) => {
+          if (active) set(p)
+        })
+        .catch(() => set(undefined))
+    return () => {
+      active = false
+    }
+  }, [key])
+  return key && report ? (
+    <Toolpath report={report} profile={m.profile} completed={m.job?.executed} compact />
+  ) : (
+    <Bed />
   )
 }
 export default function Dashboard() {
@@ -165,7 +265,7 @@ export default function Dashboard() {
       </Header>
       <div className="overview">
         <Panel title={m.profile.name} action={<MachineState />} className="main-bed">
-          <Bed />
+          <LiveBed key={m.job?.id} />
           <div className="row between">
             <small>
               {t('area')} ·{' '}
@@ -196,6 +296,7 @@ export default function Dashboard() {
           </Panel>
         </div>
       </div>
+      <Recent />
       <HostHealth />
     </>
   )

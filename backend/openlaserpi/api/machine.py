@@ -56,6 +56,8 @@ async def control(data: Command, who: Operator, request: Request):
     svc = request.app.state.service
     try:
         svc.machine.control(actor=who.id, **data.model_dump())
+        if data.action in ("pause", "resume"):
+            svc.jobs.checkpoint()
     except Problem as exc:
         svc.db.audit(who.id, "control." + data.action, svc.machine.key, exc.code)
         raise

@@ -644,3 +644,11 @@
     align-items: flex-end;
   }
 }
+.recent {
+  align-items: stretch;
+}
+@media (max-width: 760px) {
+  .recent {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

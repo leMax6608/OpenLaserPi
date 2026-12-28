@@ -2,6 +2,8 @@ import { createPortal } from 'react-dom'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Box,
+  FolderOpen,
+  ListChecks,
   Check,
   CircleHelp,
   Cpu,
@@ -29,6 +31,8 @@ const Profiles = lazy(() => import('./pages/Profiles'))
 
 const pages: Record<string, React.ComponentType> = {
   dashboard: Dashboard,
+  files: lazy(() => import('./pages/Files')),
+  jobs: lazy(() => import('./pages/Jobs')),
   machine: Control,
   settings: Settings,
   profiles: Profiles,
@@ -40,8 +44,10 @@ const groups: [string, [string, LucideIcon][]][] = [
     [
       ['dashboard', LayoutDashboard],
       ['machine', SlidersHorizontal],
+      ['jobs', ListChecks],
     ],
   ],
+  ['library', [['files', FolderOpen]]],
   [
     'manage',
     [
@@ -124,7 +130,7 @@ function useLive() {
   return { status, online, refresh }
 }
 
-const route = () => location.hash.replace(/^#\/?/, '').split('/')[0] || 'dashboard'
+const route = () => location.hash.replace(/^#\/?/, '') || 'dashboard'
 function Shell({
   user,
   setUser,
@@ -136,7 +142,8 @@ function Shell({
 }) {
   const { t } = useLang()
   const { status, online, refresh } = useLive()
-  const [page, show] = useState(route)
+  const [path, show] = useState(route)
+  const page = path.split('/')[0]
   const [drawer, toggle] = useState(false)
   const [notice, setNotice] = useState<{ text: string; error: boolean }>()
   const content = useRef<HTMLElement>(null)
@@ -303,7 +310,7 @@ function Shell({
           </div>
           <main id="content" ref={content} tabIndex={-1} className="content">
             <Suspense fallback={<p>{t('loading')}</p>}>
-              <Page />
+              <Page key={path} />
             </Suspense>
           </main>
         </div>

@@ -276,6 +276,9 @@ class Machine:
     async def _stream(self, blocks: Iterable[Block], run: Run) -> None:
         wire = self.wire
         assert wire
+        # Apply the unused fraction of a tick to subsequent short segments.
+        # A dense raster must not pay one complete sleep per pixel.
+        credit = 0.0
         try:
             for block in blocks:
                 await self.resume_event.wait()
@@ -289,6 +292,12 @@ class Machine:
                 last = time.monotonic()
                 stalled = 0.0
                 while wire.active:
+                    if credit > 0 and not wire.hold and not wire.blocked:
+                        used = min(credit, block.duration - wire.elapsed)
+                        wire.advance(used)
+                        credit = max(0.0, credit - used)
+                        if not wire.active:
+                            break
                     await asyncio.sleep(0.02)
                     tick = time.monotonic()
                     elapsed = tick - last
@@ -298,7 +307,8 @@ class Machine:
                     if wire.blocked:
                         stalled += elapsed
                         check(stalled < 2, "timeout")
-                    wire.advance(elapsed * self.cfg.simulation_rate)
+                    else:
+                        credit = min(0.1, elapsed) * self.cfg.simulation_rate
                 run.executed += 1
                 run.simulated += block.duration
                 if run.executed % 32 == 0:
