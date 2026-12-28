@@ -9,7 +9,16 @@ unit=/etc/systemd/system/openlaserpi.service
 guard=/run/openlaserpi.maintenance
 guard_owned=0
 offline_tmp=
+checkpoint_pending=
+restart_original=0
 cleanup_installation() {
+    if [[ $checkpoint_pending == "$base"/checkpoints/*.???????????? && ! -L $checkpoint_pending ]]; then
+        rm -f -- "$checkpoint_pending/from" "$checkpoint_pending/to" "$checkpoint_pending/state.olpb" "$checkpoint_pending/SHA256SUMS"
+        rmdir -- "$checkpoint_pending" || true
+    fi
+    if (( restart_original )) && ! systemctl is-active --quiet openlaserpi; then
+        systemctl start openlaserpi || echo "Check the original service with journalctl -u openlaserpi." >&2
+    fi
     if (( guard_owned )); then rm -f -- "$guard"; fi
     if [[ $offline_tmp == /var/tmp/openlaserpi-wheels.???????????? ]]; then
         rm -rf -- "$offline_tmp"
@@ -90,32 +99,71 @@ point_to() {
     systemctl daemon-reload
 }
 
-
-# Read service-owned state as the service account, never through privileged SQLite.
-snapshot_db() {
-    local output=$1
-    [[ -f $data/state.sqlite && ! -L $data/state.sqlite ]] || fail "Invalid database path."
+checkpoint_io() {
+    local engine=$1 command=$2 release=$3 quota
+    [[ -d $engine && $engine == "$base"/releases/* && -f $engine/ready ]] || fail "No checkpoint runtime."
+    quota=$(sed -n 's/^OLP_STORAGE_MB=\([0-9]\{1,9\}\)$/\1/p' "$config/server.env")
+    [[ -n $quota ]] || quota=512
     (
-        umask 077
-        runuser -u openlaserpi -- python3 -I - "$data/state.sqlite" <<'PYTHON' > "$output.tmp"
-import os,shutil,sqlite3,sys,tempfile
-os.umask(0o077)
-with tempfile.TemporaryDirectory(dir=os.path.dirname(sys.argv[1])) as temp:
-    file=os.path.join(temp,"snapshot.sqlite")
-    source=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True)
-    source.execute("PRAGMA trusted_schema=OFF")
-    target=sqlite3.connect(file)
-    source.backup(target)
-    target.execute("PRAGMA trusted_schema=OFF")
-    target.execute("PRAGMA journal_mode=DELETE")
-    target.execute("DELETE FROM credentials")
-    target.commit()
-    assert target.execute("PRAGMA integrity_check").fetchone()==("ok",)
-    target.close()
-    with open(file,"rb") as f:
-        shutil.copyfileobj(f, sys.stdout.buffer)
-PYTHON
+        cd /
+        runuser -u openlaserpi -- "$engine/venv/bin/python" -I -B \
+            "$engine/deployment/raspberry-pi/checkpoint.py" "$command" "$release" "$quota"
     )
-    test -s "$output.tmp" || fail "Database snapshot missing."
-    mv -f "$output.tmp" "$output"
+}
+
+# The directory and the two links are root-owned. The service receives only a
+# descriptor for one archive, never write access to release metadata or code.
+record_checkpoint() {
+    local command=$1 engine=$2 from=$3 to=$4 link dir old tracked
+    if [[ $command == save ]]; then
+        link=before
+        tracked=$from
+    else
+        link=rescue
+        tracked=$to
+    fi
+    install -d -m 0700 "$base/checkpoints"
+    dir=$(mktemp -d "$base/checkpoints/$link.XXXXXXXXXXXX")
+    checkpoint_pending=$dir
+    printf '%s\n' "$from" > "$dir/from"
+    printf '%s\n' "$to" > "$dir/to"
+    (umask 077; checkpoint_io "$engine" "$command" "$tracked" > "$dir/state.olpb")
+    test -s "$dir/state.olpb" || fail "Checkpoint archive missing."
+    (cd "$dir" && sha256sum from to state.olpb > SHA256SUMS && sync -f .)
+    old=$(readlink "$base/$link" || true)
+    ln -sfn "$dir" "$base/$link.new"
+    mv -Tf "$base/$link.new" "$base/$link"
+    checkpoint_pending=
+    # Retain exactly one rollback point and one rescue from a prior rollback.
+    if [[ $old == "$base"/checkpoints/"$link".???????????? && $old != "$dir" && ! -L $old ]]; then
+        rm -f -- "$old/from" "$old/to" "$old/state.olpb" "$old/SHA256SUMS"
+        rmdir -- "$old" || true
+    fi
+}
+
+rollback_installation() {
+    local before prior current
+    before=$(readlink "$base/before" || true)
+    [[ $before == "$base"/checkpoints/before.???????????? && -d $before && ! -L $before ]] ||
+        fail "No full rollback checkpoint. Use the recovery instructions for the original installer."
+    (cd "$before" && sha256sum --check --quiet SHA256SUMS) || fail "Invalid checkpoint digest."
+    prior=$(cat "$before/from")
+    current=$(readlink -f "$base/current")
+    [[ $current == "$(cat "$before/to")" && $prior != "$current" ]] || fail "Checkpoint belongs to another installation."
+    [[ $prior == "$base"/releases/* && -f $prior/ready && $(readlink -f "$prior") == "$prior" ]] ||
+        fail "Missing previous build."
+    stop_for_checkpoint
+    record_checkpoint rescue "$current" "$current" "$prior"
+    checkpoint_io "$current" restore "$prior" < "$before/state.olpb"
+    restart_original=0
+    point_to "$prior"
+    systemctl restart openlaserpi
+    wait_healthy || fail "Rollback needs review. See journalctl -u openlaserpi."
+    echo "Previous build, database and referenced assets restored. Review accounts. Sessions, tokens and integrations are disabled."
+    echo "Encrypted rescue checkpoint is in $base/rescue/state.olpb."
+}
+
+stop_for_checkpoint() {
+    if systemctl is-active --quiet openlaserpi; then restart_original=1; fi
+    enter_maintenance
 }

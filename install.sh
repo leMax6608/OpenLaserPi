@@ -51,17 +51,7 @@ fi
 python3 -I -c 'import sys,venv;sys.exit(not ((3,11)<=sys.version_info[:2]<=(3,14)))' || fail "Install Python 3.11–3.14 and python3-venv."
 command -v curl >/dev/null || fail "Install curl or use --install-deps."
 if (( rollback )); then
-    [[ -L $base/previous && -f $base/previous.sqlite ]] || fail "No rollback snapshot."
-    previous=$(readlink -f "$base/previous")
-    [[ -d $previous && $previous == "$base"/releases/* ]] || fail "Missing previous build."
-    enter_maintenance
-    snapshot_db "$base/replaced-$(date +%s).sqlite"
-    rm -f -- "$data/state.sqlite-shm" "$data/state.sqlite-wal"
-    install -o openlaserpi -g openlaserpi -m 0600 "$base/previous.sqlite" "$data/state.sqlite"
-    point_to "$previous"
-    systemctl restart openlaserpi
-    wait_healthy || fail "Rollback needs review. See journalctl -u openlaserpi."
-    echo "Previous build and database restored. Current files preserved."
+    rollback_installation
     exit 0
 fi
 [[ -f $src/frontend/dist/index.html ]] || fail "Download a server archive or run make build on the build host."
@@ -125,10 +115,12 @@ if [[ $current == "$dest" ]] && systemctl is-active --quiet openlaserpi && healt
     exit 0
 fi
 echo OLP_STAGE=maintenance
-enter_maintenance
 if [[ -d "$current" && $current != "$dest" && -e $data/state.sqlite ]]; then
-    snapshot_db "$base/previous.sqlite"
-    ln -sfn "$current" "$base/previous"
+    stop_for_checkpoint
+    record_checkpoint save "$dest" "$current" "$dest"
+    restart_original=0
+else
+    enter_maintenance
 fi
 echo OLP_STAGE=service
 point_to "$dest"

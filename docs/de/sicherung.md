@@ -12,6 +12,20 @@ Die Update-Suche kontaktiert GitHub nur auf Anforderung. Aktiviere den Vorabkana
 
 Details, Größenlimits, Verzeichnisrechte und Rückkehr zur vorherigen Version stehen im [englischen Betriebshandbuch](../installation/recovery.md).
 
+## Zur vorherigen Version zurückkehren
+
+Der Installer der veröffentlichten Alpha 1 legt bei einem Versionswechsel nur die frühere Datenbank ab. Für inzwischen gelöschte Dateien und Kamerabilder brauchst du eine vollständige Sicherung. Verwende bei diesem älteren Verfahren das zugehörige Installationspaket.
+
+Ab dem Entwicklungsstand Alpha 2 erstellt der neue Installer vor dem Wechsel zusätzlich eine verschlüsselte Sicherung mit Datenbank, Programmen und zugehörigen Bildern. Diese Anleitung gilt für einen Wechsel mit dem neuen Installer.
+
+1. Erstelle vor dem Update eine eigene geprüfte Sicherung. Bewahre beide Serverpakete und den ursprünglichen Schlüssel getrennt auf. Sorge für ausreichend freien Speicher in `/opt` und `/var`. Plane für die Wiederherstellung Platz für zwei temporäre Kopien der Daten und die Datenbank ein.
+2. Trenne die Hardware, stelle den Simulator auf Bereitschaft und prüfe das Dienstprotokoll mit `sudo journalctl -u openlaserpi -n 80 --no-pager`. Erstelle vor der Rückkehr eine unabhängige Kopie des gestoppten Systems. Die Konten und Passwörter werden ebenfalls auf ihren damaligen Stand zurückgesetzt.
+3. Führe im geprüften **neueren** Installationspaket `sudo bash install.sh --rollback` aus. Das Skript prüft den Versionswechsel, die Datenbank und die Dateiinhalte. Es sichert den neueren Datenstand unter `/opt/openlaserpi/rescue/state.olpb` und stellt den früheren Stand aus `/opt/openlaserpi/before/state.olpb` wieder her.
+4. Melde dich mit einem früheren Administratorkonto an. Kontrolliere Konten, Vorlagen, Aufträge und Dateien. Sitzungen und Tokens sind ungültig. Der Simulator ist aktiv. MQTT, Kameras und Erweiterungen sind deaktiviert.
+5. Für die spätere Rückkehr zum neueren Stand sichere zuerst die Datei aus `rescue` mit dem passenden Schlüssel. Installiere die zugehörige neuere Version und importiere die Datei in **System**. Ein ursprünglicher Stand ohne Administrator lässt sich nur über das Installationsskript wiederherstellen.
+
+Pro Verzeichnis steht ein Sicherungsstand zur Verfügung. Beim nächsten Update wird `before` ersetzt, bei der nächsten Rückkehr `rescue`. Das vollständige Löschen bei der Deinstallation entfernt beide. Eine getrennte Sicherung bleibt erforderlich.
+
 ## Projekte und Entwürfe
 
 Unter **System** zeigt der Server getrennt an, wie viel Platz Dateien und Auftragsdaten, bearbeitbare Projekte und archivierte Entwürfe belegen. Das gemeinsame Limit `OLP_STORAGE_MB` beträgt anfangs 512 MiB. Sicherungen und Kameraaufnahmen brauchen zusätzlichen Platz. Prüfe deshalb auch den freien Speicher auf dem Datenträger.

@@ -10,6 +10,7 @@ on:
       - 'deployment/docker/**'
       - 'scripts/package_server.py'
       - 'scripts/test_linux.sh'
+      - 'scripts/check_upgrade.py'
       - 'scripts/package_container.py'
       - 'scripts/check_container.py'
       - 'scripts/check_wheels.py'
@@ -19,18 +20,30 @@ on:
       - 'uninstall.sh'
       - 'docker-compose.yml'
       - '.dockerignore'
+  pull_request:
+    paths:
+      - '.github/workflows/linux.yml'
+      - 'deployment/raspberry-pi/**'
+      - 'deployment/systemd/**'
+      - 'backend/migrations/**'
+      - 'backend/openlaserpi/system/vault.py'
+      - 'scripts/test_linux.sh'
+      - 'scripts/check_upgrade.py'
+      - 'install.sh'
+      - 'uninstall.sh'
   workflow_dispatch:
   workflow_call:
 permissions:
   contents: read
 jobs:
   native:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 18
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -50,6 +63,10 @@ jobs:
       - run: bash scripts/test_linux.sh
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
+      - name: Upgrade the pinned public alpha, restore deleted data and recover newer changes
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: /usr/bin/python3 -I scripts/check_upgrade.py
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           version: "0.14.0"

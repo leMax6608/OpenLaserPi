@@ -36,6 +36,18 @@ The root-owned helper fetches the digest again, copies the fixed staged file int
 
 The native **Restart service** and **Stop service** actions affect only this service. Each requires your password and typed confirmation. Restart is performed by systemd. To recover after a stop use `sudo systemctl start openlaserpi` on the host. Docker and development installations handle service lifecycle and updates externally.
 
+## Native rollback
+
+Starting with the alpha.2 development installer, a change between managed builds saves a full encrypted checkpoint of the stopped service to `/opt/openlaserpi/before/state.olpb`. It includes all referenced programs, assets and camera stills as well as a consistent database. It records both installation paths and their checksums. The service account writes the encrypted stream, while root owns the archive and its metadata. Nothing runs an earlier schema through the newer application's migrations during rollback.
+
+1. Before updating, export and verify a normal backup and copy `/var/lib/openlaserpi/private/recovery.key` to separate protected storage. Keep the two server packages. Check free space in /opt and /var. Each checkpoint can approach the size of all your data. Restore needs temporary room for two unencrypted copies plus the database and reserve. Keep the system on reliable power.
+2. If a rollback is necessary, isolate hardware and return to an idle simulator. Inspect `sudo journalctl -u openlaserpi -n 80 --no-pager`. Preserve a stopped-service copy. Review changes in users and passwords. The rollback will replace the active database, including those accounts and password hashes.
+3. From the newly installed, verified package directory run `sudo bash install.sh --rollback`. The installer checks the checkpoint digest, release pair, data lock, authentication tag, database schema and file hashes. It saves the newer state at `/opt/openlaserpi/rescue/state.olpb` before replacing the database. If the recovery key is missing or the service is busy, resolve the error locally. Never bypass these checks or edit the manifest.
+4. Sign in with an administrator from the old version. Verify accounts, files, job history and presets. Sessions and tokens have been cleared. The selected profile is the simulator. MQTT, cameras and plugins are disabled. Reconfigure them after inspection. No job should start.
+5. To return to the newer state, preserve a private copy of the rescue archive and its key first. Reinstall that newer build, import the archive under **System** and follow the normal restore checks. A checkpoint of an installation without an administrator is for native rollback only. Web recovery always requires an administrator in the archive.
+
+There is one rotating `before` slot and one `rescue` slot, separate from the web backup list. A future upgrade replaces the first. A future rollback replaces the second. Uninstall with purge removes both. These slots do not protect against disk loss. If a previous installer only wrote `previous.sqlite`, use that installer's verified package and your original full host backup to recover referenced files. Do not mix the two procedures.
+
 ## Diagnostics
 
 Use **Export diagnostics** to download an allowlisted snapshot including runtime versions, health, storage, machine state and the last 100 event codes. The database audit is bounded to approximately 2,000 events. The service limits journal output and disables request access logs. Inspect any report before sharing. User preferences can be exported under **Settings**. Machine profiles, projects and materials have separate, versioned exports.
