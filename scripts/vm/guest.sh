@@ -6,11 +6,18 @@ test "$(uname -m)" = aarch64
 test -e /sys/class/block/vda
 echo "OLP_CI entering guest verification"
 findmnt -rn -o TARGET,SOURCE,FSTYPE | grep -E '^(/ |/usr/lib/modules|/boot/)' || true
+function storage() {
+    echo "OLP_CI storage and guest swap"
+    df -Pk /var
+    stat -c '%n %s bytes' /var/swap 2>/dev/null || true
+}
+storage
 seed=/usr/local/share/openlaserpi-seed
 first=openlaserpi-firstboot.service
 echo "OLP_CI guest $(uname -r) $(systemctl --version | head -n1)"
 function diagnostics() {
     echo "OLP_CI failure near guest assertion $1"
+    storage
     systemctl list-jobs --no-pager
     systemctl --no-pager --failed
     systemctl show userconfig.service -p ActiveState -p Result
@@ -30,6 +37,7 @@ for attempt in $(seq 1 325); do
     sleep 2
 done
 test -s "$seed/completed"
+storage
 test -f "/lib/modules/$(uname -r)/modules.dep"
 mountpoint -q /boot/firmware
 systemctl is-active --quiet openlaserpi

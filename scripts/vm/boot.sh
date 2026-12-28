@@ -59,7 +59,7 @@ for phase in first second; do
     # Collect test results from the powered-off disposable partition instead of
     # sharing a terminal with getty and the kernel. Leave the image untouched.
     offset=$(stat -c %s ../boot)
-    dd if=disk.raw of=checked.root iflag=skip_bytes skip="$offset" bs=2M status=none
+    dd if=disk.raw of=checked.root iflag=skip_bytes skip="$offset" bs=2M status=none conv=sparse
     /usr/sbin/debugfs -R 'cat /var/lib/olp-guest.log' checked.root > checks.log
     rm checked.root
     tail -90 checks.log

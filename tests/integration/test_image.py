@@ -110,3 +110,15 @@ def test_boot_space_excludes_reserved_blocks():
     stats = "Free blocks: 106582\nReserved block count: 30000\nBlock size: 4096"
     assert image.free_space(stats) == (106582 - 30000) * 4096
     assert image.free_space(stats) < 512 * image.CHUNK
+
+
+def test_planned_swap_and_first_boot_need_separate_space():
+    unit = 128 * image.CHUNK
+    assert image.expansion(image.SEED_TARGET + 1) == 0
+    assert image.expansion(image.SEED_TARGET - 1) == unit
+    for available in (0, 100, 410, 1024, 1800, 2304):
+        before = available * image.CHUNK
+        growth = image.expansion(before)
+        assert before + growth >= image.SEED_TARGET
+        assert growth % unit == 0
+    assert image.MINIMUM_FREE // 2 >= 1024 * image.CHUNK

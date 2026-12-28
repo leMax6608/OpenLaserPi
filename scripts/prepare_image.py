@@ -28,6 +28,9 @@ UNIT = "openlaserpi-firstboot.service"
 TIMER = "openlaserpi-firstboot.timer"
 SYSTEM = "/etc/systemd/system"
 CHUNK = 1024**2
+# The OS may allocate half the remaining space for swap on its first boot.
+SEED_TARGET = 2304 * CHUNK
+MINIMUM_FREE = 2048 * CHUNK
 WHEELS = {
     "release": "trixie",
     "arch": "arm64",
@@ -151,13 +154,17 @@ def free_space(stats: str) -> int:
     return max(0, free - reserve) * block
 
 
+def expansion(available: int) -> int:
+    unit = 128 * CHUNK
+    return ((max(0, SEED_TARGET - available) + unit - 1) // unit) * unit
+
+
 def inject(work: Path):
     tool(work, "e2fsck", "-fn")
     available = free_space(tool(work, "debugfs", "-R", "stats"))
     # Allow for package extraction and a Python environment even before OS expansion.
-    if available < 1024 * CHUNK:
+    if extra := expansion(available):
         # Grow a private copy only. Partition one and the MBR disk identity remain untouched.
-        extra = ((1024 * CHUNK - available + 128 * CHUNK - 1) // (128 * CHUNK)) * 128 * CHUNK
         with (work / "root").open("r+b") as output:
             output.truncate(output.seek(0, 2) + extra)
         with (work / "boot").open("r+b") as boot:
@@ -195,7 +202,7 @@ def inject(work: Path):
     tool(work, "debugfs", "-w", "-f", "commands")
     tool(work, "e2fsck", "-fn")
     require(
-        free_space(tool(work, "debugfs", "-R", "stats")) >= 768 * CHUNK,
+        free_space(tool(work, "debugfs", "-R", "stats")) >= MINIMUM_FREE,
         "Insufficient free space in prepared image",
     )
     for local, remote in items.items():
@@ -285,7 +292,7 @@ def build(args):
         output.stat().st_uid == os.geteuid() and output.stat().st_mode & 0o022 == 0,
         "Output directory must be owned by you and not writable by others",
     )
-    require(shutil.disk_usage(output).free >= 7 * 1024**3, "Allow at least 7 GiB of free space")
+    require(shutil.disk_usage(output).free >= 8 * 1024**3, "Allow at least 8 GiB of free space")
     with tempfile.TemporaryDirectory(dir=output, prefix="build-") as directory:
         work = Path(directory).resolve()
         prepare(work, args.server, args.server_sha256, args.wheels, args.wheels_sha256)

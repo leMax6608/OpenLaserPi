@@ -73,7 +73,8 @@ enter_maintenance() {
 }
 
 wait_healthy() {
-    for attempt in $(seq 1 25); do
+    # Allow for cold startup on a small board or in an emulated guest.
+    for attempt in $(seq 1 90); do
         if health 2>/dev/null | grep -q '"ok":true'; then return 0; fi
         sleep 1
     done

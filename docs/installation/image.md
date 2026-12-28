@@ -4,9 +4,11 @@
 
 ## Inputs
 
-Use a non-root account on Linux with Python 3.11 or newer, e2fsprogs, xz-utils, a filesystem supporting hard links and at least 7 GiB free in a personal folder. Obtain the source checkout, server archive and Debian 13 **arm64 cp313** [wheel pack](offline.md) for exactly the same build. The builder is in the source checkout. It is not a desktop installer.
+Use a non-root account on Linux with Python 3.11 or newer, e2fsprogs, xz-utils, a filesystem supporting hard links and at least 8 GiB free in a personal folder. Obtain the source checkout, server archive and Debian 13 **arm64 cp313** [wheel pack](offline.md) for exactly the same build. The builder is in the source checkout. It is not a desktop installer.
 
 The [pinned metadata](https://github.com/leMax6608/OpenLaserPi/blob/main/deployment/image/raspios-lite.json) uses the 2026-12-24 Raspberry Pi OS Lite 64-bit image, its [official compressed SHA-256](https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-24/2026-12-24-raspios-trixie-arm64-lite.img.xz.sha256) and the raw size and digest from the [Raspberry Pi OS index](https://downloads.raspberrypi.com/os_list_imagingutility_v4.json). Review the file in your chosen checkout. A change to that base needs a new review. The operating system retains its own licenses. This project publishes the recipe without redistributing the base OS.
+
+The builder leaves at least 2 GiB free after the seed is in place, excluding filesystem reservations. On a first boot, the OS [swap manager](https://github.com/raspberrypi/rpi-swap/blob/master/man/man5/swap.conf.5) can allocate up to half of available space by default. Installation still requires 512 MiB free after OS setup. Allow extra space for projects, camera captures and backups.
 
 ## Build and verify
 
