@@ -1,0 +1,14 @@
+#!/bin/sh
+# initramfs hook for the isolated guest only. The Pi kernel on the image is different.
+if [ "$1" = prereqs ]; then exit 0; fi
+grep -qw 'openlaserpi.ci=guest' /proc/cmdline || exit 0
+version=$(uname -r)
+target="$rootmnt/usr/lib/modules/$version"
+mkdir -p "$target"
+if mount -t ext4 -o ro /dev/disk/by-label/OLP_MODULES "$target" && [ -f "$target/modules.dep" ]; then
+    echo "OLP_CI guest modules mounted for $version" >/dev/console
+else
+    echo "OLP_CI missing matching kernel modules" >/dev/console
+    ls -l /dev/disk/by-label >/dev/console
+    exit 1
+fi

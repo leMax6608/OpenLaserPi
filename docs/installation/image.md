@@ -50,4 +50,4 @@ If provisioning stops, inspect the journal, storage and `cloud-init status --lon
 
 ## Evidence boundary
 
-The CI workflow checks the image file and runs the extracted userspace with networking disabled. Its separate [QEMU virt](https://www.qemu.org/docs/master/system/arm/virt.html) check uses a disposable copy, a Debian ARM64 guest kernel, synthetic NoCloud data and a guest-only assertion service. The test scripts and guest kernel are outside the Imager file. A virtual boot cannot establish Pi firmware, bootloader, Imager personalization, Wi-Fi, SD reliability or the behavior of any physical protection.
+The CI workflow checks the image file and runs the extracted userspace with networking disabled. Its separate [QEMU virt](https://www.qemu.org/docs/master/system/arm/virt.html) check uses a disposable copy, a Debian ARM64 guest kernel with a separate read-only module filesystem, synthetic NoCloud data and a guest-only assertion service. The test scripts and guest kernel are outside the Imager file. A virtual boot cannot establish Pi firmware, bootloader, Imager personalization, Wi-Fi, SD reliability or the behavior of any physical protection.

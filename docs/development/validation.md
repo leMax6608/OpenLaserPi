@@ -69,6 +69,7 @@
 | ARM64 guest preparation | Initial test stopped before QEMU. The private root file still needed a recorded e2fsck before resize. Its free space before OS expansion was also below the installer minimum. | [Image 52296850263](https://github.com/leMax6608/OpenLaserPi/actions/runs/52296850263) |
 | macOS 27 arm64 | Nine Studio review tests including service restart, changed design and origin races at compile and file commit. Chromium verified a second client invalidates both save and queue controls. | Local run, 2026-12-28 |
 | macOS 27 arm64 | 81 job, localization, camera, extension, MQTT and resilience tests. WebSocket frames survived simultaneous camera and extension faults. The update loop and remaining observers continued after delivery failures. | Local run, 2026-12-28 |
+| QEMU ARM64 virt | Resized image reached Debian guest kernel and systemd. The VM lacked matching modules for the boot partition and local filesystems failed before provisioning. | [Image 52297691887](https://github.com/leMax6608/OpenLaserPi/actions/runs/52297691887) |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

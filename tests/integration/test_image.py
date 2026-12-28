@@ -87,6 +87,7 @@ def test_local_manifest_and_unit(tmp_path):
         "scripts/check_pi_image.sh",
         "deployment/image/provision.sh",
         "scripts/vm/boot.sh",
+        "scripts/vm/guest-modules",
         "scripts/vm/guest.sh",
     ):
         subprocess.run(["bash", "-n", str(ROOT / script)], check=True)

@@ -14,7 +14,7 @@ function diagnostics() {
     journalctl --no-pager -b -u "$first" -u openlaserpi-firstboot.timer -u openlaserpi.service | tail -60
 }
 trap 'diagnostics "$LINENO"' ERR
-for attempt in $(seq 1 270); do
+for attempt in $(seq 1 210); do
     if systemctl is-failed --quiet "$first"; then false; fi
     if [[ -s $seed/completed ]] && systemctl is-active --quiet openlaserpi; then break; fi
     if (( attempt % 15 == 0 )); then
@@ -23,6 +23,8 @@ for attempt in $(seq 1 270); do
     sleep 2
 done
 test -s "$seed/completed"
+test -f "/lib/modules/$(uname -r)/modules.dep"
+mountpoint -q /boot/firmware
 systemctl is-active --quiet openlaserpi
 systemctl is-enabled --quiet openlaserpi
 test -z "$(ls -A /sys/class/net | grep -v '^lo$' || true)"
