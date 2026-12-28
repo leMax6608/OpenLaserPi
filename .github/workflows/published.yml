@@ -1,0 +1,51 @@
+name: Published installation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/published.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+# After a release, pin both the reviewed source and the public asset here.
+# No registry publish, hardware access, untrusted PRs or user-supplied URLs.
+jobs:
+  installation:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 23e945078fc1f6105d09fd0aea4d97cef3f328c9
+          persist-credentials: false
+      - name: Fetch and verify the same public server archive as the installation guide
+        run: |
+          set -eu
+          mkdir artifacts
+          cd artifacts
+          file=openlaserpi-0.1.0-alpha.1-server.tar.gz
+          curl -fL --proto '=https' --proto-redir '=https' --retry 3 \
+            -o "$file" "https://github.com/leMax6608/OpenLaserPi/releases/download/v0.1.0-alpha.1/$file"
+          printf '%s  %s\n' 70e550ce3ec7b19ac50ff89148f2006a3d3e9eca984e6cbf8b9368bc24bc5f1d "$file" > "$file.sha256"
+          sha256sum --check "$file.sha256"
+      - name: Install, manage, back up, roll back and remove on a fresh VM
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash scripts/test_linux.sh
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.14.0"
+          python-version: "3.12"
+      - name: Pass the verified download to Setup and deploy over private OpenSSH
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          test -x /usr/sbin/sshd
+          sudo install -d -m 0755 /run/sshd
+          uv run --locked --group setup python scripts/check_setup_target.py
+      - if: failure()
+        run: sudo journalctl -u openlaserpi -n 40 --no-pager

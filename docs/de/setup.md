@@ -8,7 +8,7 @@ Für eine neue Installation ohne Internetzugang auf dem Pi gibt es den experimen
 
 ## Paket öffnen
 
-Verwende nur ein geprüftes Paket aus einer Veröffentlichung oder einem erfolgreichen [Paketlauf](https://github.com/leMax6608/OpenLaserPi/actions/workflows/setup.yml). Die Alpha-Pakete sind unsigniert und nicht notarisiert. Wenn dein Betriebssystem sie blockiert, nutze den geprüften Quellcode oder die [manuelle Installation](schnellstart.md). Deaktiviere keine Schutzfunktionen.
+Wähle unter [Downloads und Prüfsummen](../installation/downloads.md#server-and-setup) das Programm für den Computer, von dem aus du den Pi einrichtest. Die Pakete aus [v0.1.0-alpha.1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) enthalten den Server. Die ZIP-Datei mit den Quelltexten brauchst du für die Installation nicht. Die Alpha-Pakete sind unsigniert und nicht notarisiert. Wenn dein Betriebssystem sie blockiert, nutze den geprüften Quellcode oder die [manuelle Installation](schnellstart.md). Deaktiviere keine Schutzfunktionen.
 
 - **Windows** · Wähle die passende EXE für x64 oder ARM64. Vergleiche `Get-FileHash .\DATEI.exe -Algorithm SHA256` mit der vertrauenswürdigen Prüfsumme. Öffne die EXE und starte OpenLaserPi Setup über das Startmenü.
 - **macOS** · Wähle die DMG für Apple Silicon (arm64) oder Intel (x64). Prüfe `shasum -a 256 DATEI.dmg`. Öffne das Image, ziehe die App in den Programme-Ordner und starte sie.

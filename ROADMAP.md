@@ -28,12 +28,12 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Desktop setup, build automation, platform checks and artifacts
 - [x] English and German guides, screenshots, accessibility and performance review
 - [x] Verify startup, packaging, browser and desktop tests from a clean public clone
-- [ ] Publish the checked prerelease with hashes
+- [x] Publish [v0.1.0-alpha.1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) with [verified hashes](docs/installation/downloads.md)
 - [x] Verify offline deployment on Linux and test proxy access
 - [x] Verify local image assembly, filesystem integrity and extracted Raspberry Pi OS Lite userspace
 - [x] Verify provisioning and a second offline start in an ARM64 guest without rerunning installation
 - [x] Test discovery against an authenticated local broker
-- [ ] Validate download, staging and version detection with a real release
+- [x] Validate download, staging and version detection with the public preview and a simulated earlier version
 
 ### Next evidence to collect
 

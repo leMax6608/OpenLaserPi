@@ -13,7 +13,7 @@
 
 ## Try a project
 
-1. [Start a server](#run-from-source), open the local address and create your administrator account. Select **Simulation** and keep the virtual profile.
+1. [Start a server](#install), open the local address and create your administrator account. Select **Simulation** and keep the virtual profile.
 2. Open **Help → Create practice project**. Both layers of [Compass rose](examples/compass.openlaserpi.json) start at 0% power. The guide and this drawing work offline. For another design, follow the [Summit coaster tutorial](docs/getting-started/studio.md) to create the two layers shown below.
 3. In **Studio**, select an object or layer. Choose **Cut** or **Engrave** and set speed, power and passes independently. Preset values are copied into the project. All examples are illustrative and unverified on real material.
 4. Save the design. Choose **Generate G-code** to check the paths, travel, dimensions, effective settings and estimated duration. Save a separate machine file and add it to the queue.
@@ -30,6 +30,10 @@ Use **Materials → New material** to define a thickness such as **4 mm** and yo
 Studio accepts a documented subset of SVG and DXF, single-frame PNG, JPEG and BMP, and experimental local rendering of a selected PDF page. It supports text outlines, path editing, transforms, layers, fill, grayscale and dithering. [Material presets and test patterns](docs/getting-started/studio.md#material-workflow) use the same validation path as other projects. PWM is a controller setpoint. Optical power is unknown.
 
 ## Install
+
+[Download v0.1.0-alpha.1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) · [Packages and verified SHA-256 values](docs/installation/downloads.md) · [German installation guide](docs/de/setup.md)
+
+The public alpha includes personal material presets, separate settings for cutting and engraving, test grids and the virtual machine. The development branch adds [changes since the release](CHANGELOG.md#unreleased). Follow the [versioned documentation](https://github.com/leMax6608/OpenLaserPi/tree/v0.1.0-alpha.1/docs) for the interface in this build.
 
 | Environment | Start here | Evidence |
 | --- | --- | --- |
