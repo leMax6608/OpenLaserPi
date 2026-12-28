@@ -44,7 +44,8 @@ async def exercise(hass, fixture):
         flush=True,
     )
     if entry.state.value != "loaded":
-        raise RuntimeError(f"Unexpected MQTT entry state: {entry.state}")
+        reason = str(getattr(entry, "reason", None)).replace(fixture["password"], "[redacted]")
+        raise RuntimeError(f"Unexpected MQTT entry state: {entry.state}, {reason}")
     device_id = fixture["id"]
     expected = set(fixture["fields"])
     er = entity_registry.async_get(hass)
@@ -107,9 +108,13 @@ async def exercise(hass, fixture):
 
 
 async def main(fixture, directory):
-    logger = logging.getLogger("homeassistant.components.mqtt.discovery")
-    logger.setLevel(logging.DEBUG)
-    logger.addHandler(logging.StreamHandler())
+    class Filtered(logging.Formatter):
+        def format(self, record):
+            return super().format(record).replace(fixture["password"], "[redacted]")
+
+    handler = logging.StreamHandler()
+    handler.setFormatter(Filtered("%(levelname)s %(name)s: %(message)s"))
+    logging.basicConfig(level=logging.WARNING, handlers=[handler], force=True)
     hass = core.HomeAssistant(directory)
     loader.async_setup(hass)
     hass.config.skip_pip = True
@@ -125,6 +130,8 @@ async def main(fixture, directory):
         },
         "http": {"server_host": "127.0.0.1", "server_port": 8123},
     }
+    # The MQTT client reads the active YAML again when the config entry is created.
+    (Path(directory) / "configuration.yaml").write_text(json.dumps(config))
     try:
         if not await bootstrap.async_from_config_dict(config, hass):
             raise RuntimeError("Failed to load Home Assistant")

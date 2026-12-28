@@ -58,6 +58,7 @@
 | Home Assistant Core 2026.12.3, isolated container | Initial integration test failed after connecting. No matching entities were registered within 40 seconds. Added discovery and entry state diagnostics. | [Workshop 52291958671](https://github.com/leMax6608/OpenLaserPi/actions/runs/52291958671) |
 | Debian 12 and 13 images, two native architectures plus ARMv7 via QEMU | Six verified wheel packs and runtime tests without networking, including compiled cffi, Pillow and psutil for armhf. No host systemd or Pi test in these images. | [Offline 52290912004](https://github.com/leMax6608/OpenLaserPi/actions/runs/52290912004) |
 | macOS 27 arm64 | 85 release, deployment, dependency, packaging and documentation checks including incompatible offline options and unexpected files | Local run, 2026-12-28 |
+| Home Assistant Core 2026.12.3 | MQTT entry reached SETUP_ERROR before discovery. The fixture lacked the on-disk configuration that Core reads during entry setup. | [Workshop 52292585567](https://github.com/leMax6608/OpenLaserPi/actions/runs/52292585567) |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.
