@@ -26,6 +26,7 @@ APPS = {
     "windows-11-arm": "windows-arm64-unsigned.exe",
     "ubuntu-24.04": "linux-x64-unsigned.tar.gz",
 }
+MAX_TOTAL = 960 * 1024**2
 LINUX = ("ubuntu-24.04", "ubuntu-24.04-arm")
 DISTROS = {"bookworm": "cp311", "trixie": "cp313"}
 ARCHITECTURES = ("arm64", "amd64", "armhf")
@@ -60,13 +61,39 @@ def inventory(v: str) -> dict[str, str]:
     return result
 
 
-def checked_pair(folder: Path, name: str) -> tuple[Path, str]:
+def asset_limits(v: str) -> dict[str, int]:
+    """One bounded inventory for assembly, publication and independent download checks."""
+    limits = {"SHA256SUMS": 65536, "BUILD.json": 65536}
+    for key, name in inventory(v).items():
+        if key == "setup-server":
+            cap = releases.MAX_DOWNLOAD
+        elif key.startswith("wheels-"):
+            cap = offline.MAX_PACK
+        elif key == "setup-sources":
+            cap = releases.MAX_ASSET
+        else:
+            require(key.removeprefix("setup-") in APPS, "Unknown desktop build")
+            cap = releases.MAX_DESKTOP
+        limits[name] = cap
+        limits[name + ".sha256"] = 256
+    return limits
+
+
+def check_sizes(v: str, sizes: dict[str, int]) -> None:
+    limits = asset_limits(v)
+    require(sizes.keys() == limits.keys(), "Incomplete release inventory")
+    for name, size in sizes.items():
+        require(type(size) is int and 0 < size <= limits[name], f"Invalid size for {name}")
+    require(sum(sizes.values()) <= MAX_TOTAL, "Release too large")
+
+
+def checked_pair(folder: Path, name: str, limit: int = releases.MAX_ASSET) -> tuple[Path, str]:
     require(folder.is_dir() and not folder.is_symlink(), f"Missing artifact {folder.name}")
     path, checksum = folder / name, folder / (name + ".sha256")
     require(set(folder.iterdir()) == {path, checksum}, f"Unexpected inventory in {folder.name}")
     for item in (path, checksum):
         require(item.is_file() and not item.is_symlink(), f"Invalid file {item.name}")
-    require(0 < path.stat().st_size <= 256 * 1024**2, f"Unexpected size {name}")
+    require(0 < path.stat().st_size <= limit, f"Unexpected size {name}")
     require(checksum.stat().st_size <= 256, "Invalid checksum length")
     sha = digest(path)
     require(checksum.read_bytes() == f"{sha}  {name}\n".encode("ascii"), f"Digest mismatch {name}")
@@ -132,10 +159,11 @@ def prepare(incoming: Path, output: Path, sha: str, run_id: str) -> None:
     require(re.fullmatch(r"[a-f0-9]{40}", sha), "Invalid commit")
     require(re.fullmatch(r"[1-9][0-9]{0,18}", run_id), "Invalid run")
     names = inventory(v)
-    records = {key: checked_pair(incoming / key, name) for key, name in names.items()}
+    limits = asset_limits(v)
+    records = {key: checked_pair(incoming / key, name, limits[name]) for key, name in names.items()}
     server, expected = records["setup-server"]
     for runner in LINUX:
-        _, other = checked_pair(incoming / ("server-" + runner), server.name)
+        _, other = checked_pair(incoming / ("server-" + runner), server.name, limits[server.name])
         require(expected == other, f"Server differs on {runner}")
     verify_server(server, v, expected)
     verify_sources(records["setup-sources"][0])
@@ -162,6 +190,7 @@ def prepare(incoming: Path, output: Path, sha: str, run_id: str) -> None:
     (output / "BUILD.json").write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n")
     summary = "".join(f"{digest(p)}  {p.name}\n" for p in sorted(output.iterdir()))
     (output / "SHA256SUMS").write_bytes(summary.encode("ascii"))
+    check_sizes(v, {p.name: p.stat().st_size for p in output.iterdir()})
     print(f"Verified three server builds and {len(records)} distributions for {v}")
 
 

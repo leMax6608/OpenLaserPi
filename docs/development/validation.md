@@ -2,6 +2,8 @@
 
 The [firmware fixture](firmware.md) passed five tests on macOS 27 arm64 with Python 3.12.16 and Apple Clang 21 on 2026-12-28. An unassisted stalled planner returned a late acknowledgment after an alarm. The separate one-interrupt case reached both expected step counts with zero virtual PWM edges. No physical target was accessed.
 
+On 2026-12-28 the revised distribution checks passed 139 focused tests on macOS 27 arm64. Rechecked the sizes and hashes of all 28 previously downloaded alpha 1 assets. The release-specific desktop allowance leaves the native update and wheel limits unchanged.
+
 | Environment | Scope | Evidence |
 | --- | --- | --- |
 | macOS 27.0.1 arm64, Python 3.12.16, Node 24.24.0 | 101 Python tests and 2 browser-catalog unit tests, checks and production build | Local run, 2026-12-28 |
