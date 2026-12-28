@@ -185,3 +185,61 @@ def test_native_stop_requires_reauthentication(client, setup_data, command, rest
     assert client.post("/api/system/service", json=payload).status_code == 200
     assert called == [restart]
     assert client.post("/api/machine/control", json={"action": "home"}).status_code == 503
+
+
+@pytest.fixture
+def desktop_build(monkeypatch, tmp_path):
+    import importlib
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
+    build = importlib.import_module("package_setup")
+    server = tmp_path / f"openlaserpi-{build.V}-server.tar.gz"
+    content = packaged(build.V)
+    server.write_bytes(content)
+    sha = digest(content)
+    server.with_suffix(".gz.sha256").write_text(f"{sha}  {server.name}\n", encoding="ascii")
+    monkeypatch.setenv("OLP_TEST_SERVER_HASH", sha)
+    return build, server, sha
+
+
+def test_bundle_matches_origin_job(desktop_build):
+    build, server, sha = desktop_build
+    assert build.inspect_server(server) == sha
+
+
+@pytest.mark.parametrize(
+    "reason", ["record", "checksum", "different", "invalid", "link", "missing"]
+)
+def test_mismatching_desktop_server_is_not_frozen(desktop_build, reason, monkeypatch, tmp_path):
+    build, server, sha = desktop_build
+    side = server.with_suffix(".gz.sha256")
+    if reason == "record":
+        side.write_text(f"{sha}  wrong.tar.gz\n")
+    elif reason == "checksum":
+        server.write_bytes(server.read_bytes() + b"unexpected change")
+    elif reason == "different":
+        monkeypatch.setenv("OLP_TEST_SERVER_HASH", "0" * 64)
+    elif reason == "invalid":
+        bad = packaged(build.V, bad="bad", link=True)
+        side.write_text(f"{digest(bad)}  {server.name}\n")
+        monkeypatch.setenv("OLP_TEST_SERVER_HASH", digest(bad))
+        server.write_bytes(bad)
+    elif reason == "link":
+        original = server.rename(tmp_path / "original")
+        server.symlink_to(original)
+    elif reason == "missing":
+        side.unlink()
+    with pytest.raises((RuntimeError, releases.InvalidRelease)):
+        build.inspect_server(server)
+
+
+def test_native_packaging_reports_stalled_stage(desktop_build, capsys):
+    import sys
+
+    build, _, _ = desktop_build
+    with pytest.raises(RuntimeError, match="during packaging test"):
+        build.run(
+            "packaging test", sys.executable, "-I", "-c", "import time; time.sleep(10)", timeout=0.1
+        )
+    assert "Starting packaging test" in capsys.readouterr().out

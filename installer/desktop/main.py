@@ -1,5 +1,6 @@
 """Launch the installer UI, optionally check a packaged build without connecting."""
 
+import json
 import logging
 import os
 import sys
@@ -45,8 +46,20 @@ def main() -> int:
     if validate:
         if not catalog("en") or catalog("en").keys() != catalog("de").keys() or icon().isNull():
             return 2
-        if Package.bundled().release.version != VERSION or not (ROOT / "target.py").is_file():
+        release = Package.bundled().release
+        if release.version != VERSION or not (ROOT / "target.py").is_file():
             return 3
+        if os.environ.get("OLP_TEST_SERVER_HASH", release.sha256) != release.sha256:
+            return 5
+        if getattr(sys, "frozen", False):
+            info = json.loads((ROOT / "licenses/build.json").read_bytes())
+            if (
+                info.get("version") != VERSION
+                or info.get("serverSha256") != release.sha256
+                or info.get("publisherSigned") is not False
+                or info.get("notarized") is not False
+            ):
+                return 6
         for code in ("de", "en"):
             wizard = Wizard(code)
             wizard.show()

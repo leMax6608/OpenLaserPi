@@ -54,4 +54,4 @@ uv run --locked --group setup pytest installer/tests
 uv run --locked --group setup python scripts/package_setup.py
 ```
 
-PyInstaller builds a native directory bundle with shared libraries. Packaging runs the frozen executable with `--self-test` without any network connections. On CI, the server archive is built once, then reused by every desktop job. The output directory is artifacts. Publish the corresponding source archive with the binaries. See [desktop licenses](../../installer/licenses/README.md).
+PyInstaller builds a native directory bundle with shared libraries. Packaging runs the frozen executable with `--self-test` without any network connections. On CI, the server archive is built once. Each native job checks its original digest before freezing. The self-test checks the bundled archive and its recorded digest in the packaged app again after installation or extraction. Build logs identify the timed stages. A timeout requires inspection and a fresh run against the same commit. The output directory is artifacts. Publish the corresponding source archive with the binaries. See [desktop licenses](../../installer/licenses/README.md).
