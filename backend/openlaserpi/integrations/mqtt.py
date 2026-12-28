@@ -339,6 +339,7 @@ class Publisher:
             try:
                 if conn.publish("state", telemetry(snapshot, self.config.shareNames, self.last)):
                     self.sent = time.monotonic()
+                    self.error = None
             except Exception:
                 self.error = "brokerLost"
 

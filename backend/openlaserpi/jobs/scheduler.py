@@ -3,6 +3,7 @@
 import asyncio
 import io
 import json
+import logging
 import secrets
 import sqlite3
 import time
@@ -18,6 +19,8 @@ from openlaserpi.gcode.parser import parse
 from openlaserpi.gcode.preview import preview
 from openlaserpi.jobs.library import Library
 from openlaserpi.machine.owner import Machine, Run
+
+logger = logging.getLogger(__name__)
 
 COLUMNS = "id,name,file_id,hash,state,created,started,finished,duration,accepted,total,error,owner,executed,sent,estimate"
 
@@ -63,9 +66,18 @@ class Scheduler:
         self.before_start: Callable[[str], Awaitable[None]] | None = None
         self.observers: list[Callable[[dict[str, Any]], None]] = []
 
+    @staticmethod
+    def deliver(callback: Callable[[dict[str, Any]], None], event: dict[str, Any]) -> None:
+        try:
+            callback(event)
+        except Exception:
+            # Observer exceptions can contain private job or device information.
+            logger.warning("Job observer unavailable")
+
     def event(self, key: str, state: str, error: str | None = None) -> None:
         for callback in self.observers:
             asyncio.get_running_loop().call_soon(
+                self.deliver,
                 callback,
                 {
                     "id": key,

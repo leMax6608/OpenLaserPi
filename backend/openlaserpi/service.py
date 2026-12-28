@@ -43,6 +43,7 @@ class Service:
         self.poller = asyncio.create_task(self.monitor())
 
     def attach(self) -> None:
+        self.degraded: set[str] = set()
         self.instance = uid()
         self.sequence = 0
         self.catalog_revision = 0
@@ -92,7 +93,25 @@ class Service:
             for row in rows
         ]
 
+    def unavailable(self, feature: str) -> None:
+        if feature not in self.degraded:
+            logger.warning("Optional component unavailable: %s", feature)
+            self.degraded.add(feature)
+
     def snapshot(self) -> dict[str, Any]:
+        # Optional data must never prevent an authoritative machine frame.
+        try:
+            camera = self.cameras.available
+            self.degraded.discard("camera")
+        except Exception:
+            camera = None
+            self.unavailable("camera")
+        try:
+            tools, notices = self.plugins.tools(), self.plugins.notices()
+            self.degraded.discard("plugins")
+        except Exception:
+            tools, notices = [], []
+            self.unavailable("plugins")
         self.sequence += 1
         return {
             "instance": self.instance,
@@ -100,9 +119,10 @@ class Service:
             "catalogRevision": self.catalog_revision,
             "machine": self.machine.snapshot(),
             "host": self.host,
-            "camera": self.cameras.available,
-            "tools": self.plugins.tools(),
-            "notices": self.plugins.notices(),
+            "camera": camera,
+            "tools": tools,
+            "notices": notices,
+            "degraded": sorted(self.degraded),
             "time": now(),
         }
 
@@ -117,10 +137,18 @@ class Service:
     async def external(self) -> None:
         while True:
             await asyncio.sleep(1)
-            if not self.restoring:
-                self.jobs.save_progress()
-            if not self.restoring and self.mqtt.connection:
-                self.mqtt.report(self.snapshot())
+            if self.restoring:
+                continue
+            self.jobs.save_progress()
+            try:
+                if self.mqtt.connection:
+                    self.mqtt.report(self.snapshot())
+                    if self.mqtt.error == "brokerLost":
+                        self.unavailable("mqtt")
+                        continue
+                self.degraded.discard("mqtt")
+            except Exception:
+                self.unavailable("mqtt")
 
     async def monitor(self) -> None:
         while True:

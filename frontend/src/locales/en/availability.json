@@ -1,0 +1,5 @@
+{
+  "degraded.camera": "Camera status is unavailable. Check the source locally.",
+  "degraded.plugins": "Extension data is unavailable. Machine status is still shown.",
+  "degraded.mqtt": "MQTT publishing stopped. Use the local machine status."
+}

@@ -7,10 +7,13 @@ import { number } from '../utils/format'
 export function ExtensionAlerts() {
   const { status, online } = useApp()
   const { t, language } = useLang()
-  if (!online || !status.notices?.length) return null
+  if (!online || (!status.notices?.length && !status.degraded?.length)) return null
   return (
     <div>
-      {status.notices.map((row) => (
+      {status.degraded?.map((feature) => (
+        <Notice key={feature}>{t('degraded.' + feature)}</Notice>
+      ))}
+      {status.notices?.map((row) => (
         <Notice tone={row.event.state === 'completed' ? 'ok' : 'info'} key={row.plugin}>
           {row.name[language]} · {t('pluginNotice')} · {row.event.id.slice(0, 8)} ·{' '}
           {t(row.event.state)}

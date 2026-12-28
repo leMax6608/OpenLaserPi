@@ -68,6 +68,7 @@ A message is a complete JSON snapshot. Expect roughly one per second when idle a
 | `machine.job` | Job or manual action, sent, accepted and executed block counts, elapsed seconds, estimated time left and progress by executed block count. An acknowledgement is not proof of motion. Active progress stays below 100%. When `draining` is true the simulator is verifying the final stationary position. Read the terminal job record to determine the outcome. |
 | `host`, `camera` | Host telemetry and camera availability. CPU is sampled off the machine loop. Missing values must not be interpreted as zero. |
 | `tools`, `notices` | Enabled declarative dashboard and analysis metadata and extension notices |
+| `degraded` | Optional status providers temporarily unavailable (`camera`, `plugins` or `mqtt`). An empty list means no provider exception is active. Check device freshness and broker connection independently. |
 
 The browser marks a stream stale after 4.5 seconds without a fresh frame, on network loss or on socket closure. It reopens a read-only stream. Reconnect never starts or resumes work. A lost link cannot establish that equipment has stopped. Use the independent local safety procedure.
 

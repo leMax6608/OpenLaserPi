@@ -116,6 +116,7 @@ export interface Snapshot {
   instance: string
   sequence: number
   catalogRevision: number
+  degraded?: Array<'plugins' | 'camera' | 'mqtt'>
   tools?: Array<{
     id: string
     kind: string

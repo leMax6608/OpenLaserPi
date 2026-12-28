@@ -1,0 +1,5 @@
+{
+  "degraded.camera": "Der Kamerastatus ist nicht verfügbar. Prüfe die Quelle vor Ort.",
+  "degraded.plugins": "Erweiterungsdaten sind nicht verfügbar. Der Maschinenstatus wird weiter angezeigt.",
+  "degraded.mqtt": "Die MQTT-Übertragung ist ausgefallen. Prüfe den Maschinenstatus direkt in OpenLaserPi."
+}
