@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import os
 import tempfile
 from pathlib import Path
@@ -24,7 +25,7 @@ async def exercise(hass, fixture):
             "port": "18884",
             "username": "observe",
             "password": fixture["password"],
-            "protocol": "3.1.1",
+            "protocol": "5",
             "other_settings": {
                 "transport": "tcp",
                 "set_client_cert": False,
@@ -34,6 +35,16 @@ async def exercise(hass, fixture):
     )
     if result["type"] != "create_entry":
         raise RuntimeError(f"MQTT setup failed: {list(result.get('errors', {}))}")
+    entry = result["result"]
+    print(
+        "MQTT entry",
+        entry.state,
+        "components",
+        sorted(c for c in hass.config.components if "mqtt" in c),
+        flush=True,
+    )
+    if entry.state.value != "loaded":
+        raise RuntimeError(f"Unexpected MQTT entry state: {entry.state}")
     device_id = fixture["id"]
     expected = set(fixture["fields"])
     er = entity_registry.async_get(hass)
@@ -49,6 +60,15 @@ async def exercise(hass, fixture):
             break
         await asyncio.sleep(0.2)
     if set(observed) != expected:
+        print(
+            "Registry platforms",
+            [
+                (e.platform, e.domain, e.unique_id.startswith(device_id))
+                for e in er.entities.values()
+            ],
+            flush=True,
+        )
+        print("MQTT entry after discovery", entry.state, flush=True)
         raise RuntimeError(f"Unmatched discovery fields {sorted(expected ^ set(observed))}")
     devices = {entry.device_id for entry in observed.values()}
     assert len(devices) == 1
@@ -87,6 +107,9 @@ async def exercise(hass, fixture):
 
 
 async def main(fixture, directory):
+    logger = logging.getLogger("homeassistant.components.mqtt.discovery")
+    logger.setLevel(logging.DEBUG)
+    logger.addHandler(logging.StreamHandler())
     hass = core.HomeAssistant(directory)
     loader.async_setup(hass)
     hass.config.skip_pip = True
