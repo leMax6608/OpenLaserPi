@@ -383,6 +383,7 @@ def test_qualified_serial_channel_against_laser_mode_in_the_disposable_cpu(board
                 stage="laser",
                 profileId="d" * 32,
                 revision=1,
+                reviewId="a" * 32,
                 profileDigest=identity(profile),
                 usbDigest="a" * 64,
                 settingsDigest=settings_digest(evidence.settings),

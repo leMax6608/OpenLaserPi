@@ -127,8 +127,37 @@ def display_key(key: str, de: bool) -> None:
     )
 
 
+def remove_permission(de: bool) -> None:
+    record = commission.installed()
+    print(
+        text(
+            de,
+            "Remove local USB permission for this installation?",
+            "Lokale USB-Freigabe für diese Installation entfernen?",
+        )
+    )
+    confirm(de, "REMOVE")
+    # Keep the record until revocation succeeds so a failed removal can
+    # be retried. Unplugging or rebooting already removes a device ACL.
+    if record.localKey and record.localKey in local_key.devices():
+        assign_key(record.localKey, remove=True)
+    commission.LOCATION.unlink()
+
+
 def apply(candidate: Candidate, gid: int, de: bool) -> None:
     profile, record = candidate.profile, candidate.record
+    previous = commission.installed() if os.path.lexists(commission.LOCATION) else None
+    if previous and previous.localKey and previous.localKey != record.localKey:
+        print(
+            text(
+                de,
+                "Remove the previous dedicated keyboard permission first.",
+                "Entferne zuerst die Freigabe für die bisherige USB-Tastatur.",
+            ),
+            "sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py remove",
+            file=sys.stderr,
+        )
+        raise Problem("keyUnavailable")
     device = record.device(profile, ports())
     print(
         text(
@@ -180,9 +209,15 @@ def apply(candidate: Candidate, gid: int, de: bool) -> None:
     confirm(de, record.stage.upper())
     candidate.verify()
     check(record.device(profile, ports()) == device, "serialReview")
-    if record.localKey:
-        assign_key(record.localKey)
-    write_record(record, gid)
+    try:
+        if record.localKey:
+            assign_key(record.localKey)
+        write_record(record, gid)
+    except (OSError, ValueError, Problem, subprocess.SubprocessError):
+        if record.localKey and not (previous and previous.localKey):
+            if record.localKey in local_key.devices():
+                assign_key(record.localKey, remove=True)
+        raise
 
 
 def main() -> None:
@@ -207,18 +242,7 @@ def main() -> None:
         check(account.pw_uid > 0 and account.pw_dir == str(DATA), "forbidden")
         with commission.lease():
             if args.request == "remove":
-                record = commission.installed()
-                print(
-                    text(
-                        de,
-                        "Remove local USB permission for this installation?",
-                        "Lokale USB-Freigabe für diese Installation entfernen?",
-                    )
-                )
-                confirm(de, "REMOVE")
-                commission.LOCATION.unlink()
-                if record.localKey and record.localKey in local_key.devices():
-                    assign_key(record.localKey, remove=True)
+                remove_permission(de)
             elif args.request == "key":
                 key = commission.installed().localKey
                 if not key:

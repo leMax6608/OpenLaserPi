@@ -1,5 +1,5 @@
 {
-  "error.motionReview": "Complete a frame with the laser source physically isolated and the same motion setup before requesting laser output.",
+  "error.motionReview": "The current setup has no completed frame check. Set up motion only, physically isolate the laser source and verify the frame before requesting laser output.",
   "usbMode": "USB control",
   "usbSupervised": "Supervised USB operation · experimental",
   "usbWorkflow": "USB control · waiting for a local connection",
@@ -66,7 +66,7 @@
   "usbReadAndOpen": "Connect and read controller",
   "usbOpenHint": "Opening USB can reset the controller. Keep drives and the laser independently isolated. Only identification and status queries will be sent.",
   "usbRecover": "Review USB fault",
-  "usbRecoverHint": "Find the cause and physically isolate the machine before clearing this record. Recovery does not reconnect, unlock the controller or resume an interrupted job.",
+  "usbRecoverHint": "Find the cause and physically isolate the machine before clearing this record. The link stays closed and the job stays interrupted. Review the motion stage and repeat the isolated frame check before requesting laser output again.",
   "usbAcknowledge": "Acknowledge isolation",
   "usbSetupIsolated": "I am present. I confirmed independent physical isolation of the motors and laser and checked the selected device.",
   "usbRestoreKey": "After a restart or keyboard change",

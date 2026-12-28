@@ -45,6 +45,7 @@ FILE = dict(
     localKey="e" * 64,
     profileId="d" * 32,
     revision=2,
+    reviewId="a" * 32,
     profileDigest=identity(PROFILE),
     usbDigest=usb(PORT),
     settingsDigest=settings_digest({32: 1}),

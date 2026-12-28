@@ -44,6 +44,8 @@ def stopped(db: sqlite3.Connection, schema: int) -> None:
         ).fetchone(),
         "busy",
     )
+    session = db.execute("SELECT value FROM config WHERE key='usbActive'").fetchone()
+    check(not session or json.loads(session[0]) is None, "busy")
     row = db.execute("SELECT value FROM config WHERE key='profile'").fetchone()
     key = json.loads(row[0]) if row else "simulator"
     record = db.execute(

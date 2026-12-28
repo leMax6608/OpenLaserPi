@@ -1,12 +1,14 @@
 """Backup boundaries exercised through real HTTP, SQLite and encrypted disk artifacts."""
 
 import secrets
+import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
 import pytest
 from openlaserpi.core import digest
-from openlaserpi.system.vault import MAGIC
+from openlaserpi.system.vault import MAGIC, disable_external_access, sqlite_snapshot
 
 BACKUPS = "/api/system/backups"
 NAME = "private-workpiece.nc"
@@ -27,6 +29,37 @@ def proof(info, account):
 def sign_in(client, setup_data):
     data = {field: setup_data[field] for field in ("name", "password")}
     assert client.post("/api/login", json=data).status_code == 200
+
+
+def test_usb_evidence_is_excluded_both_at_capture_and_for_old_archives(client, tmp_path):
+    svc = client.app.state.service
+    client.portal.call(svc.db.set, "usbMotion", "9" * 64)
+    dest = tmp_path / "copy.sqlite"
+    sqlite_snapshot(svc.cfg, dest)
+    with closing(sqlite3.connect(dest)) as saved:
+        query = "SELECT key FROM config WHERE key IN ('usbMotion','usbActive')"
+        assert not saved.execute(query).fetchall()
+        saved.execute("INSERT INTO config VALUES ('usbMotion','1'),('usbActive','{}')")
+        disable_external_access(saved)
+        assert not saved.execute(query).fetchall()
+    assert client.portal.call(svc.db.setting, "usbMotion") == "9" * 64
+
+
+def test_restoring_a_machine_database_never_restores_local_permission(client, setup_data):
+    db = client.app.state.service.db
+    client.portal.call(db.set, "usbMotion", "9" * 64)
+    path, info = backup(client)
+    client.portal.call(db.set, "usbActive", {"profile": "local"})
+    assert not client.get("/api/health").json()["safe"]
+    assert client.post(path + "/restore", json=proof(info, setup_data)).status_code == 409
+    assert client.portal.call(db.setting, "usbActive") == {"profile": "local"}
+    client.portal.call(db.set, "usbActive", None)
+    assert client.post(path + "/restore", json=proof(info, setup_data)).status_code == 200
+    sign_in(client, setup_data)
+    assert client.get("/api/status").json()["machine"]["simulation"]
+    current = client.app.state.service.db
+    assert client.portal.call(current.setting, "usbMotion") is None
+    assert client.portal.call(current.setting, "usbActive") is None
 
 
 def test_restore_reconciles_every_store(client, setup_data, tmp_path):

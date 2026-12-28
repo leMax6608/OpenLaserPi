@@ -8,6 +8,8 @@ Auf einem neuen Pi installierst du zuerst dieselbe oder eine kompatible neuere V
 
 Starte den Dienst. Importiere die Sicherung und kontrolliere Prüfsumme, Datum und Inhalt. Mit dem aktuellen Administratorpasswort und **RESTORE** bestätigst du das Ersetzen des Datenbestands. Vorher wird ein Wiederherstellungspunkt erzeugt. Melde dich anschließend mit einem Konto aus der Sicherung an. Sitzungen, Tokens und Auftragsfreigaben verfallen. Der Simulator ist aktiv. Kameras, MQTT und Erweiterungen bleiben aus, bis du sie erneut konfigurierst.
 
+USB-Freigaben gehören zu einem bestimmten Aufbau. Übertrage `/etc/openlaserpi/commission.json` und die Berechtigung für die separate Tastatur niemals auf ein anderes System. Eine Sicherung enthält weder die USB-Sitzung noch die Bestätigung der Rahmenfahrt. Nach einer Wiederherstellung oder Rückkehr zur vorherigen Version beginnt die Prüfung erneut mit der Bewegungsfreigabe. Eine ungeklärte USB-Sitzung verhindert Wartungsarbeiten auch bei gestopptem Dienst.
+
 Die Update-Suche kontaktiert GitHub nur auf Anforderung. Aktiviere den Vorabkanal für Alpha-Versionen. Prüfe die Versionshinweise. Die native Installation bereitet das Paket nach Eingabe von Passwort und **UPDATE** vor. Der angezeigte Befehl für den Pi prüft die Veröffentlichung erneut und ruft das Installationsskript auf. Für Docker und die Entwicklungsumgebung erfolgen Updates über den Host.
 
 Details, Größenlimits, Verzeichnisrechte und Rückkehr zur vorherigen Version stehen im [englischen Betriebshandbuch](../installation/recovery.md).

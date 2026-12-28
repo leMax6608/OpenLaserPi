@@ -15,6 +15,7 @@ from openlaserpi.gcode.program import CHANNEL, Program
 
 TOKEN = re.compile(r"([A-Z])([+-]?(?:\d+(?:\.\d*)?|\.\d+))")
 PAREN = re.compile(r"\([^()]*\)")
+SIMULATION_HEADER = re.compile(r";\s*OpenLaserPi\s+v\d+\s*/\s*simulation\s*/", re.I)
 MAX_BLOCKS = 250_000
 MAX_SECONDS = 7 * 24 * 3600
 GROUPS: dict[str, set[float]] = {
@@ -253,6 +254,11 @@ def parse(lines: Iterable[str], ctx: Context, program: Program | None = None) ->
                 raw.isascii() and all(32 <= ord(c) <= 126 or c in "\t\r\n" for c in raw), "syntax"
             )
             comment = raw.lstrip()
+            # Preserve the simulation boundary even when a Studio export is
+            # uploaded again under a new filename without its project metadata.
+            # Comments can veto an operation, never authorize one.
+            if ctx.physical and comment.startswith(";"):
+                check(not SIMULATION_HEADER.match(comment), "simulationArtifact")
             if program is not None and not count and number <= 16 and comment.startswith(";"):
                 program.header(comment)
             if comment.startswith("; OLP-LAYER "):

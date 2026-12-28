@@ -1,5 +1,5 @@
 {
-  "error.motionReview": "Schließe zuerst eine Rahmenfahrt am selben Aufbau mit physisch getrennter Laserquelle ab.",
+  "error.motionReview": "Für diesen Aufbau fehlt die Bestätigung der Rahmenfahrt. Richte zuerst den Modus „Nur Bewegung“ ein und prüfe den Rahmen bei physisch getrennter Laserquelle.",
   "usbMode": "USB-Steuerung",
   "usbSupervised": "Beaufsichtigter USB-Betrieb · experimentell",
   "usbWorkflow": "USB-Steuerung · wartet auf Verbindung vor Ort",
@@ -66,7 +66,7 @@
   "usbReadAndOpen": "Verbinden und Controller auslesen",
   "usbOpenHint": "Beim Öffnen des USB-Anschlusses kann der Controller neu starten. Halte Antriebe und Laser unabhängig getrennt. Es werden nur Kennung und Zustand abgefragt.",
   "usbRecover": "USB-Störung prüfen",
-  "usbRecoverHint": "Ermittle die Ursache und trenne die Maschine physisch, bevor du den Fehler quittierst. Die Quittierung verbindet die Maschine nicht, entsperrt den Controller nicht und setzt keinen Auftrag fort.",
+  "usbRecoverHint": "Kläre die Ursache und trenne die Maschine physisch von der Energieversorgung, bevor du den Fehler quittierst. Die Verbindung bleibt geschlossen, der Auftrag unterbrochen. Prüfe vor dem nächsten Lasereinsatz erneut die Bewegungsfreigabe und fahre den Rahmen bei getrennter Laserquelle ab.",
   "usbAcknowledge": "Trennung bestätigen",
   "usbSetupIsolated": "Ich bin vor Ort. Ich habe das ausgewählte Gerät und die unabhängige physische Trennung von Motoren und Laser geprüft.",
   "usbRestoreKey": "Nach Neustart oder erneutem Anstecken",

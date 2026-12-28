@@ -40,6 +40,55 @@ def local(tmp_path, monkeypatch):
     return command
 
 
+def test_old_keyboard_must_be_removed_before_switching(local, monkeypatch, capsys):
+    commission.LOCATION.touch()
+    previous = installation("motion").model_copy(update={"localKey": "7" * 64})
+    monkeypatch.setattr(commission, "installed", lambda: previous)
+    with pytest.raises(Problem, match="keyUnavailable"):
+        local.apply(candidate(), 998, True)
+    assert "usb_setup.py remove" in capsys.readouterr().err
+    assert commission.LOCATION.exists()
+
+
+def test_key_grant_is_rolled_back_if_record_cannot_be_saved(local, monkeypatch):
+    log = []
+    monkeypatch.setattr(local, "display_key", lambda *_args: None)
+    monkeypatch.setattr(local.local_key, "devices", lambda: {KEY: Path("virtual")})
+    monkeypatch.setattr("builtins.input", lambda _prompt: "MOTION")
+    monkeypatch.setattr(local, "assign_key", lambda key, remove=False: log.append((key, remove)))
+
+    def fail_write(*_args):
+        raise OSError("read-only storage")
+
+    monkeypatch.setattr(local, "write_record", fail_write)
+    with pytest.raises(OSError):
+        local.apply(candidate(), 998, False)
+    assert log == [(KEY, False), (KEY, True)] and not commission.LOCATION.exists()
+
+
+def test_removing_permission_requires_confirmation_and_retries_revoke(local, monkeypatch):
+    commission.LOCATION.touch()
+    monkeypatch.setattr(local.local_key, "devices", lambda: {KEY: Path("virtual")})
+    monkeypatch.setattr("builtins.input", lambda _prompt: "")
+    with pytest.raises(Problem, match="safety"):
+        local.remove_permission(True)
+    assert commission.LOCATION.exists()
+
+    def failed(key, *, remove):
+        assert remove and key == KEY
+        raise OSError("device changed")
+
+    monkeypatch.setattr("builtins.input", lambda _prompt: "REMOVE")
+    monkeypatch.setattr(local, "assign_key", failed)
+    with pytest.raises(OSError):
+        local.remove_permission(False)
+    assert commission.LOCATION.exists()
+    log = []
+    monkeypatch.setattr(local, "assign_key", lambda key, remove: log.append((key, remove)))
+    local.remove_permission(True)
+    assert log == [(KEY, True)] and not commission.LOCATION.exists()
+
+
 def candidate(stage="motion"):
     return enrollment.Candidate(
         created=now(), record=installation(stage), profile=PROFILE, settings=SETTINGS
@@ -128,6 +177,7 @@ def test_cli_refuses_untrusted_files(local, change):
     "field,value",
     [
         ("profileId", "e" * 32),
+        ("reviewId", "e" * 32),
         ("revision", 2),
         ("localKey", "a" * 64),
         ("minX", -99.0),
@@ -230,6 +280,26 @@ def test_invalid_proposal_never_reaches_usb(station, tmp_path, change):
     c, payload, calls, _ = station
     assert 400 <= c.post(API + "enroll", json={**payload, **change}).status_code < 500
     assert not calls and not (tmp_path / "private" / enrollment.PENDING).exists()
+
+
+def test_each_new_motion_review_invalidates_previous_frame(station, monkeypatch, tmp_path):
+    c, payload, calls, key = station
+    previous = installation("motion", key=key)
+    c.portal.call(c.app.state.service.db.set, "usbMotion", previous.binding())
+    monkeypatch.setattr(commission, "installed", lambda: previous)
+    assert c.get(API + "configuration").json()["tested"]
+    assert c.post(API + "enroll", json=payload).status_code == 200
+    next_record = enrollment.Candidate.model_validate_json(
+        (tmp_path / "private" / enrollment.PENDING).read_bytes()
+    ).record
+    assert next_record.reviewId != previous.reviewId
+    assert next_record.model_copy(update={"reviewId": previous.reviewId}) == previous
+    monkeypatch.setattr(commission, "installed", lambda: next_record)
+    assert not c.get(API + "configuration").json()["tested"]
+    assert (
+        c.post(API + "enroll", json={**payload, "stage": "laser"}).json()["code"] == "motionReview"
+    )
+    assert calls == [PROFILE]
 
 
 def test_a_profile_and_local_motion_record_do_not_prove_a_completed_frame(station, monkeypatch):

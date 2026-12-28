@@ -101,6 +101,8 @@ def station(tmp_path, setup_data, monkeypatch, request):
         ok(client.post(f"/api/profiles/{key}/select"))
         record = installation(getattr(request, "param", "laser"), key=key)
         lab = Lab(record)
+        if record.stage == "laser":
+            client.portal.call(client.app.state.service.db.set, "usbMotion", record.binding())
 
         def run(box, chosen, profile):
             assert profile == PROFILE and chosen == record
@@ -123,6 +125,21 @@ def station(tmp_path, setup_data, monkeypatch, request):
                     client.post(USB + "close", json=Station(client, lab).stamp())
                 wait(lambda: not m.usb.active)
             lab.dispose()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [MIXED, b"; Test\r\n  ; openlaserpi v1 / Simulation / test\r\n" + RAW_JOB],
+)
+def test_uploaded_studio_simulation_is_refused_before_usb_approval(station, content):
+    station.ready()
+    key = station.queue(content)
+    result = station.client.post(f"/api/jobs/{key}/preflight")
+    assert result.status_code == 400 and result.json()["code"] == "simulationArtifact"
+    assert station.job(key)["error"] == "simulationArtifact"
+    assert station.job(key)["state"] == "queued"
+    assert station.client.get(f"/api/jobs/{key}/download").content == content
+    assert "M4S0" not in station.peer.events and not station.state()["usb"]["confirmed"]
 
 
 def test_link_needs_explicit_review_and_reference(station):
@@ -328,7 +345,18 @@ def test_failure_never_marks_complete_or_advances_queue(station, cause, fault):
     if cause != "unplug":
         wait(lambda: s.peer.events[-2:] == ["!", "\x18"])
     ok(s.call("recover", present=True, isolated=True))
+    assert s.client.portal.call(s.client.app.state.service.db.setting, "usbMotion") is None
+    assert s.call("open", isolated=True, present=True).json()["code"] == "motionReview"
     assert "~" not in s.peer.events
+
+
+@pytest.mark.parametrize("old", [None, "0" * 64])
+def test_local_laser_review_needs_local_frame_after_restore(station, old):
+    s = station
+    s.client.portal.call(s.client.app.state.service.db.set, "usbMotion", old)
+    assert s.call("open", isolated=True, present=True).json()["code"] == "motionReview"
+    assert not s.peer.events
+    assert not s.state()["connected"]
 
 
 def test_crash_latch_prevents_reconnect_or_profile_switch(tmp_path, setup_data, monkeypatch):

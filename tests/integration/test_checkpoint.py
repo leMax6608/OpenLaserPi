@@ -166,6 +166,7 @@ def test_unpaired_upgrade_does_not_create_an_account(cfg, tmp_path):
         "file",
         "size",
         "origin",
+        "usb",
         "symlink",
         "camera-link",
     ],
@@ -201,6 +202,10 @@ def test_failed_restore_preserves_state(cfg, tmp_path, setup_data, issue):
         blob.write_bytes(b"bad")
     elif issue == "size":
         before.write_bytes(MAGIC)
+    elif issue == "usb":
+        with closing(sqlite3.connect(cfg.root / "state.sqlite")) as db:
+            db.execute("INSERT OR REPLACE INTO config VALUES('usbActive','{}')")
+            db.commit()
     elif issue == "origin":
         with closing(sqlite3.connect(cfg.root / "state.sqlite")) as db:
             db.execute("INSERT OR REPLACE INTO config VALUES('profile','\"sculpfun-s30\"')")

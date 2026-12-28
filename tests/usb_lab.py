@@ -58,6 +58,7 @@ def installation(stage="laser", profile=PROFILE, key=KEY, revision=1):
             localKey="f" * 64,
             profileId=key,
             revision=revision,
+            reviewId="a" * 32,
             profileDigest=identity(profile),
             usbDigest=usb(PORT),
             settingsDigest=settings_digest(SETTINGS),

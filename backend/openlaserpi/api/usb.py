@@ -11,7 +11,7 @@ from openlaserpi.configuration.profiles import Baud
 from openlaserpi.configuration.simulations import source
 from openlaserpi.controllers import esp32
 from openlaserpi.controllers.qualification import validate_limits
-from openlaserpi.core import Model, Problem, check
+from openlaserpi.core import Model, Problem, check, uid
 from openlaserpi.database.store import now
 from openlaserpi.safety import commission, enrollment
 from openlaserpi.safety.policy import State
@@ -157,8 +157,9 @@ async def configuration(who: Operator, request: Request):
             method = "key" if current.localKey else "gpio"
             if admin and current.localKey:
                 check(any(k["id"] == current.localKey for k in keys), "keyUnavailable", 409)
-            stage = current.stage
             tested = svc.db.setting("usbMotion") == current.binding()
+            check(current.stage == "motion" or tested, "motionReview", 409)
+            stage = current.stage
         except Problem as exc:
             issue = exc.code
         except OSError:
@@ -200,8 +201,10 @@ async def enroll(data: Enrollment, who: Administrator, request: Request):
     who.recheck(svc.db)
     data.verify(svc)
     check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
+    review_id = uid()
     if data.stage == "laser":
         active = commission.installed()
+        review_id = active.reviewId
         active.bind(m.key, m.revision, m.profile)
         check(
             active.stage == "motion" and svc.db.setting("usbMotion") == active.binding(),
@@ -214,6 +217,7 @@ async def enroll(data: Enrollment, who: Administrator, request: Request):
             version=1,
             stage=data.stage,
             profileId=m.key,
+            reviewId=review_id,
             revision=m.revision,
             profileDigest=commission.identity(m.profile),
             reference="home" if m.profile.capabilities.homing else "fixture",

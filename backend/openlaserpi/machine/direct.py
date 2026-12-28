@@ -75,12 +75,19 @@ class Direct:
         record = commission.installed()
         Policy.physical(record, m.profile, m.state, "connect")
         record.bind(m.key, m.revision, m.profile)
+        check(
+            record.stage == "motion" or m.db.setting("usbMotion") == record.binding(),
+            "motionReview",
+            409,
+        )
         box = usb.Mailbox()
         thread = threading.Thread(
             target=usb.run_usb, args=(box, record, m.profile), name="grbl-usb", daemon=True
         )
         with m.db.atomic():
             m.db.audit(who.id, "usb.open", m.key)
+            if record.stage == "motion":
+                m.db.set("usbMotion", None)
             # A crash after this commit is an unresolved physical session.
             m.db.set("usbActive", {"profile": m.key, "revision": m.revision})
         m.diagnostics.reviews.clear()
@@ -125,6 +132,9 @@ class Direct:
         )
         with m.db.atomic():
             m.db.audit(who.id, "usb.isolated", m.key)
+            # A fault interrupts the qualification chain. Require an isolated
+            # reference and frame before another powered stage.
+            m.db.set("usbMotion", None)
             m.db.set("usbActive", None)
         m.state = State.DISCONNECTED
         m.fault = None

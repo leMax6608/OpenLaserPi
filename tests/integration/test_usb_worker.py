@@ -24,6 +24,7 @@ from usb_lab import (
     wait,
 )
 
+USB_JOB = MIXED.replace(b"/ simulation /", b"/ supervised USB /")
 FIRST_MOVE = "G1X7Y6F600S300"
 
 
@@ -58,7 +59,7 @@ class Workshop:
         self.box.commands.put_nowait(manual(action, self.confirm(), view.ctx, **kw))
         return self.await_state(lambda v: v.completed == view.completed + 1)
 
-    def job(self, *, payload=MIXED, count=16, emitting=True):
+    def job(self, *, payload=USB_JOB, count=16, emitting=True):
         self.box.commands.put_nowait(
             Operation(
                 "job", self.confirm(), self.box.view.ctx, payload, digest(payload), count, emitting
@@ -260,8 +261,15 @@ def test_motion_only_rig_refuses_powered_job():
 
 def test_late_invalid_block_prevents_any_job_output():
     with workshop() as s:
-        s.job(payload=MIXED + b"$32=0\n")
+        s.job(payload=USB_JOB + b"$32=0\n")
         s.fault("afterEnd")
+        assert "G21G90G17G94G54" not in s.peer.events
+
+
+def test_simulation_header_reaches_the_last_gate_even_if_the_file_was_renamed():
+    with workshop() as s:
+        s.job(payload=MIXED)
+        s.fault("simulationArtifact")
         assert "G21G90G17G94G54" not in s.peer.events
 
 
@@ -406,7 +414,7 @@ def test_esp32_model_checks_named_settings_and_positive_bed_before_motion(end):
         assert (home.ctx.width, home.ctx.height) == (380, 385)
         assert s.perform("air", enabled=True).air
         assert not s.perform("air", enabled=False).air
-        s.job(payload=MIXED.split(b"\n", 1)[1])
+        s.job(payload=USB_JOB)
         result = s.await_state(lambda v: v.completed == 4)
         assert result.executed == result.accepted == result.sent == 16
         assert result.raw == (10.0, 10.0, 0.0) and result.phase == "idle"

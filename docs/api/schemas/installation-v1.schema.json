@@ -130,6 +130,11 @@
       "title": "Reference",
       "type": "string"
     },
+    "reviewId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Reviewid",
+      "type": "string"
+    },
     "revision": {
       "minimum": 1,
       "title": "Revision",
@@ -164,6 +169,7 @@
     "version",
     "stage",
     "profileId",
+    "reviewId",
     "revision",
     "profileDigest",
     "usbDigest",

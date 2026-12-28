@@ -59,6 +59,9 @@ class Installation(Fixed):
     version: StrictInt = Field(ge=1, le=1)
     stage: Literal["motion", "laser"]
     profileId: str = Field(pattern=r"^[0-9a-f]{32}$")
+    # New even when the profile and physical device have not changed. A
+    # completed frame is evidence for just one motion-to-laser review.
+    reviewId: str = Field(pattern=r"^[0-9a-f]{32}$")
     revision: StrictInt = Field(ge=1)
     profileDigest: Fingerprint
     usbDigest: Fingerprint

@@ -6,6 +6,7 @@
   "error.storage": "Insufficient storage space or quota.",
   "error.integrity": "File missing or checksum mismatch.",
   "error.unsafeDesign": "Invalid design, unsafe content or unsupported reference.",
+  "error.simulationArtifact": "This file was generated for simulation. Reopen the design in Studio with the verified USB profile and generate a new job.",
   "error.compiled": "Generate G-code from the design in Studio first.",
   "error.expired": "The approval expired or the machine changed. Run preflight again.",
   "error.arcEndpoint": "Specify an X or Y endpoint for the arc, even for a full circle.",
