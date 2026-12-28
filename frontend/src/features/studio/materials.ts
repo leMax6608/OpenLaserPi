@@ -55,6 +55,7 @@ export function quickRecipe(
   notes: string,
   language: string,
   t: Translate,
+  revision = 1,
 ): Recipe {
   const process = newProcess(family === 'cut' ? 'cut' : 'line')
   const name = stockLabel(stock, language) + ' · ' + t(family)
@@ -68,7 +69,7 @@ export function quickRecipe(
     protocol: profile.protocol,
     module: profile.module,
   }
-  return { ...newRecipe(settings, profileId), ...stock, name, notes, favorite }
+  return { ...newRecipe(settings, profileId, revision), ...stock, name, notes, favorite }
 }
 export function speedLimit(p: Profile, unit: Process['unit']) {
   return (p.maxFeed ?? 100000) / (unit === 'mm/s' ? 60 : 1)

@@ -26,6 +26,7 @@ export interface Process {
   preset: string
   stock?: Stock | null
   profileId: string
+  profileRevision?: number | null
   protocol: Profile['protocol'] | null
   module: string
 }
@@ -126,7 +127,7 @@ export const newProcess = (operation: Operation): Process => ({
   protocol: null,
   module: '',
 })
-export function newRecipe(settings: Process, profileId: string): Recipe {
+export function newRecipe(settings: Process, profileId: string, revision = 1): Recipe {
   return {
     version: 1,
     name: '',
@@ -140,7 +141,17 @@ export function newRecipe(settings: Process, profileId: string): Recipe {
     status: 'untested',
     personal: true,
     favorite: false,
-    settings: { ...settings, stock: null, preset: '', profileId },
+    settings: {
+      ...settings,
+      stock: null,
+      preset: '',
+      profileId,
+      profileRevision: !profileId
+        ? null
+        : settings.profileId === profileId
+          ? (settings.profileRevision ?? 1)
+          : revision,
+    },
   }
 }
 export function newLayer(name: string): Layer {
@@ -189,13 +200,39 @@ export function makeShape(kind: Kind, name: string, layer: string, x: number, y:
     override: null,
   }
 }
-export function compatible(p: Process, profile: Profile, key: string) {
+// Match the compiler's decimal half-up rounding, including values such
+// as 16.15 % where binary multiplication would produce 161.49999999999997.
+export function pwmTarget(percent: number, ceiling: number | null): number | undefined {
+  if (
+    !Number.isFinite(percent) ||
+    percent < 0 ||
+    percent > 100 ||
+    !ceiling ||
+    !Number.isInteger(ceiling) ||
+    ceiling < 1 ||
+    ceiling > 65535
+  )
+    return undefined
+  // At the highest supported scale, all fractions that stringify in
+  // exponential notation have a PWM target strictly below half a step.
+  if (percent < 1e-6) return 0
+  const [whole, fraction = ''] = String(percent).split('.')
+  const numerator = BigInt(whole + fraction) * BigInt(ceiling)
+  const denominator = 10n ** BigInt(fraction.length + 2)
+  return Number((numerator + denominator / 2n) / denominator)
+}
+
+export function profileChanged(p: Process, key: string, revision: number) {
+  return !!key && p.profileId === key && (p.profileRevision ?? 1) !== revision
+}
+export function compatible(p: Process, profile: Profile, key: string, revision = 1) {
   return (
     (!p.profileId || p.profileId === key) &&
+    !profileChanged(p, key, revision) &&
     (!p.protocol || p.protocol === profile.protocol) &&
     (!p.module || p.module === profile.module) &&
     (!p.air || profile.capabilities.air) &&
-    profile.maxPower !== null &&
+    pwmTarget(p.power, profile.maxPower) !== undefined &&
     p.speed > 0 &&
     p.speed * (p.unit === 'mm/s' ? 60 : 1) <= (profile.maxFeed ?? 0)
   )

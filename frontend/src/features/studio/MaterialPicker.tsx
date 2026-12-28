@@ -110,7 +110,9 @@ export function MaterialPicker({
   const [search, find] = useState(''),
     [thickness, filter] = useState('')
   const [selection, choose] = useState<string>()
-  const available = rows.filter((row) => compatible(row.data.settings, m.profile, m.profileId))
+  const available = rows.filter((row) =>
+    compatible(row.data.settings, m.profile, m.profileId, m.revision),
+  )
   const groups = new Map<string, StockGroup>()
   for (const row of available) {
     const d = row.data

@@ -1,0 +1,11 @@
+{
+  "error.profileRecheck": "The machine profile has changed. Check the process against the current profile before continuing.",
+  "processRevision": "Profile version {number}",
+  "processOutdated": "Profile changed · review settings",
+  "processMissing": "The referenced profile is missing. Choose another profile and check all settings.",
+  "processBind": "Apply settings to version {number}",
+  "processCheckNote": "These settings refer to version {older}. Check the module, maximum feed, Air Assist and power scale for version {current}. Saving a changed preset resets its test status.",
+  "processProfileScale": "PWM range 0–{max}",
+  "processProfileFeed": "Feed limit {speed} mm/min",
+  "error.programProfileChanged": "This program was generated for an earlier profile. Review the project and generate a new program."
+}

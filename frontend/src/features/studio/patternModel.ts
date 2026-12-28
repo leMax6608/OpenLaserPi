@@ -7,8 +7,8 @@ export type PatternResult = { project: Design; preview: StudioReport }
 export const columnName = (column: number) => String.fromCharCode(65 + column)
 export const cellId = (index: number, width: number) =>
   columnName(index % width) + (1 + Math.floor(index / width))
-export function cellRecipe(shape: Shape, id: string, project: Design, t: Translate) {
-  const draft = newRecipe(shape.override!, project.machineId)
+export function cellRecipe(shape: Shape, id: string, project: Design, t: Translate, revision = 1) {
+  const draft = newRecipe(shape.override!, project.machineId, revision)
   draft.name = (project.name.slice(0, 86) + ' · ' + id).trim()
   draft.source = t('patternSource') + ' · ' + project.name + ' · ' + id
   return draft

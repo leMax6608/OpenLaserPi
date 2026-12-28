@@ -22,7 +22,7 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | `/login`, `/logout`, `/me` | Create or revoke a session, read identity or update language and theme. Session-only account endpoints include `/me/password`, `/me/sessions` and `/me/dashboard`. |
 | `/users`, `/tokens` | Administrator account management and per-session token management. Credentials are only returned once. |
 | `/status`, `/events` | Authenticated current snapshot and server-to-client WebSocket snapshots |
-| `/profiles` | List or create profiles, update a named revision or explicitly select one. See [machine schema](profiles.md). |
+| `/profiles` | List, create or explicitly select a profile. After alpha.1, deletion and editing both require a current `revision`. See the [schema and profile history](profiles.md). |
 | `/machine/control`, `/machine/console`, `/machine/log` | Simulator control requests, enumerated read-only simulator queries and their recent responses. No general serial proxy. |
 | `/machine/ports`, `/machine/inspect` | Administrator-only [USB review and read-only snapshot](../hardware/controllers.md#diagnostic-transaction). The optional review ticket includes a server-defined `queries` list for display. Discovery opens no device. |
 | `/machine/reports` | Administrator-only POST with `text`. [Parse a saved response](../hardware/controllers.md#review-a-saved-firmware-response) without opening a device. |

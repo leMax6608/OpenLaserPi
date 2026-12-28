@@ -223,7 +223,7 @@ export function Inspector({
                   (r.data.settings.operation === 'cut') === (l.process === 'cut'),
               )
               .map((row) => {
-                const match = compatible(row.data.settings, m.profile, m.profileId)
+                const match = compatible(row.data.settings, m.profile, m.profileId, m.revision)
                 return (
                   <option key={row.id} value={row.id} disabled={!match}>
                     {row.data.favorite ? '★ ' : ''}
@@ -249,11 +249,13 @@ export function Inspector({
             )}
           </small>
         )}
-        {row && (changed || moved) && compatible(row.data.settings, m.profile, m.profileId) && (
-          <button type="button" className="link" onClick={() => choosePreset(row)}>
-            {t('stockAgain')}
-          </button>
-        )}
+        {row &&
+          (changed || moved) &&
+          compatible(row.data.settings, m.profile, m.profileId, m.revision) && (
+            <button type="button" className="link" onClick={() => choosePreset(row)}>
+              {t('stockAgain')}
+            </button>
+          )}
       </div>
     )
   }

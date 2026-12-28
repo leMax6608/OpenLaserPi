@@ -8,6 +8,7 @@ import { useLang } from '../locales'
 import { stamp } from '../utils/format'
 import {
   compatible,
+  profileChanged,
   copySettings,
   newRecipe,
   newProcess,
@@ -45,7 +46,7 @@ export default function Materials() {
       (!library || !!r.data.personal === (library === 'personal')) &&
       (!filter || r.data.settings.operation === filter) &&
       (!thickness || r.data.thickness === Number(thickness)) &&
-      (!match || compatible(r.data.settings, m.profile, m.profileId)) &&
+      (!match || compatible(r.data.settings, m.profile, m.profileId, m.revision)) &&
       matchesMaterial(r.data, search, t),
   )
   function reveal(scope = '', thickness = '') {
@@ -76,7 +77,7 @@ export default function Materials() {
             )}
             <Button
               title={t('stockSingleDescription')}
-              onClick={() => show({ data: newRecipe(newProcess('line'), m.profileId) })}
+              onClick={() => show({ data: newRecipe(newProcess('line'), m.profileId, m.revision) })}
             >
               <Plus />
               {t('newPreset')}
@@ -189,7 +190,7 @@ export default function Materials() {
           shown.map((r) => {
             const d = r.data,
               p = d.settings,
-              ok = compatible(p, m.profile, m.profileId)
+              ok = compatible(p, m.profile, m.profileId, m.revision)
             const title = recipeLabel(d, t)
             return (
               <div className="library-line" key={r.id}>
@@ -208,6 +209,8 @@ export default function Materials() {
                     <small>
                       {stockLabel(d, language)} ·{' '}
                       {t(d.personal ? 'personalLibrary' : 'workshopLibrary')} · {t(d.status)}
+                      {p.profileId &&
+                        ' · ' + t('processRevision', { number: p.profileRevision ?? 1 })}
                     </small>
                   </div>
                 </div>
@@ -219,7 +222,15 @@ export default function Materials() {
                     {stockNumber(p.speed, language)} {p.unit} · {stockNumber(p.power, language)}% ·{' '}
                     {p.passes}× {p.air ? ' · ' + t('air') : ''}
                   </small>
-                  {!ok && <small className="caution">{t('incompatible')}</small>}
+                  {!ok && (
+                    <small className="caution">
+                      {t(
+                        profileChanged(p, m.profileId, m.revision)
+                          ? 'processOutdated'
+                          : 'incompatible',
+                      )}
+                    </small>
+                  )}
                 </div>
                 <div className="row">
                   {canOperate && (

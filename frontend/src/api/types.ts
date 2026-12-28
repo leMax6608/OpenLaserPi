@@ -117,6 +117,7 @@ export interface Snapshot {
   sequence: number
   catalogRevision: number
   materialsRevision?: number
+  profilesRevision?: number
   degraded?: Array<'plugins' | 'camera' | 'mqtt'>
   tools?: Array<{
     id: string

@@ -33,6 +33,10 @@ make demo
 
 Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Reale Ausführung ist in dieser Alpha gesperrt.
 
+### Nach Änderungen am Maschinenprofil
+
+Ab dem Entwicklungsstand nach Alpha 1 merkt sich eine maschinengebundene Vorlage auch die Profilversion. Nach einer Änderung oder Wiederherstellung öffnest du die Vorlage über **Bearbeiten**. Prüfe Modul, Leistungsskala, Vorschub und Druckluft. Erst nach deiner Bestätigung kannst du die Werte für das geänderte Profil übernehmen. Prüfe bei bestehenden Projekten die verwendeten Ebenen und Objektwerte getrennt. Erzeuge anschließend neuen G-Code. Die alte Datei bleibt unverändert. Eine generische Vorlage ohne Maschinenbindung durchläuft weiterhin die Prüfung gegen das gewählte Profil.
+
 ### Eigene Vorlage aus dem Verlauf anlegen
 
 Im Entwicklungsstand nach der ersten Alpha findest du in **Aufträge** bei jedem Studio-Auftrag unter der Vorschau die tatsächlich gewählten Werte. Markiert ist auch, wenn ein Objekt eigene Einstellungen hat. Öffne das Lesezeichensymbol **Als neue Vorlage speichern**, gib deiner Variante einen Namen und prüfe Material, Stärke, Maschine und Verfahren. Die Kopie ist zunächst persönlich und ungeprüft. Der bisherige Eintrag und das frühere Programm bleiben unverändert.

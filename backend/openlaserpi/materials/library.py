@@ -42,6 +42,8 @@ def validate(db: Store, data: Recipe) -> None:
     if data.settings.profileId:
         row = db.record("profiles", data.settings.profileId)
         profile = Profile.model_validate(row["data"])
+        data.settings.check_revision(row["revision"])
+        data.settings.profileRevision = row["revision"]
         if data.status == "untested":
             data.settings.validate_limits(profile, row["id"])
         else:

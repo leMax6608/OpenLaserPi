@@ -4,6 +4,10 @@ Changes follow semantic versioning. The 0.x series is experimental. Store an ind
 
 ## Unreleased
 
+- Bind equipment-specific process settings to the reviewed profile version and reject old generated artifacts after changing it. Downgrade imported test claims to untested. Preview PWM while typing with the compiler's decimal half-up rounding.
+
+- Keep up to ten earlier versions per custom profile, compare changes and explicitly restore into a new revision. Shared exports omit port and notes by default. Deletion now requires the current revision. Migration 007 adds history to local storage and backups.
+
 - Review Studio settings per layer and object from a job record, copy them into personal presets and see the simulation rate alongside elapsed time.
 - Use locale-specific decimal marks for machine readouts, storage and preview measurements.
 

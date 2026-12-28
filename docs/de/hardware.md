@@ -11,6 +11,14 @@
 
 Dokumentiere Ergebnisse und offene Punkte im [englischen Prüfprotokoll](../hardware/validation.md). Entferne vor einer Veröffentlichung Seriennummern, Adressen, Zugangsdaten, persönliche Angaben und vertrauliche Bilder.
 
+## Eigene Profile sichern und vergleichen
+
+Im Entwicklungsstand nach Alpha 1 kannst du in **Maschinenprofile** das mitgelieferte Profil duplizieren und unter einem eigenen Namen speichern. Lass unbekannte Maße, Leistung und Grenzwerte leer. Verwende für Notizen keine Zugangsdaten. Angemeldete Konten sehen das aktuelle Profil.
+
+Unter **Profilverlauf** sehen Administratoren nach der ersten Bearbeitung bis zu zehn frühere Stände. Prüfe die Änderungen vor der Bestätigung. Durch die Wiederherstellung entsteht eine neue Version. Auswahl, Verbindung und Firmware ändern sich dabei nicht. Wechsle vor dem Bearbeiten eines aktiven Profils zum Simulator. Gelöschte Profile verlieren auch ihre Historie. Aufträge behalten ihre jeweilige Kopie.
+
+**Profil exportieren** lässt den USB-Anschluss und die Notizen zunächst weg. Für die eigene Sicherung lassen sich beide aufnehmen. Der Download direkt aus dem Verlauf enthält lokale Angaben. Prüfe vor dem Teilen auch die restlichen Felder.
+
 ## Welche Abfragen sind vorgesehen?
 
 Die Diagnose zeigt vor der Bestätigung die serverseitig festgelegte Folge an. GRBL 1.1 wird nach Status, Identität, ausgewählten numerischen Einstellungen und Parserzustand gefragt. Beim experimentellen grblHAL-Profil wird die erweiterte Identitätsabfrage verwendet. Bei FluidNC wird die numerische Firmwareversion aus der Meldung herausgelesen. Für diese beiden experimentellen Familien werden keine Einstellungen abgefragt. Ohne bekannte Meldeeinheit sind Positionswerte nur Rohwerte. Bei Abweichungen zur Anleitung des konkreten Controllers bleibt der Anschluss geschlossen. [Technische Einzelheiten und Quellen](../hardware/controllers.md#diagnostic-transaction).

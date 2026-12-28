@@ -138,6 +138,13 @@ class Scheduler:
         if source := meta.get("source"):
             if source.get("profile"):
                 check(source["profile"] == m.profile.model_dump(), "profileMismatch")
+                if "profileRevision" in source:
+                    check(
+                        source["profileRevision"] == m.revision
+                        and source.get("profileId") == m.key,
+                        "programProfileChanged",
+                        409,
+                    )
         check(self.db.get("SELECT count(*) n FROM jobs WHERE state='queued'")["n"] < 100, "limit")
         key = uid()
         self.db.reserve()

@@ -41,6 +41,14 @@ A preset with `personal: true` is visible and mutable through the library only b
 
 A project process may contain `stock` with the source preset `id` and `revision`, `category`, `variant`, `thickness` and `supplier`. The project keeps its original copied values. These labels support traceability only. The compiler never dereferences a material ID for settings. Saving a new library preset strips this optional reference. Library recipes cannot contain a nested project stock record. Untested drafts for profiles with missing limits are allowed subject to all known constraints. Compiling still requires known feed and power ceilings and the normal machine policy.
 
+### Profile version checks after alpha.1
+
+The optional `profileRevision` field in a process is a positive integer associated with a specific `profileId`. A generic process has neither a target ID nor a revision. The library stores the reviewed revision. Equipment-specific records from older clients without a revision are treated as targeting version 1. Readers on alpha.1 predate this optional field. Upgrade before importing newer collections or projects.
+
+An edit or restore of a custom profile advances its revision, even if its values later match an older configuration. A stale preset can still be inspected and exported. Selection, import and compilation against the newer revision require a fresh review. Check the current module, scale, feed limit and capabilities before explicitly updating the binding. Enforced limitations still apply after confirmation. Every visible object is checked, including local overrides. Use a new preview and output after changing a binding. Existing G-code remains byte-for-byte unchanged. New Studio output records both profile ID and revision. Re-queueing old output against an identical copy or restored revision fails instead of silently adopting the other profile.
+
+The editor and compiler use decimal half-up rounding of `percent × controller maximum / 100`. For raster engraving, the reported setting is an upper bound. Always use the backend-generated preview for approval. Changing a user interface label, storing test notes or confirming a revision cannot authorize equipment.
+
 ## Preparation
 
 POST a multipart file to `/api/studio/import`, optionally with unit (mm or in) for unitless DXF. POST a project to `/api/studio/preview` and an object containing project and optional material to `/api/studio/generate`. The latter stores the design and machine profile as source metadata next to a new content-addressed program. Neither endpoint enqueues or starts it. POST `/api/studio/pattern` returns a project and preview. It uses the same compiler and envelope validation. The editor uses `/api/studio/text` for outlines and `/api/studio/pixels` for authenticated PNG previews.

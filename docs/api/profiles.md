@@ -17,7 +17,18 @@ Use `version: 1` and UTF-8. Dimensions and Z travel are millimetres. Maximum fee
 
 Unconfirmed dimensions, module power, controller scale and maximum feed should stay null. Do not copy spindle values or switch settings from a different machine. The optional module wattage is a separately established optical rating. The controller maximum is a numeric setpoint scale. Capabilities are declarations, never evidence of a working interlock or limit switch. See [the physical checklist](../hardware/validation.md).
 
-Built-ins are protected. Duplicate one to configure your installation. Select a different profile before changing an active custom profile. To restore a previous version, import an exported JSON file as a new profile and explicitly select it. Selecting a profile invalidates current assumptions and never updates controller firmware. Remove private notes and device identifiers before sharing.
+Built-ins are protected. Duplicate one to configure your installation. Select a different profile before changing an active custom profile. An imported file creates a new profile. Selecting a profile invalidates current assumptions and never updates controller firmware.
+
+### Local version history after alpha.1
+
+Administrators can open **Profile history** on a custom profile and compare earlier values with current ones. Review the changes, check the version and confirm the restore. The server appends a new version under the existing ID. It never selects the restored profile or opens its port. The active profile is read-only. Another session's edit invalidates the comparison. The first edit after the upgrade starts the local history. Up to ten previous versions are retained per profile. Deleting the profile removes its local history. Completed jobs keep their own copies.
+
+- `GET /api/profiles/{id}/history` requires an administrator session and returns `current` with up to ten entries in `previous`, newest first. Prior values are private to administrators. The current record is visible to signed-in users.
+- `POST /api/profiles/{id}/restore` accepts for example `{"revision":4,"source":2,"confirm":true}`. A stale revision or active or built-in profile fails with HTTP 409. The restore rechecks the digest and input schema before saving.
+- `PUT /api/profiles/{id}?revision=4` and `DELETE /api/profiles/{id}?revision=4` require the observed revision. Deletion without a revision is no longer accepted. Use `POST /api/profiles/{id}/select?revision=4` to prevent stale selection. The WebSocket field `profilesRevision` tracks changes within a running server. Up to 200 profiles, including built-ins, may be stored.
+- Migration 007 adds the history table and leaves existing profiles intact. Take a backup before upgrade. Rollback requires the matching old database as described in the [recovery guide](../installation/recovery.md).
+
+Profile exports now omit the port and notes by default. Include them only for a private copy. Downloads from history intentionally include local details. Read every field before sharing. Names, device identifiers or notes can disclose private information.
 
 ## Process presets
 

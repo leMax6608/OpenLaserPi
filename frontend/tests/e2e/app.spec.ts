@@ -1603,3 +1603,177 @@ test('Review a legacy material collection before importing a private subset', as
     favorite: false,
   })
 })
+
+test('Profile versions show differences and reject stale restoration without activation', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const unexpected: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/api/machine/inspect') || req.url().includes('/select'))
+      unexpected.push(req.url())
+  })
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const modal = page.getByRole('dialog')
+  await page.goto('/#/profiles')
+  await go('Duplizieren · SCULPFUN S30')
+  await modal.getByLabel('Name', { exact: true }).fill('Prüfprofil')
+  await modal.getByLabel('Variante', { exact: true }).fill('Muster A')
+  await modal.getByLabel('Serieller Anschluss', { exact: true }).fill('/dev/serial/by-id/fixture')
+  await modal.getByLabel('Notizen', { exact: true }).fill('Nur ein Test')
+  await go('Speichern')
+  const start = page.locator('.profile-row').filter({ hasText: 'Prüfprofil' })
+  await expect(start).toContainText('Version 1')
+  await go('Bearbeiten · Prüfprofil')
+  await modal.getByLabel('Variante', { exact: true }).fill('Muster B')
+  await modal.getByLabel('Breite (mm)', { exact: true }).fill('203.5')
+  await modal.getByLabel('Firmware', { exact: true }).fill('Protokolltest')
+  await go('Speichern')
+  await expect(start).toContainText('Version 2')
+  await go('Profilverlauf · Prüfprofil')
+  const comp = modal.getByRole('region', { name: 'Geänderte Werte vergleichen' })
+  await expect(comp).toContainText('203,5 mm')
+  await expect(comp).toContainText('Muster A')
+  await expect(comp).toContainText('Muster B')
+  const save = modal.getByRole('button', { name: 'Als neue Version wiederherstellen' })
+  await expect(save).toBeDisabled()
+  await shot(page, 'profile-history')
+  await scan(page)
+  await modal.getByRole('checkbox').check()
+  await expect(save).toBeEnabled()
+  const entries = async () =>
+    (await (await page.request.get('/api/profiles')).json()).find(
+      (e: { name: string }) => e.name === 'Prüfprofil',
+    )
+  const copy = await entries()
+  expect(
+    (
+      await page.request.put('/api/profiles/' + copy.id + '?revision=2', {
+        headers: { 'X-OpenLaserPi': '1' },
+        data: { ...copy.data, variant: 'Weitere Eingabe' },
+      })
+    ).ok(),
+  ).toBe(true)
+  await expect(modal.getByText(/Eine andere Sitzung/)).toBeVisible()
+  await expect(save).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await shot(page, 'profile-list-mobile')
+  await go('Profilverlauf · Prüfprofil')
+  await expect(comp).toContainText('Weitere Eingabe')
+  await modal.getByRole('checkbox').check()
+  await modal.getByRole('combobox', { name: 'Frühere Version', exact: true }).selectOption('1')
+  await expect(save).toBeDisabled()
+  await expect(comp).toContainText('Muster A')
+  await shot(page, 'profile-history-mobile')
+  await scan(page)
+  await modal.getByRole('checkbox').check()
+  await save.click()
+  await expect(start).toContainText('Version 4')
+  expect((await entries()).data.variant).toBe('Muster A')
+  for (const full of [false, true]) {
+    await go('Profil exportieren · Prüfprofil')
+    const box = modal.getByRole('checkbox')
+    await expect(box).not.toBeChecked()
+    if (full) await box.check()
+    const download = page.waitForEvent('download')
+    await go('Herunterladen')
+    const file = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+    expect(file).toMatchObject({
+      name: 'Prüfprofil',
+      variant: 'Muster A',
+      port: full ? '/dev/serial/by-id/fixture' : '',
+      notes: full ? 'Nur ein Test' : '',
+    })
+  }
+  expect(unexpected).toEqual([])
+  expect((await (await page.request.get('/api/status')).json()).machine.profileId).toBe('simulator')
+})
+
+test('Changing the PWM scale invalidates a copied preset until the new profile is reviewed', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const status = async () => (await (await page.request.get('/api/status')).json()).machine
+  const p = { ...(await status()).profile, name: 'Virtual scale check' }
+  const copy = await page.request.post('/api/profiles', { headers, data: p })
+  expect(copy.ok()).toBe(true)
+  const id = (await copy.json()).id
+  const route = '/api/profiles/' + id
+  const name = 'Wood 4 mm'
+  const own = await page.request.post('/api/materials', {
+    headers,
+    data: {
+      name,
+      category: 'Wood',
+      version: 1,
+      thickness: 4,
+      personal: true,
+      status: 'tested',
+      notes: 'Simulator fixture. No material evidence.',
+      settings: {
+        operation: 'cut',
+        profileId: id,
+        unit: 'mm/min',
+        speed: 650,
+        power: 5,
+        passes: 2,
+      },
+    },
+  })
+  expect(own.ok()).toBe(true)
+  const row = await own.json()
+  expect(row.data.settings.profileRevision).toBe(1)
+  await page.goto('/#/materials')
+  await page.getByRole('button', { name: 'Edit · ' + name, exact: true }).click()
+  const modal = page.getByRole('dialog', { name: 'Edit preset' })
+  const save = modal.getByRole('button', { name: 'Save', exact: true })
+  await expect(save).toBeEnabled()
+  const requestedPower = modal.getByLabel('Power (%)', { exact: true })
+  await requestedPower.fill('16.15')
+  await expect(modal.getByText('Commanded PWM · 162 / 1000')).toBeVisible()
+  const slider = modal.getByRole('slider', { name: 'Commanded PWM' })
+  await expect(slider).toHaveValue('16.15')
+  await requestedPower.fill('101')
+  await expect(slider).toBeDisabled()
+  await expect(modal.getByText('Commanded PWM · —')).toBeVisible()
+  await requestedPower.fill('5')
+  await requestedPower.blur()
+  await expect(slider).toHaveValue('5')
+  expect(
+    (
+      await page.request.put(route + '?revision=1', { headers, data: { ...p, maxPower: 2000 } })
+    ).ok(),
+  ).toBe(true)
+  const bind = modal.getByRole('button', { name: 'Apply settings to version 2' })
+  await expect(bind).toBeVisible()
+  await expect(modal.getByText(/PWM range 0–2000/)).toBeVisible()
+  await expect(save).toBeDisabled()
+  await page.keyboard.press('Escape')
+  expect((await page.request.post(route + '/select?revision=2', { headers })).ok()).toBe(true)
+  const entry = page.locator('.library-line').filter({ hasText: name })
+  await expect(entry).toContainText('Profile changed · review settings')
+  await expect(entry.getByRole('button', { name: 'Material test · ' + name })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Edit · ' + name, exact: true }).click()
+  await expect(bind).toBeVisible()
+  await shot(page, 'material-recheck')
+  await scan(page)
+  await bind.click()
+  await expect(modal.getByRole('combobox', { name: 'State' })).toHaveValue('untested')
+  await expect(modal.getByText(/Changed material or process/)).toBeVisible()
+  await save.click()
+  await expect(modal).toHaveCount(0)
+  await expect(entry.getByRole('button', { name: 'Material test · ' + name })).toBeVisible()
+  const recipe = (await (await page.request.get('/api/materials')).json()).find(
+    (v: { id: string }) => v.id === row.id,
+  )
+  expect(recipe).toMatchObject({
+    revision: 2,
+    data: {
+      status: 'untested',
+      settings: { profileId: id, profileRevision: 2, speed: 650, power: 5 },
+    },
+  })
+  expect((await status()).state).toBe('idle')
+})

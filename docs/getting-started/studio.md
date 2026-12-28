@@ -38,6 +38,10 @@ Use **New preset** for the full single-process form. Choose vector cut, line, fi
 
 Picking a preset copies its values to a layer. Use **Object settings** for an explicit exception, or return to layer settings. A local override takes precedence over future layer changes. **Save as preset** creates a personal entry. The compiler verifies every effective process against the current profile. A preset can never edit imported G-code.
 
+### Check a changed machine
+
+After alpha.1, a preset for a specific machine stores its profile version. **Profile changed · review settings** means the recipe needs a comparison against the current machine. Open **Edit**, check the module, power range, Air Assist and limits. Confirm the new version only when you have reviewed all values. The edited recipe starts untested. For existing projects, check each layer and object override. Generate a new file to use the current profile. A saved program never inherits a new power scale.
+
 ### Reuse a process from history
 
 On the development branch after alpha.1, open a Studio job in **Jobs**. Under the preview, **Studio settings for this job** groups objects that inherited their layer settings. Objects with a local override have a separate row. Open **Save as new preset** on the desired row, choose a name and confirm the machine, stock and process. This creates a separate personal, untested recipe by default. A stored revision describes the source at the time of copying. Local overrides can differ from it. The original process, archived project and generated program stay unchanged.

@@ -75,7 +75,8 @@ def raster_paths(
 
 
 class Compiler:
-    def __init__(self, profile: Profile, key: str, ctx: Context, max_size: int):
+    def __init__(self, profile: Profile, key: str, ctx: Context, max_size: int, revision: int = 1):
+        self.revision = revision
         self.profile, self.key, self.ctx = profile, key, ctx
         self.max_size = max_size
         self.out = io.StringIO()
@@ -113,6 +114,7 @@ class Compiler:
 
     def object(self, obj: Shape, settings: Process) -> None:
         settings.verify(self.profile, self.key)
+        settings.check_revision(self.revision)
         if settings.air:
             self.emit("M8")
         if settings.operation == "raster":

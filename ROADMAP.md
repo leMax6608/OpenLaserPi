@@ -11,6 +11,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Machine profiles, read-only USB inspection, simulated controls and interlocks
 - [x] Strict parsing, preview, approvals, persistent queue and history
 - [x] Native installation and recovery
+- [x] Revision comparison, privacy-aware sharing and explicit local profile restore after alpha.1
 
 ### C · Studio
 - [x] Design editing, imports, projects and deterministic transforms

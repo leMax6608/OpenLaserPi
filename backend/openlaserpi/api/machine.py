@@ -6,10 +6,11 @@ from fastapi import APIRouter, Request
 from pydantic import Field, StrictBool, StrictInt
 
 from openlaserpi.authentication.service import Administrator, Operator, Reader
-from openlaserpi.configuration.profiles import Profile, builtin_profiles
+from openlaserpi.configuration import history as versions
+from openlaserpi.configuration.profiles import Profile
 from openlaserpi.controllers.reports import review
 from openlaserpi.controllers.simulator import Failure
-from openlaserpi.core import Model, Problem, check, uid
+from openlaserpi.core import Model, Problem, check
 from openlaserpi.machine.owner import State
 from openlaserpi.transport.serial import planned_queries, ports
 
@@ -192,9 +193,38 @@ async def list_profiles(who: Reader, request: Request):
 @router.post("/profiles")
 async def create_profile(profile: Profile, who: Administrator, request: Request):
     svc = request.app.state.service
-    key = uid()
-    svc.db.audit(who.id, "profile.create", key)
-    return svc.db.save("profiles", key, profile.name, profile.model_dump(), who.id)
+    row = versions.save_new(svc.db, profile, who.id)
+    svc.profiles_revision += 1
+    return row
+
+
+class RestoreProfile(Model):
+    revision: StrictInt = Field(ge=1)
+    source: StrictInt = Field(ge=1)
+    confirm: StrictBool
+
+
+def inactive_profile(request: Request, key: str) -> None:
+    service = request.app.state.service
+    check(key not in service.builtins, "builtin", 409)
+    check(service.machine.key != key, "inUse", 409)
+
+
+@router.get("/profiles/{key}/history")
+async def profile_history(key: str, who: Administrator, request: Request):
+    svc = request.app.state.service
+    check(key not in svc.builtins, "builtin", 409)
+    return versions.history(svc.db, key)
+
+
+@router.post("/profiles/{key}/restore")
+async def restore_profile(key: str, data: RestoreProfile, who: Administrator, request: Request):
+    svc = request.app.state.service
+    inactive_profile(request, key)
+    check(data.confirm and data.source < data.revision, "invalid")
+    result = versions.replace(svc.db, key, data.revision, who.id, data.source)
+    svc.profiles_revision += 1
+    return result
 
 
 @router.put("/profiles/{key}")
@@ -202,31 +232,28 @@ async def edit_profile(
     key: str, revision: int, profile: Profile, who: Administrator, request: Request
 ):
     svc = request.app.state.service
-    check(key not in builtin_profiles(), "builtin", 409)
-    check(svc.machine.key != key, "inUse", 409)
-    check(revision >= 1, "conflict", 409)
-    result = svc.db.save("profiles", key, profile.name, profile.model_dump(), who.id, revision)
-    svc.db.audit(who.id, "profile.edit", key)
+    inactive_profile(request, key)
+    result = versions.replace(svc.db, key, revision, who.id, profile)
+    svc.profiles_revision += 1
     return result
 
 
 @router.delete("/profiles/{key}")
-async def delete_profile(key: str, who: Administrator, request: Request):
+async def delete_profile(key: str, revision: int, who: Administrator, request: Request):
     svc = request.app.state.service
-    check(key not in builtin_profiles(), "builtin", 409)
-    check(svc.machine.key != key, "inUse", 409)
-    check(
-        svc.db.execute("DELETE FROM records WHERE kind='profiles' AND id=?", key).rowcount,
-        "notFound",
-        404,
-    )
-    svc.db.audit(who.id, "profile.delete", key)
+    inactive_profile(request, key)
+    versions.remove(svc.db, key, revision, who.id)
+    svc.profiles_revision += 1
     return {"ok": True}
 
 
 @router.post("/profiles/{key}/select")
-async def select_profile(key: str, who: Administrator, request: Request):
+async def select_profile(
+    key: str, who: Administrator, request: Request, revision: int | None = None
+):
     svc = request.app.state.service
+    if revision is not None:
+        check(svc.db.record("profiles", key)["revision"] == revision, "conflict", 409)
     svc.machine.select(key)
     svc.db.set("profile", key)
     svc.db.audit(who.id, "profile.select", key)

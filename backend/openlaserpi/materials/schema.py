@@ -3,7 +3,7 @@
 import json
 from typing import Literal
 
-from pydantic import Field, StrictBool, model_validator
+from pydantic import Field, StrictBool, StrictInt, model_validator
 
 from openlaserpi.configuration.profiles import Name, Profile, Protocol
 from openlaserpi.core import PROFILES, Model, check
@@ -39,8 +39,21 @@ class Process(Model):
     preset: str = Field(default="", max_length=96)
     stock: Stock | None = None
     profileId: str = Field(default="", max_length=80)
+    profileRevision: StrictInt | None = Field(default=None, ge=1, le=2147483647)
     protocol: Protocol | None = None
     module: str = Field(default="", max_length=96)
+
+    @model_validator(mode="after")
+    def binding(self):
+        if self.profileRevision is not None and not self.profileId:
+            raise ValueError("A revision needs a machine profile")
+        return self
+
+    def check_revision(self, revision: int) -> None:
+        # Legacy profile-specific settings were saved without a version. They
+        # can only be reused automatically against the first profile version.
+        if self.profileId:
+            check((self.profileRevision or 1) == revision, "profileRecheck", 409)
 
     @property
     def feed(self) -> float:

@@ -57,6 +57,7 @@ describe('Studio editing', () => {
       protocol: 'simulator',
       module: 'Lab',
       maxFeed: 1000,
+      maxPower: 1000,
       capabilities: { air: false },
     } as Profile
     const settings = {
@@ -67,6 +68,11 @@ describe('Studio editing', () => {
       module: 'Lab',
     }
     expect(compatible(settings, profile, 'a')).toBe(true)
+    expect(compatible(settings, { ...profile, maxPower: null }, 'a')).toBe(false)
+    expect(compatible(settings, profile, 'a', 2)).toBe(false)
+    expect(compatible({ ...settings, profileRevision: 2 }, profile, 'a', 2)).toBe(true)
+    expect(compatible({ ...settings, profileRevision: 2 }, profile, 'a', 3)).toBe(false)
+    expect(compatible({ ...settings, profileId: '' }, profile, 'a', 3)).toBe(true)
     expect(compatible(settings, profile, 'b')).toBe(false)
     for (const p of [
       { speed: 17 },
