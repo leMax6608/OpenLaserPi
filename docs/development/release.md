@@ -39,3 +39,25 @@ The publisher rechecks intent and commit, validates the assembled files against 
 - If upload or the draft check fails, inspect the owner-visible draft, permissions, run ID and current tags. A partial draft must remain unpublished. The automation never deletes an existing draft or moves a tag.
 - If the public readback fails, check the tag and release from a separate session before taking further action. Treat any incorrect published build as a release incident. Never replace a public version in place.
 - After publication verify the tagged source, download hashes, preview channel, platform-specific offline pack selection and actual installation path. Link the release from the README only after the public check.
+
+## Check a published preview
+
+Run `scripts/check_downloads.py` from the reviewed release checkout with Git and Python 3.11 or newer. Use the independent commit SHA, release workflow ID and a new destination. The script compares the exact public inventory and each byte digest, confirms channel selection, revalidates the archive against the checkout and rechecks the hosted metadata before moving the folder into place. It needs no credentials and never runs downloaded executables.
+
+The first tag predates this tool. From a current checkout, use a separate directory for the tag and copy only the verifier into it. Allow at least 1 GiB of free space.
+
+```sh
+(
+  set -eu
+  root=$(mktemp -d)
+  git clone --branch v0.1.0-alpha.1 --depth 1 https://github.com/leMax6608/OpenLaserPi.git "$root/source"
+  test "$(git -C "$root/source" rev-parse HEAD)" = 23e945078fc1f6105d09fd0aea4d97cef3f328c9
+  test ! -e "$root/source/scripts/check_downloads.py"
+  cp scripts/check_downloads.py "$root/source/scripts/"
+  python3 -I "$root/source/scripts/check_downloads.py" "$root/verified" \
+    --commit 23e945078fc1f6105d09fd0aea4d97cef3f328c9 --run-id 52318136699
+  printf '%s\n' "$root/verified"
+)
+```
+
+Preserve the expected digests in [the download record](../installation/downloads.md), pin the tested commit and server digest in the [published installation workflow](../../.github/workflows/published.yml) and refresh both installation guides. A unit check keeps the example commands consistent. Rerun the public check and installation workflow when investigating a report. A mismatch warrants investigation before installation, even when the version name matches.

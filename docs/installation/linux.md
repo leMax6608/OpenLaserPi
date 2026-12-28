@@ -8,12 +8,37 @@ Use a separate, trusted 64-bit Debian-family host with systemd, a supported Pyth
 
 Keep the machine unplugged. Use a wired LAN or a trusted wireless network. Check the SSH host key fingerprint using a trusted display or console on the Pi, for example `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Verify it against the first SSH connection prompt. Do not ignore a changed host key.
 
+## Install the public alpha
+
+Sign in with `ssh YOUR_USER@openlaserpi.local`. Replace the user and hostname with your own. For a fresh 64-bit installation with Internet access, check the following archive digest against the [download record](downloads.md). Run this block on the Pi. It stops on the first failure and prints the extracted directory on success. The installer copies the service files into /opt. Retain the verified archive for uninstallation or recovery.
+
+```sh
+(
+  set -eu
+  work=$(mktemp -d)
+  cd "$work"
+  file=openlaserpi-0.1.0-alpha.1-server.tar.gz
+  curl -fL --proto '=https' --proto-redir '=https' --retry 3 \
+    -o "$file" "https://github.com/leMax6608/OpenLaserPi/releases/download/v0.1.0-alpha.1/$file"
+  printf '%s  %s\n' 70e550ce3ec7b19ac50ff89148f2006a3d3e9eca984e6cbf8b9368bc24bc5f1d "$file" | sha256sum --check
+  tar -xzf "$file"
+  cd openlaserpi-0.1.0-alpha.1
+  sha256sum --check --quiet SHA256SUMS
+  sudo bash install.sh --install-deps
+  systemctl is-active openlaserpi
+  curl -fsS http://127.0.0.1:8787/api/health
+  printf '\n%s\n' "$PWD"
+)
+```
+
+Continue with [open the web application](#open-the-web-application). The next two sections describe the separate source build path.
+
 ## Prepare a server archive
 
 On a build computer with Git, uv, pnpm and Node 24, build from the selected revision. Alternatively use the server archive and its corresponding checksum from a successful package build.
 
 ```sh
-git clone https://github.com/leMax6608/OpenLaserPi.git
+git clone --branch v0.1.0-alpha.1 https://github.com/leMax6608/OpenLaserPi.git
 cd OpenLaserPi
 make setup package
 cd artifacts
@@ -35,6 +60,8 @@ sudo bash install.sh --install-deps
 systemctl status openlaserpi --no-pager
 curl -fsS http://127.0.0.1:8787/api/health
 ```
+
+## Open the web application
 
 The service listens on loopback by default. From your computer run `ssh -N -L 8787:127.0.0.1:8787 YOUR_USER@openlaserpi.local` and open [localhost](http://127.0.0.1:8787). Choose **Simulation** and create a local administrator. Do not share the password. Use the same computer to keep the SSH tunnel open while using it. Closing the browser never authorizes or pauses a job.
 

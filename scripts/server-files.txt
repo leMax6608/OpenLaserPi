@@ -117,6 +117,7 @@ docs/getting-started/studio.md
 docs/hardware/controllers.md
 docs/hardware/validation.md
 docs/installation/docker.md
+docs/installation/downloads.md
 docs/installation/https.md
 docs/installation/image.md
 docs/installation/linux.md

@@ -322,3 +322,120 @@ def test_publisher_stops_before_publishing_a_wrong_draft(publisher, monkeypatch,
         assert not updates
         if issue in {"drift", "existing_release", "existing_tag"}:
             assert not uploads
+
+
+@pytest.fixture
+def public_preview(gate, distribution, tmp_path, monkeypatch):
+    check = importlib.import_module("check_downloads")
+    incoming, _ = distribution
+    root = tmp_path / "hosted"
+    gate.prepare(incoming, root, COMMIT, "1234")
+    v = gate.version()
+    row = {
+        "tag_name": "v" + v,
+        "target_commitish": COMMIT,
+        "id": 15,
+        "prerelease": True,
+        "draft": False,
+        "assets": [
+            {
+                "name": p.name,
+                "size": p.stat().st_size,
+                "state": "uploaded",
+                "digest": "sha256:" + gate.digest(p),
+                "browser_download_url": gate.releases.SITE
+                + "/releases/download/v"
+                + v
+                + "/"
+                + p.name,
+            }
+            for p in root.iterdir()
+        ],
+    }
+
+    def metadata(suffix):
+        if suffix == "?per_page=50":
+            return [row]
+        assert suffix == "/tags/v" + v
+        return row
+
+    def receive(url, size, path):
+        asset = root / url.rsplit("/", 1)[1]
+        assert asset.stat().st_size == size
+        shutil.copyfile(asset, path)
+
+    monkeypatch.setattr(gate.releases, "metadata", metadata)
+    monkeypatch.setattr(gate.releases, "receive", receive)
+    return check, row, root
+
+
+def test_preview_downloads_recheck_server_sources_and_wheels(public_preview, tmp_path):
+    module, row, root = public_preview
+    destination = tmp_path / "review"
+    module.download_all(destination, COMMIT, "1234")
+    assert len(list(destination.iterdir())) == len(row["assets"]) == 28
+    for p in destination.iterdir():
+        assert p.read_bytes() == (root / p.name).read_bytes()
+    with pytest.raises(ValueError, match="new directory"):
+        module.download_all(destination, COMMIT, "1234")
+
+
+@pytest.mark.parametrize(
+    "issue",
+    [
+        "name",
+        "duplicate",
+        "draft",
+        "commit",
+        "host",
+        "large",
+        "missing",
+        "size",
+        "digest",
+        "run",
+        "transfer",
+        "replace",
+        "channel",
+    ],
+)
+def test_failed_downloads_publish_no_local_files(public_preview, tmp_path, monkeypatch, issue):
+    module, row, root = public_preview
+    destination = tmp_path / "review"
+    asset = row["assets"][0]
+    run = "1234"
+    if issue == "name":
+        asset["name"] = "../outside"
+    elif issue == "duplicate":
+        row["assets"].append(asset)
+    elif issue == "draft":
+        row["draft"] = True
+    elif issue == "commit":
+        row["target_commitish"] = "f" * 40
+    elif issue == "host":
+        asset["browser_download_url"] = "https://example.invalid/file"
+    elif issue == "large":
+        asset["size"] = 512 * 1024**2
+    elif issue == "missing":
+        row["assets"].pop()
+    elif issue == "size":
+        asset["size"] = True
+    elif issue == "digest":
+        asset["digest"] = "invalid"
+    elif issue == "run":
+        run = "1235"
+    elif issue == "transfer":
+        (root / asset["name"]).write_bytes(b"X" * asset["size"])
+    elif issue == "replace":
+        orig = module.releases.receive
+
+        def replaced(*args):
+            orig(*args)
+            row["target_commitish"] = "0" * 40
+
+        monkeypatch.setattr(module.releases, "receive", replaced)
+    elif issue == "channel":
+        monkeypatch.setattr(module.releases, "discover", lambda _: [])
+    with pytest.raises((ValueError, module.releases.InvalidRelease)):
+        module.download_all(destination, COMMIT, run)
+    assert not destination.exists()
+    assert not (tmp_path / "outside").exists()

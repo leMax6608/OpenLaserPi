@@ -4,6 +4,8 @@ Use the [native guide](linux.md) with the server archive and a matching wheel pa
 
 ## Choose a pack
 
+[Download the server archive and matching ZIP for v0.1.0-alpha.1](downloads.md#optional-offline-dependencies). Each file has its own expected SHA-256.
+
 On the isolated Linux host, identify the installed operating system, userland architecture, kernel and default interpreter.
 
 ```sh
