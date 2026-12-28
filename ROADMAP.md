@@ -25,7 +25,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Desktop setup, build automation, platform checks and artifacts
 - [x] English and German guides, screenshots, accessibility and performance review
 - [ ] Verify a clean public clone and publish the checked prerelease with hashes
-- [ ] Verify offline deployment on Linux and test proxy access
+- [x] Verify offline deployment on Linux and test proxy access
 - [x] Test discovery against an authenticated local broker
 - [ ] Validate download, staging and version detection with a real release
 
@@ -33,7 +33,7 @@ A check means there is an implementation and recorded software evidence. See the
 
 - [ ] Test LightBurn-generated exports from specific versions and device settings
 - [ ] Qualify USB, Pi and network cameras and measure calibration error on actual beds
-- [ ] Verify Home Assistant entity creation and availability on a separate installation
+- [x] Verify Home Assistant entity creation and availability on a separate installation
 - [x] Build ARMv7 dependencies from pinned sources and test on emulated Debian
 - [ ] Qualify a 32-bit Raspberry Pi OS installation on physical hardware
 - [ ] Review signing and notarization with project-owned identities
@@ -42,6 +42,7 @@ A check means there is an implementation and recorded software evidence. See the
 ### Independent validation gates
 
 Hardware qualification is tracked in [issue #1](https://github.com/leMax6608/OpenLaserPi/issues/1).
+- [ ] Verify the custom image build, then qualify first boot with an approved local host
 - [ ] Actual Pi installation and power-loss tests
 - [ ] Identify the installed S30 variant, firmware, physical safety chain and travel
 - [ ] Approved emission-disabled controller and motion qualification

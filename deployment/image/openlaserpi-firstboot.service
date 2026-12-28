@@ -1,0 +1,20 @@
+[Unit]
+Description=Provision OpenLaserPi once from locally verified installation media
+After=local-fs.target network.target cloud-final.service
+ConditionPathExists=!/usr/local/share/openlaserpi-seed/attempted
+ConditionPathExists=!/opt/openlaserpi
+ConditionPathExists=!/var/lib/openlaserpi
+ConditionPathExists=!/etc/openlaserpi
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/usr/local/share/openlaserpi-seed
+ExecStart=/bin/bash /usr/local/share/openlaserpi-seed/provision.sh
+TimeoutStartSec=15min
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

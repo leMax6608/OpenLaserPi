@@ -1,0 +1,46 @@
+name: Pi image verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/image.yml'
+      - 'deployment/image/**'
+      - 'scripts/prepare_image.py'
+      - 'scripts/check_pi_image.sh'
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24.24.0"
+          package-manager-cache: false
+      - name: Assemble the matching server and offline pack
+        run: |
+          npm install -g pnpm@11.25.0
+          pnpm --dir frontend install --frozen-lockfile
+          make build
+          python3 scripts/package_server.py
+          docker build --platform linux/arm64 --progress plain \
+            --build-arg BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 \
+            -f deployment/offline/Dockerfile -o type=local,dest=artifacts .
+      - name: Verify the image file and exercise isolated Raspberry Pi OS userspace
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          test -x /usr/sbin/debugfs
+          python3 scripts/prepare_image.py --download-base \
+            --server artifacts/*-server.tar.gz --server-sha256 "$(cut -c1-64 artifacts/*-server.tar.gz.sha256)" \
+            --wheels artifacts/*-cp313.zip --wheels-sha256 "$(cut -c1-64 artifacts/*-cp313.zip.sha256)" \
+            --output .tmp/image --check-userspace
+          cd .tmp/image
+          sha256sum --check *.sha256
+          test -f OpenLaserPi.rpi-imager-manifest
