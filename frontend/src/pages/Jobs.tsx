@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { JobProcesses } from '../features/JobProcesses'
+import { PinnedReview, ProgramInfo } from '../features/ProgramInfo'
 import type { Design } from '../features/studio/model'
 import type { Entry, Job, JobDetails, JobsList, Proof, Preview } from '../api/types'
 import { api, post, jsonFile } from '../api/http'
@@ -34,7 +35,7 @@ function JobView({ id }: { id: string }) {
   const [item, show] = useState<JobDetails>()
   const [error, setError] = useState<unknown>()
   const [proof, approve] = useState<Proof & { epoch: number; instance: string }>()
-  const [preview, render] = useState<Preview>()
+  const [archived, render] = useState<Preview>()
   const [present, agree] = useState(false)
   const [busy, working] = useState(false)
   const route = '/jobs/' + id
@@ -49,6 +50,7 @@ function JobView({ id }: { id: string }) {
     online &&
     queued &&
     m.state === 'idle'
+  const preview = queued ? (valid ? proof.preview : undefined) : archived
   useEffect(() => {
     if (!online) {
       approve(undefined)
@@ -87,7 +89,6 @@ function JobView({ id }: { id: string }) {
         render(undefined)
         const result = await post<Proof>(route + '/preflight')
         approve({ ...result, epoch: m.epoch, instance })
-        render(result.preview)
         show((prev) => (prev ? { ...prev, total: result.preview.total, error: null } : prev))
       } else if (valid && present) {
         await post(route + '/' + command, { approval: proof.approval, present })
@@ -130,6 +131,10 @@ function JobView({ id }: { id: string }) {
                     <Notice tone="ok">
                       {t('approved')} · {t('expires')} {stamp(proof.expires, language)}
                     </Notice>
+                    {proof.preview.program?.header && <Notice>{t('programUntrusted')}</Notice>}
+                    {proof.preview.program?.startDependent && (
+                      <Notice>{t('programDepends')}</Notice>
+                    )}
                     <label className="check">
                       <input
                         type="checkbox"
@@ -215,6 +220,9 @@ function JobView({ id }: { id: string }) {
                 </span>
               }
             >
+              {item.metadata.review && (
+                <PinnedReview review={item.metadata.review} profile={item.profile.data} />
+              )}
               {item.error && !valid && <Notice tone="error">{t('error.' + item.error)}</Notice>}
               <KeyValue
                 items={[
@@ -298,6 +306,9 @@ function JobView({ id }: { id: string }) {
             {preview && !stale && (
               <Panel title={t('bounds')}>
                 <PreviewSummary report={preview} profile={item.profile.data} />
+                {!item.design_hash && (
+                  <ProgramInfo hash={item.hash} profile={item.profile.data} report={preview} />
+                )}
               </Panel>
             )}
           </div>

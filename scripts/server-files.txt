@@ -55,10 +55,12 @@ backend/openlaserpi/gcode/__init__.py
 backend/openlaserpi/gcode/model.py
 backend/openlaserpi/gcode/parser.py
 backend/openlaserpi/gcode/preview.py
+backend/openlaserpi/gcode/program.py
 backend/openlaserpi/integrations/mqtt.py
 backend/openlaserpi/jobs/__init__.py
 backend/openlaserpi/jobs/library.py
 backend/openlaserpi/jobs/processes.py
+backend/openlaserpi/jobs/review.py
 backend/openlaserpi/jobs/scheduler.py
 backend/openlaserpi/machine/__init__.py
 backend/openlaserpi/machine/diagnostics.py
@@ -136,6 +138,7 @@ docs/integrations/mqtt.md
 docs/screenshots/bed-offset.png
 docs/screenshots/camera-check-de.png
 docs/screenshots/controls.png
+docs/screenshots/export-reference-de.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png
 docs/screenshots/material-versions-de.png
