@@ -1,4 +1,4 @@
-"""Native installer snapshots, including a real six-to-seven SQLite migration."""
+"""Native installer snapshots, including a real upgrade from schema six."""
 
 import importlib.util
 import os
@@ -22,6 +22,7 @@ spec = importlib.util.spec_from_file_location("checkpoint", FILE)
 checkpoint = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checkpoint)
 OLD = "0.1.0-alpha.1"
+SCHEMA = len(list(MIGRATIONS.glob("*.sql")))
 BODY = b"G21 G90\nM5\nG0 X13 Y15\n"
 PRESET = {
     "name": "Holz 4 mm",
@@ -48,12 +49,12 @@ def login(client, setup_data):
     assert client.post("/api/login", json=info).is_success
 
 
-def save(cfg, path, version=VERSION, schema=7, rescue=False):
+def save(cfg, path, version=VERSION, schema=SCHEMA, rescue=False):
     with path.open("xb") as out:
         checkpoint.save(cfg, out, version, schema, rescue=rescue)
 
 
-def restore(cfg, path, version=VERSION, schema=7, current=7):
+def restore(cfg, path, version=VERSION, schema=SCHEMA, current=SCHEMA):
     with path.open("rb") as source:
         checkpoint.restore(cfg, source, version, schema, current)
 
@@ -95,7 +96,7 @@ def test_roll_back_migration_and_recover_missing_content(cfg, tmp_path, setup_da
         fresh = client.post("/api/files", files={"file": ("next.gc", b"G21 G90\nM5\n")}).json()
         assert fresh["id"] != file["id"]
     with closing(sqlite3.connect(cfg.root / "state.sqlite")) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (7,)
+        assert db.execute("PRAGMA user_version").fetchone() == (SCHEMA,)
     assert not (cfg.root / "blobs" / digest(BODY)).exists()
     assert not (cfg.root / "captures" / (image["id"] + ".jpg")).exists()
     rescue = tmp_path / "rescue.olpb"
@@ -105,7 +106,9 @@ def test_roll_back_migration_and_recover_missing_content(cfg, tmp_path, setup_da
     assert (cfg.root / "captures" / (image["id"] + ".jpg")).read_bytes() == jpeg
     with closing(sqlite3.connect(cfg.root / "state.sqlite")) as db:
         assert db.execute("PRAGMA user_version").fetchone() == (6,)
-        assert not db.execute("SELECT 1 FROM sqlite_master WHERE name='profile_history'").fetchone()
+        assert not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name IN ('profile_history','record_history')"
+        ).fetchone()
         assert not db.execute("SELECT 1 FROM credentials").fetchone()
         assert db.execute("SELECT event FROM audit ORDER BY id DESC LIMIT 1").fetchone() == (
             "nativeRollback",
@@ -230,8 +233,8 @@ def test_failed_first_boot_keeps_previous_transaction_recoverable(cfg, tmp_path,
     with pytest.raises(Problem):
         save(cfg, tmp_path / "unexpected.olpb")
     with (tmp_path / "rescue.olpb").open("xb") as out:
-        checkpoint.save(cfg, out, VERSION, 7, rescue=True, fallback=(OLD, 6))
-    restore(cfg, before, OLD, 6, current=7)
+        checkpoint.save(cfg, out, VERSION, SCHEMA, rescue=True, fallback=(OLD, 6))
+    restore(cfg, before, OLD, 6, current=SCHEMA)
     with closing(sqlite3.connect(cfg.root / "state.sqlite")) as db:
         assert db.execute("PRAGMA user_version").fetchone() == (6,)
 

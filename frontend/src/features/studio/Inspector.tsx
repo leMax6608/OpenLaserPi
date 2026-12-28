@@ -29,6 +29,7 @@ import { useLang } from '../../locales'
 import type { Entry } from '../../api/types'
 import {
   align,
+  appliedLabel,
   applyPreset,
   copySettings,
   compatible,
@@ -45,6 +46,7 @@ import { stockLabel, stockId, appliedEntry, changedSettings } from './materials'
 import { ProcessEditor } from './ProcessEditor'
 
 interface Props {
+  invalid: boolean
   project: Design
   change: (p: Design) => void
   selected: string[]
@@ -137,6 +139,7 @@ export function Inspector({
   duplicate,
   remove,
   group,
+  invalid,
   recipes,
   savePreset,
   tab,
@@ -213,7 +216,7 @@ export function Inspector({
             <option value="">{t('custom')}</option>
             {!row && proc.preset && (
               <option value="orphan" disabled>
-                {proc.preset}
+                {appliedLabel(proc, t)}
               </option>
             )}
             {recipes
@@ -389,7 +392,7 @@ export function Inspector({
               update={(s) => modify({ [l.process]: s })}
             />
             {canOperate && (
-              <Button onClick={() => savePreset(settings)}>
+              <Button disabled={invalid} onClick={() => savePreset(settings)}>
                 <BookmarkPlus />
                 {t('savePreset')}
               </Button>
@@ -619,7 +622,7 @@ export function Inspector({
                         settings={obj.override}
                         update={(override) => update({ override })}
                       />
-                      <Button onClick={() => savePreset(obj.override!)}>
+                      <Button disabled={invalid} onClick={() => savePreset(obj.override!)}>
                         <BookmarkPlus />
                         {t('savePreset')}
                       </Button>

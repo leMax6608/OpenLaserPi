@@ -38,6 +38,12 @@ Use **New preset** for the full single-process form. Choose vector cut, line, fi
 
 Picking a preset copies its values to a layer. Use **Object settings** for an explicit exception, or return to layer settings. A local override takes precedence over future layer changes. **Save as preset** creates a personal entry. The compiler verifies every effective process against the current profile. A preset can never edit imported G-code.
 
+### Compare a preset with earlier settings
+
+After alpha.1, **Materials → Preset history** appears after editing a preset. Select a version to see the differences in units, process values, profile and notes. You can open a personal copy to try a variation or confirm a restore into the original entry. Both paths start untested. The version picker retains the last ten changes on this server. Workshop operators can read prior workshop notes. The application preserves your own stars, saved projects and job records.
+
+Use either a single comma or a decimal point in the Studio process editor. For example, `4,2` and `4.2` both mean 4.2. Omit thousands separators. When an entry is invalid, follow the message to that field. Correct it or press **Esc** there to discard the unfinished input. Studio blocks saving and generating G-code until the visible values are valid.
+
 ### Check a changed machine
 
 After alpha.1, a preset for a specific machine stores its profile version. **Profile changed · review settings** means the recipe needs a comparison against the current machine. Open **Edit**, check the module, power range, Air Assist and limits. Confirm the new version only when you have reviewed all values. The edited recipe starts untested. For existing projects, check each layer and object override. Generate a new file to use the current profile. A saved program never inherits a new power scale.

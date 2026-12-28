@@ -1,3 +1,4 @@
+import { readNumber, plainNumber } from '../src/utils/numbers'
 import { describe, it, expect } from 'vitest'
 import type { Entry, Profile } from '../src/api/types'
 import { cellRecipe, cellValues, cellId, moveCell } from '../src/features/studio/patternModel'
@@ -14,6 +15,7 @@ import {
   validChoice,
 } from '../src/features/studio/materials'
 import {
+  appliedLabel,
   applyPreset,
   makeShape,
   newDesign,
@@ -44,6 +46,43 @@ const row: Entry<Recipe> = {
 }
 
 describe('Personal material settings', () => {
+  it('renders decimal input independently of the browser locale and preserves small values', () => {
+    for (const value of [0, 0.001, 16.15, 5000, 10.000056, 0.00000016, -1.25, 1 / 3, 1e-12]) {
+      for (const language of ['de', 'en']) {
+        const text = plainNumber(value, language)
+        expect(text).not.toContain('e')
+        expect(readNumber(text, true)).toBe(value)
+      }
+    }
+    expect(plainNumber(1190.75, 'de')).toBe('1190,75')
+    expect(readNumber('-,5', true)).toBe(-0.5)
+    expect(readNumber('-,5')).toBeNaN()
+    expect(readNumber('9'.repeat(999))).toBeNaN()
+    for (const text of ['.', '+4', '+1e+1', '-12,3,7', '1.200,0', '1 000,0', '1/5', '0x1']) {
+      expect(readNumber(text, true)).toBeNaN()
+    }
+  })
+  it('localizes a bundled stock label without translating user data', () => {
+    const sample = {
+      ...single,
+      category: 'Simulation',
+      name: 'Virtual stock · Cut',
+      variant: 'Virtual stock',
+      status: 'illustrative' as const,
+      source: 'OpenLaserPi Simulator',
+    }
+    expect(stockLabel(sample, 'de')).toBe('Simulation · Virtuelles Material · 4 mm')
+    expect(stockLabel({ ...sample, source: 'Me' } as Recipe, 'de')).toBe(
+      'Simulation · Virtual stock · 4 mm',
+    )
+    const p = applyPreset(newDesign(t, 'simulator').layers[0], sample, {
+      ...row,
+      id: 'example-cut',
+    }).cut
+    expect(appliedLabel(p, t)).toBe('Virtuelles Material · Schnitt')
+    expect(p.preset).toBe('Virtual stock · Cut')
+    expect(appliedLabel({ ...p, stock: null }, t)).toBe(p.preset)
+  })
   it('accepts comma and dot and has no default speed or power', () => {
     expect(numeric('4,0')).toBe(4)
     expect(numeric('4.0')).toBe(4)

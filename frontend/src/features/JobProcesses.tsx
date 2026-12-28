@@ -6,7 +6,7 @@ import { useApp } from '../components/context'
 import { Button, IconButton, Notice, Panel } from '../components/ui'
 import { describe, useLang } from '../locales'
 import { stockNumber } from './studio/materials'
-import { newRecipe, operationName, type Process, type Recipe } from './studio/model'
+import { appliedLabel, newRecipe, operationName, type Process, type Recipe } from './studio/model'
 import { RecipeEditor } from './studio/RecipeEditor'
 
 interface Summary {
@@ -46,7 +46,7 @@ export function JobProcesses({ job }: { job: JobDetails }) {
     setCopy({
       ...newRecipe(p, job.profile.id, job.profile.revision),
       name:
-        Array.from(p.preset || row.object || row.layer)
+        Array.from(appliedLabel(p, t) || row.object || row.layer)
           .slice(0, 90)
           .join('') + ' (2)',
       source: t('jobProcessOrigin', { hash: job.id.slice(0, 12) }),
@@ -91,7 +91,7 @@ export function JobProcesses({ job }: { job: JobDetails }) {
                         <b className={p.operation === 'cut' ? 'cut-text' : 'engrave-text'}>
                           {t(operationName(p.operation))}
                         </b>
-                        {p.preset && ' · ' + p.preset}
+                        {p.preset && ' · ' + appliedLabel(p, t)}
                       </div>
                     </div>
                     {canOperate && (

@@ -12,6 +12,7 @@ from openlaserpi.configuration.profiles import Profile
 from openlaserpi.controllers.reports import review
 from openlaserpi.controllers.simulator import Failure
 from openlaserpi.core import Model, Problem, check
+from openlaserpi.database.revisions import Restore
 from openlaserpi.machine.owner import State
 from openlaserpi.transport.serial import planned_queries, ports
 
@@ -216,12 +217,6 @@ async def simulation_copy(
     return result
 
 
-class RestoreProfile(Model):
-    revision: StrictInt = Field(ge=1)
-    source: StrictInt = Field(ge=1)
-    confirm: StrictBool
-
-
 def inactive_profile(request: Request, key: str) -> None:
     service = request.app.state.service
     check(key not in service.builtins, "builtin", 409)
@@ -236,10 +231,10 @@ async def profile_history(key: str, who: Administrator, request: Request):
 
 
 @router.post("/profiles/{key}/restore")
-async def restore_profile(key: str, data: RestoreProfile, who: Administrator, request: Request):
+async def restore_profile(key: str, data: Restore, who: Administrator, request: Request):
     svc = request.app.state.service
     inactive_profile(request, key)
-    check(data.confirm and data.source < data.revision, "invalid")
+    data.check_request()
     result = versions.replace(svc.db, key, data.revision, who.id, data.source)
     svc.profiles_revision += 1
     return result

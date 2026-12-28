@@ -21,11 +21,12 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.base import AEADEncryptionContext
 
 from openlaserpi import VERSION
-from openlaserpi.configuration.history import HISTORY_LIMIT, validated
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import Config, Problem, check, digest, uid
+from openlaserpi.database.revisions import HISTORY_LIMIT, validated
 from openlaserpi.database.store import Store, now
 from openlaserpi.integrations.mqtt import Broker
+from openlaserpi.materials.schema import Recipe
 
 MAGIC = b"OLP-BACKUP\x01"
 BLOCK = 256 * 1024
@@ -58,18 +59,32 @@ def assets(db: sqlite3.Connection, *, previous_schema: bool = False) -> dict[str
         is None,
         "integrity",
     )
-    # The first published database schema predates profile revision storage.
-    # Only the native installer reads it before a schema upgrade.
-    if not (previous_schema and db.execute("PRAGMA user_version").fetchone()[0] == 6):
+    # A native install captures the older schema before running migrations.
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if previous_schema and version == 7:
         for body, checksum, revision, current, kind in db.execute(
             """SELECT h.data,h.checksum,h.revision,r.revision,r.kind
                FROM profile_history h JOIN records r ON r.id=h.profile"""
         ):
-            check(
-                kind == "profiles" and 0 < current - revision <= HISTORY_LIMIT,
-                "integrity",
-            )
-            validated({"data": body, "checksum": checksum})
+            check(kind == "profiles" and 0 < current - revision <= HISTORY_LIMIT, "integrity")
+            validated({"data": body, "checksum": checksum}, Profile)
+    elif not (previous_schema and version == 6):
+        for body, checksum, revision, current, kind, active in db.execute(
+            """SELECT h.data,h.checksum,h.revision,r.revision,r.kind,r.data
+               FROM record_history h JOIN records r ON r.id=h.record_id"""
+        ):
+            check(0 < current - revision <= HISTORY_LIMIT, "integrity")
+            item = {"data": body, "checksum": checksum}
+            if kind == "profiles":
+                validated(item, Profile)
+            else:
+                check(kind == "materials", "integrity")
+                stored = validated(item, Recipe)
+                try:
+                    current_preset = Recipe.model_validate_json(active)
+                except ValueError as exc:
+                    raise Problem("integrity") from exc
+                check(stored.personal == current_preset.personal, "integrity")
     for key, body, size in db.execute("SELECT hash,body,size FROM designs"):
         check(
             isinstance(body, str) and len(body.encode()) == size and digest(body) == key,

@@ -1,5 +1,6 @@
 import { RecipeVisibility } from './RecipeVisibility'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useProfiles } from './useProfiles'
 import { useApp } from '../../components/context'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { Decimal } from '../../components/Decimal'
@@ -23,21 +24,11 @@ export function RecipeEditor({
   const { t } = useLang()
   const {
     action,
-    status: { machine: m, profilesRevision, instance },
+    status: { machine: m },
   } = useApp()
   const [data, set] = useState(initial)
-  const [profiles, list] = useState<Entry<Profile>[]>([])
+  const profiles = useProfiles() ?? []
   const [busy, wait] = useState(false)
-  useEffect(() => {
-    let current = true
-    void action(async () => {
-      const result = await api<Entry<Profile>[]>('/profiles')
-      if (current) list(result)
-    })
-    return () => {
-      current = false
-    }
-  }, [action, profilesRevision, instance])
   const patch = (p: Partial<Recipe>) => {
     const affectsTest = ['category', 'variant', 'thickness', 'supplier', 'settings'].some(
       (field) => field in p,

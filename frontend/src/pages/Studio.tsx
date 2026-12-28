@@ -22,6 +22,7 @@ import { Button, Field, FileButton, IconButton, Modal, Notice } from '../compone
 import { useLang } from '../locales'
 import { PdfImport } from '../features/studio/PdfImport'
 import { Bed } from '../features/studio/Bed'
+import { DecimalScope, useDecimalErrors } from '../components/decimalScope'
 import { Inspector } from '../features/studio/Inspector'
 import { usePresets } from '../features/studio/usePresets'
 import { RecipeEditor } from '../features/studio/RecipeEditor'
@@ -185,6 +186,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [recipe, savePreset] = useState<Recipe>()
   const [text, write] = useState<TextValue>()
   const [grid, configure] = useState(false)
+  const errors = useDecimalErrors()
   const [review, preview] = useState(false)
   const [busy, wait] = useState(false)
   const [dxf, units] = useState<File>()
@@ -302,6 +304,10 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     wait(false)
   }
   async function save(copy = false) {
+    if (errors.invalid) {
+      errors.focus()
+      return
+    }
     await exclusive(async () => {
       const updating = row && !copy
       const value = await api<Entry<Design>>(
@@ -462,12 +468,19 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               accept=".svg,.dxf,.png,.jpeg,.jpg,.bmp,.pdf"
               choose={(files) => void upload(files[0])}
             />
-            <Button disabled={busy || !validName(project.name)} onClick={() => void save()}>
+            <Button
+              disabled={busy || errors.invalid || !validName(project.name)}
+              onClick={() => void save()}
+            >
               <Save />
               {t('saveProject')}
             </Button>
             {row && (
-              <IconButton label={t('saveCopy')} disabled={busy} onClick={() => void save(true)}>
+              <IconButton
+                label={t('saveCopy')}
+                disabled={busy || errors.invalid}
+                onClick={() => void save(true)}
+              >
                 <CopyPlus />
               </IconButton>
             )}
@@ -485,6 +498,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                 busy ||
                 !m.simulation ||
                 !available ||
+                errors.invalid ||
                 mismatch ||
                 !validName(project.name)
               }
@@ -503,6 +517,13 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       </header>
       {!canOperate && <Notice tone="info">{t('readOnly')}</Notice>}
       {(!m.profile.width || !m.profile.height) && <Notice>{t('areaUnknown')}</Notice>}
+      {errors.invalid && (
+        <Notice tone="error">
+          <button type="button" className="link" onClick={errors.focus}>
+            {t('studioInputError')}
+          </button>
+        </Notice>
+      )}
       {!validName(project.name) && <Notice tone="error">{t('invalidName')}</Notice>}
       {mismatch && (
         <Notice tone="error">
@@ -549,23 +570,26 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             <Type />
           </IconButton>
         </Bed>
-        <Inspector
-          project={project}
-          change={change}
-          selected={selected}
-          select={select}
-          layer={layer}
-          setLayer={setLayer}
-          addLayer={addLayer}
-          editText={(object) => write({ text: object.text, object })}
-          duplicate={clone}
-          remove={remove}
-          group={group}
-          recipes={recipes ?? []}
-          savePreset={(p) => savePreset(newRecipe(p, m.profileId, m.revision))}
-          tab={tab}
-          show={show}
-        />
+        <DecimalScope.Provider value={errors.report}>
+          <Inspector
+            invalid={errors.invalid}
+            project={project}
+            change={change}
+            selected={selected}
+            select={select}
+            layer={layer}
+            setLayer={setLayer}
+            addLayer={addLayer}
+            editText={(object) => write({ text: object.text, object })}
+            duplicate={clone}
+            remove={remove}
+            group={group}
+            recipes={recipes ?? []}
+            savePreset={(p) => savePreset(newRecipe(p, m.profileId, m.revision))}
+            tab={tab}
+            show={show}
+          />
+        </DecimalScope.Provider>
       </div>
       {grid && <GridSettings project={project} change={change} close={() => configure(false)} />}
       {recipe && (

@@ -35,6 +35,18 @@ make demo
 
 Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Reale Ausführung ist in dieser Alpha gesperrt.
 
+### Frühere Einstellungen vergleichen und wieder übernehmen
+
+Nach der ersten Bearbeitung findest du ab dem Entwicklungsstand nach Alpha 1 neben deiner Vorlage das Uhrensymbol **Vorlagenverlauf**. Wähle eine frühere Version aus. Unter **Geänderte Werte vergleichen** siehst du genau, was sich ändern würde.
+
+- Mit **Als persönliche Kopie bearbeiten** kannst du eine Variante unter einem eigenen Namen speichern. Der bisherige Eintrag bleibt erhalten.
+- Zum Zurücksetzen prüfst du die Unterschiede und bestätigst **Als neue Version wiederherstellen**. Auch dieser Stand ist anschließend ungeprüft. Ein geändertes Maschinenprofil musst du zuerst in einer Kopie überprüfen.
+- Die letzten zehn früheren Stände bleiben gespeichert. In der Werkstatt sehen andere Bediener auch ältere Notizen. Persönliche Einträge sind in der Bibliothek nur für dein Konto sichtbar. Bereits gespeicherte Projekte, abgeschlossene Aufträge und Favoriten ändern sich nicht.
+
+![Vorlagenverlauf mit Vergleich von Geschwindigkeit, Durchgängen und Notizen](../screenshots/material-versions-de.png)
+
+In den Zahlenfeldern für Studio und Materialvorlagen funktionieren Komma und Punkt als Dezimalzeichen. Verwende keine Tausendertrennzeichen. Mit **Esc** im markierten Feld verwirfst du eine unvollständige Eingabe.
+
 ### Arbeitsfläche des S30 simulieren
 
 Ab dem Entwicklungsstand nach Alpha 1 kannst du eine vorhandene Vorlage wie **Holz 4 mm schneiden** für eine eigene Simulation übernehmen. Du brauchst weder USB noch Internet. Für eine neue Vorlage kannst du auch zuerst die Simulation erstellen und darin dein Material anlegen.

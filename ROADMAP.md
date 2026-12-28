@@ -17,6 +17,7 @@ A check means there is an implementation and recorded software evidence. See the
 ### C · Studio
 - [x] Design editing, imports, projects and deterministic transforms
 - [x] Material library, per-layer settings, raster and vector generation, test patterns
+- [x] Private and workshop preset history, comparison, new copies and reviewed restore
 - [x] Personal presets, workshop copies, individual favorites and import review
 - [x] Browser workflow through simulated completion
 - [x] Review saved job settings and reuse a layer or object as a separate preset after alpha.1

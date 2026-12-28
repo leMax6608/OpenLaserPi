@@ -15,6 +15,7 @@ from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
 from openlaserpi.background import finish
 from openlaserpi.core import PACKAGE, ROOT, Model, check, compact_json, digest, uid
+from openlaserpi.database.revisions import Restore
 from openlaserpi.jobs.scheduler import evaluate
 from openlaserpi.materials import library
 from openlaserpi.materials.schema import Collection, Process, Recipe
@@ -84,6 +85,17 @@ async def import_recipes(request: Request, who: Operator, data: Collection):
         if recipe.status == "tested":
             recipe.status = "untested"
     return library.add(request.app.state.service.db, who.id, data.presets)
+
+
+@router.get("/materials/{key}/history")
+async def recipe_history(request: Request, who: Operator, key: str):
+    return library.history(request.app.state.service.db, who.id, key)
+
+
+@router.post("/materials/{key}/restore")
+async def restore_recipe(request: Request, who: Operator, key: str, data: Restore):
+    data.check_request()
+    return library.edit(request.app.state.service.db, who.id, key, data.revision, data.source)
 
 
 @router.put("/materials/{key}/favorite")

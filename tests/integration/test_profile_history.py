@@ -94,7 +94,7 @@ def test_history_is_bounded_and_deleted_with_profile(client, tmp_path):
     assert client.delete(path + "?revision=16").is_success
     assert client.get(path + "/history").status_code == 404
     with sqlite3.connect(tmp_path / "state.sqlite") as db:
-        assert db.execute("SELECT COUNT(*) FROM profile_history").fetchone() == (0,)
+        assert db.execute("SELECT COUNT(*) FROM record_history").fetchone() == (0,)
         assert db.execute(
             "SELECT count(*) FROM audit WHERE event='profile.restore'"
         ).fetchone() == (1,)
@@ -159,7 +159,7 @@ def test_revalidate_archived_input_and_checksum_before_restore_and_backup(
     body = "{}" if accept_checksum else compact_json({**draft, "port": "/dev/changed"})
     with sqlite3.connect(tmp_path / "state.sqlite") as db:
         db.execute(
-            "UPDATE profile_history SET data=?,checksum=?",
+            "UPDATE record_history SET data=?,checksum=?",
             (body, digest(body) if accept_checksum else digest(compact_json(draft))),
         )
     db.close()

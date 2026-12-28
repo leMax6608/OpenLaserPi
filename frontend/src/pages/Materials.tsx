@@ -1,5 +1,15 @@
 import { useState } from 'react'
-import { Copy, Download, FlaskConical, PenLine, Plus, Star, Trash2, Upload } from 'lucide-react'
+import {
+  Copy,
+  Download,
+  FlaskConical,
+  History,
+  PenLine,
+  Plus,
+  Star,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import { api, post, jsonFile, loadJson } from '../api/http'
 import type { Entry } from '../api/types'
 import { useApp } from '../components/context'
@@ -17,6 +27,7 @@ import {
 } from '../features/studio/model'
 import type { Process, Recipe } from '../features/studio/model'
 import { RecipeImport } from '../features/studio/RecipeImport'
+import { RecipeHistory } from '../features/studio/RecipeHistory'
 import { RecipeEditor } from '../features/studio/RecipeEditor'
 import { usePresets } from '../features/studio/usePresets'
 import { MaterialSet } from '../features/studio/MaterialSet'
@@ -38,6 +49,7 @@ export default function Materials() {
   const [match, compatibleOnly] = useState(false)
   const [incoming, inspect] = useState<Recipe[]>()
   const [newStock, create] = useState(false)
+  const [versions, history] = useState<string>()
   const [edit, show] = useState<{ data: Recipe; row?: Entry<Recipe> }>()
   const [test, generate] = useState<{ initial?: Process }>()
   const shown = rows?.filter(
@@ -249,6 +261,14 @@ export default function Materials() {
                       >
                         <PenLine />
                       </IconButton>
+                      {r.revision > 1 && (
+                        <IconButton
+                          label={t('materialHistory') + ' · ' + title}
+                          onClick={() => history(r.id)}
+                        >
+                          <History />
+                        </IconButton>
+                      )}
                       <IconButton
                         label={t('duplicate')}
                         onClick={() =>
@@ -267,7 +287,7 @@ export default function Materials() {
                       <IconButton
                         label={t('delete')}
                         onClick={() => {
-                          if (confirm(t('confirmDelete', { name: title })))
+                          if (confirm(t('materialDeleteHistory', { name: title })))
                             void action(async () => {
                               await api(
                                 '/studio/materials/' + r.id + '?revision=' + r.revision,
@@ -316,6 +336,21 @@ export default function Materials() {
           done={async (saved) => {
             reveal('', String(saved[0].data.thickness))
             await reload()
+          }}
+        />
+      )}
+      {versions && (
+        <RecipeHistory
+          id={versions}
+          revision={rows?.find((r) => r.id === versions)?.revision}
+          close={() => history(undefined)}
+          refresh={async () => {
+            reveal()
+            await reload()
+          }}
+          copy={(data) => {
+            history(undefined)
+            show({ data: { ...data, name: data.name.slice(0, 83) + ' (2)' } })
           }}
         />
       )}

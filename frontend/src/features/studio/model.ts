@@ -325,6 +325,12 @@ export function snap(value: number, design: Design, axis: 'X' | 'Y', radius: num
     .sort((a, b) => Math.abs(a.position - value) - Math.abs(b.position - value))[0]
   return round(guide?.position ?? Math.round(value / design.grid) * design.grid)
 }
+export function appliedLabel(p: Process, t: Translate) {
+  if (p.stock?.id === 'example-cut' && p.preset === 'Virtual stock · Cut') return t('virtualCut')
+  if (p.stock?.id === 'example-line' && p.preset === 'Virtual stock · Engrave')
+    return t('virtualEngrave')
+  return p.preset
+}
 export function recipeLabel(d: Recipe, t: Translate) {
   if (d.status === 'illustrative' && d.source === 'OpenLaserPi Simulator') {
     if (d.name === 'Virtual stock · Cut') return t('virtualCut')

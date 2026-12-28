@@ -158,12 +158,19 @@ describe('localized numeric editing', () => {
         <Decimal label={t('power')} min={0} max={100} value={4} change={change} />
       </LocaleContext.Provider>,
     )
-    const field = screen.getByRole('spinbutton', { name: t('power') })
+    const field = screen.getByRole('textbox', { name: t('power') }) as HTMLInputElement
+    expect(field.inputMode).toBe('decimal')
+    expect(field.checkValidity()).toBe(true)
     fireEvent.change(field, { target: { value: '101' } })
     expect(screen.getByRole('alert').textContent).toContain(t('error.invalid'))
+    expect(field.validity.valid).toBe(false)
     fireEvent.blur(field)
     expect(change).not.toHaveBeenCalled()
-    expect((field as HTMLInputElement).value).toBe('4')
+    expect(field.value).toBe('4')
+    expect(field.checkValidity()).toBe(true)
+    fireEvent.change(field, { target: { value: '12,25' } })
+    fireEvent.blur(field)
+    expect(change).toHaveBeenCalledWith(12.25)
     fireEvent.change(field, { target: { value: '15.25' } })
     fireEvent.blur(field)
     expect(change).toHaveBeenCalledWith(15.25)

@@ -1,5 +1,6 @@
 {
   "testNotes": "Record your test conditions and results.",
+  "virtualStockVariant": "Virtual stock",
   "virtualCut": "Virtual stock · Cut",
   "virtualEngrave": "Virtual stock · Engrave",
   "pathHint": "Click points on the bed to draw a path.",
