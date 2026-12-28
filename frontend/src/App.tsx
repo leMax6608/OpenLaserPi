@@ -30,7 +30,7 @@ import { api, post } from './api/http'
 import type { Language, Theme, User, Setup } from './api/types'
 import { describe, LocaleContext, translator, useLang } from './locales'
 import { AppContext } from './components/context'
-import { Brand, Button, Header, IconButton, Notice, Panel } from './components/ui'
+import { Brand, Button, IconButton, Notice } from './components/ui'
 import { JobControls, MachineState, SurfaceStatus } from './components/Status'
 import { Welcome } from './pages/Welcome'
 import Dashboard from './pages/Dashboard'
@@ -53,7 +53,7 @@ const pages: Record<string, React.ComponentType> = {
   system: lazy(() => import('./pages/System')),
   settings: Settings,
   profiles: Profiles,
-  help: Help,
+  help: lazy(() => import('./pages/Help')),
 }
 const groups: [string, [string, LucideIcon][]][] = [
   [
@@ -86,30 +86,6 @@ const groups: [string, [string, LucideIcon][]][] = [
     ],
   ],
 ]
-
-function Help() {
-  const { t } = useLang()
-  const { status } = useApp()
-  return (
-    <>
-      <Header title={t('help')} subtitle={'OpenLaserPi ' + (status.host.version ?? '')} />
-      <Panel title={t('safety')}>
-        <p>{t('safetyBody')}</p>
-        <Notice>{t('safetyStop')}</Notice>
-      </Panel>
-      <Panel title={t('simulation')}>
-        <p>{t('simulationHelp')}</p>
-        <p>{t('jobInfo')}</p>
-        <p>{t('powerHelp')}</p>
-      </Panel>
-      <Panel title={t('diagnostics')}>
-        <p>{t('diagnosticHelp')}</p>
-        <p>{t('profileHelp')}</p>
-        <Notice>{t('uncertain')}</Notice>
-      </Panel>
-    </>
-  )
-}
 
 const route = () => location.hash.replace(/^#\/?/, '') || 'dashboard'
 function Shell({
@@ -378,7 +354,6 @@ function Shell({
     </AppContext.Provider>
   )
 }
-import { useApp } from './components/context'
 
 export default function App() {
   const [language, setLanguage] = useState<Language>(

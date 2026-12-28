@@ -123,3 +123,25 @@ def test_pdf_frame_always_has_restricted_policy(tmp_path):
         assert "allow-same-origin" not in frame.headers["Content-Security-Policy"]
         for path in ("/", "/api/health"):
             assert session.get(path).headers["X-Frame-Options"] == "DENY"
+
+
+def test_practice_project_requires_auth_and_never_queues(api, setup_data):
+    assert api.get("/api/studio/example").status_code == 401
+    assert api.post("/api/setup", json=setup_data).status_code == 200
+    sample = api.get("/api/studio/example").json()
+    assert sample["machineId"] == "simulator"
+    assert len(sample["objects"]) == 8
+    assert len(sample["layers"]) == 2
+    assert all(not obj["override"] for obj in sample["objects"])
+    assert all(
+        layer[process]["power"] == 0 for layer in sample["layers"] for process in ("cut", "engrave")
+    )
+    assert api.get("/api/projects").json() == []
+    preview = api.post("/api/studio/preview", json=sample).json()
+    assert preview["maxPower"] == 0
+    assert api.get("/api/jobs").json()["items"] == []
+    assert api.get("/api/files").json()["files"] == []
+    assert api.get("/api/status").json()["machine"]["state"] == "idle"
+    sample["name"] = "Practice copy"
+    assert api.post("/api/projects", json=sample).json()["name"] == "Practice copy"
+    assert api.get("/api/studio/example").json()["name"] == "Compass rose"

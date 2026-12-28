@@ -16,6 +16,7 @@ RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r
 COPY LICENSE NOTICE.md ./
 COPY backend/ backend/
 COPY profiles/ profiles/
+COPY examples/compass.openlaserpi.json examples/
 COPY --from=web /src/dist/ frontend/dist/
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/openlaserpi/backend OLP_HOST=0.0.0.0 OLP_DATA=/var/lib/openlaserpi
 USER 11073:11073

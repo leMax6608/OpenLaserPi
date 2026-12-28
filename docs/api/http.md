@@ -29,6 +29,7 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | `/files`, `/folders` | Upload one multipart file under the field `file` with optional `folder`. List metadata, use a record ID for download, preview, move, duplicate or removal. Use `?limit=4` for recent entries. |
 | `/projects`, `/materials`, `/materials/import` | Versioned shared records and collection import. Updates carry `?revision=N`. A stale revision conflicts. |
 | `/studio/import`, `/studio/text`, `/studio/pixels`, `/studio/pattern` | Design inputs, text outlines, image processing and simulated material grids |
+| `GET /studio/example` | Read the built-in zero-output simulator drawing as a validated project. Reading leaves storage, the queue and controller state alone. Use `POST /projects` with operator rights to save a copy. |
 | `/studio/preview`, `/studio/generate` | Validate a project or write a new compiled artifact with its source snapshot. See [Studio](studio.md). |
 | `/jobs` | Queue an artifact by file ID. List jobs with `view=all`, `view=queue` or `view=history`, limit 1–500 and zero-based offset. Statistics cover the whole table. |
 | `/jobs/{id}` | Record, approved workflow, preview, download or explicit repeat. Use `?includeDesign=false` for compact metadata. Removing a queued job cannot delete completed history. |

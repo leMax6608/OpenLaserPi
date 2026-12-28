@@ -1112,3 +1112,50 @@ test('Custom 4 mm wood presets remain independent in the German library and Stud
     revision: 2,
   })
 })
+
+test('Offline guide finds wood by thickness and creates an editable zero-output copy', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  await page.goto('/#/help')
+  const download = page.getByRole('button', { name: 'Projekt herunterladen' })
+  await expect(download).toBeEnabled()
+  await expect(page.locator('.guide-practice > svg path')).toHaveCount(8)
+  await shot(page, 'guide-desktop')
+  await scan(page)
+  const search = page.getByRole('searchbox', { name: 'Lokale Hilfe durchsuchen' })
+  await search.fill('Holz 4mm')
+  const topic = page.locator('.guide-topics summary')
+  await expect(topic).toHaveCount(1)
+  await search.press('Tab')
+  await expect(topic).toBeFocused()
+  await topic.press('Enter')
+  await expect(page.locator('.guide-topics details p')).toContainText('Durchgänge selbst')
+  await page.setViewportSize({ width: 375, height: 790 })
+  await shot(page, 'guide-mobile')
+  await scan(page)
+  await search.fill('qwer*?')
+  await expect(page.locator('.guide-topics')).toContainText('Kein Treffer')
+  await search.clear()
+  const file = page.waitForEvent('download')
+  await download.click()
+  const result = await file
+  expect(result.suggestedFilename()).toBe('Kompassrose.openlaserpi.json')
+  const data = JSON.parse(await readFile(await result.path(), 'utf-8'))
+  expect(
+    data.layers.map((l: { cut: { power: number }; engrave: { power: number } }) => [
+      l.cut.power,
+      l.engrave.power,
+    ]),
+  ).toEqual([
+    [0, 0],
+    [0, 0],
+  ])
+  expect(data.objects[0].name).toBe('Nabe')
+  expect(await (await page.request.get('/api/projects')).json()).toEqual([])
+  await page.getByRole('button', { name: 'Übungsprojekt anlegen' }).click()
+  await expect(page.getByRole('textbox', { name: 'Projektname' })).toHaveValue('Kompassrose')
+  await expect(page.locator('g[data-object]')).toHaveCount(8)
+  expect((await (await page.request.get('/api/jobs')).json()).items).toEqual([])
+  expect(await (await page.request.get('/api/projects')).json()).toHaveLength(1)
+})

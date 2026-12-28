@@ -23,3 +23,5 @@
 **/dist/**
 !NOTICE.md
 !LICENSE
+!examples/
+!examples/compass.openlaserpi.json

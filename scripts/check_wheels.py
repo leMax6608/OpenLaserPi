@@ -79,6 +79,7 @@ def exercise(listener):
             )
             assert admin["role"] == "admin"
             assert call("status")["machine"]["state"] == "idle"
+            assert call("studio/example")["machineId"] == "simulator"
             for fmt, ext in (("JPEG", "jpg"), ("PNG", "png"), ("BMP", "bmp")):
                 buf = io.BytesIO()
                 Image.new("RGB", (24, 32), "white").save(buf, fmt)

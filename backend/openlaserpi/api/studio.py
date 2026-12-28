@@ -3,6 +3,7 @@
 import asyncio
 import io
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -14,7 +15,7 @@ from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
 from openlaserpi.background import finish
 from openlaserpi.configuration.profiles import Profile
-from openlaserpi.core import Model, check, compact_json, digest, uid
+from openlaserpi.core import PACKAGE, ROOT, Model, check, compact_json, digest, uid
 from openlaserpi.jobs.scheduler import evaluate
 from openlaserpi.materials.schema import Collection, Process, Recipe
 from openlaserpi.projects.compiler import Compiler, pattern, processed_image
@@ -96,6 +97,27 @@ async def edit_recipe(request: Request, who: Operator, key: str, revision: int, 
     check(revision >= 1, "conflict")
     verify_recipe(svc, data)
     return svc.db.save("materials", key, data.name, data.model_dump(), who.id, revision)
+
+
+@lru_cache(maxsize=1)
+def example_project() -> Project:
+    base = PACKAGE if (PACKAGE / "examples").is_dir() else ROOT
+    path = base / "examples" / "compass.openlaserpi.json"
+    check(path.is_file() and not path.is_symlink(), "notFound", 404)
+    project = Project.model_validate_json(path.read_bytes())
+    check(
+        project.machineId == "simulator"
+        and all(layer.cut.power == layer.engrave.power == 0 for layer in project.layers)
+        and not any(obj.override for obj in project.objects),
+        "integrity",
+    )
+    return project
+
+
+@router.get("/studio/example")
+async def example(who: Reader) -> Project:
+    """The shipped zero-power drawing. Reading never creates a project or a job."""
+    return await asyncio.to_thread(example_project)
 
 
 @router.get("/projects")

@@ -30,6 +30,7 @@ packages = ["backend/openlaserpi"]
 [tool.hatch.build.targets.wheel.force-include]
 "profiles" = "openlaserpi/profiles"
 "backend/migrations" = "openlaserpi/migrations"
+"examples/compass.openlaserpi.json" = "openlaserpi/examples/compass.openlaserpi.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "installer/tests"]

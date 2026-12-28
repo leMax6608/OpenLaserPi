@@ -1,4 +1,4 @@
-ARG BASE
+ARG BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 FROM ${BASE} AS runtime
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     ca-certificates python3-venv libjpeg62-turbo libffi8 zlib1g && \
@@ -26,6 +26,7 @@ FROM runtime AS checked
 COPY --from=build /work/result /packs
 COPY backend/ backend/
 COPY profiles/ profiles/
+COPY examples/compass.openlaserpi.json examples/
 COPY scripts/check_wheels.py scripts/
 USER nobody
 COPY deployment/raspberry-pi/runtime.sh deployment/raspberry-pi/

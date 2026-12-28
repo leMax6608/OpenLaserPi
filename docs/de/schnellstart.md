@@ -17,6 +17,8 @@ make demo
 
 Öffne [OpenLaserPi](http://127.0.0.1:8787), wähle Deutsch, lege ein Administratorkonto mit mindestens zwölf Zeichen im Passwort an und wähle „Simulation“. Die Demodaten bleiben in .local/demo. Unter „Dateien“ kannst du examples/outline.gcode mit null Leistung hochladen, in der Vorschau ansehen und zur Warteschlange hinzufügen. Starte die Vorprüfung, bestätige deine Anwesenheit und klicke auf „Simulation starten“. Nach einer Rahmenfahrt ist die Prüfung zu wiederholen.
 
+Über **Hilfe → Übungsprojekt anlegen** erhältst du eine eigene Kopie der Kompassrose. Beide Ebenen sind auf 0 % Leistung eingestellt. Du kannst sie in Studio bearbeiten und den Ablauf im Simulator ausprobieren. Die integrierte Hilfe und das Beispiel funktionieren auch ohne Internet. Mit „Holz 4mm“ findest du die folgende Anleitung direkt in der Anwendung.
+
 ## Eigene Vorlagen für Holz und andere Materialien
 
 1. Öffne **Materialien → Neues Material**. Trage beispielsweise **Holz** und **4 mm** ein. Mit **Sorte oder Qualität** und **Lieferant** unterscheidest du verschiedene Platten. Es gibt keine universellen Schnittwerte für eine Materialstärke.

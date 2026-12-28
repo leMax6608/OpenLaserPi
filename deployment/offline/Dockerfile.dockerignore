@@ -18,3 +18,6 @@
 **/.env*
 **/*.sqlite*
 **/node_modules/**
+
+!examples/
+!examples/compass.openlaserpi.json

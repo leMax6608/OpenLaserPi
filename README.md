@@ -14,7 +14,7 @@
 ## Try a project
 
 1. [Start a server](#run-from-source), open the local address and create your administrator account. Select **Simulation** and keep the virtual profile.
-2. In **Projects**, import [Compass rose](examples/compass.openlaserpi.json). Alternatively, follow the [Summit coaster tutorial](docs/getting-started/studio.md) to create the two layers shown below.
+2. Open **Help → Create practice project**. Both layers of [Compass rose](examples/compass.openlaserpi.json) start at 0% power. The guide and this drawing work offline. For another design, follow the [Summit coaster tutorial](docs/getting-started/studio.md) to create the two layers shown below.
 3. In **Studio**, select an object or layer. Choose **Cut** or **Engrave** and set speed, power and passes independently. Preset values are copied into the project. All examples are illustrative and unverified on real material.
 4. Save the design. Choose **Generate G-code** to check the paths, travel, dimensions, effective settings and estimated duration. Save a separate machine file and add it to the queue.
 5. In **Jobs**, open the preflight, inspect the profile and position, and authorize one simulation. Try pausing and resuming it. Review its final state in history. Nothing starts the next job for you.
