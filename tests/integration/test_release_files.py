@@ -361,7 +361,8 @@ def public_preview(gate, distribution, tmp_path, monkeypatch):
         assert suffix == "/tags/v" + v
         return row
 
-    def receive(url, size, path):
+    def receive(url, size, path, *, limit=gate.releases.MAX_ASSET):
+        assert 0 < size <= limit <= gate.releases.MAX_DESKTOP
         asset = root / url.rsplit("/", 1)[1]
         assert asset.stat().st_size == size
         shutil.copyfile(asset, path)
@@ -430,8 +431,8 @@ def test_failed_downloads_publish_no_local_files(public_preview, tmp_path, monke
     elif issue == "replace":
         orig = module.releases.receive
 
-        def replaced(*args):
-            orig(*args)
+        def replaced(*args, **kwargs):
+            orig(*args, **kwargs)
             row["target_commitish"] = "0" * 40
 
         monkeypatch.setattr(module.releases, "receive", replaced)
@@ -441,3 +442,54 @@ def test_failed_downloads_publish_no_local_files(public_preview, tmp_path, monke
         module.download_all(destination, COMMIT, run)
     assert not destination.exists()
     assert not (tmp_path / "outside").exists()
+
+
+def test_only_named_desktop_packages_get_a_larger_transfer_budget(gate, public_preview):
+    check, row, _ = public_preview
+    version = gate.version()
+    names = gate.inventory(version)
+    limits = gate.asset_limits(version)
+    bigger = {key for key, name in names.items() if limits[name] > 96 * 1024**2}
+    assert bigger == {"setup-" + runner for runner in gate.APPS}
+    assert limits[names["setup-server"]] == gate.releases.MAX_DOWNLOAD == 32 * 1024**2
+    assert limits[names["wheels-trixie-arm64"]] == 96 * 1024**2
+    assert limits[names["setup-server"] + ".sha256"] == 256
+    app = names["setup-ubuntu-24.04"]
+    asset = next(a for a in row["assets"] if a["name"] == app)
+    for size in (96 * 1024**2 + 1, limits[app]):
+        asset["size"] = size
+        assert check.remote_inventory(row, COMMIT, version)[app][0] == size
+    asset["size"] += 1
+    with pytest.raises(ValueError, match="Invalid size"):
+        check.remote_inventory(row, COMMIT, version)
+    with pytest.raises(ValueError, match="Release too large"):
+        gate.check_sizes(version, limits)
+
+
+def test_publisher_rejects_oversized_desktop_before_hashing(
+    public_preview, gate, publisher, monkeypatch
+):
+    _, _, root = public_preview
+    app = gate.inventory(gate.version())["setup-ubuntu-24.04"]
+    with (root / app).open("r+b") as output:
+        output.truncate(gate.releases.MAX_DESKTOP + 1)
+    monkeypatch.setattr(publisher, "digest", lambda *_: pytest.fail("hashed oversized release"))
+    with pytest.raises(ValueError, match="Invalid size"):
+        publisher.candidates(root, COMMIT, "1234", gate.version(), "0" * 64)
+
+
+@pytest.mark.parametrize(
+    "size,extra",
+    [
+        (96 * 1024**2 + 1, {}),
+        (1, {"limit": 128 * 1024**2 + 1}),
+        (10, {"limit": 9}),
+        (1, {"limit": True}),
+    ],
+)
+def test_transfers_cannot_expand_the_default_budget(gate, tmp_path, monkeypatch, size, extra):
+    target = tmp_path / "asset"
+    monkeypatch.setattr(gate.releases, "fetch", lambda *_: pytest.fail("unexpected network"))
+    with pytest.raises(gate.releases.InvalidRelease):
+        gate.releases.receive(gate.releases.SITE, size, target, **extra)
+    assert not target.exists()

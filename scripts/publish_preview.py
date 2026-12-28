@@ -11,7 +11,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from release_files import digest, inventory, releases, require, validate_version, version  # noqa: E402
+from release_files import (  # noqa: E402
+    check_sizes,
+    digest,
+    inventory,
+    releases,
+    require,
+    validate_version,
+    version,
+)
 
 REPO = releases.OWNER
 
@@ -39,12 +47,13 @@ def candidates(folder: Path, sha: str, run_id: str, v: str, manifest_hash: str) 
     names = files | {f + ".sha256" for f in files} | {"BUILD.json", "SHA256SUMS"}
     require(folder.is_dir() and not folder.is_symlink(), "Missing release staging directory")
     require({p.name for p in folder.iterdir()} == names, "Unexpected files")
-    hashes: dict[str, str] = {}
-    for name in sorted(names):
+    sizes: dict[str, int] = {}
+    for name in names:
         path = folder / name
         require(path.is_file() and not path.is_symlink(), "Unsafe file")
-        require(0 < path.stat().st_size <= 256 * 1024**2, "Invalid release file size")
-        hashes[name] = digest(path)
+        sizes[name] = path.stat().st_size
+    check_sizes(v, sizes)
+    hashes = {name: digest(folder / name) for name in sorted(names)}
     require(manifest_hash == hashes["SHA256SUMS"], "Untrusted manifest")
     lines = "".join(f"{h}  {n}\n" for n, h in hashes.items() if n != "SHA256SUMS")
     require(lines.encode() == (folder / "SHA256SUMS").read_bytes(), "Invalid release checksums")

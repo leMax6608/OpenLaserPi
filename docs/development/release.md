@@ -17,6 +17,7 @@ The workflow uses the same commit for all jobs. Quality, the browser matrix, Lin
 - runs the update client's bounded archive validation, compares source files with the checkout and rechecks the generated web inventory
 - verifies all six dependency packs with the native installer logic and checks the corresponding library sources and license files
 - selects the exact desktop artifacts for Windows x64 and ARM64, macOS Intel and Apple silicon, and Linux x64
+- uses the same limits at assembly, publication and readback. The server is capped at 32 MiB, each wheel pack or source archive at 96 MiB and each desktop distribution with its image recipe at 128 MiB. The entire preview must fit within 960 MiB.
 - generates a `BUILD.json` tied to the commit and workflow run, per-file checksums and a combined `SHA256SUMS`.
 
 To rehearse the collection locally, download and unpack each individual `setup-*`, `server-*` and `wheels-*` artifact into `incoming/ARTIFACT-NAME/` for one commit. Use a fresh directory, a trusted checkout of that revision and the numeric run ID. No credential is needed for the local check.

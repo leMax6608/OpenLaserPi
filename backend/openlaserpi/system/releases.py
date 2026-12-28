@@ -27,6 +27,8 @@ HASH = r"[a-f0-9]{64}"
 MAX_DOWNLOAD = 32 * 1024**2
 MAX_EXPANDED = 96 * 1024**2
 MAX_METADATA = 4 * 1024**2
+MAX_ASSET = 96 * 1024**2
+MAX_DESKTOP = 128 * 1024**2
 BLOCK = 128 * 1024
 HOSTS = {
     "api.github.com",
@@ -234,9 +236,9 @@ def validate_archive(path: Path, release: Release, destination: Path | None = No
         raise InvalidRelease from exc
 
 
-def receive(url: str, size: int, file: Path) -> None:
+def receive(url: str, size: int, file: Path, *, limit: int = MAX_ASSET) -> None:
     """Retrieve a bounded asset into fresh private storage. Verify its digest before use."""
-    require(type(size) is int and 0 < size <= 96 * 1024**2)
+    require(type(limit) is int and type(size) is int and 0 < size <= limit <= MAX_DESKTOP)
     try:
         deadline = time.monotonic() + 120
         with fetch(url) as src, file.open("xb") as out:
