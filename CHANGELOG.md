@@ -1,38 +1,31 @@
 # Changelog
 
-Changes follow semantic versioning. The 0.x series is experimental. Store an independent copy of your data and recovery key before changing releases.
+OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your data and recovery key](docs/installation/recovery.md#protect-your-data) before upgrading.
 
 ## Unreleased
 
-- Record local observations per profile version, compare saved controller responses, sample the server and preview a limited sharing report. Hardware controls remain locked.
+### Added
 
-- Prepare a microSD image on Windows, macOS or Linux using the bundled installer data and a verified local or downloaded OS. Open the custom manifest in Raspberry Pi Imager. Reconnect to an existing server through SSH without installing again.
+- Prepare a [microSD image](docs/installation/card.md) on Windows, macOS or Linux. Download the matching Raspberry Pi OS or drop an existing file into Setup. Open the catalog in Raspberry Pi Imager and connect to the installed server over SSH.
+- Reuse the [cut or engraving settings from a finished job](docs/getting-started/studio.md#reuse-a-process-from-history) as a personal preset.
+- Review up to ten earlier versions of a [material preset](docs/getting-started/studio.md#compare-a-preset-with-earlier-settings) or [machine profile](docs/api/profiles.md). Compare changes and restore a revision without overwriting its history.
+- Create a virtual bed from measured or documented dimensions. Copy selected presets to try them in simulation. Keep [equipment notes](docs/hardware/validation.md#using-the-local-log) and host measurements in a private log.
+- Compare [exported G-code](docs/integrations/lightburn.md) to a saved preset without changing the instructions. Check the starting position and controller power range again before simulation.
+- Check [camera alignment](docs/integrations/cameras.md#calibration) with independent reference marks and export the measured offsets.
 
-- Build a version-specific portable image recipe from a verified OS and application. Check the reconstructed bytes and validate the local manifest against the Raspberry Pi Imager schema.
+### Changed
 
-- Compare imported programs to compatible material presets without changing the instructions. Inspect declared and computed locations, marking feed, S commands and coordinate modes. Pin a reviewed position or expected S-value maximum to a queued job and check local exports in a temporary simulator.
+- [Native rollback](docs/installation/recovery.md#native-rollback) restores encrypted checkpoints including files and captures. The installer keeps a recovery copy of newer work. Restoring resets access, pauses integrations and selects simulation.
+- Machine-specific presets refer to a reviewed profile revision. A profile change requires a fresh review. Imported test claims reset to untested. Profile exports omit local port names and notes by default.
+- USB inspection lists the intended reads. FluidNC version reports and grblHAL identification use separate parsers. Physical motion and laser output remain locked.
 
-- Calibrate against an expiring still and compare independent reference marks with pixel adjustments and an exportable error report. Invalidate outdated camera overlays when the input geometry or camera revision changes.
+### Fixed
 
-- Use work-relative limits for the Studio bed, rulers, guides and camera. Keep the toolbar clear of the drawing, flag oversized selection frames and center a selection with an undoable edit.
+- Studio, rulers and camera overlays now use the same work zero as the toolpath preview. Center a selection on the bed with an undoable edit.
+- Decimal fields accept commas and points. Invalid edits block generation, and the displayed power command rounds exactly as the compiler does.
+- The serial adapter rejects duplicate acknowledgments, short writes and unsafe controller feedback. The [firmware test](docs/development/firmware.md) exercises the result without a physical controller.
 
-- Compare up to ten earlier material versions. Reuse an untested personal copy or confirm a restore with revision and visibility checks. Preserve per-account stars. Accept decimal commas and points in Studio and block output while visible fields are invalid.
-
-- Rehearse a measured or documented work area without connecting to equipment. Copy selected material entries into a private, untested simulation library with conflict checks.
-
-- Time native packaging phases separately and verify the original server digest again within each packaged Setup utility. Check the exact native distribution before running installation tests.
-- Prepare alpha.2 builds under a distinct version. Keep and validate encrypted full-state checkpoints across native upgrades and rollback. Restore missing referenced assets, invalidate sessions and tokens, select simulation and disable external integrations. Keep one newer-state rescue copy.
-- Bind equipment-specific process settings to the reviewed profile version and reject old generated artifacts after changing it. Downgrade imported test claims to untested. Preview PWM while typing with the compiler's decimal half-up rounding.
-
-- Keep up to ten earlier versions per custom profile, compare changes and explicitly restore into a new revision. Shared exports omit port and notes by default. Deletion now requires the current revision. Migration 007 adds history to local storage and backups.
-
-- Review Studio settings per layer and object from a job record, copy them into personal presets and see the simulation rate alongside elapsed time.
-- Use locale-specific decimal marks for machine readouts, storage and preview measurements.
-
-- Check pending protocol feedback during virtual holds, reject duplicate acknowledgments and invalidate an uncertain link after short writes. No change to the physical control lock.
-- Show planned diagnostic reads before an inspection. Parse FluidNC build versions separately from compatibility versions. Request the documented grblHAL extended identity and omit vendor settings.
-
-## 0.1.0-alpha.1 · initial prerelease
+## [0.1.0-alpha.1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) · 2026-12-28
 
 ### Control
 
