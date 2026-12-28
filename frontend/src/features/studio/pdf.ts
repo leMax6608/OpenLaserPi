@@ -76,7 +76,7 @@ export async function renderPage(
     file.arrayBuffer(),
   ])
   signal.throwIfAborted()
-  const { port1, port2 } = new MessageChannel()
+  let channel: MessagePort | undefined
   const frame = document.createElement('iframe')
   // Keep the frame out of the accessibility tree without suspending its document.
   frame.setAttribute('aria-hidden', 'true')
@@ -99,40 +99,55 @@ export async function renderPage(
       const fail = () => reject(new ApiError(timeout))
       const deadline = AbortSignal.any([signal, AbortSignal.timeout(15000)])
       deadline.addEventListener('abort', fail, { once: true, signal: lifetime.signal })
-      port1.onmessage = (event) => {
-        try {
-          if (event.data?.error) throw converterError(event.data.error)
-          const stage = event.data?.stage
-          if (
-            stage === 'reader' ||
-            stage === 'processor' ||
-            stage === 'checking' ||
-            stage === 'rendering'
-          ) {
-            timeout =
-              stage === 'reader' ? 'pdfEngine' : stage === 'processor' ? 'pdfWorker' : 'pdfTimeout'
-            advance(stage)
-            return
-          }
-          resolve(pixels(event.data, pageNumber))
-        } catch (e) {
-          reject(e instanceof ApiError ? e : new ApiError('pdfFailed'))
-        }
-      }
-      port1.onmessageerror = fail
-      frame.onload = () =>
-        frame.contentWindow?.postMessage(
-          { type: 'olp-document', engine, protocol, documentBytes, pageNumber, resolution },
-          '*',
-          [port2, documentBytes],
+      function ready(message: MessageEvent) {
+        if (
+          channel ||
+          message.source !== frame.contentWindow ||
+          message.origin !== 'null' ||
+          message.data?.type !== 'olp-pdf-ready' ||
+          message.ports.length !== 1
         )
+          return
+        channel = message.ports[0]
+        timeout = 'pdfEngine'
+        channel.onmessage = (event) => {
+          try {
+            if (event.data?.error) throw converterError(event.data.error)
+            const stage = event.data?.stage
+            if (
+              stage === 'reader' ||
+              stage === 'processor' ||
+              stage === 'checking' ||
+              stage === 'rendering'
+            ) {
+              timeout =
+                stage === 'reader'
+                  ? 'pdfEngine'
+                  : stage === 'processor'
+                    ? 'pdfWorker'
+                    : 'pdfTimeout'
+              advance(stage)
+              return
+            }
+            resolve(pixels(event.data, pageNumber))
+          } catch (e) {
+            reject(e instanceof ApiError ? e : new ApiError('pdfFailed'))
+          }
+        }
+        channel.onmessageerror = fail
+        channel.postMessage(
+          { type: 'olp-document', engine, protocol, documentBytes, pageNumber, resolution },
+          [documentBytes],
+        )
+      }
+      window.addEventListener('message', ready, { signal: lifetime.signal })
       frame.onerror = fail
       frame.src = '/pdf-frame.html'
       document.body.append(frame)
     })
   } finally {
     lifetime.abort()
-    port1.close()
+    channel?.close()
     frame.remove()
   }
 }

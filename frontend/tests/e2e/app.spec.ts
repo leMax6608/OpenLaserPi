@@ -1286,3 +1286,57 @@ test('Material grid refuses a stale origin and lets an operator recheck it', asy
   await expect(page.getByRole('button', { name: 'Create test project' })).toBeEnabled()
   expect(await (await page.request.get('/api/projects')).json()).toEqual([])
 })
+
+test('PDF reader initiates one private channel from an opaque document', async ({ page }) => {
+  await signed(page)
+  await page.goto('/#/workspace')
+  const policy: string[] = []
+  page.on('console', (m) => {
+    const message = m.text()
+    const directive = message.match(
+      /(?:script-src|frame-src|frame-ancestors|worker-src|X-Frame-Options|Cross-Origin|Content-Security-Policy)[^\s:]*/i,
+    )
+    if (directive) policy.push(directive[0])
+  })
+  const observed = await page.evaluate(async () => {
+    const frame = document.createElement('iframe')
+    frame.sandbox.add('allow-scripts')
+    const report: string[] = []
+    const controller = new AbortController()
+    try {
+      return await new Promise<string[]>((resolve) => {
+        const deadline = window.setTimeout(() => resolve([...report, 'timeout']), 6000)
+        window.addEventListener(
+          'message',
+          (e) => {
+            if (e.source !== frame.contentWindow) return
+            if (e.data?.type !== 'olp-pdf-ready') return
+            report.push('ready', e.origin, String(e.ports.length))
+            const channel = e.ports[0]
+            if (!channel) return
+            channel.onmessage = ({ data }) => {
+              if (data.stage === 'reader') report.push('reader')
+              if (data.error) {
+                report.push(data.error === 'pdfEngine' ? 'invalid' : 'unexpected')
+                clearTimeout(deadline)
+                channel.close()
+                resolve(report)
+              }
+            }
+            channel.postMessage({ type: 'olp-document', documentBytes: 'invalid' })
+          },
+          { signal: controller.signal },
+        )
+        frame.src = '/pdf-frame.html'
+        document.body.append(frame)
+      })
+    } finally {
+      controller.abort()
+      frame.remove()
+    }
+  })
+  expect({ observed, policy }).toEqual({
+    observed: ['ready', 'null', '1', 'reader', 'invalid'],
+    policy: [],
+  })
+})
