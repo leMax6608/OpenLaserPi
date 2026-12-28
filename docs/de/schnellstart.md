@@ -17,6 +17,18 @@ make demo
 
 Öffne [OpenLaserPi](http://127.0.0.1:8787), wähle Deutsch, lege ein Administratorkonto mit mindestens zwölf Zeichen im Passwort an und wähle „Simulation“. Die Demodaten bleiben in .local/demo. Unter „Dateien“ kannst du examples/outline.gcode mit null Leistung hochladen, in der Vorschau ansehen und zur Warteschlange hinzufügen. Starte die Vorprüfung, bestätige deine Anwesenheit und klicke auf „Simulation starten“. Nach einer Rahmenfahrt ist die Prüfung zu wiederholen.
 
+## Eigene Vorlagen für Holz und andere Materialien
+
+1. Öffne **Materialien → Neues Material**. Trage beispielsweise **Holz** und **4 mm** ein. Mit **Sorte oder Qualität** und **Lieferant** unterscheidest du verschiedene Platten. Es gibt keine universellen Schnittwerte für eine Materialstärke.
+2. Lass **Schneiden** aktiviert, wenn du eine Schnittvorlage erstellen möchtest. Aktiviere bei Bedarf zusätzlich **Gravieren**. Du kannst jedes Verfahren einzeln speichern. Trage pro Verfahren eigene Werte für Geschwindigkeit, Einheit, Leistung und Durchgänge ein. Druckluft steht nur bei entsprechendem Profil zur Verfügung. Beim Anlegen sind Geschwindigkeit und Leistung leer.
+3. **Beide Vorlagen speichern** legt zwei einzeln bearbeitbare Einträge an. Die Suche findet zum Beispiel `Holz 4mm`. Du kannst die Dicke auch direkt filtern. Der Stern markiert häufig verwendete Vorlagen. **Neue Vorlage** bietet zusätzliche Einstellungen für Linien-, Flächen- und Rastergravur.
+4. Öffne in Studio unter **Ebenen → Material wählen** das Material. Prüfe beide Vorlagen, wähle das aktive Verfahren und bestätige mit **Auf Ebene anwenden**. Schneiden und Gravieren behalten getrennte Werte. Für eine Gravur mit anschließendem Konturschnitt legst du zwei Ebenen in dieser Reihenfolge an.
+5. Individuelle Objektwerte bleiben erhalten. Spätere Änderungen in der Bibliothek überschreiben ein Projekt nicht. **Gespeicherte Werte übernehmen** ersetzt die lokalen Werte der gewählten Vorlage. Bei einem Programm mit einem einzigen zugeordneten Material übernimmt die Vorschau dessen Bezeichnung in das Auftragsfeld. Vorlagen ändern keinen importierten G-Code.
+
+![Eigene Vorlagen für Holz mit 4 mm Stärke und leeren Eingabefeldern für Leistung und Geschwindigkeit](../screenshots/materials-de.png)
+
+Die Vorlagen liegen auf deinem lokalen Server und sind für dessen berechtigte Benutzer sichtbar. Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Reale Ausführung ist in dieser Alpha gesperrt.
+
 ## Auf dem Raspberry Pi
 
 1. Schreibe mit dem [offiziellen Raspberry Pi Imager](https://www.raspberrypi.com/software/) Raspberry Pi OS Lite in der 64-Bit-Variante auf eine geeignete Speicherkarte. Das ausgewählte Laufwerk wird gelöscht. Konfiguriere Benutzer, SSH-Schlüssel, Netzwerk und bei Bedarf den Hostnamen openlaserpi. Starte den Pi ohne Laser.

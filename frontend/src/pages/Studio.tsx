@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   CopyPlus,
   Circle,
@@ -23,6 +23,7 @@ import { useLang } from '../locales'
 import { PdfImport } from '../features/studio/PdfImport'
 import { Bed } from '../features/studio/Bed'
 import { Inspector } from '../features/studio/Inspector'
+import { usePresets } from '../features/studio/usePresets'
 import { RecipeEditor } from '../features/studio/RecipeEditor'
 import { GridSettings } from '../features/studio/GridSettings'
 import { Review } from '../features/studio/Review'
@@ -180,7 +181,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [active, setLayer] = useState(project.layers[0].id)
   const [tab, show] = useState('layers')
   const [path, draw] = useState<Point[] | null>(null)
-  const [recipes, list] = useState<Entry<Recipe>[]>([])
+  const { rows: recipes, reload } = usePresets()
   const [recipe, savePreset] = useState<Recipe>()
   const [text, write] = useState<TextValue>()
   const [grid, configure] = useState(false)
@@ -190,10 +191,6 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [pdf, documentFile] = useState<File>()
   const layer = project.layers.find((l) => l.id === active) ?? project.layers[0]
   const objects = project.objects.filter((o) => selected.includes(o.id))
-  const reload = useCallback(async () => list(await api('/materials')), [])
-  useEffect(() => {
-    void action(reload)
-  }, [action, reload])
   useEffect(() => {
     if (!canOperate) return
     try {
@@ -564,7 +561,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           duplicate={clone}
           remove={remove}
           group={group}
-          recipes={recipes}
+          recipes={recipes ?? []}
           savePreset={(p) => savePreset(newRecipe(p, m.profileId))}
           tab={tab}
           show={show}

@@ -12,6 +12,17 @@ from openlaserpi.database.store import Store
 Operation = Literal["cut", "line", "fill", "raster"]
 
 
+class Stock(Model):
+    """Provenance kept with copied project settings, never a live foreign key."""
+
+    id: str = Field(pattern=r"^[a-zA-Z0-9._-]{1,96}$")
+    revision: int = Field(ge=1)
+    category: Name
+    variant: str = Field(default="", max_length=96)
+    thickness: float = Field(ge=0, le=500)
+    supplier: str = Field(default="", max_length=128)
+
+
 class Process(Model):
     operation: Operation
     speed: float = Field(gt=0, le=100000)
@@ -26,6 +37,7 @@ class Process(Model):
     threshold: int = Field(ge=0, le=255, default=128)
     invert: bool = False
     preset: str = Field(default="", max_length=96)
+    stock: Stock | None = None
     profileId: str = Field(default="", max_length=80)
     protocol: Protocol | None = None
     module: str = Field(default="", max_length=96)
@@ -34,13 +46,18 @@ class Process(Model):
     def feed(self) -> float:
         return self.speed * (60 if self.unit == "mm/s" else 1)
 
-    def verify(self, profile: Profile, key: str) -> None:
+    def validate_limits(self, profile: Profile, key: str) -> None:
+        """Check known restrictions, including for drafts on incomplete profiles."""
         check(not self.profileId or self.profileId == key, "profileMismatch")
         check(not self.protocol or self.protocol == profile.protocol, "profileMismatch")
         check(not self.module or self.module == profile.module, "profileMismatch")
-        check(profile.maxFeed and 0.01 <= self.feed <= profile.maxFeed, "feed")
-        check(profile.maxPower is not None, "power")
+        check(0.01 <= self.feed <= (profile.maxFeed or 100_000), "feed")
         check(not self.air or profile.capabilities.air, "capability")
+
+    def verify(self, profile: Profile, key: str) -> None:
+        self.validate_limits(profile, key)
+        check(profile.maxFeed is not None, "feed")
+        check(profile.maxPower is not None, "power")
 
 
 class Recipe(Model):
@@ -59,6 +76,8 @@ class Recipe(Model):
 
     @model_validator(mode="after")
     def consistent(self):
+        if self.settings.stock is not None:
+            raise ValueError("Material presets cannot reference another material")
         if self.status == "tested" and not self.notes:
             raise ValueError("Record the test conditions")
         return self

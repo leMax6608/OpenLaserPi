@@ -26,7 +26,11 @@ Studio keeps a temporary draft per user and project in this tab's session storag
 
 ## Material workflow
 
-Start in **Materials**. Create a preset for a known material, variant and thickness. Choose vector cut, line, fill or raster engraving. Record the machine/profile, protocol and module constraints. Use favorites, text search and process filters. Export saves the visible collection in groups of up to 100. Import adds validated copies and rejects a conflicting batch atomically. A locally tested status requires notes. This label is a user record.
+For a matched pair, use **Materials → New material**. Enter the material, thickness in millimeters, optional grade and supplier once. For example, enter *Wood* and *4 mm*. Activate Cut, Engrave or both. Supply independent speeds, units, powers, pass counts and optional Air Assist. There are no power or speed defaults in this form. Saving both produces two independent entries or neither if validation fails. A category and thickness alone do not describe the composition or qualify a process.
+
+Use **Choose material** on a Studio layer to find the pair. Searching `wood 4mm` matches the specific thickness. Search and thickness filters work together. Choose which settings to load and which process is active. For cutting after engraving use separate layers ordered accordingly. Stock identification, copied values and the library revision stay in the project. Changing or deleting a preset in the shared local library cannot silently change a saved project. Use **Reapply saved values** to pick up a newer recipe. With a single stock on visible objects, the review fills in the material label. Multiple stocks are flagged for operator review.
+
+Use **New preset** for the full single-process form. Choose vector cut, line, fill or raster engraving. Record the machine/profile, protocol and module constraints. Use favorites, text search and process filters. Export saves the visible collection in groups of up to 100. Import adds validated copies and rejects a conflicting batch atomically. A locally tested status requires notes. This label is a user record.
 
 Picking a preset copies its values to a layer. Use **Object settings** for an explicit exception, or return to layer settings. A local override takes precedence over future layer changes. **Save as preset** creates a personal entry. The compiler verifies every effective process against the current profile. A preset can never edit imported G-code.
 

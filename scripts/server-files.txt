@@ -118,6 +118,7 @@ docs/integrations/cameras.md
 docs/integrations/lightburn.md
 docs/integrations/mqtt.md
 docs/screenshots/controls.png
+docs/screenshots/materials-de.png
 docs/screenshots/overview.png
 docs/screenshots/setup-de.png
 docs/screenshots/setup.png

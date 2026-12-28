@@ -1,7 +1,15 @@
-import type { Profile } from '../../api/types'
+import type { Entry, Profile } from '../../api/types'
 import type { Translate } from '../../locales'
 
 export type Operation = 'cut' | 'line' | 'fill' | 'raster'
+export interface Stock {
+  id: string
+  revision: number
+  category: string
+  variant: string
+  supplier: string
+  thickness: number
+}
 export interface Process {
   operation: Operation
   speed: number
@@ -16,6 +24,7 @@ export interface Process {
   threshold: number
   invert: boolean
   preset: string
+  stock?: Stock | null
   profileId: string
   protocol: Profile['protocol'] | null
   module: string
@@ -121,15 +130,15 @@ export function newRecipe(settings: Process, profileId: string): Recipe {
     version: 1,
     name: '',
     description: '',
-    category: '',
-    variant: '',
-    thickness: 0,
-    supplier: '',
+    category: settings.stock?.category ?? '',
+    variant: settings.stock?.variant ?? '',
+    thickness: settings.stock?.thickness ?? 0,
+    supplier: settings.stock?.supplier ?? '',
     notes: '',
     source: '',
     status: 'untested',
     favorite: false,
-    settings: { ...settings, preset: '', profileId },
+    settings: { ...settings, stock: null, preset: '', profileId },
   }
 }
 export function newLayer(name: string): Layer {
@@ -184,15 +193,24 @@ export function compatible(p: Process, profile: Profile, key: string) {
     (!p.protocol || p.protocol === profile.protocol) &&
     (!p.module || p.module === profile.module) &&
     (!p.air || profile.capabilities.air) &&
+    profile.maxPower !== null &&
+    p.speed > 0 &&
     p.speed * (p.unit === 'mm/s' ? 60 : 1) <= (profile.maxFeed ?? 0)
   )
 }
 export const operationName = (k: Operation) =>
   k === 'line' ? 'vectorLine' : k === 'cut' ? 'vectorCut' : k
 export const round = (n: number) => Math.round(n * 10000) / 10000
-export function applyPreset(layer: Layer, recipe: Recipe): Layer {
+export function copySettings(recipe: Recipe, row?: Entry<Recipe>): Process {
+  const { category, variant, thickness, supplier } = recipe
+  const stock = row
+    ? { id: row.id, revision: row.revision, category, variant, thickness, supplier }
+    : null
+  return { ...recipe.settings, preset: recipe.name, stock }
+}
+export function applyPreset(layer: Layer, recipe: Recipe, row?: Entry<Recipe>): Layer {
   const process = recipe.settings.operation === 'cut' ? 'cut' : 'engrave'
-  return { ...layer, process, [process]: { ...recipe.settings, preset: recipe.name } }
+  return { ...layer, process, [process]: copySettings(recipe, row) }
 }
 export function effective(o: Shape, layer: Layer) {
   return o.override || layer[layer.process]

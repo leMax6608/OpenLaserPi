@@ -30,7 +30,16 @@ export function RecipeEditor({
   useEffect(() => {
     void action(async () => list(await api('/profiles')))
   }, [action])
-  const patch = (p: Partial<Recipe>) => set({ ...data, ...p })
+  const patch = (p: Partial<Recipe>) => {
+    const affectsTest = ['category', 'variant', 'thickness', 'supplier', 'settings'].some(
+      (field) => field in p,
+    )
+    set({
+      ...data,
+      ...p,
+      status: affectsTest && data.status === 'tested' ? 'untested' : (p.status ?? data.status),
+    })
+  }
   const settings = data.settings
   const profile = profiles.find((r) => r.id === settings.profileId)?.data
   const save = async () => {
@@ -177,6 +186,12 @@ export function RecipeEditor({
           </div>
           <div className="stack">
             <h3>{t('processing')}</h3>
+            {profile && (!profile.maxFeed || !profile.maxPower) && (
+              <Notice>{t('stockMissing')}</Notice>
+            )}
+            {row?.data.status === 'tested' && data.status === 'untested' && (
+              <Notice>{t('stockReset')}</Notice>
+            )}
             <ProcessEditor
               settings={settings}
               update={(settings) => patch({ settings })}

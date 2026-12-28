@@ -651,6 +651,17 @@
           "title": "Speed",
           "type": "number"
         },
+        "stock": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Stock"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "threshold": {
           "default": 128,
           "maximum": 255,
@@ -1270,6 +1281,55 @@
         "height"
       ],
       "title": "Shape",
+      "type": "object"
+    },
+    "Stock": {
+      "additionalProperties": false,
+      "description": "Provenance kept with copied project settings, never a live foreign key.",
+      "properties": {
+        "category": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Category",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z0-9._-]{1,96}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "supplier": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Supplier",
+          "type": "string"
+        },
+        "thickness": {
+          "maximum": 500,
+          "minimum": 0,
+          "title": "Thickness",
+          "type": "number"
+        },
+        "variant": {
+          "default": "",
+          "maxLength": 96,
+          "title": "Variant",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "category",
+        "thickness"
+      ],
+      "title": "Stock",
       "type": "object"
     },
     "Text": {

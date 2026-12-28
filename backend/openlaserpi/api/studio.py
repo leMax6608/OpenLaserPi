@@ -55,7 +55,11 @@ class Build(Model):
 def verify_recipe(svc: Service, data: Recipe) -> None:
     if data.settings.profileId:
         row = svc.db.record("profiles", data.settings.profileId)
-        data.settings.verify(Profile.model_validate(row["data"]), row["id"])
+        profile = Profile.model_validate(row["data"])
+        if data.status == "untested":
+            data.settings.validate_limits(profile, row["id"])
+        else:
+            data.settings.verify(profile, row["id"])
     else:
         check(0.01 <= data.settings.feed <= 100_000, "feed")
 

@@ -134,14 +134,14 @@ test('first run, administrator, controls, faults and localized session', async (
   await shot(page, 'jobs-mobile')
   expect(errors).toEqual([])
 })
-async function signed(page: Page) {
+async function signed(page: Page, language: 'de' | 'en' = 'en') {
   const headers = { 'X-OpenLaserPi': '1' }
   const result = await page.request.post('/api/setup', {
     headers,
     data: {
       name: 'Operator',
       password,
-      language: 'en',
+      language,
       theme: 'light',
       mode: 'simulation',
       profile: 'simulator',
@@ -1009,4 +1009,106 @@ test('Studio rejects a stale review after origin changes in another client', asy
   await expect(enqueue).toBeDisabled()
   expect((await (await page.request.get('/api/jobs')).json()).items).toHaveLength(0)
   await other.close()
+})
+
+test('Custom 4 mm wood presets remain independent in the German library and Studio', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  await page.setViewportSize({ width: 1366, height: 900 })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const modal = page.getByRole('dialog')
+  const go = async (name: string) => button(name).click()
+  const cut = 'Holz · 4 mm · Schneiden',
+    line = 'Holz · 4 mm · Gravieren'
+  await page.goto('/#/materials')
+  await go('Neues Material')
+  await modal.getByLabel('Material', { exact: true }).fill('Holz')
+  await modal.getByLabel('Stärke (mm)', { exact: true }).fill('4,0')
+  await expect(button('Eine Vorlage speichern')).toBeDisabled()
+  await modal.getByRole('checkbox', { name: /Gravieren/ }).check()
+  const cutting = modal.getByRole('group', { name: 'Schnitteinstellungen' })
+  const engraving = modal.getByRole('group', { name: 'Gravureinstellungen' })
+  await expect(cutting.getByLabel('Leistung (%)')).toHaveValue('')
+  await shot(page, 'holz-empty')
+  await cutting.getByLabel('Geschwindigkeit').fill('1400')
+  await cutting.getByLabel('Leistung (%)').fill('101')
+  await expect(modal.getByRole('alert')).toContainText('100')
+  await cutting.getByLabel('Leistung (%)').fill('13,5')
+  await cutting.getByLabel('Durchgänge').fill('3')
+  await cutting.getByLabel('Druckluft').check()
+  await engraving.getByLabel('Einheiten').selectOption('mm/s')
+  await engraving.getByLabel('Geschwindigkeit').fill('38')
+  await engraving.getByLabel('Leistung (%)').fill('6')
+  await expect(button('Beide Vorlagen speichern')).toBeEnabled()
+  await shot(page, 'holz')
+  await scan(page)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await shot(page, 'holz-mobile')
+  await scan(page)
+  await go('Beide Vorlagen speichern')
+  await expect(modal).toHaveCount(0)
+  await page.setViewportSize({ width: 1366, height: 900 })
+  await expect(button('Bearbeiten · ' + cut)).toBeVisible()
+  await expect(button('Bearbeiten · ' + line)).toBeVisible()
+  await page.reload()
+  await page.getByLabel('Suchen', { exact: true }).fill('Holz 4mm')
+  await expect(page.locator('.library-line')).toHaveCount(2)
+  await page.getByRole('combobox', { name: 'Alle Stärken' }).selectOption('3')
+  await expect(page.locator('.library-line')).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Alle Stärken' }).selectOption('4')
+  await expect(page.locator('.library-line')).toHaveCount(2)
+  await shot(page, 'holz-library')
+  await page.goto('/#/workspace/new')
+  await go('Material wählen')
+  await modal.getByLabel('Material, Sorte oder Stärke suchen').fill('holz 4,0 mm')
+  await expect(modal.getByText('Holz · 4 mm', { exact: true }).first()).toBeVisible()
+  await modal.getByLabel('Aktives Verfahren').selectOption('cut')
+  await shot(page, 'holz-pick')
+  await scan(page)
+  await go('Auf Ebene anwenden')
+  const power = page.getByLabel('Leistung (%)', { exact: true })
+  await expect(power).toHaveValue('13.5')
+  await expect(page.getByLabel('Durchgänge', { exact: true })).toHaveValue('3')
+  await power.fill('8')
+  await power.blur()
+  await expect(page.getByText('Werte in dieser Kopie geändert.')).toBeVisible()
+  await go('Gravieren')
+  await expect(power).toHaveValue('6')
+  await expect(page.getByLabel('Geschwindigkeit', { exact: true })).toHaveValue('38')
+  await go('Schneiden')
+  await expect(power).toHaveValue('8')
+  await go('Gespeicherte Werte übernehmen')
+  await expect(power).toHaveValue('13.5')
+  const catalog = await (await page.request.get('/api/materials')).json()
+  const entry = catalog.find((r: { name: string }) => r.name === cut)
+  expect(entry.data.settings.power).toBe(13.5)
+  const updated = await page.request.put('/api/materials/' + entry.id + '?revision=1', {
+    headers: { 'X-OpenLaserPi': '1' },
+    data: { ...entry.data, settings: { ...entry.data.settings, power: 4 } },
+  })
+  expect(updated.ok()).toBe(true)
+  await expect(page.getByText(/Die gespeicherte Vorlage hat sich geändert/)).toBeVisible()
+  await expect(power).toHaveValue('13.5')
+  await go('Gespeicherte Werte übernehmen')
+  await expect(power).toHaveValue('4')
+  await go('Rechteck')
+  await go('Projekt speichern')
+  await expect(page).toHaveURL(/workspace\/[0-9a-f]{10,}/)
+  await page.reload()
+  await go('G-Code erzeugen')
+  await expect(modal.getByLabel(/^Material/)).toHaveValue('Holz · 4 mm')
+  await expect(modal.getByText(/1400 mm\/min · 4% · 3/)).toBeVisible()
+  await go('G-Code speichern')
+  const request = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/jobs'))
+  await go('Zur Warteschlange')
+  const ticket = await (await (await request).response())!.json()
+  const details = await (await page.request.get('/api/jobs/' + ticket.id)).json()
+  expect(details.metadata.material).toBe('Holz · 4 mm')
+  expect(details.state).toBe('queued')
+  expect(details.metadata.source.design.layers[0].cut.stock).toMatchObject({
+    thickness: 4,
+    category: 'Holz',
+    revision: 2,
+  })
 })

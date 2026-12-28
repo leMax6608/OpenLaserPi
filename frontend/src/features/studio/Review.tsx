@@ -7,6 +7,7 @@ import { Button, Field, Modal, Notice } from '../../components/ui'
 import { useApp } from '../../components/context'
 import { describe, useLang } from '../../locales'
 import type { Design } from './model'
+import { projectStock, stockLabel, stockNumber } from './materials'
 import { effective, operationName } from './model'
 
 type StudioReport = Preview & {
@@ -14,7 +15,7 @@ type StudioReport = Preview & {
 }
 
 export function Review({ project, close }: { project: Design; close: () => void }) {
-  const { t } = useLang()
+  const { t, language } = useLang()
   const {
     action,
     navigate,
@@ -26,7 +27,10 @@ export function Review({ project, close }: { project: Design; close: () => void 
   const [busy, wait] = useState(false)
   const [origin] = useState({ epoch: m.epoch, instance, profile: m.profile, project })
   const [file, store] = useState<Asset>()
-  const [material, setMaterial] = useState('')
+  const [stock] = useState(() => projectStock(project))
+  const [material, setMaterial] = useState(() =>
+    stock.length === 1 ? Array.from(stockLabel(stock[0], language)).slice(0, 100).join('') : '',
+  )
   const changed =
     !online ||
     !m.connected ||
@@ -111,10 +115,14 @@ export function Review({ project, close }: { project: Design; close: () => void 
                           <span>
                             {o.name} · {t(operationName(settings.operation))}
                             {o.override ? ' · ' + t('override') : ''}
+                            {settings.stock && (
+                              <small>{stockLabel(settings.stock, language)}</small>
+                            )}
                           </span>
                           <span>
-                            {settings.speed} {settings.unit} · {settings.power}% · {settings.passes}
-                            × {settings.air ? ' · ' + t('air') : ''}
+                            {stockNumber(settings.speed, language)} {settings.unit} ·{' '}
+                            {stockNumber(settings.power, language)}% · {settings.passes}×{' '}
+                            {settings.air ? ' · ' + t('air') : ''}
                             {['raster', 'fill'].includes(settings.operation)
                               ? ' · ' + settings.interval + ' mm'
                               : ''}
@@ -125,6 +133,7 @@ export function Review({ project, close }: { project: Design; close: () => void 
                 </div>
               ))}
           </div>
+          {stock.length > 1 && <Notice>{t('stockMulti')}</Notice>}
           {!file && (
             <Field label={t('material') + ' (' + t('optional') + ')'}>
               <input

@@ -88,6 +88,12 @@ class Guard:
                     )
                 ):
                     scope["app"].state.service.catalog_revision += 1
+                if (
+                    method in ("POST", "PUT", "DELETE")
+                    and 200 <= message["status"] < 300
+                    and url.startswith(("/api/materials", "/api/studio/materials"))
+                ):
+                    scope["app"].state.service.materials_revision += 1
                 out = MutableHeaders(scope=message)
                 out["Content-Security-Policy"] = (
                     "default-src 'self'; base-uri 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "

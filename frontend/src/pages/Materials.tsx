@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { Copy, Download, FlaskConical, PenLine, Plus, Star, Trash2, Upload } from 'lucide-react'
 import { api, post, jsonFile, loadJson } from '../api/http'
 import type { Entry } from '../api/types'
@@ -15,6 +15,9 @@ import {
 } from '../features/studio/model'
 import type { Process, Recipe } from '../features/studio/model'
 import { RecipeEditor } from '../features/studio/RecipeEditor'
+import { usePresets } from '../features/studio/usePresets'
+import { MaterialSet } from '../features/studio/MaterialSet'
+import { matchesMaterial, stockLabel, stockNumber } from '../features/studio/materials'
 import { Pattern } from '../features/studio/Pattern'
 export default function Materials() {
   const { t, language } = useLang()
@@ -23,24 +26,22 @@ export default function Materials() {
     canOperate,
     status: { machine: m },
   } = useApp()
-  const [rows, list] = useState<Entry<Recipe>[]>()
+  const { rows, reload } = usePresets()
   const [search, find] = useState('')
   const [filter, choose] = useState('')
   const [favorites, toggle] = useState(false)
+  const [thickness, selectThickness] = useState('')
+  const [match, compatibleOnly] = useState(false)
+  const [newStock, create] = useState(false)
   const [edit, show] = useState<{ data: Recipe; row?: Entry<Recipe> }>()
   const [test, generate] = useState<{ initial?: Process }>()
-  const reload = useCallback(async () => list(await api('/materials')), [])
-  useEffect(() => {
-    void action(reload)
-  }, [action, reload])
   const shown = rows?.filter(
     (r) =>
       (!favorites || r.data.favorite) &&
       (!filter || r.data.settings.operation === filter) &&
-      [recipeLabel(r.data, t), r.data.category, r.data.variant, r.data.supplier, r.data.description]
-        .join(' ')
-        .toLowerCase()
-        .includes(search.toLowerCase()),
+      (!thickness || r.data.thickness === Number(thickness)) &&
+      (!match || compatible(r.data.settings, m.profile, m.profileId)) &&
+      matchesMaterial(r.data, search, t),
   )
   const favorite = (r: Entry<Recipe>) =>
     void action(async () => {
@@ -62,25 +63,43 @@ export default function Materials() {
               </Button>
             )}
             <Button
-              variant="primary"
+              title={t('stockSingleDescription')}
               onClick={() => show({ data: newRecipe(newProcess('line'), m.profileId) })}
             >
               <Plus />
               {t('newPreset')}
             </Button>
+            <Button variant="primary" onClick={() => create(true)} disabled={!rows}>
+              <Plus />
+              {t('stockNew')}
+            </Button>
           </>
         )}
       </Header>
       <Panel>
-        <div className="row library-filter">
+        <div className="stock-fields">
           <input
             className="grow"
             type="search"
             aria-label={t('search')}
-            placeholder={t('search')}
+            placeholder={t('stockQuery')}
             value={search}
             onChange={(e) => find(e.target.value)}
           />
+          <select
+            aria-label={t('stockAnyThickness')}
+            value={thickness}
+            onChange={(e) => selectThickness(e.target.value)}
+          >
+            <option value="">{t('stockAnyThickness')}</option>
+            {[...new Set((rows ?? []).map((r) => r.data.thickness))]
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option value={n} key={n}>
+                  {stockNumber(n, language)} mm
+                </option>
+              ))}
+          </select>
           <select aria-label={t('process')} value={filter} onChange={(e) => choose(e.target.value)}>
             <option value="">{t('all')}</option>
             {(['cut', 'line', 'fill', 'raster'] as const).map((v) => (
@@ -89,40 +108,54 @@ export default function Materials() {
               </option>
             ))}
           </select>
-          <Button aria-pressed={favorites} onClick={() => toggle(!favorites)}>
-            <Star />
-            {t('favorites')}
-          </Button>
-          {canOperate && (
-            <FileButton
-              label={
-                <>
-                  <Upload />
-                  {t('import')}
-                </>
-              }
-              accept=".json"
-              choose={(files) =>
-                void action(async () => {
-                  await post('/materials/import', await loadJson(files[0]))
-                  await reload()
-                }, t('saved'))
-              }
-            />
-          )}
-          <Button
-            disabled={!shown?.length}
-            onClick={() => {
-              for (let i = 0; shown && i < shown.length; i += 100)
-                jsonFile(
-                  { version: 1, presets: shown.slice(i, i + 100).map((r) => r.data) },
-                  'openlaserpi-presets-' + (1 + i / 100),
-                )
-            }}
-          >
-            <Download />
-            {t('export')}
-          </Button>
+        </div>
+        <div className="row between">
+          <div className="row">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={match}
+                onChange={(e) => compatibleOnly(e.target.checked)}
+              />
+              {t('stockAvailable')}
+            </label>
+            <Button aria-pressed={favorites} onClick={() => toggle(!favorites)}>
+              <Star />
+              {t('favorites')}
+            </Button>
+          </div>
+          <div className="row">
+            {canOperate && (
+              <FileButton
+                label={
+                  <>
+                    <Upload />
+                    {t('import')}
+                  </>
+                }
+                accept=".json"
+                choose={(files) =>
+                  void action(async () => {
+                    await post('/materials/import', await loadJson(files[0]))
+                    await reload()
+                  }, t('saved'))
+                }
+              />
+            )}
+            <Button
+              disabled={!shown?.length}
+              onClick={() => {
+                for (let i = 0; shown && i < shown.length; i += 100)
+                  jsonFile(
+                    { version: 1, presets: shown.slice(i, i + 100).map((r) => r.data) },
+                    'openlaserpi-presets-' + (1 + i / 100),
+                  )
+              }}
+            >
+              <Download />
+              {t('export')}
+            </Button>
+          </div>
         </div>
         {!shown ? (
           <p>{t('loading')}</p>
@@ -149,7 +182,7 @@ export default function Materials() {
                   <div className="grow">
                     <b>{title}</b>
                     <small>
-                      {d.category} · {d.thickness} mm · {t(d.status)}
+                      {stockLabel(d, language)} · {t(d.status)}
                     </small>
                   </div>
                 </div>
@@ -158,7 +191,8 @@ export default function Materials() {
                     {t(operationName(p.operation))}
                   </b>
                   <small>
-                    {p.speed} {p.unit} · {p.power}% · {p.passes}× {p.air ? ' · ' + t('air') : ''}
+                    {stockNumber(p.speed, language)} {p.unit} · {stockNumber(p.power, language)}% ·{' '}
+                    {p.passes}× {p.air ? ' · ' + t('air') : ''}
                   </small>
                   {!ok && <small className="caution">{t('incompatible')}</small>}
                 </div>
@@ -214,7 +248,7 @@ export default function Materials() {
                   </IconButton>
                 </div>
                 <small className="full">
-                  {[d.description, d.notes, d.source, stamp(r.updated, language)]
+                  {[d.supplier, d.description, d.notes, d.source, stamp(r.updated, language)]
                     .filter(Boolean)
                     .join(' · ')}
                 </small>
@@ -224,6 +258,20 @@ export default function Materials() {
         )}
       </Panel>
       <Notice>{t('materialHint')}</Notice>
+      {newStock && rows && (
+        <MaterialSet
+          rows={rows}
+          close={() => create(false)}
+          done={async (saved) => {
+            choose('')
+            find('')
+            toggle(false)
+            compatibleOnly(false)
+            selectThickness(String(saved[0].data.thickness))
+            await reload()
+          }}
+        />
+      )}
       {edit && (
         <RecipeEditor
           initial={edit.data}

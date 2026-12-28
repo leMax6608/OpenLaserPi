@@ -18,6 +18,7 @@ import {
   Trash2,
   Ungroup,
   BookmarkPlus,
+  BookOpen,
   Layers,
   Shapes,
 } from 'lucide-react'
@@ -29,6 +30,7 @@ import type { Entry } from '../../api/types'
 import {
   align,
   applyPreset,
+  copySettings,
   compatible,
   effective,
   operationName,
@@ -38,6 +40,8 @@ import {
   toggleGroup,
 } from './model'
 import type { Design, Layer, Process, Shape, Recipe, Point } from './model'
+import { MaterialPicker } from './MaterialPicker'
+import { stockLabel, stockId, appliedEntry, changedSettings } from './materials'
 import { ProcessEditor } from './ProcessEditor'
 
 interface Props {
@@ -138,7 +142,8 @@ export function Inspector({
   tab,
   show,
 }: Props) {
-  const { t } = useLang()
+  const { t, language } = useLang()
+  const [picking, pick] = useState(false)
   const {
     canOperate,
     status: { machine: m },
@@ -181,41 +186,74 @@ export function Inspector({
     if (!row) return
     if (row.data.status === 'illustrative') notify(t('unverifiedPreset'))
     if (obj?.override && tab === 'objects') {
-      update({ override: { ...row.data.settings, preset: row.data.name } })
-    } else modify(applyPreset(l, row.data))
+      update({ override: copySettings(row.data, row) })
+    } else modify(applyPreset(l, row.data, row))
   }
   function preset(proc: Process) {
+    const row = appliedEntry(recipes, proc)
+    const changed = row && changedSettings(row, proc)
+    const moved =
+      row &&
+      proc.stock &&
+      (proc.preset !== row.name ||
+        stockId(proc.stock) !== stockId(row.data) ||
+        (proc.stock.revision !== row.revision && changed))
     return (
-      <Field label={t('preset')}>
-        <select
-          value={recipes.find((r) => r.name === proc.preset)?.id ?? ''}
-          onChange={(e) => {
-            if (e.target.value) choosePreset(recipes.find((r) => r.id === e.target.value)!)
-            else if (obj?.override && tab === 'objects')
-              update({ override: { ...proc, preset: '' } })
-            else modify({ [l.process]: { ...proc, preset: '' } })
-          }}
-        >
-          <option value="">{t('custom')}</option>
-          {recipes
-            .filter(
-              (r) =>
-                tab === 'objects' ||
-                (r.data.settings.operation === 'cut') === (l.process === 'cut'),
-            )
-            .map((row) => {
-              const match = compatible(row.data.settings, m.profile, m.profileId)
-              return (
-                <option key={row.id} value={row.id} disabled={!match}>
-                  {row.data.favorite ? '★ ' : ''}
-                  {recipeLabel(row.data, t)}
-                  {match ? '' : ' · ' + t('incompatible')}
-                </option>
+      <div className="stock-ref">
+        <Field label={t('preset')}>
+          <select
+            value={row?.id ?? (proc.preset ? 'orphan' : '')}
+            onChange={(e) => {
+              if (e.target.value) choosePreset(recipes.find((r) => r.id === e.target.value)!)
+              else if (obj?.override && tab === 'objects')
+                update({ override: { ...proc, preset: '', stock: null } })
+              else modify({ [l.process]: { ...proc, preset: '', stock: null } })
+            }}
+          >
+            <option value="">{t('custom')}</option>
+            {!row && proc.preset && (
+              <option value="orphan" disabled>
+                {proc.preset}
+              </option>
+            )}
+            {recipes
+              .filter(
+                (r) =>
+                  tab === 'objects' ||
+                  (r.data.settings.operation === 'cut') === (l.process === 'cut'),
               )
-            })}
-        </select>
-        {proc.preset && <small>{t('overrideInfo')}</small>}
-      </Field>
+              .map((row) => {
+                const match = compatible(row.data.settings, m.profile, m.profileId)
+                return (
+                  <option key={row.id} value={row.id} disabled={!match}>
+                    {row.data.favorite ? '★ ' : ''}
+                    {recipeLabel(row.data, t)}
+                    {match ? '' : ' · ' + t('incompatible')}
+                  </option>
+                )
+              })}
+          </select>
+        </Field>
+        {proc.stock && <small>{stockLabel(proc.stock, language)}</small>}
+        {proc.preset && (
+          <small className={!row || changed || moved ? 'caution' : ''}>
+            {t(
+              !row
+                ? 'stockUnavailable'
+                : moved
+                  ? 'stockUpdated'
+                  : changed
+                    ? 'stockLocal'
+                    : 'overrideInfo',
+            )}
+          </small>
+        )}
+        {row && (changed || moved) && compatible(row.data.settings, m.profile, m.profileId) && (
+          <button type="button" className="link" onClick={() => choosePreset(row)}>
+            {t('stockAgain')}
+          </button>
+        )}
+      </div>
     )
   }
   return (
@@ -336,6 +374,10 @@ export function Inspector({
                 {t('mixedSettings')} · {layerObjects.filter((o) => o.override).length}
               </Notice>
             )}
+            <Button onClick={() => pick(true)}>
+              <BookOpen />
+              {t('stockUse')}
+            </Button>
             {preset(settings)}
             <ProcessEditor
               key={l.process}
@@ -592,6 +634,9 @@ export function Inspector({
             </fieldset>
           )}
         </>
+      )}
+      {picking && (
+        <MaterialPicker rows={recipes} layer={l} close={() => pick(false)} apply={modify} />
       )}
     </section>
   )

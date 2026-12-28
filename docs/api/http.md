@@ -63,6 +63,7 @@ A message is a complete JSON snapshot. Expect roughly one per second when idle a
 | Field | Interpretation |
 | --- | --- |
 | `instance`, `sequence` | The runtime instance and its increasing packet number. Discard duplicates and older packets from that instance. Gaps are normal. A different instance needs a fresh live subscription and a new review. |
+| `materialsRevision` | Successful writes to the shared material library. Refresh the list without changing copied project values. |
 | `time`, `catalogRevision` | Server Unix seconds and in-memory revision for file and job list refresh. Time is informational, not the ordering mechanism. |
 | `machine` | Simulation flag, profile data and revision, state generation (`epoch`), connection, inspection activity, fault, machine and work positions, offset, commanded feed and PWM, air and current job. A null value means unavailable. |
 | `machine.job` | Job or manual action, sent, accepted and executed block counts, elapsed seconds, estimated time left and progress by executed block count. An acknowledgement is not proof of motion. Active progress stays below 100%. When `draining` is true the simulator is verifying the final stationary position. Read the terminal job record to determine the outcome. |

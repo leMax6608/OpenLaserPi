@@ -31,7 +31,9 @@ GET and POST `/api/projects` list summaries or store a document. GET and PUT `/a
 
 See the [example collection](../../profiles/materials/examples.json). Each recipe stores version 1, name, category, thickness in mm and settings. Variant, description, supplier, notes, source, status and favorite are metadata. An operation is cut, line, fill or raster. Speed uses mm/min by default or mm/s (multiplied by 60). Power uses 0–100 percent, rounded half up to the simulated controller's maximum. PWM represents a command. No optical output is inferred. Additional fields include passes (1–20), air, interval in mm, direction, optimize, mode, threshold, invert and optional profileId, protocol and module constraints.
 
-GET/POST `/api/materials`, PUT `/api/materials/{id}` and DELETE `/api/studio/materials/{id}` use the same revision rules as projects. POST `/api/materials/import` accepts a collection with version 1 and 1–100 presets. Each library holds up to 500 records.
+GET/POST `/api/materials`, PUT `/api/materials/{id}` and DELETE `/api/studio/materials/{id}` use the same revision rules as projects. POST `/api/materials/import` accepts a collection with version 1 and 1–100 presets. Each library holds up to 500 records. The same atomic collection endpoint saves a material pair. The library stores separate rows for each process. Filtering a stock uses category, variant, numeric thickness and supplier. Multiple presets can have the same display name.
+
+A project process may contain `stock` with the source preset `id` and `revision`, `category`, `variant`, `thickness` and `supplier`. The project keeps its original copied values. These labels support traceability only. The compiler never dereferences a material ID for settings. Saving a new library preset strips this optional reference. Library recipes cannot contain a nested project stock record. Untested drafts for profiles with missing limits are allowed subject to all known constraints. Compiling still requires known feed and power ceilings and the normal machine policy.
 
 ## Preparation
 
