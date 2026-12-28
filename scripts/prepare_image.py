@@ -144,14 +144,20 @@ def tool(work: Path, name: str, *args: str):
     return result.stdout
 
 
+def free_space(stats: str) -> int:
+    free = int(re.search(r"Free blocks:\s+([0-9]+)", stats)[1])
+    reserve = int(re.search(r"Reserved block count:\s+([0-9]+)", stats)[1])
+    block = int(re.search(r"Block size:\s+([0-9]+)", stats)[1])
+    return max(0, free - reserve) * block
+
+
 def inject(work: Path):
     tool(work, "e2fsck", "-fn")
-    stats = tool(work, "debugfs", "-R", "stats")
-    free = int(re.search(r"Free blocks:\s+([0-9]+)", stats)[1])
-    block = int(re.search(r"Block size:\s+([0-9]+)", stats)[1])
-    if free * block < 128 * CHUNK:
+    available = free_space(tool(work, "debugfs", "-R", "stats"))
+    # Allow for package extraction and a Python environment even before OS expansion.
+    if available < 1024 * CHUNK:
         # Grow a private copy only. Partition one and the MBR disk identity remain untouched.
-        extra = 128 * CHUNK
+        extra = ((1024 * CHUNK - available + 128 * CHUNK - 1) // (128 * CHUNK)) * 128 * CHUNK
         with (work / "root").open("r+b") as output:
             output.truncate(output.seek(0, 2) + extra)
         with (work / "boot").open("r+b") as boot:
@@ -159,6 +165,8 @@ def inject(work: Path):
             sectors = struct.unpack("<I", boot.read(4))[0]
             boot.seek(-4, 1)
             boot.write(struct.pack("<I", sectors + extra // 512))
+        # A read-only e2fsck cannot record a clean check for resize2fs.
+        tool(work, "e2fsck", "-fp")
         tool(work, "resize2fs")
     items = {
         item: SEED + "/" + item
@@ -186,6 +194,10 @@ def inject(work: Path):
     (work / "commands").write_text("\n".join(commands) + "\n")
     tool(work, "debugfs", "-w", "-f", "commands")
     tool(work, "e2fsck", "-fn")
+    require(
+        free_space(tool(work, "debugfs", "-R", "stats")) >= 768 * CHUNK,
+        "Insufficient free space in prepared image",
+    )
     for local, remote in items.items():
         tool(work, "debugfs", "-R", f"dump {remote} copy-{local}")
         require(digest(work / local) == digest(work / ("copy-" + local)), "Injected file changed")
@@ -273,7 +285,7 @@ def build(args):
         output.stat().st_uid == os.geteuid() and output.stat().st_mode & 0o022 == 0,
         "Output directory must be owned by you and not writable by others",
     )
-    require(shutil.disk_usage(output).free >= 6 * 1024**3, "Allow at least 6 GiB of free space")
+    require(shutil.disk_usage(output).free >= 7 * 1024**3, "Allow at least 7 GiB of free space")
     with tempfile.TemporaryDirectory(dir=output, prefix="build-") as directory:
         work = Path(directory).resolve()
         prepare(work, args.server, args.server_sha256, args.wheels, args.wheels_sha256)

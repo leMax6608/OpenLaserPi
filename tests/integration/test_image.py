@@ -103,3 +103,9 @@ def test_boot_timer_avoids_order_cycle():
     assert "WantedBy=timers.target" in timer
     assert "Unit=" + image.UNIT in timer and "OnBootSec=45s" in timer
     assert "ConditionPathExists=!" + image.SEED + "/attempted" in timer
+
+
+def test_boot_space_excludes_reserved_blocks():
+    stats = "Free blocks: 106582\nReserved block count: 30000\nBlock size: 4096"
+    assert image.free_space(stats) == (106582 - 30000) * 4096
+    assert image.free_space(stats) < 512 * image.CHUNK

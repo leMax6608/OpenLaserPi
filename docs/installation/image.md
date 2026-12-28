@@ -4,7 +4,7 @@
 
 ## Inputs
 
-Use a non-root account on Linux with Python 3.11 or newer, e2fsprogs, xz-utils, a filesystem supporting hard links and at least 6 GiB free in a personal folder. Obtain the source checkout, server archive and Debian 13 **arm64 cp313** [wheel pack](offline.md) for exactly the same build. The builder is in the source checkout. It is not a desktop installer.
+Use a non-root account on Linux with Python 3.11 or newer, e2fsprogs, xz-utils, a filesystem supporting hard links and at least 7 GiB free in a personal folder. Obtain the source checkout, server archive and Debian 13 **arm64 cp313** [wheel pack](offline.md) for exactly the same build. The builder is in the source checkout. It is not a desktop installer.
 
 The [pinned metadata](https://github.com/leMax6608/OpenLaserPi/blob/main/deployment/image/raspios-lite.json) uses the 2026-12-24 Raspberry Pi OS Lite 64-bit image, its [official compressed SHA-256](https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-24/2026-12-24-raspios-trixie-arm64-lite.img.xz.sha256) and the raw size and digest from the [Raspberry Pi OS index](https://downloads.raspberrypi.com/os_list_imagingutility_v4.json). Review the file in your chosen checkout. A change to that base needs a new review. The operating system retains its own licenses. This project publishes the recipe without redistributing the base OS.
 
@@ -50,4 +50,4 @@ If provisioning stops, inspect the journal, storage and `cloud-init status --lon
 
 ## Evidence boundary
 
-The CI workflow checks the image file and runs the extracted userspace with networking disabled. Its separate [QEMU virt](https://www.qemu.org/docs/master/system/arm/virt.html) check uses a disposable, expanded copy, a Debian ARM64 guest kernel, synthetic NoCloud data and a guest-only assertion service. The test scripts and guest kernel are outside the Imager file. A virtual boot cannot establish Pi firmware, bootloader, Imager personalization, Wi-Fi, SD reliability or the behavior of any physical protection.
+The CI workflow checks the image file and runs the extracted userspace with networking disabled. Its separate [QEMU virt](https://www.qemu.org/docs/master/system/arm/virt.html) check uses a disposable copy, a Debian ARM64 guest kernel, synthetic NoCloud data and a guest-only assertion service. The test scripts and guest kernel are outside the Imager file. A virtual boot cannot establish Pi firmware, bootloader, Imager personalization, Wi-Fi, SD reliability or the behavior of any physical protection.

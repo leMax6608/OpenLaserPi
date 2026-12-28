@@ -4,7 +4,7 @@ Der experimentelle Weg erzeugt unter Linux eine eigene Abbilddatei für Raspberr
 
 ## Vorbereitung und Bau
 
-Du brauchst einen Linux-Rechner mit Python ab 3.11, e2fsprogs, xz-utils und mindestens 6 GiB freiem Speicher. Arbeite ohne Root-Rechte im ausgecheckten Projekt. Lege das Serverarchiv und das passende Paket für Trixie, arm64 und Python 3.13 aus demselben Build in `artifacts/` ab. Trage die beiden unabhängig aus einer vertrauenswürdigen Quelle geprüften SHA-256-Werte als jeweils 64 kleine Hexadezimalzeichen ein.
+Du brauchst einen Linux-Rechner mit Python ab 3.11, e2fsprogs, xz-utils und mindestens 7 GiB freiem Speicher. Arbeite ohne Root-Rechte im ausgecheckten Projekt. Lege das Serverarchiv und das passende Paket für Trixie, arm64 und Python 3.13 aus demselben Build in `artifacts/` ab. Trage die beiden unabhängig aus einer vertrauenswürdigen Quelle geprüften SHA-256-Werte als jeweils 64 kleine Hexadezimalzeichen ein.
 
 ```sh
 out="$HOME/OpenLaserPi-Imager"
