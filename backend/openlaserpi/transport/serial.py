@@ -143,8 +143,7 @@ def inspect(
                     check(key not in settings, "badFrame")
                     settings[key] = value
             elif event.kind == "message":
-                if event.value == "[MSG:Check Door]":
-                    raise Problem("door")
+                event.check_feedback()
                 if event.value.startswith(
                     ("[VER:", "[OPT:", "[FIRMWARE:", "[GC:", "[AXS:", "[NEWOPT:")
                 ):
@@ -157,7 +156,7 @@ def inspect(
                         "badFrame",
                     )
                     metadata.append(event.value)
-                elif observe:
+                elif observe or (type(adapter) is Grbl and event.value.startswith("[MSG:")):
                     raise Problem("badFrame")
             else:
                 raise Problem(
