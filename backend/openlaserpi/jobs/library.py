@@ -15,7 +15,7 @@ from typing import Any, BinaryIO
 
 from openlaserpi.authentication.service import Principal
 from openlaserpi.background import finish
-from openlaserpi.core import Config, Problem, check, digest, uid
+from openlaserpi.core import Config, Problem, check, compact_json, digest, uid
 from openlaserpi.database.store import Store, now
 from openlaserpi.gcode.parser import MAX_BLOCKS, PAREN
 
@@ -132,12 +132,8 @@ class Library:
         check(suffix in GCODE or suffix in DESIGN, "format")
         details = dict(source or {})
         design = details.pop("design", None)
-        body = (
-            json.dumps(design, allow_nan=False, separators=(",", ":"))
-            if design is not None
-            else None
-        )
-        encoded = json.dumps(details, allow_nan=False, separators=(",", ":")) if source else None
+        body = compact_json(design) if design is not None else None
+        encoded = compact_json(details) if source else None
         check(len(body or "") + len(encoded or "") <= 4_000_000, "tooLarge")
         available = shutil.disk_usage(self.root).free - 32 * 1024**2
         size = 0

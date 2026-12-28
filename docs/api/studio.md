@@ -44,3 +44,9 @@ Each generated program references an immutable, complete project including layer
 - `GET /api/jobs/{id}?includeDesign=false` omits embedded design data. `design_hash` identifies a snapshot, or is null for uploaded G-code. The full response still includes `metadata.source.design` for Studio jobs.
 - `GET /api/jobs/{id}/design` returns the exact archived JSON bytes as an attachment after checking their SHA-256 against `design_hash`. Hash the raw response bytes before parsing. Reserializing may change whitespace and escaping.
 - Use **Jobs → Original design** to export the snapshot. **Edit a copy** creates a new project with this source. Saving new G-code creates a separate file and requires a fresh review and job preflight. Existing machine instructions stay immutable.
+
+## Consistent previews
+
+Studio sends the complete `review` object from the preview response when saving G-code. It includes `instance` for the running service, the machine `epoch`, a SHA-256 of the normalized `design` and the expected `program` digest. A material label can be supplied separately. A modified design or different program returns HTTP 409. A changed origin, profile, pose or server invalidates the review even when the program would have the same bytes. Discard the old preview and calculate it again. The server rechecks state after compilation and again at file commit.
+
+Programmatic clients may submit a project directly to `/api/studio/generate` without a prior review. The server still recompiles and validates every project and returns a fresh preview with the saved file. To enqueue the displayed version, send `preview` in the job request with `instance`, `epoch` and the saved file's `revision`. These are consistency checks only. Every job needs independent preflight and operator authorization at execution time.

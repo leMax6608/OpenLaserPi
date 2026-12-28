@@ -1,6 +1,7 @@
 """Common service settings and public, language-independent failure codes."""
 
 import hashlib
+import json
 import os
 import secrets
 from dataclasses import dataclass
@@ -34,6 +35,11 @@ def check(ok: object, code: str, status: int = 400, **context: Any) -> None:
 
 def uid() -> str:
     return secrets.token_hex(16)
+
+
+def compact_json(data: Any) -> str:
+    """One deterministic representation for project snapshots and review digests."""
+    return json.dumps(data, allow_nan=False, separators=(",", ":"), ensure_ascii=True)
 
 
 def digest(value: bytes | str) -> str:

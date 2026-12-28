@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Download, FileCode2 } from 'lucide-react'
 import type { Preview, Job, Asset } from '../../api/types'
-import { post } from '../../api/http'
+import { api, post, ApiError } from '../../api/http'
 import { PreviewSummary, Toolpath } from '../../components/Toolpath'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { useApp } from '../../components/context'
@@ -9,47 +9,74 @@ import { describe, useLang } from '../../locales'
 import type { Design } from './model'
 import { effective, operationName } from './model'
 
+type StudioReport = Preview & {
+  review: { instance: string; epoch: number; design: string; program: string }
+}
+
 export function Review({ project, close }: { project: Design; close: () => void }) {
   const { t } = useLang()
   const {
     action,
     navigate,
-    status: { machine: m },
+    status: { machine: m, instance },
     online,
   } = useApp()
-  const [preview, set] = useState<Preview>()
+  const [preview, set] = useState<StudioReport>()
   const [error, fail] = useState<unknown>()
   const [busy, wait] = useState(false)
-  const [epoch] = useState(m.epoch)
+  const [origin] = useState({ epoch: m.epoch, instance, profile: m.profile, project })
   const [file, store] = useState<Asset>()
   const [material, setMaterial] = useState('')
-  const changed = !online || epoch !== m.epoch
+  const changed =
+    !online ||
+    !m.connected ||
+    m.state !== 'idle' ||
+    origin.project !== project ||
+    origin.epoch !== m.epoch ||
+    origin.instance !== instance ||
+    (preview !== undefined &&
+      (preview.review.epoch !== m.epoch || preview.review.instance !== instance))
   useEffect(() => {
-    let alive = true
-    void post<Preview>('/studio/preview', project)
+    const request = new AbortController()
+    void api<StudioReport>(
+      '/studio/preview',
+      'POST',
+      origin.project,
+      AbortSignal.any([request.signal, AbortSignal.timeout(60000)]),
+    )
       .then((report) => {
-        if (alive) set(report)
+        if (!request.signal.aborted) set(report)
       })
       .catch((e) => {
-        if (alive) fail(e)
+        if (!request.signal.aborted) fail(e)
       })
     return () => {
-      alive = false
+      request.abort()
     }
-  }, [project])
+  }, [origin])
   async function perform() {
-    if (busy) return
+    if (busy || changed || !preview) return
+    const { epoch, instance: server } = preview.review
     wait(true)
     await action(async () => {
       if (file) {
-        const job = await post<Job>('/jobs', { file: file.id })
+        const job = await post<Job>('/jobs', {
+          file: file.id,
+          preview: { epoch, instance: server, revision: file.revision },
+        })
         close()
         navigate('jobs/' + job.id)
       } else {
-        const result = await post<{ file: Asset; preview: Preview }>('/studio/generate', {
+        const result = await post<{ file: Asset; preview: StudioReport }>('/studio/generate', {
           project,
           material,
+          review: preview.review,
         })
+        if (
+          result.file.hash !== preview.review.program ||
+          result.preview.review.design !== preview.review.design
+        )
+          throw new ApiError('conflict')
         set(result.preview)
         store(result.file)
       }
@@ -65,17 +92,17 @@ export function Review({ project, close }: { project: Design; close: () => void 
       ) : preview ? (
         <>
           {changed && <Notice tone="error">{t('changedPreview')}</Notice>}
-          <Toolpath report={preview} profile={m.profile} />
-          <PreviewSummary report={preview} profile={m.profile} />
+          <Toolpath report={preview} profile={origin.profile} live={!changed} />
+          <PreviewSummary report={preview} profile={origin.profile} />
           <h3>{t('effective')}</h3>
           {preview.maxPower === 0 && <Notice>{t('noOutput')}</Notice>}
           <div className="settings-review">
-            {project.layers
+            {origin.project.layers
               .filter((layer) => layer.visible)
               .map((layer) => (
                 <div key={layer.id} className="stack small-gap">
                   <b>{layer.name}</b>
-                  {project.objects
+                  {origin.project.objects
                     .filter((o) => o.layer === layer.id)
                     .map((o) => {
                       const settings = effective(o, layer)
@@ -101,6 +128,7 @@ export function Review({ project, close }: { project: Design; close: () => void 
           {!file && (
             <Field label={t('material') + ' (' + t('optional') + ')'}>
               <input
+                disabled={busy || changed}
                 maxLength={100}
                 value={material}
                 onChange={(e) => setMaterial(e.target.value)}

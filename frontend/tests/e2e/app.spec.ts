@@ -976,3 +976,37 @@ test.describe('USB observation', () => {
     expect((await page.request.post('/api/profiles/simulator/select', { headers })).ok()).toBe(true)
   })
 })
+
+test('Studio rejects a stale review after origin changes in another client', async ({ page }) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const source = JSON.parse(await readFile('../examples/compass.openlaserpi.json', 'utf8'))
+  const saved = await page.request.post('/api/projects', { headers, data: source })
+  expect(saved.ok()).toBe(true)
+  await page.goto('/#/workspace/' + (await saved.json()).id)
+  const other = await page.context().newPage()
+  await other.goto('/#/machine')
+  const change = async () => {
+    await other.getByRole('button', { name: 'Set work zero' }).click()
+    await expect(page.getByText('Machine state changed. Recalculate before saving.')).toBeVisible()
+  }
+  const go = async (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const save = page.getByRole('button', { name: 'Save G-code' })
+  const enqueue = page.getByRole('button', { name: 'Add to queue' })
+  await go('Generate G-code')
+  await expect(save).toBeEnabled()
+  await change()
+  await expect(save).toBeDisabled()
+  expect((await (await page.request.get('/api/files')).json()).total).toBe(0)
+  await page.keyboard.press('Escape')
+  await go('Generate G-code')
+  const sent = page.waitForRequest((r) => r.url().endsWith('/api/studio/generate'))
+  await save.click()
+  const review = (await sent).postDataJSON().review
+  expect(review.program).toMatch(/^[a-f0-9]{64}$/)
+  await expect(enqueue).toBeEnabled()
+  await change()
+  await expect(enqueue).toBeDisabled()
+  expect((await (await page.request.get('/api/jobs')).json()).items).toHaveLength(0)
+  await other.close()
+})

@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from openlaserpi.core import MIGRATIONS, Problem, check, digest
+from openlaserpi.core import MIGRATIONS, Problem, check, compact_json, digest
 
 
 def now() -> int:
@@ -149,7 +149,7 @@ class Store:
     def save(
         self, kind: str, key: str, name: str, data: dict[str, Any], owner: str, revision: int = 0
     ) -> dict[str, Any]:
-        body = json.dumps(data, allow_nan=False, separators=(",", ":"))
+        body = compact_json(data)
         check(len(body) <= 4_000_000, "tooLarge", 413)
         # json.dumps uses ASCII escapes, so length equals the UTF-8 byte count.
         weight = len(body) if kind == "projects" else 0

@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+from dataclasses import dataclass
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -11,8 +12,9 @@ from pydantic import Field
 
 from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
+from openlaserpi.background import finish
 from openlaserpi.configuration.profiles import Profile
-from openlaserpi.core import Model, check, uid
+from openlaserpi.core import Model, check, compact_json, digest, uid
 from openlaserpi.jobs.scheduler import evaluate
 from openlaserpi.materials.schema import Collection, Process, Recipe
 from openlaserpi.projects.compiler import Compiler, pattern, processed_image
@@ -35,8 +37,18 @@ class Processing(Model):
     settings: Process
 
 
+class Review(Model):
+    """Consistency check only. No authority to execute a machine program."""
+
+    instance: str = Field(pattern=r"^[a-f0-9]{32}$")
+    epoch: int = Field(ge=0)
+    design: str = Field(pattern=r"^[a-f0-9]{64}$")
+    program: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class Build(Model):
     project: Project
+    review: Review | None = None
     material: str = Field(default="", max_length=100)
 
 
@@ -214,56 +226,86 @@ async def pixels(request: Request, who: Operator, data: Processing):
         return await asyncio.to_thread(generate)
 
 
-def compiler(svc: Service) -> Compiler:
-    m = svc.machine
-    return Compiler(m.profile, m.key, m.ctx(), svc.cfg.max_file)
+@dataclass(frozen=True)
+class Preparation:
+    compiler: Compiler
+    instance: str
+    epoch: int
+
+    def current(self, svc: Service) -> None:
+        check(
+            self.instance == svc.instance
+            and self.epoch == svc.machine.epoch
+            and self.compiler.ctx == svc.machine.ctx(),
+            "expired",
+            409,
+        )
+
+    def prepare(self, project: Project, review: Review | None):
+        design = project.model_dump()
+        key = digest(compact_json(design))
+        if review:
+            check(key == review.design, "conflict", 409)
+        program, report = self.compiler.generate(project)
+        stamp = Review(
+            instance=self.instance, epoch=self.epoch, design=key, program=digest(program)
+        )
+        check(review is None or stamp == review, "conflict", 409)
+        report["review"] = stamp.model_dump()
+        return design, program, report
+
+
+async def prepare(svc: Service, project: Project, review: Review | None = None):
+    machine = svc.machine
+    if review:
+        check(review.instance == svc.instance and review.epoch == machine.epoch, "expired", 409)
+    attempt = Preparation(
+        Compiler(machine.profile, machine.key, machine.ctx(), svc.cfg.max_file),
+        svc.instance,
+        machine.epoch,
+    )
+    async with svc.worker:
+        attempt.current(svc)
+        design, payload, report = await finish(asyncio.to_thread(attempt.prepare, project, review))
+    attempt.current(svc)
+    return attempt, design, payload, report
 
 
 @router.post("/studio/pattern")
 async def create_pattern(request: Request, who: Operator, data: Pattern):
     svc: Service = request.app.state.service
-    maker = compiler(svc)
     project = pattern(data, svc.machine.key)
-    async with svc.worker:
-        _, report = await asyncio.to_thread(maker.generate, project)
-    return {"project": project, "preview": report}
+    _, design, _, report = await prepare(svc, project)
+    return JSONResponse({"project": design, "preview": report})
 
 
 @router.post("/studio/preview")
 async def preview(request: Request, who: Operator, project: Project):
-    svc: Service = request.app.state.service
-    maker = compiler(svc)
-    epoch = svc.machine.epoch
-    async with svc.worker:
-        _, report = await asyncio.to_thread(maker.generate, project)
-    check(svc.machine.epoch == epoch, "expired", 409)
+    _, _, _, report = await prepare(request.app.state.service, project)
     return JSONResponse(report)
 
 
 @router.post("/studio/generate")
 async def generate(request: Request, who: Operator, data: Build):
     svc: Service = request.app.state.service
-    maker = compiler(svc)
-    epoch = svc.machine.epoch
-    async with svc.worker:
-        payload, report = await asyncio.to_thread(maker.generate, data.project)
-    check(svc.machine.epoch == epoch, "expired", 409)
+    attempt, design, payload, report = await prepare(svc, data.project, data.review)
     source = {
         "version": 1,
-        "design": data.project.model_dump(),
-        "profile": maker.profile.model_dump(),
+        "design": design,
+        "profile": attempt.compiler.profile.model_dump(),
         "material": data.material,
         "project": data.project.name,
     }
     filename = data.project.name[:60] + "-" + uid()[:8] + ".gcode"
     async with svc.worker:
+        attempt.current(svc)
         file = await svc.library.add(
             filename,
             "",
             io.BytesIO(payload),
             who,
             source,
-            lambda: check(svc.machine.epoch == epoch, "expired", 409),
+            lambda: attempt.current(svc),
         )
 
     return JSONResponse({"file": file, "preview": report})
