@@ -141,6 +141,29 @@ int main(int argc, char **argv) {
     } else if (!strcmp(mode, "invalid")) {
         expect("G99\n", fast);
         require(!x_steps, "step on invalid input");
+    } else if (!strcmp(mode, "syntax") || !strcmp(mode, "circle")) {
+        expect("$C\n", fast);
+        expect("?", fast);
+        if (!strcmp(mode, "syntax")) {
+            /* The exact preflighted Studio fixture, in firmware check mode only. */
+            static const char *blocks[] = {
+                "G21G90G17G94G54", "M5S0", "G0X5Y6S0", "M4S0", "G1X7Y6F600S300",
+                "G1X7Y10F600S300", "G1X5Y10F600S300", "G1X5Y6F600S300", "M5S0",
+                "G0X14Y12S0", "M4S0", "G1X10Y10F1500S80", "M5S0", "M5S0", "M9", "M2"
+            };
+            for (size_t i = 0; i < sizeof(blocks) / sizeof(*blocks); ++i) {
+                char line[80];
+                int count = snprintf(line, sizeof(line), "%s\n", blocks[i]);
+                require(count > 0 && count < sizeof(line), "fixture size");
+                expect(line, fast);
+            }
+        } else {
+            expect("G21G90G0X40Y20\n", fast);
+            expect("G3I-10J0F600\n", fast);
+            expect("G3X40Y20I-10J0F600\n", 8000000);
+        }
+        expect("?", fast);
+        require(!x_steps && !compare_count, "execution during syntax check");
     } else if (!strcmp(mode, "stall") || model_compare) {
         expect("?", fast);
         expect("G21 G90 M5 S0\n", fast);

@@ -147,6 +147,12 @@ class Parser:
             check(self.ctx.air or not self.air, "capability")
         target = self.pos
         geometry = bool(set(words) & set("XYIJR"))
+        if not geometry and self.spindle == 3 and self.power > 0 and self.motion != 0:
+            raise Problem("stationaryPower")
+        # GRBL 1.1h rejects an arc with only centre words (error 26).
+        # A modal selection on its own cannot define the missing endpoint.
+        if self.motion in (2, 3) and (geometry or "motion" in groups):
+            check("X" in words or "Y" in words, "arcEndpoint")
         arc = None
         dwell = 0.0
         speed = pwm = 0.0
