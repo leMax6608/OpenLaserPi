@@ -17,7 +17,18 @@ The workflow uses the same commit for all jobs. Quality, the browser matrix, Lin
 - runs the update client's bounded archive validation, compares source files with the checkout and rechecks the generated web inventory
 - verifies all six dependency packs with the native installer logic and checks the corresponding library sources and license files
 - selects the exact desktop artifacts for Windows x64 and ARM64, macOS Intel and Apple silicon, and Linux x64
+- checks the actual automatic OS download in each installed Setup package before collecting the files
 - generates a `BUILD.json` tied to the commit and workflow run, per-file checksums and a combined `SHA256SUMS`.
+
+## Check the packaged image workflow
+
+Each installed program first runs `--self-test` offline. This also creates a [verified TLS context](https://docs.python.org/3.12/library/ssl.html#ssl.create_default_context). The Setup workflow uses `scripts/check_installed_setup.py` on the Windows installation, read-only DMG mount or extracted Linux bundle. A normal push runs just that offline check.
+
+Desktop pull requests, explicit Setup workflow runs and release builds also set `OLP_TEST_INSTALLED_IMAGE=1`. The wrapper requires the independent `OLP_TEST_SERVER_HASH` and `OLP_TEST_IMAGE_HASH` values from the same commit before invoking `--self-test-image`. This option downloads the pinned Raspberry Pi OS over HTTPS through the offscreen German wizard. It needs at least 2 GiB free in the temporary directory and can take several minutes. It checks the expanded digest against the Linux recipe, the checksum sidecar, the two local URLs, the icon and the final page. The temporary directory is discarded. The test stops before launching Imager and cannot verify card writing, OS customization or a Pi board.
+
+If HTTPS initialization fails, use the [managed build](../installation/setup.md#building) and check the system trust store. Keep certificate and hostname verification enabled. An image or packaging failure blocks publication. Look for its stage and exit code in the job log.
+
+## Inspect the candidate
 
 To rehearse the collection locally, download and unpack each individual `setup-*`, `server-*` and `wheels-*` artifact into `incoming/ARTIFACT-NAME/` for one commit. Use a fresh directory, a trusted checkout of that revision and the numeric run ID. No credential is needed for the local check.
 

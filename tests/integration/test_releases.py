@@ -243,3 +243,61 @@ def test_native_packaging_reports_stalled_stage(desktop_build, capsys):
             "packaging test", sys.executable, "-I", "-c", "import time; time.sleep(10)", timeout=0.1
         )
     assert "Starting packaging test" in capsys.readouterr().out
+
+
+def test_frozen_interpreter_needs_verified_tls(desktop_build):
+    import sys
+
+    build, _, _ = desktop_build
+    with pytest.raises(RuntimeError, match="TLS did not initialize"):
+        build.run(
+            "frozen application self-test",
+            sys.executable,
+            "-I",
+            "-c",
+            "raise SystemExit(22)",
+            timeout=4,
+        )
+
+
+@pytest.mark.parametrize("mode", [None, "0", "1", "mismatched", "missing", "unknown"])
+def test_installed_application_never_downloads_by_default(monkeypatch, tmp_path, mode):
+    import importlib
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
+    installed = importlib.import_module("check_installed_setup")
+    calls = []
+    program = tmp_path / "Application Here"
+    monkeypatch.setattr(installed, "run", lambda *args: calls.append(args))
+    monkeypatch.delenv("OLP_TEST_INSTALLED_IMAGE", raising=False)
+    monkeypatch.delenv("OLP_TEST_IMAGE_HASH", raising=False)
+    monkeypatch.setenv("OLP_TEST_SERVER_HASH", "1" * 64)
+    if mode:
+        monkeypatch.setenv(
+            "OLP_TEST_INSTALLED_IMAGE", "1" if mode in ("mismatched", "missing") else mode
+        )
+    if mode != "missing":
+        monkeypatch.setenv("OLP_TEST_IMAGE_HASH", "z" if mode == "mismatched" else "2" * 64)
+    if mode in ("mismatched", "missing", "unknown"):
+        with pytest.raises(SystemExit, match="both independent"):
+            installed.check(program)
+    else:
+        installed.check(program)
+    assert calls[0] == (program, "--self-test", 100)
+    assert calls[1:] == ([(program, "--self-test-image", 1050)] if mode == "1" else [])
+
+
+@pytest.mark.parametrize("code", [12, 14, 17, 19, 20, 22, 38])
+def test_installed_application_returns_nonzero_diagnostics(monkeypatch, tmp_path, code):
+    import importlib
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
+    installed = importlib.import_module("check_installed_setup")
+    monkeypatch.setattr(
+        installed.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=code)
+    )
+    with pytest.raises(SystemExit, match=f"exit {code}"):
+        installed.run(tmp_path / "Setup", "--self-test-image", 1050)

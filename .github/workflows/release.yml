@@ -39,6 +39,8 @@ jobs:
   setup:
     needs: request
     uses: ./.github/workflows/setup.yml
+    with:
+      check_images: true
 
   offline:
     needs: request

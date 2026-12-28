@@ -512,3 +512,91 @@ def test_browse_or_drop_on_default_source(wizard, app, prepared_card):
     wizard.card.method.setCurrentIndex(0)
     assert not wizard.card.file.isVisible() and wizard.next_btn.isEnabled()
     assert wizard.card.choose.text() == catalog("en")["cardDrop"]
+
+
+@pytest.mark.parametrize("failure", ["server", "recipe", "download", "source", "ok"])
+def test_installed_download_check_reaches_ready_and_cleans_up(
+    wizard, app, prepared_card, tmp_path, monkeypatch, failure
+):
+    """The full native check must never leave the temp directory or open Imager."""
+    import tempfile
+
+    from desktop import image_check, image_kit
+    from desktop.images import prepare
+    from desktop.images.recipe import ImageError
+
+    file, _, opened = prepared_card
+    kit = image_kit.bundled(deploy.Package.bundled().release.sha256)
+    monkeypatch.setenv("OLP_TEST_SERVER_HASH", "x" if failure == "server" else kit.server)
+    monkeypatch.setenv("OLP_TEST_IMAGE_HASH", "x" if failure == "recipe" else kit.digest)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    before = set(tmp_path.iterdir())
+    requests = []
+
+    def official(base, dest, progress):
+        requests.append(base)
+        if failure == "download":
+            raise ImageError("imageNetworkError")
+        if failure == "source":
+            raise ImageError("imageSourceError")
+        dest.write(file.read_bytes())
+
+    monkeypatch.setattr(prepare, "download", official)
+    code = image_check.exercise(app, kit)
+    assert code == {"server": 10, "recipe": 10, "download": 12, "source": 13, "ok": 0}[failure]
+    assert requests == ([] if failure in ("server", "recipe") else [kit.base])
+    assert not opened
+    assert set(tmp_path.iterdir()) == before
+
+
+@pytest.mark.parametrize("changed", ["icon", "manifest", "extra", "url", "digest", "image"])
+def test_installed_catalog_has_only_expected_local_files(tmp_path, changed):
+    import hashlib
+    import json
+
+    from desktop import image_check
+    from desktop.images import prepare
+    from image_sample import make_kit
+
+    kit, file, _ = make_kit(tmp_path)
+    manifest = prepare.prepare(kit, tmp_path, file)
+    original = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert image_check.matches(kit, manifest, original)
+    icon = manifest.parent / prepare.ICON_NAME
+    if changed == "icon":
+        icon.write_bytes(b"changed")
+    elif changed == "manifest":
+        manifest.write_bytes(b"changed")
+    elif changed == "extra":
+        (manifest.parent / "extra").write_bytes(b"unexpected")
+    elif changed == "image":
+        (manifest.parent / prepare.IMAGE_NAME).write_bytes(b"changed")
+    else:
+        catalog = json.loads(manifest.read_bytes())
+        key = "url" if changed == "url" else "extract_sha256"
+        catalog["os_list"][0][key] = "changed"
+        manifest.write_text(json.dumps(catalog))
+        original = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert not image_check.matches(kit, manifest, original)
+
+
+@pytest.mark.parametrize("reason", ["missing", "hostname", "policy"])
+def test_offline_self_test_refuses_an_incomplete_tls_runtime(app, monkeypatch, reason):
+    import ssl
+    import sys
+    from types import SimpleNamespace
+
+    from desktop import main
+
+    def initialize():
+        if reason == "missing":
+            raise FileNotFoundError("missing resource")
+        return SimpleNamespace(
+            check_hostname=reason != "hostname",
+            verify_mode=ssl.CERT_OPTIONAL if reason == "policy" else ssl.CERT_REQUIRED,
+        )
+
+    monkeypatch.setattr(ssl, "create_default_context", initialize)
+    monkeypatch.setattr(main, "application", lambda: app)
+    monkeypatch.setattr(sys, "argv", ["setup", "--self-test"])
+    assert main.main() == 22
