@@ -1,0 +1,7 @@
+{
+  "usbSetup": "Pi für beaufsichtigte USB-Steuerung vorbereiten",
+  "usbHelp": "Optional und experimentell. Der Dienst erhält Zugriff auf serielle Anschlüsse. Lass die Maschine getrennt. Die Freigabe am Pi erfolgt später separat.",
+  "usbReady": "USB-Einrichtung verfügbar. Beginne mit der Simulation. Prüfe vor dem Maschineneinsatz die Schutzmaßnahmen und das USB-Profil unter „Maschine“.",
+  "error.usbRelease": "Für die USB-Einrichtung brauchst du mindestens Server 0.1.0-alpha.2. Die gewählte Version unterstützt sie noch nicht.",
+  "error.usbAcl": "Für die USB-Einrichtung ohne Internet fehlt das Paket acl auf dem Pi. Installiere es und verbinde dich erneut oder wähle, falls möglich, die Online-Installation."
+}

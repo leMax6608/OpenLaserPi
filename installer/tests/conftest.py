@@ -133,6 +133,7 @@ def peer(tmp_path):
                 arch="arm64",
                 codename="trixie",
                 runtime=True,
+                acl=True,
                 python="3.13.5",
                 sudo=True,
                 free=800 * 1024**2,
@@ -263,7 +264,8 @@ def peer(tmp_path):
                             {
                                 "ok": True,
                                 "version": action[3],
-                                "lan": action[4] == "lan",
+                                "lan": action[4] in ("lan", "lan-usb"),
+                                "usb": action[4] in ("local-usb", "lan-usb"),
                                 "port": 8787,
                             }
                         )

@@ -600,3 +600,63 @@ def test_offline_self_test_refuses_an_incomplete_tls_runtime(app, monkeypatch, r
     monkeypatch.setattr(main, "application", lambda: app)
     monkeypatch.setattr(sys, "argv", ["setup", "--self-test"])
     assert main.main() == 22
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_supervised_setup_is_explicit_and_resets_approval(
+    wizard, app, peer, package, monkeypatch, language
+):
+    monkeypatch.setattr(deploy.Package, "bundled", lambda: package)
+    wizard.language = language
+    wizard.resize(860, 680)
+    session = deploy.Session.sign_in(peer.fingerprint(), peer.login, True)
+    wizard.authorized(session)
+    assert wizard.usb.isEnabled() and not wizard.usb.isChecked()
+    wizard.trust.click()
+    assert wizard.next_btn.isEnabled()
+    wizard.usb.click()
+    assert (
+        wizard.usb.isChecked() and not wizard.trust.isChecked() and not wizard.next_btn.isEnabled()
+    )
+    assert wizard.usb.accessibleName() == catalog(language)["usbSetup"]
+    wizard.viewport_area.ensureWidgetVisible(wizard.trust, 10, 100)
+    shot(app, wizard, "usb-" + language)
+    wizard.trust.click()
+    advance(app, wizard)
+    assert wizard.installed.usb and not wizard.installed.lan
+    assert peer.commands[-1].endswith(b" local-usb")
+    assert not any(b"usb_setup.py --de" in cmd for cmd in peer.commands)
+    shot(app, wizard, "usb-done-" + language)
+
+
+def test_setup_offline_switch_requires_acl_and_revokes_consent(
+    wizard, app, peer, package, monkeypatch
+):
+    monkeypatch.setattr(deploy.Package, "bundled", lambda: package)
+    peer.spec["acl"] = False
+    session = deploy.Session.sign_in(peer.fingerprint(), peer.login, True)
+    wizard.authorized(session)
+    wizard.usb.click()
+    wizard.trust.click()
+    assert wizard.next_btn.isEnabled()
+    wizard.dependencies.setCurrentIndex(wizard.modes.index("packLocal"))
+    assert not wizard.usb.isEnabled() and not wizard.usb.isChecked()
+    assert not wizard.trust.isChecked()
+    assert wizard.usb_help.text() == catalog("en")["error.usbAcl"]
+    wizard.dependencies.setCurrentIndex(wizard.modes.index("packOnPi"))
+    assert wizard.usb.isEnabled() and not wizard.usb.isChecked()
+    assert not wizard.next_btn.isEnabled()
+
+
+def test_old_server_packages_keep_usb_disabled(wizard, app, peer, package, monkeypatch):
+    from dataclasses import replace
+
+    old = replace(package, release=replace(package.release, version="0.1.0-alpha.1"))
+    monkeypatch.setattr(deploy.Package, "bundled", lambda: old)
+    session = deploy.Session.sign_in(peer.fingerprint(), peer.login, True)
+    wizard.authorized(session)
+    assert not wizard.usb.isEnabled() and not wizard.usb.isChecked()
+    assert wizard.usb_help.text() == catalog("en")["error.usbRelease"]
+    wizard.trust.click()
+    assert wizard.next_btn.isEnabled()
+    assert peer.commands[-1].endswith(b" probe")
