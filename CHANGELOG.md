@@ -15,13 +15,13 @@ Changes follow semantic versioning. The 0.x series is experimental. Store an ind
 
 - Shape, path, text, layer and object editing. Numeric and direct manipulation, snapping, undo, grouping, alignment and transformations.
 - Vector and raster imports, experimental PDF page conversion, grayscale and dithering, reproducible toolpath generation and process previews.
-- Separate cut and engraving settings, reusable material collections, object overrides, speed and power grids and cutting pass patterns.
+- Separate cut and engraving settings, reusable material collections, object overrides, paired recipes by thickness, speed and power grids, cutting pass patterns, CSV export and independent copies from selected cells.
 
 ### Workshop and deployment
 
 - Authenticated camera views, calibration, snapshots and interval capture. Read-only MQTT and Home Assistant discovery. Versioned declarative extensions.
 - Storage monitoring, diagnostics, encrypted backup, restore review, GitHub release discovery and locally applied upgrades.
-- Headless systemd and Docker deployment, plus a desktop SSH setup wizard for Windows, macOS and Linux. Platform builds are unsigned.
+- Headless systemd and Docker deployment, plus a desktop SSH setup wizard for Windows, macOS and Linux. Platform builds are unsigned. Offline dependency packs, local Docker transfer and a private Raspberry Pi OS Lite image recipe with two virtual boots.
 - English documentation with German setup, hardware and recovery guides. Automated server, browser, packaging and simulated deployment tests.
 
 ### Boundaries

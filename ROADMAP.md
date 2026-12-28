@@ -24,9 +24,11 @@ A check means there is an implementation and recorded software evidence. See the
 ### E · Distribution
 - [x] Desktop setup, build automation, platform checks and artifacts
 - [x] English and German guides, screenshots, accessibility and performance review
-- [ ] Verify a clean public clone and publish the checked prerelease with hashes
+- [x] Verify startup, packaging, browser and desktop tests from a clean public clone
+- [ ] Publish the checked prerelease with hashes
 - [x] Verify offline deployment on Linux and test proxy access
 - [x] Verify local image assembly, filesystem integrity and extracted Raspberry Pi OS Lite userspace
+- [x] Verify provisioning and a second offline start in an ARM64 guest without rerunning installation
 - [x] Test discovery against an authenticated local broker
 - [ ] Validate download, staging and version detection with a real release
 

@@ -2,6 +2,8 @@
 
 Der experimentelle Weg erzeugt unter Linux eine eigene Abbilddatei für Raspberry Pi OS Lite 64 Bit. Der [normale Einrichtungsweg](setup.md) funktioniert mit einem bereits eingerichteten Raspberry Pi OS. Ein echter Pi und Speicherkarten wurden noch nicht geprüft.
 
+Im [ARM64-Test mit QEMU](https://github.com/leMax6608/OpenLaserPi/actions/runs/52309584007) hat der erste Start die Offline-Pakete installiert. Beim zweiten Start lief der Dienst ohne erneute Installation. An beiden Prüfpunkten war die lokale Schnittstelle erreichbar. Es gab keine Anwendungskonten, Anmeldedaten oder Aufträge. Der Test verwendete einen Debian-Kernel, ein gesperrtes Gastkonto und eine private Kopie ohne Netzwerkkarte. Er prüft weder den Bootloader des Pi noch WLAN, SSH oder die Einrichtung einer echten Karte.
+
 ## Vorbereitung und Bau
 
 Du brauchst einen Linux-Rechner mit Python ab 3.11, e2fsprogs, xz-utils und mindestens 8 GiB freiem Speicher. Arbeite ohne Root-Rechte im ausgecheckten Projekt. Nach dem Einfügen der Pakete bleiben mindestens 2 GiB im Dateisystem frei. Davon kann das Betriebssystem beim ersten Start Platz für die Auslagerungsdatei reservieren. Die Installation benötigt danach noch 512 MiB. Lege das Serverarchiv und das passende Paket für Trixie, arm64 und Python 3.13 aus demselben Build in `artifacts/` ab. Trage die beiden unabhängig aus einer vertrauenswürdigen Quelle geprüften SHA-256-Werte als jeweils 64 kleine Hexadezimalzeichen ein.
