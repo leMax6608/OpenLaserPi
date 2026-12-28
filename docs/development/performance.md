@@ -44,3 +44,12 @@ Local development runs on 2026-12-28 at `2fe928c` with the shared measurement fu
 The image workflow boots an isolated QEMU virt guest twice with two virtual CPUs, 512 MiB of RAM, software emulation and a Debian test kernel. It checks the installed service and empty account tables on both starts. Only then does a test script in the private guest copy use a temporary administrator and run the same 60,002-block preflight against the installed systemd service. No job starts. It checks that the simulator stays idle and the service PID remains unchanged. The application, OS image and desktop recipe contain neither the workload nor the account.
 
 The `guest-memory-ARCH` workflow artifact records guest observations in JSON. The service high water mark uses Linux [VmHWM](https://docs.kernel.org/filesystems/proc.html) and covers the whole server process lifetime including password hashing. Guest swap usage is a system-wide sample at the end. Reported usable memory excludes kernel reservations. Emulation, guest time and the host runner influence the timings. These figures cannot predict physical Pi performance or serial timing.
+
+Both images completed this check on 2026-12-28 at [`19b3609`](https://github.com/leMax6608/OpenLaserPi/commit/19b36091595bf634f1d8c73cb65f2fc0d31667f3). Each guest ran Raspberry Pi OS Lite (Trixie), Python 3.13.5 and Linux 6.12.122. The 64-bit guest used the arm64 kernel on an ARM64 runner. The 32-bit guest used the armmp kernel on an x86-64 runner. We measured a single run on each host. Differences in emulation cost make direct speed comparisons unreliable.
+
+| Guest | Usable RAM (MiB) | Idle RSS (MiB) | Lifetime peak (MiB) | Preflight (s) | Status probes | Median / p95 / max (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [64-bit](https://github.com/leMax6608/OpenLaserPi/actions/runs/52367261358/job/161974044953) | 466.3 | 69.1 | 101.0 | 16.651 | 131 | 100.42 / 125.80 / 155.59 |
+| [32-bit](https://github.com/leMax6608/OpenLaserPi/actions/runs/52367261343/job/161974043873) | 486.2 | 49.6 | 81.6 | 42.208 | 299 | 76.67 / 95.73 / 139.96 |
+
+Both previews contained 7,500 sampled segments. The final guest swap reading was zero in both runs. This workload excludes cameras, a local browser, raster conversion, a USB controller and real-time motion.
