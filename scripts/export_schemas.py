@@ -1,10 +1,11 @@
-"""Emit reproducible, offline JSON Schema files from the server input models."""
+"""Emit reproducible, offline JSON Schema files from the server models."""
 
 import argparse
 import json
 from pathlib import Path
 
 from openlaserpi.cameras.schema import Camera
+from openlaserpi.configuration.evidence import Summary
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.configuration.simulations import Reference
 from openlaserpi.core import ROOT
@@ -14,6 +15,7 @@ from openlaserpi.projects.schema import Pattern, Project
 
 MODELS = {
     "machine": Profile,
+    "hardware-report": Summary,
     "reference": Reference,
     "materials": Collection,
     "project": Project,

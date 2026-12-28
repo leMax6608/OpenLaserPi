@@ -5,6 +5,7 @@ The exchange schemas are generated from the Python models used by the server. Ru
 | Record | Reference | Example |
 | --- | --- | --- |
 | Machine profile | [Schema](schemas/machine-v1.schema.json) | [SCULPFUN S30](../../profiles/machines/sculpfun-s30.json), [GRBL](../../profiles/machines/grbl.json), [simulation](../../profiles/machines/simulator.json) |
+| Hardware observations | [Summary schema](schemas/hardware-report-v1.schema.json) | [Local validation guide](../hardware/validation.md) |
 | Simulation reference | [Schema](schemas/reference-v1.schema.json) | [S30 frame references](../../profiles/references/sculpfun-s30.json) |
 | Material collection | [Schema](schemas/materials-v1.schema.json) | [Illustrative virtual stock](../../profiles/materials/examples.json) |
 | Project | [Schema](schemas/project-v1.schema.json) | [Studio v1](studio.md) |
@@ -59,6 +60,21 @@ Administrator sessions can request `GET /api/profiles/{id}/simulation` for `revi
 - `area` can be `profile`, `reference` or `custom`. Supply a frame ID only for `reference`. Width and height must each be 0.001 to 5000 mm. For `limits` use `virtual`, `profile` or `custom`. Non-custom values must exactly match the reviewed source. The feed is in mm/min.
 - To include material entries, send up to 50 distinct `{"id":"…","revision":1}` records from the signed-in user's visible library, bound to this exact profile revision. A stale record, wrong module, unavailable air request or excessive feed rolls back the entire operation. Generic entries remain available separately. No scripts or conversion of existing machine files are involved.
 - The response includes the `profile` record and the new `presets` IDs. Original entries stay unchanged. Copies are private to the author, unstarred and untested. Selecting the simulator is an explicit separate action. A simulated job still requires validation and operator confirmation.
+
+### Hardware log
+
+Open **Machine profiles → Hardware log** on a physical profile without selecting or connecting a device. All routes under `/api/profiles/{id}/validation` require an administrator session. A log is private to the server's administrators. It never sets capabilities, fills profile fields, issues commands or grants permission. Always follow the [physical validation plan](../hardware/validation.md) and obtain separate local approval.
+
+| Request | Data and effect |
+| --- | --- |
+| `GET` | Current `profileRevision`, log `revision`, `updated`, profile, available manufacturer references, previous profile revisions with notes and `data`. Use `?profileRevision=N` to read a retained version. |
+| `PUT` | Send `profileRevision`, `revision` and the complete `notes` object from `data.notes`. Dimensions are optional millimetres. `checks` values are `notRun`, `recorded` or `attention`. Recording does not signal a pass. |
+| `POST /host` | Send both revisions. Measures the host, without starting a workload. Replaces only the latest reading of the same workload class. |
+| `POST /report` | Supply both revisions and `text` from an [existing response](../hardware/controllers.md#review-a-saved-firmware-response). A protocol mismatch or malformed input is rejected. Only the parsed version and selected numeric settings persist. |
+| `GET /summary?profileRevision=N&revision=M` | Review the [public document](schemas/hardware-report-v1.schema.json) before sharing. The schema contains no text notes, timestamps, profile identifiers, ports, network names or free disk space. |
+| `DELETE ?profileRevision=N&revision=M` | Clear the specified log. Its revision counter prevents stale clients from recreating the deleted contents. Existing backups may retain earlier data. |
+
+Use the returned revisions for the next operation. Open the latest version again after a conflict. The ten prior profile versions can be read or cleared while retained. Editing, restoring or copying a profile starts without observations. Deleting a profile also removes its logs. Hardware observations are covered by encrypted backups and excluded from profile exports. The live SQLite database relies on operating system permissions.
 
 ## Process presets
 

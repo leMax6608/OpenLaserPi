@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Copy, Download, Pencil, Plus, Trash2, Upload, Monitor } from 'lucide-react'
+import { ClipboardCheck, Copy, Download, Pencil, Plus, Trash2, Upload, Monitor } from 'lucide-react'
 import { api, post, loadJson } from '../api/http'
 import type { Entry, Profile, Port } from '../api/types'
 import { useApp } from '../components/context'
@@ -7,6 +7,8 @@ import { useLang } from '../locales'
 import { ProfileHistory, ExportProfile, VersionsButton } from '../features/ProfileVersions'
 import { FirmwareReport } from '../features/FirmwareReport'
 import { SimulationCopy } from '../features/SimulationCopy'
+import { HardwareLog } from '../features/hardware/HardwareLog'
+import type { Observation } from '../features/hardware/model'
 import {
   Button,
   Field,
@@ -195,6 +197,7 @@ export default function Profiles() {
     action,
   } = useApp()
   const [versions, compare] = useState<string>()
+  const [log, openLog] = useState<{ id: string; start: Observation }>()
   const [simulation, plan] = useState<Entry<Profile>>()
   const [exporting, share] = useState<Profile>()
   const [list, setList] = useState<Entry<Profile>[]>([])
@@ -278,6 +281,21 @@ export default function Profiles() {
                 <>
                   {row.data.protocol !== 'simulator' && (
                     <IconButton
+                      label={t('hwLog') + ' · ' + row.name}
+                      onClick={() =>
+                        void action(async () => {
+                          const value = await api<Observation>(
+                            '/profiles/' + row.id + '/validation',
+                          )
+                          openLog({ id: row.id, start: value })
+                        })
+                      }
+                    >
+                      <ClipboardCheck />
+                    </IconButton>
+                  )}
+                  {row.data.protocol !== 'simulator' && (
+                    <IconButton
                       label={t('simCopyButton') + ' · ' + row.name}
                       onClick={() => plan(row)}
                     >
@@ -333,6 +351,13 @@ export default function Profiles() {
         ))}
         <Notice>{t('diagnosticsOnly')}</Notice>
       </Panel>
+      {log && (
+        <HardwareLog
+          {...log}
+          revision={list.find((row) => row.id === log.id)?.revision}
+          close={() => openLog(undefined)}
+        />
+      )}
       {simulation && (
         <SimulationCopy
           row={simulation}

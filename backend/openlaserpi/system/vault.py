@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.base import AEADEncryptionContext
 
 from openlaserpi import VERSION
+from openlaserpi.configuration.evidence import verify_backup
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import Config, Problem, check, digest, uid
 from openlaserpi.database.revisions import HISTORY_LIMIT, validated
@@ -85,6 +86,8 @@ def assets(db: sqlite3.Connection, *, previous_schema: bool = False) -> dict[str
                 except ValueError as exc:
                     raise Problem("integrity") from exc
                 check(stored.personal == current_preset.personal, "integrity")
+    if not previous_schema or version >= 9:
+        verify_backup(db)
     for key, body, size in db.execute("SELECT hash,body,size FROM designs"):
         check(
             isinstance(body, str) and len(body.encode()) == size and digest(body) == key,

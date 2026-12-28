@@ -17,10 +17,12 @@ backend/migrations/005-designs.sql
 backend/migrations/006-material-favorites.sql
 backend/migrations/007-profile-history.sql
 backend/migrations/008-material-history.sql
+backend/migrations/009-hardware-log.sql
 backend/openlaserpi/__init__.py
 backend/openlaserpi/api/__init__.py
 backend/openlaserpi/api/accounts.py
 backend/openlaserpi/api/cameras.py
+backend/openlaserpi/api/hardware.py
 backend/openlaserpi/api/intake.py
 backend/openlaserpi/api/integrations.py
 backend/openlaserpi/api/jobs.py
@@ -38,6 +40,7 @@ backend/openlaserpi/cameras/imaging.py
 backend/openlaserpi/cameras/network.py
 backend/openlaserpi/cameras/schema.py
 backend/openlaserpi/configuration/__init__.py
+backend/openlaserpi/configuration/evidence.py
 backend/openlaserpi/configuration/history.py
 backend/openlaserpi/configuration/profiles.py
 backend/openlaserpi/configuration/simulations.py
@@ -85,6 +88,7 @@ backend/openlaserpi/safety/policy.py
 backend/openlaserpi/service.py
 backend/openlaserpi/system/__init__.py
 backend/openlaserpi/system/health.py
+backend/openlaserpi/system/measurements.py
 backend/openlaserpi/system/releases.py
 backend/openlaserpi/system/vault.py
 backend/openlaserpi/transport/__init__.py
@@ -104,6 +108,7 @@ docs/api/http.md
 docs/api/profiles.md
 docs/api/schemas/camera-v1.schema.json
 docs/api/schemas/extension-v1.schema.json
+docs/api/schemas/hardware-report-v1.schema.json
 docs/api/schemas/machine-v1.schema.json
 docs/api/schemas/materials-v1.schema.json
 docs/api/schemas/pattern-v1.schema.json
@@ -148,6 +153,7 @@ docs/screenshots/bed-offset.png
 docs/screenshots/camera-check-de.png
 docs/screenshots/controls.png
 docs/screenshots/export-reference-de.png
+docs/screenshots/hardware-log-de.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png
 docs/screenshots/material-versions-de.png

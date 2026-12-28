@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { FileText, TriangleAlert } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import { ApiError, post } from '../api/http'
+import { SettingsComparison } from './SettingsComparison'
 import { useApp } from '../components/context'
 import { Button, KeyValue, Field, FileButton, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
@@ -39,13 +40,6 @@ function Review({ profiles, close }: { profiles: Entry<Profile>[]; close: () => 
   const options = profiles.filter((r) => r.data.protocol === 'grbl')
   const [selection, choose] = useState(m.profileId)
   const profile = options.find((r) => r.id === selection) ?? options[0]
-  const expected: Record<string, number | null> = {
-    '30': profile?.data.maxPower,
-    '130': profile?.data.width,
-    '131': profile?.data.height,
-    '110': profile?.data.maxFeed,
-    '111': profile?.data.maxFeed,
-  }
   const load = (work: () => Promise<void>) => {
     working(true)
     show(undefined)
@@ -123,44 +117,7 @@ function Review({ profiles, close }: { profiles: Entry<Profile>[]; close: () => 
                     ))}
                   </select>
                 </Field>
-                <div className="coords report-table">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{t('reportField')}</th>
-                        <th>{t('reportObserved')}</th>
-                        <th>{t('profile')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {Object.entries(data.settings).map(([k, v]) => {
-                        const check =
-                          expected[k] != null &&
-                          (['110', '111'].includes(k) ? expected[k] > v : v !== expected[k])
-                        return (
-                          <tr key={k}>
-                            <th scope="row">{'$' + k + ' · ' + t('setting.' + k)}</th>
-                            <td>{v}</td>
-                            <td>
-                              {expected[k] ?? '—'}
-                              {check && (
-                                <small className="discrepancy">
-                                  <TriangleAlert />
-                                  {t('reportMismatch')}
-                                </small>
-                              )}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                {!(
-                  data.settings['31'] === 0 &&
-                  data.settings['30'] > 0 &&
-                  data.settings['32'] === 1
-                ) && <Notice>{t('reportPower')}</Notice>}
+                <SettingsComparison profile={profile?.data} settings={data.settings} />
               </>
             ) : (
               <p>{t('reportEmpty')}</p>

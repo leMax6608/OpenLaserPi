@@ -34,6 +34,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Publish [v0.1.0-alpha.1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) with [verified hashes](docs/installation/downloads.md)
 - [x] Verify offline deployment on Linux and test proxy access
 - [x] Verify local image assembly, filesystem integrity and extracted Raspberry Pi OS Lite userspace
+- [x] Reconstruct a verified OS image in desktop Setup and display the local catalog in Raspberry Pi Imager
 - [x] Verify provisioning and a second offline start in an ARM64 guest without rerunning installation
 - [x] Test discovery against an authenticated local broker
 - [x] Validate download, staging and version detection with the public preview and a simulated earlier version
@@ -41,6 +42,7 @@ A check means there is an implementation and recorded software evidence. See the
 ### Next evidence to collect
 
 - [x] Check [five posted LightBurn program texts](docs/integrations/lightburn.md#posted-program-texts-tested-on-2026-12-28) against the simulator, including two rejections
+- [x] Add an administrator-only [hardware log](docs/hardware/validation.md#using-the-local-log), sampled host measurements and limited export
 - [ ] Verify on-disk LightBurn exports from a current application with recorded version and device settings
 - [ ] Qualify USB, Pi and network cameras and measure calibration error on actual beds
 - [x] Verify Home Assistant entity creation and availability on a separate installation

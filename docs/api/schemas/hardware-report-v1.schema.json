@@ -1,0 +1,432 @@
+{
+  "$defs": {
+    "Area": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "anyOf": [
+            {
+              "maximum": 5000,
+              "minimum": 0.001,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "X"
+        },
+        "y": {
+          "anyOf": [
+            {
+              "maximum": 5000,
+              "minimum": 0.001,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Y"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Area",
+      "type": "object"
+    },
+    "Checklist": {
+      "additionalProperties": false,
+      "properties": {
+        "configuration": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Configuration",
+          "type": "string"
+        },
+        "faults": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Faults",
+          "type": "string"
+        },
+        "host": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Host",
+          "type": "string"
+        },
+        "identity": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Identity",
+          "type": "string"
+        },
+        "install": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Install",
+          "type": "string"
+        },
+        "isolation": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Isolation",
+          "type": "string"
+        },
+        "labels": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Labels",
+          "type": "string"
+        },
+        "localReview": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Localreview",
+          "type": "string"
+        },
+        "manuals": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Manuals",
+          "type": "string"
+        },
+        "peripherals": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Peripherals",
+          "type": "string"
+        },
+        "protection": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Protection",
+          "type": "string"
+        },
+        "recovery": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Recovery",
+          "type": "string"
+        },
+        "responses": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Responses",
+          "type": "string"
+        },
+        "restart": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Restart",
+          "type": "string"
+        },
+        "simulation": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Simulation",
+          "type": "string"
+        },
+        "workshop": {
+          "default": "notRun",
+          "enum": [
+            "notRun",
+            "recorded",
+            "attention"
+          ],
+          "title": "Workshop",
+          "type": "string"
+        }
+      },
+      "title": "Checklist",
+      "type": "object"
+    },
+    "Firmware": {
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "enum": [
+            "grbl",
+            "grblhal",
+            "fluidnc"
+          ],
+          "title": "Protocol",
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "maximum": 1000000000000.0,
+            "minimum": 0,
+            "type": "number"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "version": {
+          "pattern": "^(?:[0-9]{1,4}\\.[0-9]{1,8}[a-z]?\\.[0-9]{1,8})?$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "version",
+        "settings"
+      ],
+      "title": "Firmware",
+      "type": "object"
+    },
+    "SharedReading": {
+      "additionalProperties": false,
+      "properties": {
+        "architecture": {
+          "enum": [
+            "arm64",
+            "armv7",
+            "x64",
+            "other"
+          ],
+          "title": "Architecture",
+          "type": "string"
+        },
+        "board": {
+          "pattern": "^(?:Raspberry Pi (?:Zero 2 W|[345](?: Model [AB]\\+?)?|Compute Module [345](?: Lite|S|\\+)?)(?: Rev [0-9]{1,2}\\.[0-9]{1,2})?)?$",
+          "title": "Board",
+          "type": "string"
+        },
+        "cpuMean": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Cpumean",
+          "type": "number"
+        },
+        "cpuPeak": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Cpupeak",
+          "type": "number"
+        },
+        "kernel": {
+          "pattern": "^(?:[0-9]{1,4}(?:\\.[0-9]{1,4}){1,2})?$",
+          "title": "Kernel",
+          "type": "string"
+        },
+        "memoryPeak": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Memorypeak",
+          "type": "number"
+        },
+        "mode": {
+          "enum": [
+            "idle",
+            "simulation",
+            "mixed"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "ramTotal": {
+          "minimum": 0,
+          "title": "Ramtotal",
+          "type": "integer"
+        },
+        "samples": {
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Samples",
+          "type": "integer"
+        },
+        "seconds": {
+          "minimum": 0,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "servicePeak": {
+          "minimum": 0,
+          "title": "Servicepeak",
+          "type": "integer"
+        },
+        "system": {
+          "enum": [
+            "linux",
+            "macos",
+            "windows",
+            "other"
+          ],
+          "title": "System",
+          "type": "string"
+        },
+        "temperaturePeak": {
+          "anyOf": [
+            {
+              "maximum": 500,
+              "minimum": -273.15,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Temperaturepeak"
+        },
+        "version": {
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-(?:alpha|beta|rc)\\.[0-9]+)?$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "board",
+        "system",
+        "architecture",
+        "kernel",
+        "mode",
+        "seconds",
+        "samples",
+        "cpuMean",
+        "cpuPeak",
+        "memoryPeak",
+        "servicePeak",
+        "ramTotal",
+        "temperaturePeak"
+      ],
+      "title": "SharedReading",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/leMax6608/OpenLaserPi/main/docs/api/schemas/hardware-report-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "areaMm": {
+      "$ref": "#/$defs/Area"
+    },
+    "checks": {
+      "$ref": "#/$defs/Checklist"
+    },
+    "firmware": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Firmware"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "generatedBy": {
+      "title": "Generatedby",
+      "type": "string"
+    },
+    "measurements": {
+      "items": {
+        "$ref": "#/$defs/SharedReading"
+      },
+      "maxItems": 3,
+      "title": "Measurements",
+      "type": "array"
+    },
+    "physicalControl": {
+      "const": false,
+      "title": "Physicalcontrol",
+      "type": "boolean"
+    },
+    "protocol": {
+      "enum": [
+        "grbl",
+        "grblhal",
+        "fluidnc"
+      ],
+      "title": "Protocol",
+      "type": "string"
+    },
+    "scope": {
+      "const": "operator-observations",
+      "title": "Scope",
+      "type": "string"
+    },
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "generatedBy",
+    "scope",
+    "physicalControl",
+    "protocol",
+    "areaMm",
+    "checks",
+    "firmware",
+    "measurements"
+  ],
+  "title": "Summary",
+  "type": "object"
+}
