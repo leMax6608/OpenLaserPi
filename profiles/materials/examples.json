@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "version": 1,
+      "name": "Virtual stock · Engrave",
+      "category": "Simulation",
+      "variant": "Virtual stock",
+      "thickness": 3,
+      "status": "illustrative",
+      "source": "OpenLaserPi Simulator",
+      "settings": {
+        "operation": "line",
+        "power": 12,
+        "speed": 2200,
+        "passes": 1,
+        "profileId": "simulator",
+        "protocol": "simulator"
+      }
+    },
+    {
+      "version": 1,
+      "name": "Virtual stock · Cut",
+      "category": "Simulation",
+      "variant": "Virtual stock",
+      "thickness": 3,
+      "status": "illustrative",
+      "source": "OpenLaserPi Simulator",
+      "settings": {
+        "operation": "cut",
+        "power": 32,
+        "speed": 800,
+        "passes": 2,
+        "profileId": "simulator",
+        "protocol": "simulator"
+      }
+    }
+  ]
+}

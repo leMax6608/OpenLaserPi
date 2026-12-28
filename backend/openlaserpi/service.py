@@ -9,6 +9,7 @@ from openlaserpi.database.store import Store, now
 from openlaserpi.jobs.library import Library
 from openlaserpi.jobs.scheduler import Scheduler
 from openlaserpi.machine.owner import Machine
+from openlaserpi.materials.schema import seed_recipes
 from openlaserpi.system.health import health
 
 logger = logging.getLogger(__name__)
@@ -19,6 +20,7 @@ class Service:
         self.cfg = cfg
         self.db = Store(cfg.root)
         seed_profiles(self.db)
+        seed_recipes(self.db)
         self.builtins = set(builtin_profiles())
         self.auth = Auth(self.db, cfg)
         self.machine = Machine(self.db, cfg)

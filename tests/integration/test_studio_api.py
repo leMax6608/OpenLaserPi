@@ -1,0 +1,91 @@
+from pathlib import Path
+
+
+def test_personal_presets_copy_on_apply_and_project_persistence(client):
+    data = client.get("/api/materials").json()
+    assert len(data) == 2
+    base = data[0]["data"]
+    base["name"] = "Workshop A"
+    recipe = client.post("/api/materials", json=base).json()
+    assert (
+        client.put(
+            "/api/materials/" + recipe["id"] + "?revision=1", json={**base, "favorite": True}
+        ).json()["revision"]
+        == 2
+    )
+    assert (
+        client.put("/api/materials/" + recipe["id"] + "?revision=1", json=base).status_code == 409
+    )
+    assert (
+        client.post("/api/materials/import", json={"version": 1, "presets": [base]}).status_code
+        == 200
+    )
+    invalid = {**base, "settings": {**base["settings"], "speed": 50000}}
+    assert (
+        client.post(
+            "/api/materials/import", json={"version": 1, "presets": [base, invalid]}
+        ).status_code
+        == 400
+    )
+    assert len(client.get("/api/materials").json()) == 4
+    settings = {row["data"]["settings"]["operation"]: row["data"]["settings"] for row in data}
+    design = dict(
+        version=1,
+        machineId="simulator",
+        name="Local",
+        layers=[
+            dict(
+                id="one", name="One", cut=settings["cut"], engrave={**settings["line"], "power": 14}
+            )
+        ],
+        objects=[
+            dict(
+                id="square",
+                name="square",
+                layer="one",
+                kind="rect",
+                x=15,
+                y=15,
+                width=10,
+                height=10,
+            )
+        ],
+    )
+    entry = client.post("/api/projects", json=design).json()
+    project = client.get("/api/projects/" + entry["id"]).json()["data"]
+    assert project["layers"][0]["engrave"]["power"] == 14
+    assert client.get("/api/projects").json()[0]["objects"] == 1
+    assert all(r["data"]["settings"]["power"] != 14 for r in client.get("/api/materials").json())
+    preview = client.post("/api/studio/preview", json=project).json()
+    assert preview["maxPower"] == 140
+    generated = client.post(
+        "/api/studio/generate", json={"project": project, "material": "Sample"}
+    ).json()
+    assert generated["preview"] == preview
+    asset = generated["file"]
+    assert b"S140" in client.get("/api/files/" + asset["id"] + "/download").content
+    assert (
+        client.get("/api/files/" + asset["id"] + "/thumbnail").headers["content-type"]
+        == "image/png"
+    )
+    job = client.post("/api/jobs", json={"file": asset["id"]}).json()
+    meta = client.get("/api/jobs/" + job["id"]).json()["metadata"]
+    assert meta["material"] == "Sample" and meta["source"]["design"] == project
+    assert client.delete("/api/studio/projects/" + entry["id"] + "?revision=1").status_code == 200
+    assert client.get("/api/projects").json() == []
+
+
+def test_import_and_asset_boundary(client):
+    contents = (Path(__file__).parents[1] / "fixtures" / "outline.svg").read_bytes()
+    data = client.post("/api/studio/import", files={"file": ("a.svg", contents)}).json()
+    assert data["kind"] == "path"
+    f = client.post("/api/files", files={"file": ("b.svg", contents)}).json()
+    assert client.get("/api/studio/assets/" + f["id"]).json() == data
+    assert client.get("/api/files/" + f["id"] + "/thumbnail").content.startswith(b"\x89PNG")
+    assert client.post("/api/jobs", json={"file": f["id"]}).status_code == 400
+    assert (
+        client.post(
+            "/api/studio/import", files={"file": ("a.svg", b"<svg><foreignObject/></svg>")}
+        ).status_code
+        == 400
+    )
