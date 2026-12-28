@@ -22,6 +22,8 @@ window.addEventListener(
     let reader
     let parser
     let worker
+    // Report only a fixed failure category. Never forward PDF.js messages or input.
+    let failure = 'pdfEngine'
     try {
       const { documentBytes, engine, protocol, pageNumber, resolution } = event.data
       if (
@@ -39,6 +41,7 @@ window.addEventListener(
       parser = script(protocol)
       /** @type {typeof import('pdfjs-dist')} */
       const pdf = await import(reader)
+      failure = 'pdfWorker'
       // A module worker's initial request may be denied on an opaque origin.
       // Import the packaged module in a classic worker and wait for PDF.js.
       bootstrap = script(
@@ -54,8 +57,9 @@ window.addEventListener(
         channel.onerror = () => reject(new Error())
       })
       channel.onmessage = null
-      channel.onerror = () => port.postMessage({ error: 'pdfFailed' })
+      channel.onerror = () => port.postMessage({ error: 'pdfWorker' })
       pdf.GlobalWorkerOptions.workerPort = worker
+      failure = 'pdfFailed'
       const task = pdf.getDocument({
         data: new Uint8Array(documentBytes),
         stopAtErrors: true,
@@ -131,7 +135,7 @@ window.addEventListener(
       )
       await task.destroy()
     } catch {
-      port.postMessage({ error: 'pdfFailed' })
+      port.postMessage({ error: failure })
     } finally {
       worker?.terminate()
       if (bootstrap) URL.revokeObjectURL(bootstrap)

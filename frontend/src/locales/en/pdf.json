@@ -1,5 +1,8 @@
 {
   "error.pdfLimit": "Choose a PDF up to 4 MiB.",
+  "error.pdfEngine": "The local PDF reader could not load. Reload Studio or import a PNG.",
+  "error.pdfWorker": "This browser could not start the isolated PDF processor. Try another browser or import a PNG.",
+  "error.pdfTimeout": "The isolated PDF reader did not respond. Try a simpler page or import a PNG.",
   "error.pdfRestricted": "This PDF includes unsupported content. Export a flat page without forms, annotations, attachments or passwords (up to 80 pages).",
   "error.pdfFailed": "This page could not be converted. Check the file or import a PNG instead.",
   "pdfTitle": "Import PDF page",

@@ -1,5 +1,8 @@
 {
   "error.pdfLimit": "Wähle eine PDF-Datei mit höchstens 4 MiB.",
+  "error.pdfEngine": "Der lokale PDF-Leser konnte nicht geladen werden. Lade Studio neu oder importiere ein PNG.",
+  "error.pdfWorker": "Der Browser konnte die isolierte PDF-Verarbeitung nicht starten. Versuche es mit einem anderen Browser oder importiere ein PNG.",
+  "error.pdfTimeout": "Der isolierte PDF-Leser hat nicht geantwortet. Versuche es mit einer einfacheren Seite oder importiere ein PNG.",
   "error.pdfRestricted": "Die PDF-Datei enthält nicht unterstützte Inhalte. Exportiere eine flache Seite ohne Formulare, Anmerkungen, Anlagen und Passwort (bis zu 80 Seiten).",
   "error.pdfFailed": "Diese Seite konnte nicht umgewandelt werden. Prüfe die Datei oder importiere ein PNG.",
   "pdfTitle": "PDF-Seite importieren",

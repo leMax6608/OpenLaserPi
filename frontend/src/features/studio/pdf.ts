@@ -10,6 +10,12 @@ export interface RasterPage {
   height: number
 }
 
+export function converterError(code: unknown) {
+  if (code === 'pdfRestricted' || code === 'pdfWorker' || code === 'pdfEngine')
+    return new ApiError(code)
+  return new ApiError('pdfFailed')
+}
+
 export function pixels(
   data: {
     cols: number
@@ -46,9 +52,9 @@ async function source(url: string, signal: AbortSignal) {
     mode: 'same-origin',
     redirect: 'error',
   }).catch(() => {
-    throw new ApiError('pdfFailed')
+    throw new ApiError('pdfEngine')
   })
-  if (!res.ok) throw new ApiError('pdfFailed')
+  if (!res.ok) throw new ApiError('pdfEngine')
   return res.text()
 }
 
@@ -75,12 +81,12 @@ export async function renderPage(
   const lifetime = new AbortController()
   try {
     return await new Promise<RasterPage>((resolve, reject) => {
-      const fail = () => reject(new ApiError('pdfFailed'))
+      const fail = () => reject(new ApiError('pdfTimeout'))
       const deadline = AbortSignal.any([signal, AbortSignal.timeout(15000)])
       deadline.addEventListener('abort', fail, { once: true, signal: lifetime.signal })
       port1.onmessage = (event) => {
         try {
-          if (event.data?.error === 'pdfRestricted') throw new ApiError('pdfRestricted')
+          if (event.data?.error) throw converterError(event.data.error)
           resolve(pixels(event.data, pageNumber))
         } catch (e) {
           reject(e instanceof ApiError ? e : new ApiError('pdfFailed'))

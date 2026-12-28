@@ -84,6 +84,7 @@
 | QEMU ARM64 virt | Offline native provisioning completed and the server started, with 999244 KiB reported available after swap. The guest test stopped at the missing cloud-init marker. The OS uses a boot partition seed. | [Image 52307198894](https://github.com/leMax6608/OpenLaserPi/actions/runs/52307198894) |
 | macOS 27 arm64 | Built an unsigned Apple silicon disk image with current SSH and offline pack support. 48 Setup tests, mounted binary self-test and digest checks of server, source ZIP and disk image passed. | Local run, 2026-12-28 |
 | Windows x64, Windows ARM64, Intel macOS 26, Ubuntu 24.04 | Native desktop package tests including offline pack support passed. Apple silicon capacity was unavailable after two queue attempts. | [Setup 52304552575](https://github.com/leMax6608/OpenLaserPi/actions/runs/52304552575) |
+| Ubuntu 24.04 hosted amd64 | WebKit completed 19 journeys. Firefox completed 18 and failed to display the first rasterized PDF page. | [Browser compatibility 52309731250](https://github.com/leMax6608/OpenLaserPi/actions/runs/52309731250) |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

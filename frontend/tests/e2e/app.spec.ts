@@ -794,7 +794,7 @@ test('PDF conversion stays local with a page preview and rejects annotations', a
   const dialog = page.getByRole('dialog')
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await upload(twoPages())
-  await expect(dialog.getByText('50.8 × 25.4 mm')).toBeVisible({ timeout: 18000 })
+  await expect(dialog).toContainText('50.8 × 25.4 mm', { timeout: 18000 })
   const dark = await dialog.locator('canvas').evaluate((node) => {
     if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing canvas')
     const canvas = node
@@ -830,6 +830,11 @@ test('PDF conversion stays local with a page preview and rejects annotations', a
   await expect(dialog.getByRole('alert')).toContainText('could not be converted', {
     timeout: 18000,
   })
+  await press('Cancel')
+  await page.route('**/assets/pdf.min-*.mjs', (route) => route.abort())
+  await upload(twoPages())
+  await expect(dialog.getByRole('alert')).toContainText('PDF reader could not load')
+  await expect(dialog.getByRole('button', { name: 'Add raster layer' })).toBeDisabled()
   expect(violations).toEqual([])
 })
 
