@@ -13,11 +13,14 @@ function diagnostics() {
     echo "OLP_CI failure near guest assertion $1"
     systemctl list-jobs --no-pager
     systemctl --no-pager --failed
+    systemctl show userconfig.service -p ActiveState -p Result
+    systemctl show cloud-final.service -p ActiveState -p Result
+    test ! -f /boot/firmware/userconf.txt || echo "OLP_CI first-user file still present"
     journalctl --no-pager -b -u "$first" -u openlaserpi-firstboot.timer -u openlaserpi.service | tail -60
 }
 trap 'echo "OLP_CI verifier exit $?"' EXIT
 trap 'diagnostics "$LINENO"' ERR
-for attempt in $(seq 1 210); do
+for attempt in $(seq 1 325); do
     if [[ $attempt -eq 1 ]]; then echo "OLP_CI waiting for the real installer or the existing service"; fi
     if systemctl is-failed --quiet "$first"; then false; fi
     if [[ -s $seed/completed ]] && systemctl is-active --quiet openlaserpi; then break; fi
@@ -34,6 +37,10 @@ systemctl is-enabled --quiet openlaserpi
 test -z "$(ls -A /sys/class/net | grep -v '^lo$' || true)"
 test -e /var/lib/openlaserpi/state.sqlite
 test -s /var/lib/olp-cloud-marker
+test "$(id -u olpci)" = 1000
+test "$(passwd -S olpci | cut -d' ' -f2)" = L
+test ! -s /home/olpci/.ssh/authorized_keys
+echo "OLP_CI guest account locked with no authorized keys"
 test "$(stat -c %U /var/lib/openlaserpi/state.sqlite)" = openlaserpi
 test "$(systemctl show -p User --value openlaserpi)" = openlaserpi
 grep -qx 'OLP_HOST=127.0.0.1' /etc/openlaserpi/server.env

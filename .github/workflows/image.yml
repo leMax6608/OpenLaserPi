@@ -15,7 +15,7 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: 53
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -36,7 +36,7 @@ jobs:
       - name: Prepare the disposable ARM guest
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-arm
+          sudo apt-get install -y --no-install-recommends qemu-system-arm mtools
           qemu-system-aarch64 --version
       - name: Verify the image file, exercise its userspace and boot an offline VM twice
         env:

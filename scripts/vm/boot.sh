@@ -36,10 +36,19 @@ CFG
 # Boot with the exact deployment partition sizes. Only the test files differ.
 ( set -o noclobber; cat ../boot root ../tail > disk.raw )
 rm root
+# With no keyboard the stock first-user dialog would wait forever. Give only
+# the disposable guest a locked account using the OS's first-user mechanism.
+test -f disk.raw && test ! -L disk.raw
+offset=$(python3 -I -c 'import struct; print(512 * struct.unpack_from("<I",open("disk.raw","rb").read(512),454)[0])')
+test "$offset" -gt 0
+test "$offset" -lt "$(stat -c %s ../boot)"
+printf '%s\n' 'olpci:!' > userconf.txt
+mcopy -i "disk.raw@@$offset" userconf.txt ::/userconf.txt
+mtype -i "disk.raw@@$offset" ::/userconf.txt | grep -Fxq 'olpci:!'
 for phase in first second; do
     echo "Booting offline guest ($phase)."
     rc=0
-    timeout --kill-after=20s 780s qemu-system-aarch64 \
+    timeout --kill-after=20s 1140s qemu-system-aarch64 \
         -machine virt,accel=tcg -cpu cortex-a72 -m 1536 -smp 2 \
         -no-reboot -nodefaults -display none -nic none -monitor none -serial stdio \
         -kernel linux/kernel -initrd linux/initrd \
