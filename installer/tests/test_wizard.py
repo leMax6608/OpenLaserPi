@@ -326,6 +326,7 @@ def test_invalid_local_os_retry_and_cancel_during_download(wizard, app, prepared
     advance(app, wizard)
     wizard.card.method.setCurrentIndex(1)
     wizard.card.choose.click()
+    before = set(file.parent.iterdir())
     file.write_bytes(b"unexpected edition")
     advance(app, wizard)
     assert not wizard.output and wizard.error.text() == catalog("en")["error.imageSourceError"]
@@ -352,7 +353,10 @@ def test_invalid_local_os_retry_and_cancel_during_download(wizard, app, prepared
         release.set()
     wait(app, wizard)
     assert not wizard.output and wizard.error.text() == catalog("en")["error.imageCancelled"]
-    assert not opened and not list(file.parent.glob("OpenLaserPi-*"))
+    # The server fixture also matches OpenLaserPi-* on a case-insensitive filesystem.
+    # Check every path, including any partially downloaded or hidden OS files.
+    assert not opened and set(file.parent.iterdir()) == before
+    assert file.read_bytes() == b"unexpected edition"
     assert wizard.exit.isEnabled() and wizard.prev.isEnabled() and wizard.next_btn.isEnabled()
 
 
