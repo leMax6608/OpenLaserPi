@@ -19,7 +19,7 @@ uname -m
 | Debian 12 | CPython 3.11 | `bookworm-arm64-cp311.zip` or `bookworm-amd64-cp311.zip` |
 | Debian 13 or 12, 32-bit ARM hard-float | CPython 3.13 or 3.11, respectively | `trixie-armhf-cp313.zip` or `bookworm-armhf-cp311.zip` |
 
-Match `dpkg`, the OS codename and Python exactly. For armhf the CPU must support ARMv7 or newer. ARMv6 and older Pi boards are excluded. Debian armhf and Raspberry Pi OS 32-bit userlands can differ. The **experimental** armhf route was exercised under QEMU with Debian images. No physical Pi or Raspberry Pi OS image was tested. Use a matching [64-bit Lite image](https://www.raspberrypi.com/software/operating-systems/) when appropriate for the board.
+Match `dpkg`, the OS codename and Python exactly. For armhf the CPU must support ARMv7 or newer. ARMv6 and older Pi boards are excluded. Debian armhf and Raspberry Pi OS 32-bit userlands can differ. The **experimental** armhf route was exercised under QEMU with Debian images. No physical Pi or 32-bit Raspberry Pi OS image was tested. The [local image builder](image.md) targets the 64-bit OS only. Use a matching [64-bit Lite image](https://www.raspberrypi.com/software/operating-systems/) when appropriate for the board.
 
 Install `python3`, `python3-venv`, `ca-certificates`, `curl`, `libffi8`, `libjpeg62-turbo`, `zlib1g` and `util-linux` from the target OS's trusted packages in advance. Allow at least 512 MiB of free space plus working storage and backups. Verify the operating system clock. Do not copy a pre-existing virtual environment between machines.
 

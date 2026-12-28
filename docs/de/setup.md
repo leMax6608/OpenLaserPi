@@ -2,6 +2,8 @@
 
 Der Assistent installiert den Server über SSH auf dem Raspberry Pi. Danach arbeitest du im Browser. Das Entfernen des Assistenten auf deinem Computer lässt die Pi-Installation unverändert.
 
+Für eine neue Installation ohne Internetzugang auf dem Pi gibt es den experimentellen [Bau eines lokalen Abbilds](abbild.md).
+
 ![Deutscher Assistent mit Anleitung für Raspberry Pi Imager](../screenshots/setup-de.png)
 
 ## Paket öffnen

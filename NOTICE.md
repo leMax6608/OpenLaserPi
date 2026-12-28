@@ -19,6 +19,8 @@ The [MIT license](LICENSE) applies to original OpenLaserPi code, documentation a
 | Python Software Foundation licenses | defusedxml, typing-extensions |
 | MIT-CMU | Pillow |
 
+Optional dependency packs contain upstream wheels with their package notices. The armhf build compiles cffi, Pillow and psutil using the corresponding sources pinned in [uv.lock](uv.lock), retaining their upstream licenses. These packs do not contain the Debian host filesystem, cross-build VM or a copy of Raspberry Pi OS. The optional [image recipe](docs/installation/image.md) downloads Raspberry Pi OS separately for local use.
+
 The application uses no LightBurn binaries, project formats, assets or implementation code. GRBL is an external protocol target. The server distributes no controller firmware.
 
 ## Desktop distribution

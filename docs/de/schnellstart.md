@@ -2,6 +2,8 @@
 
 Die Alpha steuert ausschließlich den Simulator. Lass Laser und Motoren getrennt. Auch ein Softwarestopp ersetzt keinen unabhängigen Not-Aus. Beachte das Gerätehandbuch, die geeignete Einhausung und Schutzbrille, Absaugung, Materialfreigabe und Brandschutz. Beaufsichtige eine reale Maschine immer persönlich.
 
+Auch ein [lokales Abbild mit Offline-Paketen](abbild.md) ist möglich. Der Abbildbau ist experimentell.
+
 ## Auf dem Entwicklungsrechner
 
 Installiere Git, Python 3.12, uv 0.14.0, Node 24, pnpm 11.25.0 und Make. Führe die folgenden Befehle aus.

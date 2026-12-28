@@ -98,6 +98,7 @@ docs/architecture/0002-desktop.md
 docs/architecture/threat-and-hazard-model.md
 docs/configuration/accounts.md
 docs/configuration/gcode.md
+docs/de/abbild.md
 docs/de/hardware.md
 docs/de/schnellstart.md
 docs/de/setup.md
@@ -108,6 +109,7 @@ docs/getting-started/studio.md
 docs/hardware/controllers.md
 docs/hardware/validation.md
 docs/installation/https.md
+docs/installation/image.md
 docs/installation/linux.md
 docs/installation/offline.md
 docs/installation/recovery.md
