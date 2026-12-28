@@ -1,5 +1,7 @@
 # OpenLaserPi Setup
 
+[Downloads](downloads.md) · [New microSD card](card.md) · [Deutsch](../de/setup.md)
+
 The desktop utility prepares a Linux host over a verified SSH connection. Daily work takes place in the browser. Installing or removing the desktop app leaves any server installation on the Pi intact.
 
 ![Setup on macOS, showing the language and host preparation choices](../screenshots/setup.png)

@@ -23,8 +23,7 @@ class Dialogue:
             raise Problem(
                 {"error": "controllerError", "alarm": "alarm", "reset": "reset"}[event.kind]
             )
-        if event.kind == "message" and event.value == "[MSG:Check Door]":
-            raise Problem("door")
+        event.check_feedback()
         return event
 
     def _pushed(self, event: Event, held: bool) -> None:

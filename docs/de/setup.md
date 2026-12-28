@@ -1,4 +1,6 @@
-# OpenLaserPi Setup für Windows und macOS
+# OpenLaserPi Setup
+
+[Downloads](downloads.md) · [Neue microSD-Karte](speicherkarte.md) · [English](../installation/setup.md)
 
 Der Assistent installiert den Server über SSH auf dem Raspberry Pi. Danach arbeitest du im Browser. Das Entfernen des Assistenten auf deinem Computer lässt die Pi-Installation unverändert.
 
@@ -10,10 +12,11 @@ Wenn der Server bereits installiert ist, bietet diese Version nach der Anmeldung
 
 ## Paket öffnen
 
-Wähle unter [Downloads und Prüfsummen](../installation/downloads.md#server-and-setup) das Programm für den Computer, von dem aus du den Pi einrichtest. Die Pakete aus [v0.1.0-alpha.1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) enthalten den Server. Die ZIP-Datei mit den Quelltexten brauchst du für die Installation nicht. Die Alpha-Pakete sind unsigniert und nicht notarisiert. Wenn dein Betriebssystem sie blockiert, nutze den geprüften Quellcode oder die [manuelle Installation](schnellstart.md). Deaktiviere keine Schutzfunktionen.
+Wähle unter [Downloads und Prüfsummen](downloads.md#server-und-setup) das Programm für den Computer, von dem aus du den Pi einrichtest. Die Pakete aus [v0.1.0-alpha.1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) enthalten den Server. Die ZIP-Datei mit den Quelltexten brauchst du für die Installation nicht. Die Alpha-Pakete sind unsigniert und nicht notarisiert. Wenn dein Betriebssystem sie blockiert, nutze den geprüften Quellcode oder die [manuelle Installation](schnellstart.md). Deaktiviere keine Schutzfunktionen.
 
 - **Windows** · Wähle die passende EXE für x64 oder ARM64. Vergleiche `Get-FileHash .\DATEI.exe -Algorithm SHA256` mit der vertrauenswürdigen Prüfsumme. Öffne die EXE und starte OpenLaserPi Setup über das Startmenü.
 - **macOS** · Wähle die DMG für Apple Silicon (arm64) oder Intel (x64). Prüfe `shasum -a 256 DATEI.dmg`. Öffne das Image, ziehe die App in den Programme-Ordner und starte sie.
+- **Linux** · Prüfe `sha256sum DATEI.tar.gz` und entpacke das Archiv für x64. Starte `./OpenLaserPi\ Setup/OpenLaserPi\ Setup` aus dem entpackten Verzeichnis. Lass die mitgelieferten Bibliotheken im selben Ordner.
 
 ## Pi vorbereiten und verbinden
 

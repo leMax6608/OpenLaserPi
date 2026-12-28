@@ -18,13 +18,9 @@ import release_files as gate  # noqa: E402
 from publish_preview import candidates, check_remote  # noqa: E402
 from release_files import digest, inventory, releases, require, version  # noqa: E402
 
-MAX_ASSET = 96 * 1024**2
-MAX_TOTAL = 960 * 1024**2
-
 
 def remote_inventory(row: dict, sha: str, v: str) -> dict[str, tuple[int, str]]:
-    names = set(inventory(v).values())
-    permitted = names | {f + ".sha256" for f in names} | {"SHA256SUMS", "BUILD.json"}
+    permitted = gate.asset_limits(v)
     tag = "v" + v
     files = {}
     for item in row["assets"]:
@@ -36,16 +32,13 @@ def remote_inventory(row: dict, sha: str, v: str) -> dict[str, tuple[int, str]]:
             == releases.SITE + "/releases/download/" + tag + "/" + name,
             "Unexpected download location",
         )
-        cap = MAX_ASSET if name in names else 64 * 1024
-        require(type(size) is int and 0 < size <= cap, "Invalid asset length")
         mark = item["digest"]
         require(
             isinstance(mark, str) and re.fullmatch("sha256:" + releases.HASH, mark),
             "Missing digest",
         )
         files[name] = (size, mark[7:])
-    require(set(files) == permitted, "Incomplete public inventory")
-    require(sum(s for s, _ in files.values()) <= MAX_TOTAL, "Release too large")
+    gate.check_sizes(v, {name: size for name, (size, _) in files.items()})
     check_remote(row, sha, tag, {k: h for k, (_, h) in files.items()}, draft=False)
     return files
 
@@ -76,6 +69,7 @@ def download_all(output: Path, sha: str, run_id: str) -> None:
     gate.validate_version(v)
     row = releases.metadata("/tags/v" + v)
     entries = remote_inventory(row, sha, v)
+    limits = gate.asset_limits(v)
     hashes = {name: h for name, (_, h) in entries.items()}
     release = releases.parse_release(row)
     require(
@@ -94,7 +88,10 @@ def download_all(output: Path, sha: str, run_id: str) -> None:
                 releases.download(release, staging)
             else:
                 releases.receive(
-                    releases.SITE + "/releases/download/v" + v + "/" + name, size, staging / name
+                    releases.SITE + "/releases/download/v" + v + "/" + name,
+                    size,
+                    staging / name,
+                    limit=limits[name],
                 )
             require(
                 (staging / name).stat().st_size == size and digest(staging / name) == fingerprint,

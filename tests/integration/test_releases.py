@@ -156,6 +156,73 @@ def test_stage_verified_package_and_backup(client, setup_data, monkeypatch, tmp_
     assert not (tmp_path / "install.sh").exists()
 
 
+@pytest.mark.parametrize("case", ["first", "later", "digest", "damaged", "capture"])
+def test_public_upgrade_gate_keeps_the_selected_version(
+    client, setup_data, monkeypatch, tmp_path, case
+):
+    """Drive the CI upgrade client through the real API without an installer or a live URL."""
+    import importlib
+    import urllib.error
+    from pathlib import Path
+
+    from openlaserpi import VERSION
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
+    upgrade = importlib.import_module("check_upgrade")
+    monkeypatch.setattr(upgrade, "OLD", VERSION)
+    monkeypatch.setattr(upgrade, "run", lambda *_: pytest.fail("No platform command"))
+    client.app.state.request_exit = lambda _: pytest.fail("No service stop")
+    program = packaged()
+    rows = feed(monkeypatch, program, download=b"incomplete" if case == "damaged" else None)
+    if case != "later":
+        del rows[1:]
+    if case == "digest":
+        rows[0]["assets"][0]["digest"] = "sha256:" + "7" * 64
+    calls = []
+
+    def handle(request, timeout):
+        path = request.selector
+        assert request.full_url.startswith(upgrade.API)
+        assert 0 < timeout <= 120
+        response = client.request(
+            request.get_method(), path, headers=dict(request.header_items()), content=request.data
+        )
+        calls.append((path, response.status_code))
+        if response.is_error:
+            raise urllib.error.HTTPError(
+                path, response.status_code, "status", {}, io.BytesIO(response.content)
+            )
+        if path.startswith("/api/system/backups/") and case == "capture":
+            return io.BytesIO(response.content[:-1])
+        return io.BytesIO(response.content)
+
+    loop = upgrade.Local()
+    loop.open = handle
+    request = upgrade.approval(NEXT, digest(program), setup_data["password"])
+    assert loop.request("profiles/sculpfun-s30/select", {})["machine"]["state"] == "disconnected"
+    upgrade.expect_blocked(loop, request)
+    assert not (tmp_path / "updates").exists() and loop.request("system/backups") == []
+    assert loop.request("profiles/simulator/select", {})["machine"]["state"] == "idle"
+    if case == "damaged":
+        with pytest.raises(urllib.error.HTTPError):
+            upgrade.stage_public(loop, request)
+        assert not loop.request("system/backups")
+    elif case in ("digest", "capture"):
+        with pytest.raises(AssertionError):
+            upgrade.stage_public(loop, request)
+    else:
+        upgrade.stage_public(loop, request)
+    saved = list((tmp_path / "updates").glob("*"))
+    if case in ("digest", "damaged"):
+        assert not saved
+    else:
+        [archive] = saved
+        assert archive.read_bytes() == program
+        assert archive.name == "openlaserpi-" + NEXT + "-server.tar.gz"
+    assert ("/api/system/updates", 409) in calls
+    assert loop.request("health")["version"] == VERSION
+
+
 def test_recheck_download_and_machine_gate(client, setup_data, monkeypatch, tmp_path):
     body = packaged()
     client.app.state.request_exit = lambda flag: pytest.fail("No restart")

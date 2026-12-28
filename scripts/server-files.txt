@@ -122,6 +122,7 @@ docs/architecture/threat-and-hazard-model.md
 docs/configuration/accounts.md
 docs/configuration/gcode.md
 docs/de/abbild.md
+docs/de/downloads.md
 docs/de/hardware.md
 docs/de/installation.md
 docs/de/materialien.md
@@ -130,6 +131,7 @@ docs/de/setup.md
 docs/de/sicherung.md
 docs/de/speicherkarte.md
 docs/de/verbindungen.md
+docs/development/firmware.md
 docs/development/performance.md
 docs/development/release.md
 docs/development/validation.md

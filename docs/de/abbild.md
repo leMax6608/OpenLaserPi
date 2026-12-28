@@ -8,7 +8,7 @@ Im [ARM64-Test mit QEMU](https://github.com/leMax6608/OpenLaserPi/actions/runs/5
 
 ## Vorbereitung und Bau
 
-Du brauchst einen Linux-Rechner mit Python ab 3.11, e2fsprogs, xz-utils und mindestens 8 GiB freiem Speicher. Arbeite ohne Root-Rechte in einem eigenen, leeren Ordner. Nach dem Einfügen der Pakete bleiben mindestens 2 GiB im Dateisystem frei. Davon kann das Betriebssystem beim ersten Start Platz für die Auslagerungsdatei reservieren. Die Installation benötigt danach noch 512 MiB. Das Beispiel für die veröffentlichte Alpha benötigt außerdem Git und curl. Es lädt den passenden Quellstand und beide Pakete für Trixie, arm64 und Python 3.13. Vergleiche die folgenden Werte vorher mit den [veröffentlichten Prüfsummen](../installation/downloads.md). Der Entwicklungsstand akzeptiert nur Pakete seiner eigenen Version.
+Du brauchst einen Linux-Rechner mit Python ab 3.11, e2fsprogs, xz-utils und mindestens 8 GiB freiem Speicher. Arbeite ohne Root-Rechte in einem eigenen, leeren Ordner. Nach dem Einfügen der Pakete bleiben mindestens 2 GiB im Dateisystem frei. Davon kann das Betriebssystem beim ersten Start Platz für die Auslagerungsdatei reservieren. Die Installation benötigt danach noch 512 MiB. Das Beispiel für die veröffentlichte Alpha benötigt außerdem Git und curl. Es lädt den passenden Quellstand und beide Pakete für Trixie, arm64 und Python 3.13. Vergleiche die folgenden Werte vorher mit den [veröffentlichten Prüfsummen](downloads.md). Der Entwicklungsstand akzeptiert nur Pakete seiner eigenen Version.
 
 ```sh
 (

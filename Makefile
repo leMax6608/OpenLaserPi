@@ -1,5 +1,5 @@
 SHELL := /bin/sh
-.PHONY: inventory package benchmark schemas setup dev build test check format audit e2e demo desktop desktop-check desktop-package
+.PHONY: inventory package benchmark firmware-check schemas setup dev build test check format audit e2e demo desktop desktop-check desktop-package
 
 setup:
 	uv sync --locked
@@ -10,6 +10,9 @@ build:
 
 dev: build
 	uv run --locked openlaserpi
+
+firmware-check:
+	uv run --locked python -I -m pytest tests/firmware/check.py -qs
 
 benchmark: build
 	uv run --locked python scripts/benchmark.py

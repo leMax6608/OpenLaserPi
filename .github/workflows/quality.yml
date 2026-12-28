@@ -39,6 +39,8 @@ jobs:
       - run: make setup
       - run: make check
       - run: uv run --locked pytest --junitxml=reports/python.xml
+      - name: Verify the adapter with GRBL 1.1h in a temporary AVR emulator
+        run: make firmware-check
       - run: pnpm --dir frontend test
       - run: pnpm --dir frontend exec playwright install --with-deps chromium --only-shell
       - run: make e2e

@@ -92,3 +92,37 @@ def test_published_image_guides_bind_scripts_and_archives_to_same_tag():
             assert "--" + part + "-sha256 " + digest in script
         blocks.append(script)
     assert blocks[0] == blocks[1]
+
+
+def test_desktop_downloads_match_the_verified_inventory_in_both_languages():
+    guides = [
+        (ROOT / "docs" / folder / "downloads.md").read_text(encoding="utf-8")
+        for folder in ("installation", "de")
+    ]
+    records = []
+    for guide in guides:
+        header, _, _ = guide.partition("<details>")
+        assets = re.findall(
+            r"\| (.+?) \| \[([^\]]+)\]\((https://github\.com/leMax6608/OpenLaserPi/releases/download/[^)]+)\) \| (\d+[.,]\d) MB \|",
+            header,
+        )
+        expected = [
+            ("Windows · Intel / AMD", "x64 · EXE", "windows-x64-unsigned.exe"),
+            ("Windows · ARM", "ARM64 · EXE", "windows-arm64-unsigned.exe"),
+            ("Mac · Apple silicon", "ARM64 · DMG", "macos-arm64-unsigned.dmg"),
+            ("Mac · Intel", "x64 · DMG", "macos-x64-unsigned.dmg"),
+            ("Linux · Intel / AMD", "x64 · TAR.GZ", "linux-x64-unsigned.tar.gz"),
+        ]
+        for (host, kind, url, size), (target, label, suffix) in zip(assets, expected, strict=True):
+            assert host == target and kind == label and url.endswith("-" + suffix)
+            assert float(size.replace(",", ".")) > 0
+            assert guide.count(url) == 2
+            assert re.search(re.escape(url) + r"\) \| " + chr(96) + "[0-9a-f]{64}", guide)
+        links = re.findall(
+            r"\((https://github\.com/leMax6608/OpenLaserPi/(?:releases|commit|actions)/[^)]+)\)",
+            guide,
+        )
+        hashes = re.findall("[a-f0-9]{64}", guide)
+        assert len(hashes) == 13 and len(set(links)) == 18
+        records.append((links, hashes, [s.replace(",", ".") for _, _, _, s in assets]))
+    assert records[0] == records[1]

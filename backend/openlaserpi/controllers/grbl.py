@@ -15,6 +15,22 @@ RESET = b"\x18"
 DRAIN = b"G4 P0.01\n"
 
 
+# These are unsolicited state changes. They cannot confirm an inspection,
+# acknowledge a line or authorize further commands.
+STATE_MESSAGES = {
+    "[MSG:Check Door]": "door",
+    "[MSG:Check Limits]": "alarm",
+    "[MSG:Reset to continue]": "alarm",
+    "[MSG:'$H'|'$X' to unlock]": "alarm",
+    "[MSG:Caution: Unlocked]": "unsafeState",
+    "[MSG:Restoring defaults]": "unsafeState",
+    "[MSG:Restoring spindle]": "unsafeState",
+    "[MSG:Sleeping]": "unsafeState",
+    "[MSG:Enabled]": "unsafeState",
+    "[MSG:Disabled]": "unsafeState",
+}
+
+
 class Transport(Protocol):
     def write(self, payload: bytes, /) -> int | None: ...
     def readline(self, size: int, /) -> bytes: ...
@@ -25,6 +41,10 @@ class Transport(Protocol):
 class Event:
     kind: str
     value: Any = None
+
+    def check_feedback(self) -> None:
+        if self.kind == "message" and self.value in STATE_MESSAGES:
+            raise Problem(STATE_MESSAGES[self.value])
 
 
 @dataclass
