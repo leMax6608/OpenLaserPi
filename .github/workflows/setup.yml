@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26-intel, windows-2025, windows-11-arm, ubuntu-24.04]
+        os: [macos-26, macos-26-intel, windows-2025, windows-11-arm, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -71,7 +71,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           case "${{ matrix.os }}" in
-            macos-15) test "$(uname -m)" = arm64 ;;
+            macos-26) test "$(uname -m)" = arm64 ;;
             macos-26-intel) test "$(uname -m)" = x86_64 ;;
             *) exit 1 ;;
           esac

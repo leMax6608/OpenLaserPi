@@ -13,6 +13,15 @@ from package_server import ROOT, version
 LICENSES = ROOT / "installer" / "licenses"
 MANIFEST = LICENSES / "sources.json"
 CACHE = ROOT / ".tmp" / "sources"
+NOTICES = ("GPL-3.0-only.txt", "LGPL-3.0-only.txt", "README.md", "sources.json")
+
+
+def notice_files() -> list[Path]:
+    result = [LICENSES / name for name in NOTICES]
+    for path in result:
+        if not path.is_file() or path.is_symlink() or path.resolve() != path:
+            raise ValueError(f"Missing or linked notice {path.name}")
+    return result
 
 
 def digest(file: Path) -> str:
@@ -63,7 +72,7 @@ def main():
     dest = ROOT / "artifacts" / ("OpenLaserPi-Setup-" + version() + "-third-party-sources.zip")
     dest.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(dest, "w") as archive:
-        for path in sorted([*files, *LICENSES.glob("*")]):
+        for path in sorted([*files, *notice_files()]):
             if path.is_file():
                 info = zipfile.ZipInfo(path.name)
                 with path.open("rb") as src, archive.open(info, "w") as out:

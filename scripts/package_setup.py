@@ -12,6 +12,7 @@ import sysconfig
 from pathlib import Path
 
 from package_server import ROOT, package, version
+from setup_sources import notice_files
 
 NAME = "OpenLaserPi Setup"
 INSTALLER = ROOT / "installer"
@@ -45,7 +46,9 @@ def run(*args, **kwargs):
 
 
 def metadata(folder: Path) -> None:
-    shutil.copytree(INSTALLER / "licenses", folder)
+    folder.mkdir()
+    for path in notice_files():
+        shutil.copyfile(path, folder / path.name)
     shutil.copyfile(ROOT / "LICENSE", folder / "OpenLaserPi-MIT.txt")
     shutil.copyfile(ROOT / "NOTICE.md", folder / "NOTICE.md")
     py_license = next(
