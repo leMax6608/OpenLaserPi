@@ -118,6 +118,7 @@
 | macOS 27 arm64 | 113 document, archive and distribution checks including local links within the server inventory. Extracted the archive and verified its full manifest. | Local runs, 2026-12-28 |
 | macOS 27 arm64 | Verified the real 555,581,064-byte Raspberry Pi OS Lite download and 3,120,562,176 expanded bytes. Validated sample local metadata against the pinned upstream Imager schema. 850 Python and 44 web tests passed, including 40 file/recipe tests with disposable data and no media access. | Local runs, 2026-12-28 |
 | macOS 27 arm64 | Desktop card wizard in English and German at 900 × 724 and 740 × 550. Fixed a 15 px German button overflow. Exercised retries, cancellation and reconnection to a local SSH fixture with a version mismatch. 172 Setup, packaging, release-client and documentation tests passed. | Local runs, 2026-12-28 |
+| macOS 27 arm64 | Non-bootable catalog fixture, URL encoding, checksums and GUI test shell syntax. All 15 image integration tests passed. The official Imager GUI test requires the isolated Linux runner. | Local runs, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.
