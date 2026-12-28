@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.base import AEADEncryptionContext
 
 from openlaserpi import VERSION
+from openlaserpi.configuration.history import HISTORY_LIMIT, validated
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import Config, Problem, check, digest, uid
 from openlaserpi.database.store import Store, now
@@ -57,6 +58,15 @@ def assets(db: sqlite3.Connection) -> dict[str, str]:
         is None,
         "integrity",
     )
+    for body, checksum, revision, current, kind in db.execute(
+        """SELECT h.data,h.checksum,h.revision,r.revision,r.kind
+           FROM profile_history h JOIN records r ON r.id=h.profile"""
+    ):
+        check(
+            kind == "profiles" and 0 < current - revision <= HISTORY_LIMIT,
+            "integrity",
+        )
+        validated({"data": body, "checksum": checksum})
     for key, body, size in db.execute("SELECT hash,body,size FROM designs"):
         check(
             isinstance(body, str) and len(body.encode()) == size and digest(body) == key,

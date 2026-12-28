@@ -838,3 +838,52 @@ dialog > .surface-status {
   gap: 24px;
   align-items: start;
 }
+
+.profile-row .grow {
+  overflow-wrap: anywhere;
+  min-width: 10rem;
+}
+.version-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 265px) auto;
+  align-items: end;
+  justify-content: start;
+  gap: 8px;
+}
+.version-picker .field,
+.version-picker select {
+  min-width: 0;
+  width: 100%;
+}
+.version-pair {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  display: grid;
+  grid-template-columns: minmax(110px, 0.9fr) repeat(2, minmax(0, 1.3fr));
+  gap: 5px 16px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.version-pair:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.version-pair > div:last-child {
+  color: var(--text);
+  font-weight: 550;
+}
+.version-pair small {
+  display: block;
+  font-weight: 400;
+  margin-bottom: 2px;
+}
+@media (max-width: 640px) {
+  .version-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .version-pair > b {
+    grid-column: 1/-1;
+  }
+  .profile-row > .row {
+    flex-wrap: wrap;
+  }
+}

@@ -111,7 +111,7 @@ def test_profiles_and_diagnostics_boundary(client):
     row = client.post("/api/profiles", json={**p, "name": "My profile"}).json()
     route = "/api/profiles/" + row["id"]
     assert client.put(route + "?revision=1", json={**p, "name": "Updated"}).json()["revision"] == 2
-    assert client.delete(route).status_code == 200
+    assert client.delete(route + "?revision=2").status_code == 200
     assert (
         client.post("/api/profiles/sculpfun-s30/select").json()["machine"]["state"]
         == "disconnected"

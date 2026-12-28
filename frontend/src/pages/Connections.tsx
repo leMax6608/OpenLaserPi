@@ -25,7 +25,7 @@ function ProfileStep() {
     void action(async () => {
       const row = await post<Entry<Profile>>('/profiles', value)
       open(false)
-      await post('/profiles/' + row.id + '/select')
+      await post('/profiles/' + row.id + '/select?revision=' + row.revision)
     }, t('saved'))
   return (
     <div className="two-col">

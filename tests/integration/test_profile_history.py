@@ -1,0 +1,240 @@
+"""Profile versions preserve operator input independently of controller ownership."""
+
+import secrets
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from openlaserpi.configuration import history
+from openlaserpi.configuration.profiles import Profile
+from openlaserpi.core import MIGRATIONS, Problem, compact_json, digest
+from openlaserpi.database.store import Store
+
+
+def new(client):
+    base = next(
+        row["data"] for row in client.get("/api/profiles").json() if row["id"] == "sculpfun-s30"
+    )
+    draft = {
+        **base,
+        "name": "Workshop",
+        "variant": "Test fixture",
+        "port": "/dev/serial/by-id/fixture",
+        "notes": "Review locally",
+    }
+    response = client.post("/api/profiles", json=draft)
+    assert response.status_code == 200
+    return "/api/profiles/" + response.json()["id"], draft
+
+
+def update(client, path, draft, rev):
+    result = client.put(path + f"?revision={rev}", json=draft)
+    assert result.status_code == 200, result.text
+    return result.json()
+
+
+def restore(client, path, revision=2, source=1, confirm=True):
+    return client.post(
+        path + "/restore", json={"revision": revision, "source": source, "confirm": confirm}
+    )
+
+
+def test_restore_never_selects_or_opens_a_profile(client, monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail("No USB access permitted")
+
+    monkeypatch.setattr("serial.Serial.open", forbidden)
+    before = client.get("/api/status").json()
+    path, draft = new(client)
+    assert client.get(path + "/history").json()["previous"] == []
+    changed = {**draft, "notes": "Different", "width": 200, "port": "/dev/tty-placeholder"}
+    row = update(client, path, changed, 1)
+    assert row["revision"] == 2
+    summary = client.get(path + "/history").json()
+    assert summary["current"]["data"] == changed
+    assert summary["previous"][0]["data"] == draft
+    result = restore(client, path)
+    assert result.status_code == 200 and result.json()["data"] == draft
+    assert result.json()["revision"] == 3
+    summary = client.get(path + "/history").json()
+    assert [r["data"] for r in summary["previous"]] == [changed, draft]
+    status = client.get("/api/status").json()
+    assert status["machine"]["profileId"] == before["machine"]["profileId"] == "simulator"
+    assert status["machine"]["epoch"] == before["machine"]["epoch"]
+    assert status["profilesRevision"] == before["profilesRevision"] + 3
+    assert client.post(path + "/select?revision=2").status_code == 409
+    active = client.post(path + "/select?revision=3").json()["machine"]
+    assert active["state"] == "disconnected" and not active["simulation"]
+    assert client.get(path + "/history").is_success
+    assert restore(client, path, 3, 2).status_code == 409
+    assert client.put(path + "?revision=3", json=changed).status_code == 409
+    assert client.delete(path + "?revision=3").status_code == 409
+    assert client.get("/api/status").json()["machine"]["epoch"] == active["epoch"]
+
+
+@pytest.mark.parametrize("confirm", [False, "true", 1, None])
+def test_restore_needs_explicit_confirmation(client, confirm):
+    path, draft = new(client)
+    update(client, path, {**draft, "variant": "b"}, 1)
+    assert restore(client, path, confirm=confirm).status_code in (400, 422)
+    assert len(client.get(path + "/history").json()["previous"]) == 1
+
+
+def test_history_is_bounded_and_deleted_with_profile(client, tmp_path):
+    path, draft = new(client)
+    for rev in range(1, 15):
+        update(client, path, {**draft, "variant": "Version " + str(rev + 1)}, rev)
+    versions = client.get(path + "/history").json()
+    assert [r["revision"] for r in versions["previous"]] == list(range(14, 4, -1))
+    assert restore(client, path, 15, 4).status_code == 404
+    assert restore(client, path, 15, 15).status_code == 400
+    assert restore(client, path, 15, 5).json()["data"]["variant"] == "Version 5"
+    assert client.delete(path + "?revision=15").status_code == 409
+    assert not client.delete(path).is_success
+    assert client.delete(path + "?revision=16").is_success
+    assert client.get(path + "/history").status_code == 404
+    with sqlite3.connect(tmp_path / "state.sqlite") as db:
+        assert db.execute("SELECT COUNT(*) FROM profile_history").fetchone() == (0,)
+        assert db.execute(
+            "SELECT count(*) FROM audit WHERE event='profile.restore'"
+        ).fetchone() == (1,)
+    db.close()
+
+
+@pytest.mark.parametrize("role", ["operator", "monitor", "operate", "read"])
+def test_profile_history_admin_sessions_only(client, role):
+    path, draft = new(client)
+    update(client, path, {**draft, "notes": "Updated"}, 1)
+    headers = {}
+    if role in ("read", "operate"):
+        token = client.post("/api/tokens", json={"name": "Test", "scope": role}).json()["token"]
+        headers["Authorization"] = "Bearer " + token
+    else:
+        account = {"name": "Test", "password": secrets.token_urlsafe(17)}
+        assert client.post("/api/users", json={**account, "role": role}).is_success
+        assert (
+            client.post("/api/logout").is_success
+            and client.post("/api/login", json=account).is_success
+        )
+    response = client.get(path + "/history", headers=headers)
+    assert response.status_code == 403 and draft["notes"] not in response.text
+    assert (
+        client.post(
+            path + "/restore", json={"revision": 2, "source": 1, "confirm": True}, headers=headers
+        ).status_code
+        == 403
+    )
+
+
+def test_builtin_history_and_mutations_rejected(client):
+    path = "/api/profiles/sculpfun-s30"
+    assert client.get(path + "/history").status_code == 409
+    assert restore(client, path).status_code == 409
+    assert client.delete(path + "?revision=1").status_code == 409
+
+
+def test_edit_and_restore_have_one_revision_winner(client):
+    path, draft = new(client)
+    update(client, path, {**draft, "notes": "Second"}, 1)
+
+    def race(action):
+        if action:
+            return restore(client, path)
+        return client.put(path + "?revision=2", json={**draft, "notes": "Third"})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(race, [True, False]))
+    assert sorted(r.status_code for r in results) == [200, 409]
+    summary = client.get(path + "/history").json()
+    assert summary["current"]["revision"] == 3
+    assert [r["revision"] for r in summary["previous"]] == [2, 1]
+
+
+@pytest.mark.parametrize("accept_checksum", [True, False])
+def test_revalidate_archived_input_and_checksum_before_restore_and_backup(
+    client, tmp_path, accept_checksum
+):
+    path, draft = new(client)
+    update(client, path, {**draft, "notes": "New data"}, 1)
+    body = "{}" if accept_checksum else compact_json({**draft, "port": "/dev/changed"})
+    with sqlite3.connect(tmp_path / "state.sqlite") as db:
+        db.execute(
+            "UPDATE profile_history SET data=?,checksum=?",
+            (body, digest(body) if accept_checksum else digest(compact_json(draft))),
+        )
+    db.close()
+    assert client.get(path + "/history").json()["code"] == "integrity"
+    assert restore(client, path).json()["code"] == "integrity"
+    assert client.post("/api/system/backups").json()["code"] == "integrity"
+    assert client.get("/api/system/backups").json() == []
+    assert (
+        next(r for r in client.get("/api/profiles").json() if path.endswith(r["id"]))["revision"]
+        == 2
+    )
+
+
+def test_migration_retains_existing_profile_and_next_mutation_starts_history(tmp_path):
+    with sqlite3.connect(tmp_path / "state.sqlite") as db:
+        db.create_function("olp_digest", 1, digest, deterministic=True)
+        for script in sorted(MIGRATIONS.glob("*.sql"))[:6]:
+            db.executescript(script.read_text())
+        db.execute("PRAGMA user_version=6")
+        profile = dict(
+            name="Fixture", model="Laser", manufacturer="Test", version=1, protocol="grbl"
+        )
+        db.execute(
+            "INSERT INTO records VALUES('a','profiles','Fixture',?,7,123,'u',0)",
+            (compact_json(profile),),
+        )
+    db.close()
+    store = Store(tmp_path)
+    try:
+        version = history.history(store, "a")
+        assert version["current"]["revision"] == 7 and version["previous"] == []
+        history.replace(store, "a", 7, "u", Profile.model_validate({**profile, "name": "New"}))
+        assert history.history(store, "a")["previous"][0]["revision"] == 7
+    finally:
+        store.close()
+
+
+def test_no_profile_change_if_history_or_audit_cannot_persist(client, monkeypatch):
+    path, draft = new(client)
+
+    def fail(*args):
+        raise Problem("storage", 507)
+
+    monkeypatch.setattr(Store, "audit", fail)
+    assert client.put(path + "?revision=1", json={**draft, "variant": "new"}).status_code == 507
+    rows = client.get(path + "/history").json()
+    assert rows["previous"] == [] and rows["current"]["data"] == draft
+
+
+def test_versions_return_after_encrypted_restore_without_selecting(client, setup_data):
+    path, draft = new(client)
+    update(client, path, {**draft, "notes": "Second"}, 1)
+    info = client.post("/api/system/backups").json()
+    assert client.delete(path + "?revision=2").is_success
+    result = client.post(
+        "/api/system/backups/" + info["id"] + "/restore",
+        json={
+            "confirmation": "RESTORE",
+            "password": setup_data["password"],
+            "sha256": info["sha256"],
+        },
+    )
+    assert result.status_code == 200, result.text
+    assert client.get(path + "/history").status_code == 401
+    assert client.post(
+        "/api/login", json={k: setup_data[k] for k in ("name", "password")}
+    ).is_success
+    assert client.get(path + "/history").json()["previous"][0]["data"] == draft
+    assert restore(client, path).status_code == 200
+    assert client.get("/api/status").json()["machine"]["profileId"] == "simulator"
+
+
+def test_enforce_profile_storage_budget(client, monkeypatch):
+    known = client.get("/api/profiles").json()
+    monkeypatch.setattr(history, "PROFILE_LIMIT", len(known))
+    attempt = client.post("/api/profiles", json=known[0]["data"])
+    assert attempt.json()["code"] == "limit"
+    assert client.get("/api/profiles").json() == known

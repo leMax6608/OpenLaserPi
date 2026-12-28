@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Copy, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react'
-import { api, post, jsonFile, loadJson } from '../api/http'
+import { api, post, loadJson } from '../api/http'
 import type { Entry, Profile, Port } from '../api/types'
 import { useApp } from '../components/context'
 import { useLang } from '../locales'
+import { ProfileHistory, ExportProfile, VersionsButton } from '../features/ProfileVersions'
 import { FirmwareReport } from '../features/FirmwareReport'
 import {
   Button,
@@ -186,18 +187,27 @@ export function EditProfile({
 }
 
 export default function Profiles() {
-  const { t } = useLang()
+  const { t, decimal } = useLang()
   const {
-    status: { machine: m },
+    status: { machine: m, profilesRevision, instance },
     admin,
     action,
   } = useApp()
+  const [versions, compare] = useState<string>()
+  const [exporting, share] = useState<Profile>()
   const [list, setList] = useState<Entry<Profile>[]>([])
   const [draft, edit] = useState<{ row?: Entry<Profile>; data: Profile }>()
   const refresh = async () => setList(await api('/profiles'))
   useEffect(() => {
-    void action(refresh)
-  }, [action])
+    let current = true
+    void action(async () => {
+      const result = await api<Entry<Profile>[]>('/profiles')
+      if (current) setList(result)
+    })
+    return () => {
+      current = false
+    }
+  }, [action, profilesRevision, instance])
   const save = (data: Profile) =>
     void action(async () => {
       const row = draft?.row
@@ -240,7 +250,7 @@ export default function Profiles() {
       <Panel>
         <p>{t('profileLocked')}</p>
         {list.map((row) => (
-          <div key={row.id} className="list-item wrap">
+          <div key={row.id} className="list-item wrap profile-row">
             <div className="grow">
               <b>{row.name}</b>
               <small>
@@ -249,34 +259,45 @@ export default function Profiles() {
                   : row.data.protocol.toUpperCase()}{' '}
                 ·{' '}
                 {row.data.width && row.data.height
-                  ? row.data.width + ' × ' + row.data.height + ' mm'
+                  ? decimal(row.data.width) + ' × ' + decimal(row.data.height) + ' mm'
                   : t('unknown')}
-                {row.builtin ? ' · ' + t('builtin') : ''}
+                {' · ' +
+                  (row.builtin ? t('builtin') : t('profileRevision', { number: row.revision }))}
               </small>
             </div>
             <div className="row small-gap">
-              <IconButton label={t('export')} onClick={() => jsonFile(row.data, row.name)}>
+              <IconButton
+                label={t('profileExport') + ' · ' + row.name}
+                onClick={() => share(row.data)}
+              >
                 <Download />
               </IconButton>
               {admin && (
                 <>
+                  {!row.builtin && <VersionsButton row={row} open={compare} />}
                   <IconButton
-                    label={t('duplicate')}
+                    label={t('duplicate') + ' · ' + row.name}
                     onClick={() => edit({ data: { ...row.data, name: row.name + ' 2' } })}
                   >
                     <Copy />
                   </IconButton>
                   {!row.builtin && row.id !== m.profileId && (
                     <>
-                      <IconButton label={t('edit')} onClick={() => edit({ row, data: row.data })}>
+                      <IconButton
+                        label={t('edit') + ' · ' + row.name}
+                        onClick={() => edit({ row, data: row.data })}
+                      >
                         <Pencil />
                       </IconButton>
                       <IconButton
-                        label={t('delete')}
+                        label={t('delete') + ' · ' + row.name}
                         onClick={() => {
-                          if (confirm(t('confirmDelete', { name: row.name })))
+                          if (confirm(t('profileDelete', { name: row.name })))
                             void action(async () => {
-                              await api('/profiles/' + row.id, 'DELETE')
+                              await api(
+                                '/profiles/' + row.id + '?revision=' + row.revision,
+                                'DELETE',
+                              )
                               await refresh()
                             })
                         }}
@@ -287,7 +308,11 @@ export default function Profiles() {
                   )}
                   <Button
                     disabled={m.profileId === row.id || !!m.job || !!m.fault || m.inspection}
-                    onClick={() => void action(() => post('/profiles/' + row.id + '/select'))}
+                    onClick={() =>
+                      void action(() =>
+                        post('/profiles/' + row.id + '/select?revision=' + row.revision),
+                      )
+                    }
                   >
                     {t(m.profileId === row.id ? 'selected' : 'select')}
                   </Button>
@@ -298,6 +323,15 @@ export default function Profiles() {
         ))}
         <Notice>{t('diagnosticsOnly')}</Notice>
       </Panel>
+      {versions && (
+        <ProfileHistory
+          id={versions}
+          revision={list.find((row) => row.id === versions)?.revision}
+          close={() => compare(undefined)}
+          refresh={refresh}
+        />
+      )}
+      {exporting && <ExportProfile data={exporting} close={() => share(undefined)} />}
       {draft && <EditProfile draft={draft.data} save={save} close={() => edit(undefined)} />}
     </>
   )

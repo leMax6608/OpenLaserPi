@@ -48,6 +48,7 @@ class Service:
         self.sequence = 0
         self.catalog_revision = 0
         self.materials_revision = 0
+        self.profiles_revision = 0
         self.machine = Machine(self.db, self.cfg)
         self.jobs = Scheduler(self.db, self.machine, self.library, self.worker)
         self.cameras = Cameras(self.db)
@@ -119,6 +120,7 @@ class Service:
             "sequence": self.sequence,
             "catalogRevision": self.catalog_revision,
             "materialsRevision": self.materials_revision,
+            "profilesRevision": self.profiles_revision,
             "machine": self.machine.snapshot(),
             "host": self.host,
             "camera": camera,

@@ -14,6 +14,7 @@ backend/migrations/003-captures.sql
 backend/migrations/004-job-size.sql
 backend/migrations/005-designs.sql
 backend/migrations/006-material-favorites.sql
+backend/migrations/007-profile-history.sql
 backend/openlaserpi/__init__.py
 backend/openlaserpi/api/__init__.py
 backend/openlaserpi/api/accounts.py
@@ -34,6 +35,7 @@ backend/openlaserpi/cameras/imaging.py
 backend/openlaserpi/cameras/network.py
 backend/openlaserpi/cameras/schema.py
 backend/openlaserpi/configuration/__init__.py
+backend/openlaserpi/configuration/history.py
 backend/openlaserpi/configuration/profiles.py
 backend/openlaserpi/controllers/__init__.py
 backend/openlaserpi/controllers/dialogue.py
