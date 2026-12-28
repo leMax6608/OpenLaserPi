@@ -20,6 +20,8 @@ permissions:
   contents: read
 jobs:
   bundle:
+    outputs:
+      server_sha256: ${{ steps.package.outputs.server_sha256 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -30,13 +32,15 @@ jobs:
         with:
           node-version: "24.24.0"
           package-manager-cache: false
-      - run: |
+      - id: package
+        run: |
           npm install -g pnpm@11.25.0
           pnpm --dir frontend install --frozen-lockfile
           make build
           python3 scripts/package_server.py
           python3 scripts/setup_sources.py
           (cd artifacts && sha256sum --check *.sha256)
+          printf 'server_sha256=%s\n' "$(sha256sum artifacts/*-server.tar.gz | cut -c1-64)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: setup-server
@@ -49,6 +53,8 @@ jobs:
           if-no-files-found: error
   app:
     needs: bundle
+    env:
+      OLP_TEST_SERVER_HASH: ${{ needs.bundle.outputs.server_sha256 }}
     strategy:
       fail-fast: false
       matrix:
@@ -87,19 +93,26 @@ jobs:
         if: runner.os == 'Windows'
         run: ./installer/platform/windows/compiler.ps1
       - name: Package native app and run binary self-test
+        timeout-minutes: 16
         run: uv run --locked --group setup python scripts/package_setup.py --prebuilt-server
       - name: Install and remove the packaged Windows utility
+        timeout-minutes: 6
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         if: runner.os == 'Windows'
         run: ./installer/platform/windows/test.ps1
       - name: Mount and test the packaged Mac utility
+        timeout-minutes: 6
         if: runner.os == 'macOS'
         run: bash installer/platform/macos/test.sh
       - name: Extract and test the Linux utility
+        timeout-minutes: 6
         if: runner.os == 'Linux'
         run: |
+          (cd artifacts && sha256sum --check OpenLaserPi-Setup-*-linux-*-unsigned.tar.gz.sha256)
           mkdir -p .tmp/linux-portable
           tar -xzf artifacts/OpenLaserPi-Setup-*-linux-*-unsigned.tar.gz -C .tmp/linux-portable
-          ".tmp/linux-portable/OpenLaserPi Setup/OpenLaserPi Setup" --self-test
+          timeout 100s ".tmp/linux-portable/OpenLaserPi Setup/OpenLaserPi Setup" --self-test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: setup-${{ matrix.os }}

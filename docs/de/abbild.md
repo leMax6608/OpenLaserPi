@@ -6,18 +6,28 @@ Im [ARM64-Test mit QEMU](https://github.com/leMax6608/OpenLaserPi/actions/runs/5
 
 ## Vorbereitung und Bau
 
-Du brauchst einen Linux-Rechner mit Python ab 3.11, e2fsprogs, xz-utils und mindestens 8 GiB freiem Speicher. Arbeite ohne Root-Rechte im ausgecheckten Projekt. Nach dem Einfügen der Pakete bleiben mindestens 2 GiB im Dateisystem frei. Davon kann das Betriebssystem beim ersten Start Platz für die Auslagerungsdatei reservieren. Die Installation benötigt danach noch 512 MiB. Lege das Serverarchiv und das passende Paket für Trixie, arm64 und Python 3.13 aus demselben Build in `artifacts/` ab. Trage die beiden unabhängig aus einer vertrauenswürdigen Quelle geprüften SHA-256-Werte als jeweils 64 kleine Hexadezimalzeichen ein.
+Du brauchst einen Linux-Rechner mit Python ab 3.11, e2fsprogs, xz-utils und mindestens 8 GiB freiem Speicher. Arbeite ohne Root-Rechte in einem eigenen, leeren Ordner. Nach dem Einfügen der Pakete bleiben mindestens 2 GiB im Dateisystem frei. Davon kann das Betriebssystem beim ersten Start Platz für die Auslagerungsdatei reservieren. Die Installation benötigt danach noch 512 MiB. Das Beispiel für die veröffentlichte Alpha benötigt außerdem Git und curl. Es lädt den passenden Quellstand und beide Pakete für Trixie, arm64 und Python 3.13. Vergleiche die folgenden Werte vorher mit den [veröffentlichten Prüfsummen](../installation/downloads.md). Der Entwicklungsstand akzeptiert nur Pakete seiner eigenen Version.
 
 ```sh
-out="$HOME/OpenLaserPi-Imager"
-python3 -I scripts/prepare_image.py --download-base \
-  --server artifacts/openlaserpi-0.1.0-alpha.1-server.tar.gz \
-  --server-sha256 SERVER_PRUEFSUMME \
-  --wheels artifacts/openlaserpi-0.1.0-alpha.1-wheels-trixie-arm64-cp313.zip \
-  --wheels-sha256 PAKET_PRUEFSUMME \
-  --output "$out"
-cd "$out"
-sha256sum --check openlaserpi-0.1.0-alpha.1-trixie-arm64.img.xz.sha256
+(
+  set -eu
+  git clone --branch v0.1.0-alpha.1 --depth 1 https://github.com/leMax6608/OpenLaserPi.git OpenLaserPi-0.1.0-alpha.1
+  cd OpenLaserPi-0.1.0-alpha.1
+  test "$(git rev-parse HEAD)" = 23e945078fc1f6105d09fd0aea4d97cef3f328c9
+  url=https://github.com/leMax6608/OpenLaserPi/releases/download/v0.1.0-alpha.1
+  server=openlaserpi-0.1.0-alpha.1-server.tar.gz
+  wheels=openlaserpi-0.1.0-alpha.1-wheels-trixie-arm64-cp313.zip
+  for file in "$server" "$wheels"; do
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "$url/$file" -o "$file"
+  done
+  out="$HOME/OpenLaserPi-Imager"
+  python3 -I scripts/prepare_image.py --download-base \
+    --server "$server" --server-sha256 70e550ce3ec7b19ac50ff89148f2006a3d3e9eca984e6cbf8b9368bc24bc5f1d \
+    --wheels "$wheels" --wheels-sha256 330f6ca24f803268196bc0890fa6e9be2448ca96b24c5b729b61c3a2e5511587 \
+    --output "$out"
+  cd "$out"
+  sha256sum --check openlaserpi-0.1.0-alpha.1-trixie-arm64.img.xz.sha256
+)
 ```
 
 Das Skript prüft den Originaldownload von Raspberry Pi OS Lite 64 Bit vom 24.12.2026 und die entpackte Datei. Mit `--base /pfad/zur/originaldatei.img.xz` anstelle von `--download-base` kannst du offline arbeiten. Verwende nur die im [Bauhandbuch](../installation/image.md) aufgeführte Originalversion. Das Skript arbeitet ausschließlich mit Dateien.

@@ -29,17 +29,17 @@ Install `python3`, `python3-venv`, `ca-certificates`, `curl`, `libffi8`, `libjpe
 
 1. Obtain the server archive, the corresponding pack and their SHA-256 values from a trusted source. Use the same version and build for both. The pack contains executable dependencies. A hash file supplied by an untrusted source cannot authenticate them. Never use a digest from an unverified archive as the expected value.
 2. Transfer the files over a verified SSH connection or trusted removable media. Verify and extract the **server** archive as in the [native installation guide](linux.md#install-on-the-pi). Leave the wheel pack zipped.
-3. From inside the extracted server directory run the following. Substitute the absolute path and independently recorded 64-character lowercase digest. This example uses a Debian 13 arm64 pack.
+3. From inside the extracted server directory run the following. Substitute the absolute path to the ZIP and compare the expected digest with the [independently checked download](downloads.md#optional-offline-dependencies). This example applies to the published alpha.1 package for Debian 13 arm64.
 
 ```sh
 pack="$HOME/openlaserpi-0.1.0-alpha.1-wheels-trixie-arm64-cp313.zip"
-digest=REPLACE_WITH_TRUSTED_SHA256
+digest=330f6ca24f803268196bc0890fa6e9be2448ca96b24c5b729b61c3a2e5511587
 sudo bash install.sh --check --offline="$pack" --sha256="$digest"
 sudo bash install.sh --offline="$pack" --sha256="$digest"
 curl -fsS http://127.0.0.1:8787/api/health
 ```
 
-4. Use the [SSH tunnel and pairing instructions](linux.md#install-on-the-pi). Keep real hardware disconnected. Confirm an idle simulator and try a [zero-power program](../../examples/outline.gcode). Run updates from a verified newer server directory with its own matching pack. On armhf use this manual path instead of web-staged updates. The previous database and code are restored through `sudo bash install.sh --rollback` after [backup and review](recovery.md).
+4. Use the [SSH tunnel and pairing instructions](linux.md#open-the-web-application). Keep real hardware disconnected. Confirm an idle simulator and try a [zero-power program](../../examples/outline.gcode). Run updates from a verified newer server directory with its own matching pack. On armhf use this manual path instead of web-staged updates. The previous database and code are restored through `sudo bash install.sh --rollback` after [backup and review](recovery.md).
 
 ## Verification and reproduction
 

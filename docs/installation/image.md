@@ -12,18 +12,28 @@ The builder leaves at least 2 GiB free after the seed is in place, excluding fil
 
 ## Build and verify
 
-Place the two trusted artifacts in `artifacts/`. Record the expected SHA-256 values independently from the authenticated release or trusted build. Replace both uppercase values below with 64 lowercase hex characters. Run from the repository root.
+This complete example for the public alpha requires Git and curl in addition to the tools above. Run in a fresh directory as a regular user. Check the [input digests](downloads.md) first. Use the same tagged checkout for the builder, server and wheels. The builder rejects a server from a different version.
 
 ```sh
-server=artifacts/openlaserpi-0.1.0-alpha.1-server.tar.gz
-wheels=artifacts/openlaserpi-0.1.0-alpha.1-wheels-trixie-arm64-cp313.zip
-out="$HOME/OpenLaserPi-Imager"
-python3 -I scripts/prepare_image.py --download-base \
-  --server "$server" --server-sha256 TRUSTED_SERVER_SHA256 \
-  --wheels "$wheels" --wheels-sha256 TRUSTED_WHEELS_SHA256 \
-  --output "$out"
-cd "$out"
-sha256sum --check openlaserpi-0.1.0-alpha.1-trixie-arm64.img.xz.sha256
+(
+  set -eu
+  git clone --branch v0.1.0-alpha.1 --depth 1 https://github.com/leMax6608/OpenLaserPi.git OpenLaserPi-0.1.0-alpha.1
+  cd OpenLaserPi-0.1.0-alpha.1
+  test "$(git rev-parse HEAD)" = 23e945078fc1f6105d09fd0aea4d97cef3f328c9
+  url=https://github.com/leMax6608/OpenLaserPi/releases/download/v0.1.0-alpha.1
+  server=openlaserpi-0.1.0-alpha.1-server.tar.gz
+  wheels=openlaserpi-0.1.0-alpha.1-wheels-trixie-arm64-cp313.zip
+  for file in "$server" "$wheels"; do
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "$url/$file" -o "$file"
+  done
+  out="$HOME/OpenLaserPi-Imager"
+  python3 -I scripts/prepare_image.py --download-base \
+    --server "$server" --server-sha256 70e550ce3ec7b19ac50ff89148f2006a3d3e9eca984e6cbf8b9368bc24bc5f1d \
+    --wheels "$wheels" --wheels-sha256 330f6ca24f803268196bc0890fa6e9be2448ca96b24c5b729b61c3a2e5511587 \
+    --output "$out"
+  cd "$out"
+  sha256sum --check openlaserpi-0.1.0-alpha.1-trixie-arm64.img.xz.sha256
+)
 ```
 
 For an offline build, substitute `--base /absolute/path/to/2026-12-24-raspios-trixie-arm64-lite.img.xz` for `--download-base`. Never point this command at a device. The builder requires regular files, checks both OS digests and lengths, validates the archives and partition layout and modifies a temporary copy of the ext4 partition. It checks the filesystem, reads every inserted file back and verifies the recompressed image. Existing outputs are refused. For another build use a new personal directory.

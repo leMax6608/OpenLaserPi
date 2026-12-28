@@ -9,10 +9,14 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import time
 from pathlib import Path
 
 from package_server import ROOT, package, version
 from setup_sources import notice_files
+
+sys.path.insert(0, str(ROOT / "backend"))
+from openlaserpi.system import releases  # noqa: E402
 
 NAME = "OpenLaserPi Setup"
 INSTALLER = ROOT / "installer"
@@ -41,11 +45,34 @@ LIBS = (
 )
 
 
-def run(*args, **kwargs):
-    subprocess.run([str(x) for x in args], check=True, **kwargs)
+def run(stage: str, *args, timeout: int, **kwargs):
+    started = time.monotonic()
+    print(f"Starting {stage} (limit {timeout}s)", flush=True)
+    try:
+        subprocess.run([str(x) for x in args], check=True, timeout=timeout, **kwargs)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"Timed out during {stage} after {timeout}s") from exc
+    print(f"Finished {stage} in {time.monotonic() - started:.1f}s", flush=True)
 
 
-def metadata(folder: Path) -> None:
+def inspect_server(server: Path) -> str:
+    sidecar = server.with_suffix(".gz.sha256")
+    if not server.is_file() or server.is_symlink() or not sidecar.is_file() or sidecar.is_symlink():
+        raise RuntimeError("Missing or linked server input")
+    checksum = sidecar.read_text(encoding="ascii")
+    sha = checksum[:64]
+    if checksum != f"{sha}  {server.name}\n":
+        raise RuntimeError("Invalid server digest record")
+    if os.environ.get("OLP_TEST_SERVER_HASH", sha) != sha:
+        raise RuntimeError("Bundled server differs from the original build")
+    entry = releases.Release(V, sha, server.stat().st_size)
+    if entry.filename != server.name:
+        raise RuntimeError("Wrong bundled server version")
+    releases.validate_archive(server, entry)
+    return sha
+
+
+def metadata(folder: Path, sha: str) -> None:
     folder.mkdir()
     for path in notice_files():
         shutil.copyfile(path, folder / path.name)
@@ -86,6 +113,7 @@ def metadata(folder: Path) -> None:
         "publisherSigned": False,
         "notarized": False,
         "python": platform.python_version(),
+        "serverSha256": sha,
         "dependencies": versions,
     }
     (folder / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -97,13 +125,14 @@ def freeze() -> Path:
     WORK.mkdir(parents=True)
     if sys.argv[1:] == ["--prebuilt-server"]:
         server = ARTIFACTS / f"openlaserpi-{V}-server.tar.gz"
-        expected = server.with_suffix(".gz.sha256").read_text().split()[0]
-        if not server.is_file() or hashlib.sha256(server.read_bytes()).hexdigest() != expected:
-            raise RuntimeError("Prebuilt package verification failed")
-    else:
+    elif not sys.argv[1:]:
         server = package(ARTIFACTS)
+    else:
+        raise SystemExit("Expected no option or --prebuilt-server")
+    sha = inspect_server(server)
+    print(f"Checked {server.name} SHA-256 {sha}", flush=True)
     notices = WORK / "licenses"
-    metadata(notices)
+    metadata(notices, sha)
     args = [
         sys.executable,
         "-m",
@@ -165,14 +194,21 @@ def freeze() -> Path:
     ]:
         args += ["--add-data", str(path) + ":" + dest]
     args.append(str(DESKTOP / "main.py"))
-    run(*args, cwd=ROOT)
+    run("PyInstaller directory build", *args, cwd=ROOT, timeout=600)
     folder = WORK / "dist" / NAME
     if sys.platform == "darwin":
         folder = folder.with_suffix(".app")
         executable = folder / "Contents" / "MacOS" / NAME
     else:
         executable = folder / (NAME + (".exe" if os.name == "nt" else ""))
-    run(executable, "--self-test", timeout=100, cwd=WORK)
+    run(
+        "frozen application self-test",
+        executable,
+        "--self-test",
+        timeout=100,
+        cwd=WORK,
+        env={**os.environ, "OLP_TEST_SERVER_HASH": sha},
+    )
     return folder
 
 
@@ -180,9 +216,10 @@ def dmg(folder: Path) -> Path:
     image = ARTIFACTS / (ARTIFACT + ".dmg")
     root = WORK / "disk"
     root.mkdir()
-    run("ditto", folder, root / folder.name)
+    run("application copy", "ditto", folder, root / folder.name, timeout=100)
     (root / "Applications").symlink_to("/Applications", target_is_directory=True)
     run(
+        "compressed disk image creation",
         "hdiutil",
         "create",
         "-quiet",
@@ -196,8 +233,9 @@ def dmg(folder: Path) -> Path:
         "-srcfolder",
         root,
         image,
+        timeout=200,
     )
-    run("hdiutil", "verify", "-quiet", image)
+    run("disk image verification", "hdiutil", "verify", "-quiet", image, timeout=120)
     return image
 
 
@@ -207,6 +245,7 @@ def windows(folder: Path) -> Path:
         raise RuntimeError("Set ISCC to the Inno Setup 7 compiler")
     architecture = "arm64" if ARCH == "arm64" else "x64compatible"
     run(
+        "Inno Setup compiler",
         compiler,
         "/Qp",
         "/DBuildVersion=" + V,
@@ -215,6 +254,7 @@ def windows(folder: Path) -> Path:
         "/DProgramDir=" + str(folder),
         "/DTargetArch=" + architecture,
         INSTALLER / "platform/windows/setup.iss",
+        timeout=300,
     )
     return ARTIFACTS / (ARTIFACT + ".exe")
 

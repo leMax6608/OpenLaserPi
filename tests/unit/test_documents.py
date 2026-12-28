@@ -68,3 +68,24 @@ def test_public_guides_and_clean_installer_use_identical_verified_archive():
         assert f'"{directory}/$file"' in script
         assert " --proto '=https' --proto-redir '=https'" in script
         assert sha + ' "$file"' in script
+
+
+def test_published_image_guides_bind_scripts_and_archives_to_same_tag():
+    downloads = (ROOT / "docs/installation/downloads.md").read_text(encoding="utf-8")
+    [server] = re.findall(r"[-a-z0-9.]+-server[.]tar[.]gz", downloads)
+    [wheels] = re.findall(r"[-a-z0-9.]+-wheels-trixie-arm64-cp313[.]zip", downloads)
+    [commit] = re.findall(r"commit/([a-f0-9]{40})", downloads)
+    [tag] = set(re.findall(r"releases/download/(v[^/]+)/", downloads))
+    blocks = []
+    for guide in ["installation/image.md", "de/abbild.md"]:
+        text = (ROOT / "docs" / guide).read_text(encoding="utf-8")
+        [script] = re.findall(r"^```sh\n(\(\n  set -eu\n.*?^\))\n```", text, re.S | re.M)
+        assert f"--branch {tag} " in script and commit in script
+        assert f"releases/download/{tag}\n" in script
+        for filename, part in [(server, "server"), (wheels, "wheels")]:
+            line = next(row for row in downloads.splitlines() if filename in row)
+            [digest] = re.findall(r"[a-f0-9]{64}", line)
+            assert f"{part}={filename}\n" in script
+            assert "--" + part + "-sha256 " + digest in script
+        blocks.append(script)
+    assert blocks[0] == blocks[1]
