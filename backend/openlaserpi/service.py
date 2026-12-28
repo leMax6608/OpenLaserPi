@@ -1,0 +1,51 @@
+import asyncio
+import logging
+from typing import Any
+
+from openlaserpi.authentication.service import Auth
+from openlaserpi.configuration.profiles import builtin_profiles, seed_profiles
+from openlaserpi.core import Config
+from openlaserpi.database.store import Store, now
+from openlaserpi.machine.owner import Machine
+from openlaserpi.system.health import health
+
+logger = logging.getLogger(__name__)
+
+
+class Service:
+    def __init__(self, cfg: Config):
+        self.cfg = cfg
+        self.db = Store(cfg.root)
+        seed_profiles(self.db)
+        self.builtins = set(builtin_profiles())
+        self.auth = Auth(self.db, cfg)
+        self.machine = Machine(self.db, cfg)
+        self.host = health(cfg.root)
+        self.clients = 0
+        self.worker = asyncio.Semaphore(2)
+        self.poller = asyncio.create_task(self.monitor())
+
+    def profiles(self) -> list[dict[str, Any]]:
+        rows = self.db.all("SELECT id FROM records WHERE kind='profiles' ORDER BY name")
+        return [
+            {**self.db.record("profiles", row["id"]), "builtin": row["id"] in self.builtins}
+            for row in rows
+        ]
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"machine": self.machine.snapshot(), "host": self.host, "time": now()}
+
+    async def monitor(self) -> None:
+        while True:
+            await asyncio.sleep(4)
+            try:
+                self.host = await asyncio.to_thread(health, self.cfg.root)
+            except Exception:
+                logger.warning("Host health unavailable")
+                self.host = {}
+
+    async def close(self) -> None:
+        self.poller.cancel()
+        await asyncio.gather(self.poller, return_exceptions=True)
+        await self.machine.shutdown()
+        self.db.close()

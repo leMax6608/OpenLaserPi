@@ -1,0 +1,379 @@
+"""Single-loop control authority. Synchronous transitions precede every await."""
+
+import asyncio
+import logging
+import time
+from collections import deque
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from math import dist
+from typing import Any
+
+from openlaserpi.configuration.profiles import Profile
+from openlaserpi.controllers.grbl import HOLD, RESET, RESUME
+from openlaserpi.controllers.simulator import Failure, VirtualSerial
+from openlaserpi.core import Config, Problem, check
+from openlaserpi.database.store import Store, now
+from openlaserpi.gcode.model import Block, Context, Point
+from openlaserpi.safety.policy import Policy, State
+
+logger = logging.getLogger(__name__)
+ACTIVE = (State.RUNNING, State.PAUSED, State.ABORTING, State.HOMING)
+
+
+@dataclass
+class Run:
+    kind: str
+    id: str
+    name: str
+    total: int
+    estimate: float
+    started: float
+    sent: int = 0
+    accepted: int = 0
+    executed: int = 0
+    simulated: float = 0
+    paused: float = 0
+    paused_at: float = 0
+
+    def public(self, rate: float) -> dict[str, Any]:
+        elapsed = (self.paused_at or time.monotonic()) - self.started - self.paused
+        return {
+            "kind": self.kind,
+            "id": self.id,
+            "name": self.name,
+            "total": self.total,
+            "sent": self.sent,
+            "accepted": self.accepted,
+            "executed": self.executed,
+            "elapsed": round(elapsed, 2),
+            "progress": round(100 * self.executed / max(1, self.total), 2),
+            "eta": round(max(0, self.estimate - self.simulated) / rate, 1),
+        }
+
+
+class Machine:
+    def __init__(self, db: Store, cfg: Config):
+        self.db = db
+        self.cfg = cfg
+        self.epoch = 0
+        self.resume_event = asyncio.Event()
+        self.resume_event.set()
+        self.task: asyncio.Task[None] | None = None
+        self.run: Run | None = None
+        self.state = State.DISCONNECTED
+        self.fault: str | None = None
+        self.normal_pause = False
+        self.inspecting = False
+        self.wire: VirtualSerial | None = None
+        self.offset: Point = (0, 0, 0)
+        self.log: deque[dict[str, Any]] = deque(maxlen=60)
+        self.finished: Callable[[Run, str, str | None], None] | None = None
+        self.select(db.setting("profile", "simulator"))
+
+    @property
+    def busy(self) -> bool:
+        return self.state in ACTIVE or self.inspecting
+
+    def select(self, key: str) -> None:
+        check(not self.busy and self.state in (State.DISCONNECTED, State.IDLE), "unsafeState", 409)
+        row = self.db.record("profiles", key)
+        profile = Profile.model_validate(row["data"])
+        if self.wire:
+            self.wire.close()
+        self.wire = None
+        self.offset = (0, 0, 0)
+        self.profile = profile
+        self.key = key
+        self.revision = row["revision"]
+        self.state = State.DISCONNECTED
+        self.epoch += 1
+        self.log.clear()
+        if profile.simulated:
+            self.connect()
+
+    def allow(self, action: str) -> None:
+        Policy.authorize(
+            self.profile,
+            self.state,
+            action,
+            self.normal_pause,
+            bool(self.wire and self.wire.open and not self.fault),
+        )
+        check(not self.inspecting, "unsafeState", 409)
+
+    def connect(self) -> None:
+        self.allow("connect")
+        self.state = State.CONNECTING
+        self.wire = VirtualSerial()
+        self.offset = (0, 0, 0)
+        self.fault = None
+        self.state = State.IDLE
+        self.epoch += 1
+
+    def ctx(self) -> Context:
+        self.allow("preflight")
+        p = self.profile
+        if not self.wire or not (p.width and p.height and p.maxFeed and p.maxPower):
+            raise Problem("profileMismatch")
+        return Context(
+            self.wire.position,
+            self.offset,
+            p.width,
+            p.height,
+            p.maxFeed,
+            p.maxPower,
+            p.capabilities.air,
+        )
+
+    def snapshot(self) -> dict[str, Any]:
+        live = (
+            self.wire
+            if self.wire
+            and self.wire.open
+            and self.state not in (State.UNKNOWN, State.FAULT, State.DISCONNECTED)
+            else None
+        )
+        return {
+            "state": self.state,
+            "profile": self.profile.model_dump(),
+            "profileId": self.key,
+            "revision": self.revision,
+            "simulation": self.profile.simulated,
+            "epoch": self.epoch,
+            "inspection": self.inspecting,
+            "fault": self.fault,
+            "connected": bool(live),
+            "position": live.position if live else None,
+            "offset": self.offset if live else None,
+            "work": [p - o for p, o in zip(live.position, self.offset, strict=True)]
+            if live
+            else None,
+            "feed": live.feed if live else None,
+            "pwm": live.pwm if live else None,
+            "air": live.air if live and self.profile.capabilities.air else None,
+            "job": self.run.public(self.cfg.simulation_rate) if self.run else None,
+            "rate": self.cfg.simulation_rate if live else None,
+        }
+
+    def log_line(self, command: str, reply: str) -> None:
+        self.log.appendleft({"time": now(), "command": command, "reply": reply})
+
+    def console(self, query: str) -> str:
+        self.allow("console")
+        ctx = self.ctx()
+        results = {
+            "?": f"<Idle|MPos:{','.join(f'{v:.3f}' for v in ctx.position)}|FS:0,0>",
+            "$I": "[VER:1.1h.20260101:OpenLaserPi Simulator]",
+            "$$": f"$13=0\n$30={ctx.power}\n$31=0\n$32=1\n$110={ctx.feed}\n$111={ctx.feed}\n$130={ctx.width}\n$131={ctx.height}",
+            "$G": "[GC:G0 G54 G17 G21 G90 G94 M5 "
+            + ("M8" if self.wire and self.wire.air else "M9")
+            + "]",
+            "$#": f"[G54:{','.join(f'{v:.3f}' for v in self.offset)}]",
+        }
+        check(query in results, "query")
+        self.log_line(query, results[query])
+        return results[query]
+
+    def control(
+        self,
+        action: str,
+        actor: str,
+        *,
+        axis: str = "X",
+        delta: float = 0,
+        speed: float = 600,
+        enabled: bool = False,
+        bounds: list[float] | None = None,
+    ) -> None:
+        self.allow(action)
+        self.db.audit(actor, "control." + action, self.key)
+        wire = self.wire
+        if action == "connect":
+            self.connect()
+            return
+        if action == "recover":
+            if wire:
+                wire.close()
+            self.wire = None
+            self.fault = None
+            self.state = State.DISCONNECTED
+            self.epoch += 1
+            return
+        if not wire:
+            raise Problem("linkLost")
+        if action == "disconnect":
+            wire.close()
+            self.wire = None
+            self.state = State.DISCONNECTED
+        elif action == "pause" and self.run:
+            wire.write(HOLD)
+            self.run.paused_at = time.monotonic()
+            self.resume_event.clear()
+            self.normal_pause = True
+            self.state = State.PAUSED
+        elif action == "resume" and self.run:
+            wire.write(RESUME)
+            self.resume_event.set()
+            self.run.paused += time.monotonic() - self.run.paused_at
+            self.run.paused_at = 0
+            self.normal_pause = False
+            self.state = State.RUNNING
+        elif action == "abort":
+            self.stop("aborted")
+        elif action == "origin":
+            self.offset = wire.position
+        elif action == "air":
+            wire.air = enabled
+        else:
+            ctx = self.ctx()
+            check(1 <= speed <= ctx.feed, "feed")
+            x, y, z = ctx.position
+            path: list[Point] = []
+            if action == "jog":
+                check(axis in list(self.profile.axes) and 0 < abs(delta) <= 100, "axis")
+                path = [
+                    (
+                        x + (delta if axis == "X" else 0),
+                        y + (delta if axis == "Y" else 0),
+                        z + (delta if axis in ("Z", "A") else 0),
+                    )
+                ]
+            elif action == "home":
+                path = [(0, 0, 0)]
+            elif action == "return":
+                path = [self.offset]
+            elif action == "frame" and bounds and len(bounds) == 4:
+                x1, y1, x2, y2 = bounds
+                path = [(x1, y1, z), (x2, y1, z), (x2, y2, z), (x1, y2, z), (x1, y1, z)]
+            else:
+                raise Problem("invalid")
+            blocks = []
+            prev = ctx.position
+            for index, pt in enumerate(path):
+                valid_z = (
+                    abs(pt[2]) <= 360
+                    if self.profile.axes == "XYA"
+                    else 0 <= pt[2] <= (self.profile.zTravel or 0)
+                )
+                check(ctx.valid(*pt[:2]) and valid_z, "bounds")
+                blocks.append(Block(index + 1, f"G0 X{pt[0]:.3f} Y{pt[1]:.3f} S0", prev, pt, speed))
+                prev = pt
+            run = Run(
+                action, "", "", len(blocks), sum(b.duration for b in blocks), time.monotonic()
+            )
+            self.start(run, blocks)
+        self.epoch += 1
+
+    def start(self, run: Run, blocks: Iterable[Block]) -> None:
+        self.allow("start")
+        check(self.run is None and self.task is None, "unsafeState", 409)
+        self.run = run
+        self.state = State.HOMING if run.kind == "home" else State.RUNNING
+        self.epoch += 1
+        self.task = asyncio.create_task(self._stream(blocks, run))
+
+    async def _stream(self, blocks: Iterable[Block], run: Run) -> None:
+        wire = self.wire
+        assert wire
+        try:
+            for block in blocks:
+                await self.resume_event.wait()
+                check(self.state in (State.RUNNING, State.HOMING) and wire.open, "linkLost")
+                check(dist(wire.position, block.start) < 1e-5, "uncertain")
+                run.sent += 1
+                async with asyncio.timeout(1.5):
+                    await wire.accept(block)
+                run.accepted += 1
+                self.log_line(block.code, "ok")
+                last = time.monotonic()
+                stalled = 0.0
+                while wire.active:
+                    await asyncio.sleep(0.02)
+                    tick = time.monotonic()
+                    elapsed = tick - last
+                    last = tick
+                    if self.state == State.PAUSED:
+                        continue
+                    if wire.blocked:
+                        stalled += elapsed
+                        check(stalled < 2, "timeout")
+                    wire.advance(elapsed * self.cfg.simulation_rate)
+                run.executed += 1
+                run.simulated += block.duration
+                if run.executed % 32 == 0:
+                    await asyncio.sleep(0)
+            await self.resume_event.wait()
+            check(run.executed == run.total, "uncertain")
+            async with asyncio.timeout(1.5):
+                await wire.drain()
+            check(self.state != State.PAUSED and wire.open, "uncertain")
+            self._end("completed")
+        except asyncio.CancelledError:
+            raise
+        except TimeoutError:
+            self.stop("failed", "timeout")
+        except Problem as exc:
+            self.stop("failed", exc.code)
+        except Exception:
+            logger.exception("Unexpected simulation failure")
+            self.stop("failed", "internal")
+
+    def _end(self, state: str, error: str | None = None) -> None:
+        run = self.run
+        self.run = None
+        self.task = None
+        self.normal_pause = False
+        self.resume_event.set()
+        self.fault = error
+        self.state = (
+            State.ALARM
+            if error in ("alarm", "door")
+            else State.UNKNOWN
+            if error in ("uncertain", "linkLost", "timeout")
+            else State.FAULT
+            if error
+            else State.IDLE
+        )
+        if self.wire:
+            self.wire.air = False
+            self.wire.feed = self.wire.pwm = 0
+        self.epoch += 1
+        if run and self.finished and run.kind == "job":
+            self.finished(run, state, error)
+
+    def stop(self, outcome: str, error: str | None = None) -> None:
+        self.state = State.ABORTING
+        if self.task and self.task != asyncio.current_task():
+            self.task.cancel()
+        if self.wire and self.wire.open:
+            self.wire.write(HOLD)
+            self.wire.write(RESET)
+            self.wire.frames.clear()
+        self._end(outcome, error)
+
+    def inject(self, kind: Failure) -> None:
+        check(
+            self.profile.simulated
+            and self.wire
+            and self.wire.open
+            and self.state in (State.IDLE, *ACTIVE),
+            "unsafeState",
+            409,
+        )
+        assert self.wire
+        if kind == "linkLost":
+            self.wire.close()
+        if kind == "stall":
+            check(self.run, "unsafeState", 409)
+            self.wire.blocked = True
+            return
+        self.stop("failed", kind)
+
+    async def shutdown(self) -> None:
+        task = self.task
+        if task:
+            self.stop("interrupted", "restart")
+            await asyncio.gather(task, return_exceptions=True)
+        if self.wire:
+            self.wire.close()

@@ -1,0 +1,94 @@
+"""Same-origin browser boundary, upload caps and secure response headers."""
+
+from ipaddress import ip_address
+from urllib.parse import urlsplit
+
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from openlaserpi.core import Config, Problem
+
+
+def origin_ok(headers: Headers, cfg: Config, required: bool = False) -> bool:
+    host = headers.get("host", "")
+    raw = headers.get("origin", "")
+    try:
+        url = urlsplit("http://" + host)
+        if not host or url.username or url.password or url.path or url.query or url.fragment:
+            return False
+        name = url.hostname or ""
+        if name not in ("localhost", "testserver", "openlaserpi.local"):
+            if not cfg.public_origin or urlsplit(cfg.public_origin).netloc != host:
+                address = ip_address(name)
+                if not (address.is_private or address.is_loopback):
+                    return False
+        expected = cfg.public_origin or ("https://" if cfg.secure else "http://") + host
+        return (not required and not raw) or (raw == expected and urlsplit(expected).netloc == host)
+    except ValueError:
+        return False
+
+
+class Guard:
+    def __init__(self, app: ASGIApp, cfg: Config):
+        self.app, self.cfg = app, cfg
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        method = scope["method"]
+        url = scope["path"]
+        size = 0
+        cap = (
+            self.cfg.max_file + 65536
+            if url in ("/api/files", "/api/studio/import")
+            else 5 * 1024**2
+        )
+
+        async def limited() -> Message:
+            nonlocal size
+            message = await receive()
+            size += len(message.get("body", b""))
+            if size > cap:
+                raise Problem("tooLarge", 413)
+            return message
+
+        async def secure(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                out = MutableHeaders(scope=message)
+                out["Content-Security-Policy"] = (
+                    "default-src 'self'; base-uri 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                    "object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; connect-src 'self'; form-action 'self'; worker-src 'self' blob:"
+                )
+                out["X-Content-Type-Options"] = "nosniff"
+                out["Referrer-Policy"] = "no-referrer"
+                out["X-Frame-Options"] = "DENY"
+                out["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
+                if url.startswith("/api"):
+                    out["Cache-Control"] = "no-store"
+                if self.cfg.secure:
+                    out["Strict-Transport-Security"] = "max-age=31536000"
+            await send(message)
+
+        try:
+            if not origin_ok(headers, self.cfg):
+                raise Problem("originDenied", 403)
+            if (
+                method not in ("GET", "HEAD")
+                and headers.get("x-openlaserpi") != "1"
+                and not headers.get("authorization", "").startswith("Bearer ")
+            ):
+                raise Problem("csrf", 403)
+            length = headers.get("content-length", "0")
+            if not length.isdecimal() or len(length) > 12 or int(length) > cap:
+                raise Problem("tooLarge", 413)
+            if url.startswith("/api") and url != "/api/machine/control":
+                client = scope.get("client")
+                scope["app"].state.service.auth.limits.charge(
+                    "http:" + (client[0] if client else "?"), 600
+                )
+            await self.app(scope, limited, secure)
+        except Problem as exc:
+            await JSONResponse({"code": exc.code}, status_code=exc.status)(scope, receive, secure)

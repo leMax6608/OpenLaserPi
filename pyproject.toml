@@ -16,7 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
- "pytest>=8", "pytest-asyncio>=1", "httpx>=0.28", "ruff>=0.13", "mypy>=1.17",
+ "pytest>=8", "pytest-asyncio>=1", "httpx2>=2.0,<3", "ruff>=0.13", "mypy>=1.17",
  "types-pyserial", "types-defusedxml", "types-psutil", "pytest-cov>=6",
 ]
 setup = ["paramiko>=4,<6","zeroconf>=0.146", "pyinstaller>=6.16", "PySide6-Essentials>=6.9,<7"]

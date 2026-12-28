@@ -1,0 +1,34 @@
+import secrets
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from openlaserpi.core import Config
+from openlaserpi.main import create_app
+
+
+@pytest.fixture
+def setup_data():
+    return dict(
+        name="owner",
+        password=secrets.token_urlsafe(18),
+        language="de",
+        mode="simulation",
+        profile="simulator",
+        safety=True,
+    )
+
+
+@pytest.fixture
+def api(tmp_path: Path):
+    with TestClient(
+        create_app(Config(tmp_path, tmp_path / "web", simulation_rate=40)),
+        headers={"x-openlaserpi": "1"},
+    ) as client:
+        yield client
+
+
+@pytest.fixture
+def client(api, setup_data):
+    assert api.post("/api/setup", json=setup_data).status_code == 200
+    return api

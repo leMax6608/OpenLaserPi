@@ -1,0 +1,155 @@
+"""Local HTTP entry point. Use a single worker per data directory."""
+
+import asyncio
+import json
+import logging
+import os
+import sqlite3
+from contextlib import asynccontextmanager
+
+import uvicorn
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
+
+from openlaserpi import VERSION
+from openlaserpi.api import accounts, machine
+from openlaserpi.authentication.http import Guard, origin_ok
+from openlaserpi.authentication.service import COOKIE, Reader
+from openlaserpi.core import Config, Problem
+from openlaserpi.service import Service
+
+
+class JsonLog(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        return json.dumps(
+            {
+                "time": self.formatTime(record),
+                "level": record.levelname,
+                "source": record.name,
+                "message": record.getMessage()[:500],
+            }
+        )
+
+
+def create_app(config: Config | None = None) -> FastAPI:
+    cfg = config or Config.from_env()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.service = Service(cfg)
+        try:
+            yield
+        finally:
+            await app.state.service.close()
+
+    app = FastAPI(
+        title="OpenLaserPi",
+        version=VERSION,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    app.add_middleware(Guard, cfg=cfg)
+    app.include_router(accounts.router)
+    app.include_router(machine.router)
+
+    @app.exception_handler(Problem)
+    async def problem(request: Request, exc: Problem):
+        return JSONResponse({"code": exc.code, **exc.context}, status_code=exc.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation(request: Request, exc: RequestValidationError):
+        return JSONResponse(
+            {
+                "code": "invalid",
+                "fields": [str(e["loc"][-1])[:40] for e in exc.errors()[:8] if e.get("loc")],
+            },
+            status_code=422,
+        )
+
+    @app.exception_handler(sqlite3.IntegrityError)
+    async def duplicate(request: Request, exc: sqlite3.IntegrityError):
+        return JSONResponse({"code": "conflict"}, status_code=409)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        return JSONResponse(
+            {"code": "notFound" if exc.status_code == 404 else "invalid"},
+            status_code=exc.status_code,
+        )
+
+    @app.get("/api/health")
+    async def health():
+        return {"ok": True, "version": VERSION}
+
+    @app.get("/api/openapi.json", include_in_schema=False)
+    async def schema(who: Reader):
+        return app.openapi()
+
+    @app.websocket("/api/events")
+    async def events(ws: WebSocket):
+        svc: Service = ws.app.state.service
+        header = ws.headers.get("authorization", "")
+        if not origin_ok(ws.headers, cfg, not header) or svc.clients >= 24:
+            await ws.close(code=1008)
+            return
+        raw = header.removeprefix("Bearer ") if header else ws.cookies.get(COOKIE)
+        try:
+            svc.auth.authenticate(raw, bool(header))
+        except Problem:
+            await ws.close(code=1008)
+            return
+        svc.clients += 1
+        try:
+            await ws.accept()
+            while True:
+                svc.auth.authenticate(raw, bool(header))
+                async with asyncio.timeout(2):
+                    await ws.send_json(svc.snapshot())
+                try:
+                    async with asyncio.timeout(0.25 if svc.machine.busy else 1):
+                        msg = await ws.receive()
+                        if msg["type"] != "websocket.disconnect":
+                            await ws.close(code=1008)
+                        return
+                except TimeoutError:
+                    pass
+        except Problem:
+            await ws.close(code=1008)
+        except (WebSocketDisconnect, TimeoutError, RuntimeError, OSError):
+            pass
+        finally:
+            svc.clients -= 1
+
+    if (cfg.web / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=cfg.web, html=True), name="web")
+    return app
+
+
+app = create_app()
+
+
+def run() -> None:
+    os.umask(0o077)
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonLog())
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
+    uvicorn.run(
+        app,
+        host=os.getenv("OLP_HOST", "127.0.0.1"),
+        port=int(os.getenv("OLP_PORT", "8787")),
+        workers=1,
+        proxy_headers=False,
+        ws_max_size=1024,
+        ws_max_queue=2,
+        access_log=False,
+        log_config=None,
+    )
+
+
+if __name__ == "__main__":
+    run()
