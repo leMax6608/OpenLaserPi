@@ -23,7 +23,7 @@ import { JobReadout, MachineState } from '../components/Status'
 import { Position } from '../components/Position'
 import { Button, Header, Panel, KeyValue, Notice } from '../components/ui'
 import { useLang } from '../locales'
-import { bytes, duration, number } from '../utils/format'
+import { duration } from '../utils/format'
 import { Metrics } from '../components/Position'
 
 export function HostHealth() {
@@ -31,7 +31,7 @@ export function HostHealth() {
     status: { host: h },
     online,
   } = useApp()
-  const { t } = useLang()
+  const { t, number, bytes } = useLang()
   return (
     <Panel
       title={
@@ -100,7 +100,7 @@ export function Bed() {
     status: { machine: m },
     online,
   } = useApp()
-  const { t } = useLang()
+  const { t, decimal } = useLang()
   if (!m.profile.width || !m.profile.height || !online || !m.position)
     return (
       <div className="blank">
@@ -139,10 +139,10 @@ export function Bed() {
         {[0, 1, 2, 3, 4].map((n) => (
           <g key={n} fontSize={r * 2.9} fill="var(--muted)">
             <text textAnchor="middle" x={(n * w) / 4} y={h + 5.5 * r}>
-              {+((n * w) / 4).toFixed(1)}
+              {decimal(+((n * w) / 4).toFixed(1))}
             </text>
             <text x={-3.5 * r} textAnchor="end" y={h - (n * h) / 4 + r}>
-              {+((n * h) / 4).toFixed(1)}
+              {decimal(+((n * h) / 4).toFixed(1))}
             </text>
           </g>
         ))}
@@ -156,7 +156,7 @@ export function Bed() {
   )
 }
 function Recent() {
-  const { t, language } = useLang()
+  const { t, language, bytes } = useLang()
   const {
     navigate,
     action,

@@ -1,4 +1,5 @@
-import { createContext, useContext } from 'react'
+import { measurements } from '../utils/format'
+import { createContext, useContext, useMemo } from 'react'
 import type { Language, Theme } from '../api/types'
 import { ApiError } from '../api/http'
 
@@ -41,4 +42,8 @@ export const LocaleContext = createContext<Locale>({
   setLanguage: () => {},
   setTheme: () => {},
 })
-export const useLang = () => useContext(LocaleContext)
+export const useLang = () => {
+  const locale = useContext(LocaleContext)
+  const display = useMemo(() => measurements(locale.language), [locale.language])
+  return { ...locale, ...display }
+}

@@ -12,13 +12,13 @@ import { api, post } from '../api/http'
 import { useApp } from '../components/context'
 import { Button, Header, IconButton, Modal, Notice, Panel } from '../components/ui'
 import { useLang } from '../locales'
-import { stamp, bytes } from '../utils/format'
+import { stamp } from '../utils/format'
 import { Calibrate, Configure } from '../features/cameras/Configure'
 import { Preview } from '../features/cameras/Preview'
 import type { Camera, Capture } from '../features/cameras/model'
 
 export default function Cameras() {
-  const { t, language } = useLang()
+  const { t, language, bytes } = useLang()
   const {
     action,
     admin,

@@ -4,12 +4,22 @@ export function duration(seconds?: number | null) {
     .map((n) => n.toString().padStart(2, '0'))
     .join(':')
 }
-export function bytes(size?: number) {
-  if (size == null) return '—'
-  const power = Math.min(3, Math.max(0, Math.floor(Math.log2(size || 1) / 10)))
-  return (size / 1024 ** power).toFixed(power ? 1 : 0) + ' ' + ['B', 'KiB', 'MiB', 'GiB'][power]
-}
 export const stamp = (n: number, language: string) =>
   new Date(n * 1000).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
-export const number = (n?: number | null, suffix = '', digits = 1) =>
-  n == null ? '—' : n.toFixed(digits) + suffix
+
+// Keep localized readouts distinct from canonical numbers in G-code, JSON,
+// editable number inputs and exported CSV data. Avoid grouping axis positions.
+export function measurements(language: string) {
+  const separator =
+    new Intl.NumberFormat(language).formatToParts(1.5).find((part) => part.type === 'decimal')
+      ?.value ?? '.'
+  const decimal = (n: number) => String(n).replace('.', separator)
+  const number = (n?: number | null, suffix = '', digits = 1) =>
+    n == null || !Number.isFinite(n) ? '—' : n.toFixed(digits).replace('.', separator) + suffix
+  const bytes = (size?: number) => {
+    if (size == null || size < 0 || !Number.isFinite(size)) return '—'
+    const power = Math.min(3, Math.max(0, Math.floor(Math.log2(size || 1) / 10)))
+    return number(size / 1024 ** power, ' ' + ['B', 'KiB', 'MiB', 'GiB'][power], power ? 1 : 0)
+  }
+  return { number, decimal, bytes }
+}

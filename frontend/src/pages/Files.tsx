@@ -26,12 +26,12 @@ import {
 } from '../components/ui'
 import { Toolpath, PreviewSummary } from '../components/Toolpath'
 import { useLang, describe } from '../locales'
-import { bytes, stamp } from '../utils/format'
+import { stamp } from '../utils/format'
 
 type FileReport = Preview & { epoch: number; revision: number; instance: string }
 
 function FilePreview({ file, close }: { file: Asset; close: () => void }) {
-  const { t, language } = useLang()
+  const { t, language, bytes } = useLang()
   const {
     canOperate,
     action,
@@ -150,7 +150,7 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
 
 const PAGE_SIZE = 25
 export default function Files() {
-  const { t, language } = useLang()
+  const { t, language, bytes } = useLang()
   const {
     action,
     canOperate,
