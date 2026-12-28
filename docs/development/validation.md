@@ -6,6 +6,8 @@ On 2026-12-28 the revised distribution checks passed 139 focused tests on macOS 
 
 On 2026-12-28 the English and German download pages were cross-checked against the saved public files. Verified the five desktop choices, sizes, matching package links, all 13 SHA-256 values and the tagged source. The local guide and packaging suite passed 68 tests.
 
+On 2026-12-28 the original public alpha 1 validator on macOS 27 arm64 extracted the complete [candidate server](https://github.com/leMax6608/OpenLaserPi/actions/runs/52367261358), 3,701,756 bytes. In a separate temporary application, the alpha 1 API rejected staging before any download with the physical profile disconnected. With simulation selected and synthetic GitHub metadata it accepted the same archive, backed up the data and remained on alpha 1. This test stopped before privileged application.
+
 | Environment | Scope | Evidence |
 | --- | --- | --- |
 | macOS 27.0.1 arm64, Python 3.12.16, Node 24.24.0 | 101 Python tests and 2 browser-catalog unit tests, checks and production build | Local run, 2026-12-28 |

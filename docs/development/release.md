@@ -62,3 +62,9 @@ The first tag predates this tool. From a current checkout, use a separate direct
 ```
 
 Preserve the expected digests in [the download record](../installation/downloads.md), pin the tested commit and server digest in the [published installation workflow](https://github.com/leMax6608/OpenLaserPi/blob/main/.github/workflows/published.yml) and refresh both installation guides. A unit check keeps the example commands consistent. Rerun the public check and installation workflow when investigating a report. A mismatch warrants investigation before installation, even when the version name matches.
+
+## Check the upgrade from the original preview
+
+On each isolated Linux runner, `scripts/check_upgrade.py` obtains the first release by its pinned digest and invokes that release's own archive validator on the candidate. It checks refusal to stage and install with a disconnected physical profile before switching back to simulation. The regular build then installs from the checked local candidate.
+
+For a **published** target newer than the first preview, include `/usr/bin/python3 -I scripts/check_upgrade.py --published` after the fresh lifecycle check in the pinned workflow. It requires a clean GitHub-hosted runner and a verified public server file in `artifacts/`. It asks the old service to discover the preview, stages the exact pinned version, checks its encrypted backup and verifies that staging alone leaves the original version running. A separate local invocation of the old administrator tool applies the verified archive. Both paths check migration, rollback of deleted content, credential revocation, reinstallation and rescue import. This exercise removes its disposable installation. Never point it at a workstation or existing Pi.

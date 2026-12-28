@@ -1,4 +1,4 @@
-"""Exercise the published-to-development native transition on an empty hosted VM."""
+"""Exercise native upgrades on a fresh hosted VM, with optional public release staging."""
 
 import hashlib
 import http.cookiejar
@@ -6,6 +6,7 @@ import json
 import os
 import secrets
 import subprocess
+import sys
 import tempfile
 import urllib.error
 import urllib.request
@@ -36,7 +37,8 @@ class Local:
             headers={"X-OpenLaserPi": "1", "Content-Type": mime},
             method=method,
         )
-        with self.open(request, timeout=20) as r:
+        timeout = 120 if route == "system/updates" else 30
+        with self.open(request, timeout=timeout) as r:
             return r.read() if raw else json.load(r)
 
     def verify(self, version, schema):
@@ -92,6 +94,88 @@ def install(directory, *args, refusal=None):
         assert not Path("/run/openlaserpi.maintenance").exists()
 
 
+def extract_candidate(old, archive, new, version, digest):
+    """Use exactly the updater that shipped with the pinned starting release."""
+    run(
+        sys.executable,
+        "-I",
+        "-B",
+        "-c",
+        """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from openlaserpi import VERSION
+from openlaserpi.system import releases
+source = Path(sys.argv[2])
+entry = releases.Release(sys.argv[4], sys.argv[5], source.stat().st_size)
+assert VERSION == sys.argv[6] and entry.filename == source.name
+releases.validate_archive(source, entry, Path(sys.argv[3]))
+""",
+        old / "backend",
+        archive,
+        new,
+        version,
+        digest,
+        OLD,
+    )
+
+
+def approval(version, digest, password):
+    return {
+        "version": version,
+        "sha256": digest,
+        "channel": "preview",
+        "confirmation": "UPDATE",
+        "password": password,
+    }
+
+
+def expect_blocked(client, request):
+    try:
+        client.request("system/updates", request)
+    except urllib.error.HTTPError as error:
+        with error:
+            assert error.code == 409 and json.load(error)["code"] == "unsafeState"
+    else:
+        raise AssertionError("A disconnected machine allowed update staging")
+
+
+def stage_public(client, request):
+    """Exercise the old service with the public asset pinned by the installation workflow."""
+    version, digest = request["version"], request["sha256"]
+    discovery = client.request("system/releases?channel=preview", {})
+    assert discovery["current"] == OLD and discovery["newer"]
+    # A later preview may exist on a manual rerun. Always request the pinned version.
+    if discovery["latest"]["version"] == version:
+        assert discovery["latest"]["sha256"] == digest
+    response = client.request("system/updates", request)
+    assert response["release"]["version"] == version and response["release"]["sha256"] == digest
+    backup = response["backup"]
+    encrypted = client.request("system/backups/" + backup["id"], raw=True)
+    assert encrypted.startswith(b"OLP-BACKUP\x01")
+    assert hashlib.sha256(encrypted).hexdigest() == backup["sha256"]
+    assert client.request("status")["machine"]["state"] == "idle"
+
+
+def apply_public(version, digest):
+    archive = STATE / "updates" / f"openlaserpi-{version}-server.tar.gz"
+    actual = output("sudo", "-u", "openlaserpi", "sha256sum", archive)
+    assert actual.split()[0].decode("ascii") == digest
+    print("Old server staged the pinned archive and made an encrypted backup.", flush=True)
+    run(
+        "sudo",
+        "/usr/bin/python3",
+        "-I",
+        BASE / "current/deployment/raspberry-pi/apply_update.py",
+        version,
+        digest,
+    )
+    print(
+        "Installed the staged update through the previous release's local apply tool.", flush=True
+    )
+
+
 def unpack(root, folder):
     first = root / f"openlaserpi-{OLD}-server.tar.gz"
     run(
@@ -108,22 +192,22 @@ def unpack(root, folder):
         f"https://github.com/leMax6608/OpenLaserPi/releases/download/v{OLD}/{first.name}",
     )
     assert hashlib.sha256(first.read_bytes()).hexdigest() == PIN
-    version = output(
-        "/usr/bin/python3", "-I", ROOT / "scripts/package_server.py", "--version"
-    ).decode()
+    version = output(sys.executable, "-I", ROOT / "scripts/package_server.py", "--version").decode()
     assert version != OLD
     second = folder / f"openlaserpi-{version}-server.tar.gz"
-    assert (
-        hashlib.sha256(second.read_bytes()).hexdigest()
-        == second.with_suffix(".gz.sha256").read_text().split()[0]
-    )
-    for path in (first, second):
-        run("tar", "-xzf", path, "-C", root)
-    return root / f"openlaserpi-{OLD}", root / f"openlaserpi-{version}", version
+    assert second.is_file() and not second.is_symlink() and second.stat().st_size <= 32 * 1024**2
+    digest = hashlib.sha256(second.read_bytes()).hexdigest()
+    assert second.with_suffix(".gz.sha256").read_text() == f"{digest}  {second.name}\n"
+    old, new = root / f"openlaserpi-{OLD}", root / f"openlaserpi-{version}"
+    run("tar", "-xzf", first, "-C", root)
+    new.mkdir()
+    extract_candidate(old, second, new, version, digest)
+    print("The pinned original updater validated and extracted the full candidate.", flush=True)
+    return old, new, version, digest
 
 
-def verify_upgrade(root):
-    old, new, version = unpack(root, ROOT / "artifacts")
+def verify_upgrade(root, published):
+    old, new, version, digest = unpack(root, ROOT / "artifacts")
     install(old, "--install-deps")
     client = Local()
     client.verify(OLD, 6)
@@ -154,12 +238,20 @@ def verify_upgrade(root):
     # Select a locked, unconnected profile. Never open a serial port.
     state = client.request("profiles/sculpfun-s30/select", {})["machine"]
     assert state["state"] == "disconnected" and not state["simulation"]
+    update = approval(version, digest, login["password"])
+    expect_blocked(client, update)
+    run("sudo", "test", "!", "-e", STATE / "updates" / f"openlaserpi-{version}-server.tar.gz")
     install(new, refusal=b"Server busy or machine state unknown")
     client.verify(OLD, 6)
     state = client.request("profiles/simulator/select", {})["machine"]
     assert state["state"] == "idle" and state["simulation"]
     print("Blocked an upgrade while the selected machine was disconnected.", flush=True)
-    install(new)
+    if published:
+        stage_public(client, update)
+        client.verify(OLD, 6)
+        apply_public(version, digest)
+    else:
+        install(new)
     schema = len(list((new / "backend/migrations").glob("*.sql")))
     assert schema >= 8
     client.verify(version, schema)
@@ -233,6 +325,8 @@ def verify_upgrade(root):
 
 
 def main():
+    if sys.argv[1:] not in ([], ["--published"]):
+        raise SystemExit("Expected no option or --published")
     if not (
         __debug__
         and os.environ.get("GITHUB_ACTIONS") == "true"
@@ -246,7 +340,7 @@ def main():
     ):
         raise SystemExit("A clean, disposable GitHub-hosted Linux runner is required.")
     with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as folder:
-        verify_upgrade(Path(folder))
+        verify_upgrade(Path(folder), sys.argv[1:] == ["--published"])
 
 
 if __name__ == "__main__":
