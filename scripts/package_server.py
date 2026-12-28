@@ -42,6 +42,7 @@ FILES = {
     "uninstall.sh",
     "deployment/requirements.txt",
     "deployment/systemd/openlaserpi.service",
+    "deployment/nginx/openlaserpi.conf",
     "deployment/raspberry-pi/maintenance.sh",
     "deployment/raspberry-pi/apply_update.py",
     "deployment/raspberry-pi/offline.py",

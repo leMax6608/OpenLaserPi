@@ -36,6 +36,8 @@ curl -fsS http://127.0.0.1:8787/api/health
 
 The service listens on loopback by default. From your computer run `ssh -N -L 8787:127.0.0.1:8787 YOUR_USER@openlaserpi.local` and open [localhost](http://127.0.0.1:8787). Choose **Simulation** and create a local administrator. Do not share the password. Use the same computer to keep the SSH tunnel open while using it. Closing the browser never authorizes or pauses a job.
 
+For multiple clients, see the [private HTTPS reverse proxy guide](https.md).
+
 For an isolated LAN, add `--lan` on first install. This binds all IPv4 interfaces. Restrict access to trusted clients and use HTTPS or an SSH tunnel for credentials. Open `http://openlaserpi.local:8787` or `http://PI_IP:8787`. LAN setup requires the one-time pairing code from `sudo cat /var/lib/openlaserpi/private/setup-code` on the Pi. It is removed on success. Never put this code in a public log. Use a firewall and no port forwarding.
 
 The script preserves existing /etc/openlaserpi/server.env. Subsequent invocations do not silently change LAN access. Only use `--serial-diagnostics` with a physically isolated controller and local approval. It adds dialout membership, never writes firmware and cannot enable real motion. Use `--check` for preflight, or `--wheelhouse=/absolute/path` for a pre-populated offline wheel directory matching the target Python, ABI and architecture. All runtime wheels are pinned and [hash-checked](https://pip.pypa.io/en/stable/topics/secure-installs/).

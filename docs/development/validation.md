@@ -53,6 +53,7 @@
 | macOS 27 arm64 | Two byte-identical complete builds from the same web output. SHA-256, 172 manifest entries, extraction, update verifier. 29 packaging, deployment and release checks, including unexpected local files and link rejection. | Local runs, 2026-12-28 |
 | Ubuntu 24.04, both hosted CPU architectures | Compared builds, rejected tampered installer input, systemd lifecycle, backup, rollback, SSH tunnel and Docker service | [Linux packages 52289918801](https://github.com/leMax6608/OpenLaserPi/actions/runs/52289918801) · [Quality 52289918738](https://github.com/leMax6608/OpenLaserPi/actions/runs/52289918738) |
 | macOS 27 arm64 | Verified six candidate wheel inventories in the lock, rejection cases and packaging (29 checks). Ran the wheel test's loopback server and simulation in the local development environment. No foreign binaries installed. | Local run, 2026-12-28 |
+| macOS 27 arm64 | 71 API, MQTT peer, inventory, release packaging and documentation checks. nginx and Mosquitto container verification runs on Linux separately. | Local run, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.
