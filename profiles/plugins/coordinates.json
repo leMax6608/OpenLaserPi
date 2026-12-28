@@ -1,0 +1,16 @@
+{
+ "api":1,
+ "id":"org.openlaserpi.coordinates",
+ "version":"1.0.0",
+ "name":{"en":"Coordinate drawing","de":"Koordinatenzeichnung"},
+ "description":{"en":"Import two-column millimetre CSV as a zero-power polyline project. Includes a virtual reference machine, a camera chart and study presets.","de":"Importiert zweispaltige Millimeter-CSV als Linienprojekt mit 0 % Leistung. Enthält eine virtuelle Referenzmaschine, ein Kamera-Testbild und Übungsvorlagen."},
+ "contributes":{
+   "importer":{"unit":"mm","separator":",","closed":false},
+   "profile":{"version":1,"name":"Coordinate Lab 200","manufacturer":"OpenLaserPi","model":"Reference","protocol":"simulator","width":200,"height":200,"maxFeed":2000,"maxPower":255,"origin":"bottom-left"},
+   "camera":{"name":"Lab · 480","provider":"chart","width":480,"height":360},
+   "materials":{"version":1,"presets":[
+    {"version":1,"name":"Lab · A","category":"Simulation","thickness":1,"status":"illustrative","settings":{"operation":"line","speed":900,"power":0,"protocol":"simulator"}}
+   ]},
+   "project":{"version":1,"name":"Lab · XY","machineId":"simulator","layers":[{"id":"l1","name":"A","process":"engrave","cut":{"operation":"cut","speed":500,"power":0},"engrave":{"operation":"line","speed":900,"power":0}}],"objects":[{"id":"one","name":"XY","layer":"l1","kind":"rect","x":40,"y":40,"width":60,"height":20}]}
+ }
+}

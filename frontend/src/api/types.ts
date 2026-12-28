@@ -95,6 +95,18 @@ export interface Host {
   lowStorage?: boolean
 }
 export interface Snapshot {
+  tools?: Array<{
+    id: string
+    kind: string
+    name: Record<Language, string>
+    metric: string
+    threshold: number
+  }>
+  notices?: Array<{
+    plugin: string
+    name: Record<Language, string>
+    event: { state: string; id: string }
+  }>
   machine: Machine
   host: Host
   time: number

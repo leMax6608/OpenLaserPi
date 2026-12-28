@@ -1,0 +1,13 @@
+{
+ "api": 1,
+ "id": "org.openlaserpi.workshop",
+ "version": "1.0.0",
+ "name": {"en":"Workshop monitor","de":"Werkstattmonitor"},
+ "description":{"en":"Track host load, flag long previews and report simulator results. Optional lighting events use the existing MQTT publisher.","de":"Zeigt Rechnerlast und lange Vorschauen an und meldet Simulationsergebnisse. Optionale Licht-Ereignisse nutzen den eingerichteten MQTT-Sender."},
+ "contributes":{
+   "dashboard":{"metric":"cpu","threshold":80},
+   "analysis":{"metric":"seconds","threshold":600},
+   "notifications":["completed","aborted","failed","interrupted"],
+   "mqttEvent":"lighting"
+ }
+}

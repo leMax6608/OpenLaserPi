@@ -1,8 +1,10 @@
+import { ExtensionAlerts } from './components/Extensions'
 import { createPortal } from 'react-dom'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Box,
   FolderOpen,
+  Puzzle,
   Camera,
   Radio,
   PenTool,
@@ -36,6 +38,7 @@ const Profiles = lazy(() => import('./pages/Profiles'))
 
 const pages: Record<string, React.ComponentType> = {
   dashboard: Dashboard,
+  plugins: lazy(() => import('./pages/Plugins')),
   cameras: lazy(() => import('./pages/Cameras')),
   integrations: lazy(() => import('./pages/Integrations')),
   workspace: lazy(() => import('./pages/Studio')),
@@ -72,6 +75,7 @@ const groups: [string, [string, LucideIcon][]][] = [
     [
       ['profiles', Box],
       ['integrations', Radio],
+      ['plugins', Puzzle],
       ['settings', Settings2],
       ['help', CircleHelp],
     ],
@@ -337,6 +341,7 @@ function Shell({
             )}
           </div>
           <main id="content" ref={content} tabIndex={-1} className="content">
+            <ExtensionAlerts />
             <Suspense fallback={<p>{t('loading')}</p>}>
               <Page key={path} />
             </Suspense>

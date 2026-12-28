@@ -313,3 +313,36 @@ test('Camera chart, correction, dashboard, Studio overlay, MQTT settings and obs
   expect(forbidden.status()).toBe(403)
   expect(errors).toEqual([])
 })
+test('Extension inspection, explicit enablement, CSV import and dashboard metric', async ({
+  page,
+}) => {
+  await signed(page)
+  const errors: string[] = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const go = async (name: string) => button(name).click()
+  await page.goto('/#/plugins')
+  await expect(page.getByText('Coordinate drawing', { exact: true })).toBeVisible()
+  for (const sample of ['Workshop monitor', 'Coordinate drawing']) {
+    const row = page.locator('.list-item').filter({ hasText: sample })
+    await row.getByRole('button', { name: 'Review extension' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(button('Install extension')).toBeDisabled()
+    await dialog.getByRole('checkbox').check()
+    await go('Install extension')
+    await expect(dialog).toHaveCount(0)
+    await go('Enable')
+    await expect(button('Enable')).toHaveCount(0)
+  }
+  await page.locator('.toast button').click()
+  await shot(page, 'extensions')
+  await scan(page)
+  await page.getByRole('link', { name: 'Overview' }).click()
+  await expect(page.getByText(/Workshop monitor · CPU/)).toBeVisible()
+  await page.getByRole('link', { name: 'Extensions' }).click()
+  await page.locator('input[accept=".csv"]').setInputFiles('../examples/polyline.csv')
+  await expect(page.getByLabel('Project name')).toHaveValue('polyline.csv')
+  await expect(page.getByLabel('Power (%)', { exact: true })).toHaveValue('0')
+  await expect(page.locator('.top .state')).toHaveText('Idle')
+  expect(errors).toEqual([])
+})

@@ -1,3 +1,4 @@
+import { HostExtensions } from '../components/Extensions'
 import { DashboardCamera } from '../features/cameras/Preview'
 import { useEffect, useState } from 'react'
 import { api } from '../api/http'
@@ -307,6 +308,7 @@ export default function Dashboard() {
       </div>
       <DashboardCamera />
       <Recent />
+      <HostExtensions />
       <HostHealth />
     </>
   )

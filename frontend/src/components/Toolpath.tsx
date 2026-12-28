@@ -1,3 +1,4 @@
+import { Analysis } from './Extensions'
 import { useEffect, useRef, useState } from 'react'
 import { Focus, Maximize2, Minus, Plus } from 'lucide-react'
 import type { Preview, Bounds, Profile } from '../api/types'
@@ -21,6 +22,7 @@ export function PreviewSummary({ report, profile }: { report: Preview; profile: 
           [t('pwm'), number((100 * report.maxPower) / (profile.maxPower || 1), ' %')],
         ]}
       />
+      <Analysis report={report} />
       <small>
         {t('previewInfo')} {t('powerHelp')}
       </small>

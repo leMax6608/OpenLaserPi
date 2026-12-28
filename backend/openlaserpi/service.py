@@ -12,6 +12,7 @@ from openlaserpi.jobs.library import Library
 from openlaserpi.jobs.scheduler import Scheduler
 from openlaserpi.machine.owner import Machine
 from openlaserpi.materials.schema import seed_recipes
+from openlaserpi.plugins.catalog import Catalog
 from openlaserpi.system.health import health
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,8 @@ class Service:
         self.cameras = Cameras(self.db)
         self.jobs.observers.append(self.cameras.job)
         self.jobs.before_start = self.cameras.before
+        self.plugins = Catalog(self.db)
+        self.jobs.observers.append(self.plugin_event)
         self.mqtt = Publisher(self.db)
         self.jobs.observers.append(self.mqtt.job)
         self.publisher = asyncio.create_task(self.external())
@@ -66,8 +69,18 @@ class Service:
             "machine": self.machine.snapshot(),
             "host": self.host,
             "camera": self.cameras.available,
+            "tools": self.plugins.tools(),
+            "notices": self.plugins.notices(),
             "time": now(),
         }
+
+    def plugin_event(self, event: dict[str, Any]) -> None:
+        try:
+            for topic in self.plugins.event(event):
+                if self.mqtt.connection:
+                    self.mqtt.connection.publish("events/" + topic, event, important=True)
+        except Exception:
+            logger.warning("Extension event delivery failed")
 
     async def external(self) -> None:
         while True:
