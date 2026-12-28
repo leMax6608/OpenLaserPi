@@ -127,6 +127,26 @@ class Parser:
         check(not self.end, "afterEnd")
         words, groups = tokenize(code)
         check(set(words) != {"N"} or bool(groups), "syntax")
+        if self.ctx.physical:
+            # The USB sender forwards this exact normalized block. Exclude
+            # commands whose semantics are outside the qualified XY subset.
+            check(
+                groups.get("distance", 90) == 90
+                and groups.get("units", 21) == 21
+                and groups.get("motion", 0) in (0, 1)
+                and groups.get("spindle", 5) in (4, 5)
+                and not (set(words) & {"I", "J", "R"})
+                and words.get("P", 0) <= 1
+                and words.get("N", 0) < 10_000_000,
+                "usbSubset",
+            )
+            for word in TOKEN.finditer(code):
+                letter, value = word.groups()
+                digits = value.lstrip("+-").replace(".", "")
+                places = len(value.partition(".")[2])
+                check(len(digits) <= 8 and places <= 4, "precision")
+                if letter in ("G", "M", "N", "S"):
+                    check(places == 0 or letter == "G" and value == "91.1", "usbSubset")
         if "units" in groups:
             self.scale = 25.4 if groups["units"] == 20 else 1.0
         if "distance" in groups:
@@ -191,6 +211,15 @@ class Parser:
         # stationary. G0 explicitly suppresses it, M4 depends on motion.
         if self.spindle == 3 and self.power > 0 and self.motion != 0:
             check(arc is not None or target != self.pos, "stationaryPower")
+        if self.ctx.physical:
+            if "end" in groups:
+                check(not ("motion" in groups or "dwell" in groups), "usbSubset")
+            if self.spindle == 4 and self.power > 0:
+                check(
+                    self.motion == 1 and self.ctx.physical.moves(self.pos, target),
+                    "stationaryPower",
+                )
+            check("S" not in words or not self.power or self.spindle == 4, "usbSubset")
         if not arc and target == self.pos:
             pwm = 0.0
         block = Block(

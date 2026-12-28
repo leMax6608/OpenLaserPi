@@ -1,0 +1,450 @@
+"""One blocking serial owner per explicit connection, independent of the web loop."""
+
+import logging
+import queue
+import threading
+import time
+from dataclasses import dataclass
+from typing import Protocol
+
+from openlaserpi.configuration.profiles import Profile
+from openlaserpi.controllers.grbl import HOLD, RESUME, Report
+from openlaserpi.controllers.qualification import (
+    close_to,
+    context,
+    stationary,
+    translated,
+)
+from openlaserpi.core import Problem, check
+from openlaserpi.gcode.model import Context, Point
+from openlaserpi.machine.operations import Operation, Permit
+from openlaserpi.safety.commission import Installation
+from openlaserpi.safety.gate import LocalEnable, Mode
+from openlaserpi.safety.inputs import Levels
+from openlaserpi.transport.grbl_channel import INTERVAL, STALE, Channel, SerialLink
+from openlaserpi.transport.local import Hardware
+
+logger = logging.getLogger(__name__)
+
+
+class Rig(Protocol):
+    @property
+    def link(self) -> SerialLink: ...
+    @property
+    def enable(self) -> LocalEnable: ...
+    def unchanged(self, *, force: bool = False) -> None: ...
+    def close(self) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class View:
+    """Published as a single immutable reference. No device handle leaves the thread."""
+
+    stamp: float
+    captured: float
+    completed: int
+    generation: int
+    confirmation: int
+    levels: Levels | None
+    controller: str
+    phase: str
+    raw: Point
+    ctx: Context | None
+    feed: float | None
+    spindle: float | None
+    air: bool | None
+    sent: int
+    accepted: int
+    executed: int
+    seconds: float
+
+
+class Mailbox:
+    """One user request, one hold release and out-of-band stop flags. Never queue jobs."""
+
+    def __init__(self) -> None:
+        self.commands: queue.Queue[Operation] = queue.Queue(1)
+        self.resume: queue.Queue[Permit] = queue.Queue(1)
+        self.pause = threading.Event()
+        self.abort = threading.Event()
+        self.disconnect = threading.Event()
+        self.ended = threading.Event()
+        self.requested = 0
+        self.view: View | None = None
+        self.failure: str | None = None
+
+
+class Controller:
+    """All methods and the serial transport run in the same dedicated thread."""
+
+    def __init__(self, box: Mailbox, record: Installation, profile: Profile, rig: Rig):
+        self.box, self.record, self.profile, self.rig = box, record, profile, rig
+        self.gate = rig.enable
+        self.wire = Channel(rig.link, self.pulse, self.observe)
+        self.wire.before_line = self.before_line
+        self.phase = "opening"
+        self.last: Report | None = None
+        self.reference: Point | None = None
+        self.active: Mode | None = None
+        self.ctx: Context | None = None
+        self.air = False
+        self.completed = 0
+        self.sent = self.accepted = self.executed = 0
+        self.seconds = 0.0
+        self.progressed = 0.0
+        self.changed = 0.0
+        self.published = 0.0
+        self.offset_change = False
+
+    def publish(self, *, force: bool = False) -> None:
+        report = self.last
+        if not report or not report.machine or not self.gate.connected:
+            return
+        now = time.monotonic()
+        if not force and now - self.published < 0.035:
+            return
+        self.published = now
+        since = self.box.requested
+        raw = (report.machine[0], report.machine[1], report.machine[2])
+        ctx = self.ctx
+        if ctx and self.phase not in ("homing", "reference"):
+            ctx = context(self.profile, self.resolution, raw, self.origin)
+        if self.phase == "homing":
+            ctx = None
+        live_air = None
+        if self.phase in ("idle", "reference"):
+            live_air = self.air
+        elif "Ov" in report.fields:
+            live_air = "F" in (report.accessories or "")
+        self.box.view = View(
+            now,
+            self.wire.last_status,
+            self.completed,
+            self.gate.generation,
+            since if since and self.gate.valid(since) else 0,
+            self.gate.levels,
+            report.state,
+            self.phase,
+            raw,
+            ctx,
+            report.feed,
+            report.spindle,
+            live_air,
+            self.sent,
+            self.accepted,
+            self.executed,
+            self.seconds,
+        )
+
+    def transition(self, phase: str) -> None:
+        self.phase = phase
+        self.changed = time.monotonic()
+        self.publish(force=True)
+
+    def pulse(self) -> None:
+        if self.box.abort.is_set():
+            raise Problem("abortRequested", 409)
+        self.gate.poll(self.active)
+        self.rig.unchanged()
+        now = time.monotonic()
+        if self.gate.connected and self.phase != "homing":
+            check(now - self.wire.last_status < STALE + INTERVAL, "timeout", 503)
+        if self.box.pause.is_set() and self.phase in ("validating", "draining"):
+            # Never lose a late hold request during a phase transition.
+            raise Problem("abortRequested", 409)
+        if self.box.pause.is_set() and self.phase == "running":
+            self.box.pause.clear()
+            self.wire.signal(HOLD)
+            self.transition("holding")
+        if self.phase == "paused":
+            try:
+                permission = self.box.resume.get_nowait()
+            except queue.Empty:
+                check(now - self.changed < 300, "timeout", 503)
+            else:
+                check(
+                    self.active
+                    and self.last
+                    and self.last.state == "Hold"
+                    and self.last.substate == 0,
+                    "resumeBlocked",
+                    409,
+                )
+                assert self.active
+                self.rig.unchanged(force=True)
+                self.gate.consume(self.active, permission.requested, permission.generation)
+                self.wire.signal(RESUME)
+                self.transition("resuming")
+                self.progressed = now
+        if self.phase in ("holding", "resuming"):
+            check(now - self.changed < 5, "timeout", 503)
+        self.publish()
+
+    def before_line(self) -> None:
+        # A hold can arrive after reading a line or during a preceding response.
+        # Only real-time status/stop/explicit resume are allowed until released.
+        while self.phase in ("holding", "paused", "resuming"):
+            self.tick()
+            time.sleep(0.01)
+
+    def tick(self) -> None:
+        self.pulse()
+        if time.monotonic() - self.wire.last_poll >= INTERVAL:
+            self.wire.status()
+
+    def observe(self, report: Report) -> None:
+        if not self.gate.connected:
+            self.last = report
+            return
+        if report.state == "Alarm" and self.phase != "reference":
+            raise Problem("alarm", 409)
+        if not self.offset_change and "WCO" in report.fields:
+            check(report.offset == self.origin, "usbModes", 409)
+        if self.phase in ("idle", "reference", "validating"):
+            actual = stationary(
+                report, alarm=self.phase == "reference" and self.wire.lock_notice, air=self.air
+            )
+            check(actual == self.reference, "positionChange", 409)
+        elif self.phase != "homing":
+            check(
+                report.machine is not None
+                and report.feed is not None
+                and report.spindle is not None,
+                "reportIncomplete",
+            )
+            assert report.machine and report.spindle is not None and report.feed is not None
+            check(
+                0 <= report.spindle <= (self.profile.maxPower or 0) and report.feed >= 0,
+                "uncertain",
+                409,
+            )
+            check(self.active == "laser" or report.spindle == 0, "uncertain", 409)
+            check(not report.spindle or report.feed > 0, "stationaryPower", 409)
+            check(
+                set(report.accessories or "")
+                <= set(
+                    ("C" if self.active == "laser" else "")
+                    + ("F" if self.profile.capabilities.air else "")
+                ),
+                "uncertain",
+                409,
+            )
+            pos = translated(report.machine, self.resolution)
+            check(
+                self.ctx and self.ctx.valid(*pos[:2]) and pos[2] == self.ctx.position[2],
+                "bounds",
+                409,
+            )
+            now = time.monotonic()
+            if report.state == "Hold":
+                check(
+                    self.phase in ("holding", "paused", "resuming") and report.substate in (0, 1),
+                    "uncertain",
+                    409,
+                )
+                if self.phase == "paused":
+                    check(
+                        report.substate == 0 and self.last and self.last.machine == report.machine,
+                        "positionChange",
+                        409,
+                    )
+                if report.substate == 0:
+                    check(report.feed == report.spindle == 0, "uncertain", 409)
+                    if self.phase == "holding":
+                        self.last = report
+                        self.transition("paused")
+            else:
+                check(
+                    report.state in ("Run", "Idle")
+                    and report.substate is None
+                    and self.phase != "paused",
+                    "uncertain",
+                    409,
+                )
+                if self.phase == "resuming":
+                    self.transition("running")
+                if report.state == "Idle":
+                    check(report.feed == report.spindle == 0, "uncertain", 409)
+                if (
+                    not self.last
+                    or self.last.machine != report.machine
+                    or self.last.state != report.state
+                ):
+                    self.progressed = now
+                if report.state == "Run":
+                    check(now - self.progressed < 5, "timeout", 503)
+        self.last = report
+        self.publish(force=True)
+
+    def open(self, settle: float) -> None:
+        snapshot = self.wire.identify(settle=settle)
+        self.resolution = snapshot.resolution(self.record, self.profile)
+        self.origin = snapshot.origin
+        self.reference = stationary(snapshot.report, alarm=self.wire.lock_notice)
+        self.wire.stoppable = True
+        self.gate.connected = True
+        self.transition("reference")
+
+    def verify_idle(self) -> None:
+        self.rig.unchanged(force=True)
+        snapshot = self.wire.identify(settle=0, air=self.air)
+        check(
+            snapshot.resolution(self.record, self.profile) == self.resolution
+            and snapshot.origin == self.origin,
+            "commissionChanged",
+            409,
+        )
+
+    def permit(self, op: Operation) -> None:
+        check(op.context == self.ctx and (self.ctx or op.kind == "home"), "changedState", 409)
+        check(not self.air or op.kind == "air" and not op.air, "airActive", 409)
+        if op.kind not in ("home", "air", "origin"):
+            self.transition("validating")
+            op.verify(self.tick)
+        self.verify_idle()
+        self.gate.consume(op.mode, op.permission.requested, op.permission.generation)
+        self.active = op.mode
+        self.progressed = time.monotonic()
+        self.sent = self.accepted = self.executed = 0
+        self.seconds = 0.0
+
+    def establish(self, op: Operation) -> None:
+        check(not op.emitting and not op.content and self.active == "motion", "isolateFirst", 409)
+        self.transition("homing")
+        if self.record.reference == "home":
+            self.gate.referenced = False
+            self.offset_change = True
+            self.wire.home()
+            self.wire.lock_notice = False
+        else:
+            check(
+                self.gate.levels
+                and self.gate.levels.datum
+                and self.reference
+                and self.reference[:2] == (0, 0),
+                "datumChanged",
+                409,
+            )
+        self.origin = self.wire.origin()
+        self.offset_change = False
+        self.wire.modes(ready=True)
+        self.reference = stationary(self.wire.status())
+        self.ctx = context(self.profile, self.resolution, self.reference, self.origin)
+        self.gate.referenced = True
+
+    def end_position(self, expected: Point, air: bool) -> Point:
+        final = self.wire.drain()
+        actual = stationary(final, air=air)
+        close_to(translated(actual, self.resolution), expected, self.resolution)
+        return actual
+
+    def complete(self, op: Operation) -> None:
+        ctx = self.ctx
+        assert ctx and self.reference
+        expected = ctx.position
+        if op.kind == "origin":
+            self.transition("manual")
+            self.offset_change = True
+            self.wire.set_origin()
+            self.origin = self.wire.origin()
+            check(self.origin[:2] == self.reference[:2], "usbModes", 409)
+            self.offset_change = False
+        elif op.kind == "air":
+            check(ctx.air and not op.emitting, "capability")
+            self.transition("manual")
+            self.wire.execute("M8" if op.air else "M9")
+            self.air = op.air
+        else:
+            self.transition("running" if op.kind == "job" else "manual")
+            cumulative = 0.0
+            fence = time.monotonic()
+            for block in op.blocks(self.before_line):
+                self.pulse()
+                self.before_line()
+                self.sent += 1
+                self.wire.execute(block.code, end=block.program_end)
+                self.accepted += 1
+                cumulative += block.duration
+                expected = block.end
+                # A long job may provide an execution milestone at a natural
+                # emission-off boundary. Never count acknowledgments as motion.
+                if (
+                    block.code in ("M5", "M5S0")
+                    and time.monotonic() - fence >= 3
+                    and self.phase == "running"
+                ):
+                    self.end_position(expected, block.air)
+                    self.executed = self.accepted
+                    self.seconds = cumulative
+                    fence = time.monotonic()
+            check(self.accepted == op.count, "uncertain")
+            self.before_line()
+            self.transition("draining")
+            self.wire.execute("M5S0")
+        self.reference = self.end_position(expected, self.air)
+        self.wire.modes(self.air, ready=True)
+        check(self.wire.origin() == self.origin, "usbModes", 409)
+        final = stationary(self.wire.status(), air=self.air)
+        check(final == self.reference, "positionChange", 409)
+        self.ctx = context(self.profile, self.resolution, final, self.origin)
+        self.executed = self.accepted
+
+    def perform(self, op: Operation) -> None:
+        self.permit(op)
+        if op.kind == "home":
+            self.establish(op)
+        else:
+            self.complete(op)
+        self.pulse()
+        self.box.pause.clear()
+        self.active = None
+        self.completed += 1
+        self.transition("idle")
+
+    def run(self, *, settle: float = 2.0) -> None:
+        self.open(settle)
+        while not self.box.disconnect.is_set():
+            self.tick()
+            try:
+                op = self.box.commands.get(timeout=0.015)
+            except queue.Empty:
+                continue
+            self.perform(op)
+        check(not self.air and not self.active, "uncertain", 409)
+        self.tick()
+
+
+def serve(
+    box: Mailbox, record: Installation, profile: Profile, rig: Rig, *, settle: float = 2.0
+) -> None:
+    controller = Controller(box, record, profile, rig)
+    try:
+        controller.run(settle=settle)
+    except Problem as exc:
+        box.failure = exc.code
+        controller.wire.stop()
+    except (OSError, ValueError):
+        box.failure = "linkLost"
+        controller.wire.stop()
+    except Exception:
+        box.failure = "uncertain"
+        controller.wire.stop()
+        logger.error("Unexpected failure in the USB worker")
+    finally:
+        try:
+            rig.close()
+        except OSError:
+            box.failure = "linkLost"
+        box.ended.set()
+
+
+def run_usb(box: Mailbox, record: Installation, profile: Profile) -> None:
+    try:
+        rig = Hardware(record, profile)
+        serve(box, record, profile, rig)
+    except Problem as exc:
+        box.failure = exc.code
+    except Exception:
+        box.failure = "linkLost"
+    finally:
+        box.ended.set()

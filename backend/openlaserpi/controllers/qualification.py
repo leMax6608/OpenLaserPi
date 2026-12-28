@@ -1,0 +1,186 @@
+"""GRBL 1.1 XY evidence. No controller writes or hardware claims."""
+
+import math
+import re
+from dataclasses import dataclass
+
+from openlaserpi.configuration.profiles import Profile
+from openlaserpi.controllers.grbl import Grbl, Report, numbers
+from openlaserpi.core import check
+from openlaserpi.gcode.model import Context, Point, Resolution
+from openlaserpi.safety.commission import Installation, settings_digest
+
+REQUIRED = {3, 10, 13, 20, 21, 22, 23, 27, 30, 31, 32, 100, 101, 110, 111, 120, 121, 130, 131}
+
+
+def version(messages: list[str]) -> str:
+    adapter = Grbl()
+    values = [value for msg in messages if (value := adapter.build(msg))]
+    check(len(values) == 1 and adapter.identify(messages), "firmware", 409)
+    caps = [msg for msg in messages if msg.startswith("[OPT:")]
+    check(len(caps) == 1, "reportIncomplete")
+    match = re.fullmatch(r"\[OPT:([A-Za-z0-9+*.-]{1,40}),([0-9]{1,6}),([0-9]{1,6})\]", caps[0])
+    check(
+        match and "V" in match[1] and int(match[2]) >= 1 and int(match[3]) >= 80, "usbSettings", 409
+    )
+    return values[0]
+
+
+def verify_modes(line: str, air: bool = False, *, ready: bool = False) -> None:
+    check(line.startswith("[GC:") and line.endswith("]"), "badFrame")
+    words = line[4:-1].split()
+    fixed = {"G54", "G17", "G21", "G90", "G94", "M5", "M8" if air else "M9"}
+    modes = {v for v in words if v.startswith(("G", "M"))}
+    check(
+        modes in (fixed | {"G0"}, fixed | {"G1"})
+        and len(modes) == len([v for v in words if v.startswith(("G", "M"))]),
+        "usbModes",
+        409,
+    )
+    for prefix in ("F", "S", "T"):
+        match = [v for v in words if v.startswith(prefix)]
+        check(
+            len(match) == 1 and re.fullmatch(r"[FST][0-9]+(?:\.[0-9]+)?", match[0]), "usbModes", 409
+        )
+        if prefix == "S" and ready:
+            check(float(match[0][1:]) == 0, "usbModes", 409)
+    check(len(words) == len(modes) + 3, "usbModes", 409)
+
+
+def offsets(records: list[str]) -> Point:
+    """Only the live G54 frame and temporary G92 offset can affect this subset."""
+    values: dict[str, tuple[float, ...]] = {}
+    seen = set()
+    for line in records:
+        check(line.startswith("[") and line.endswith("]"), "badFrame")
+        key, sep, payload = line[1:-1].partition(":")
+        check(
+            sep
+            and key in {"G54", "G55", "G56", "G57", "G58", "G59", "G28", "G30", "G92", "TLO", "PRB"}
+            and key not in seen,
+            "usbModes",
+            409,
+        )
+        seen.add(key)
+        if key == "PRB":
+            payload, sep, flag = payload.rpartition(":")
+            check(sep and flag in ("0", "1"), "badFrame")
+        n = 1 if key == "TLO" else 3
+        values[key] = numbers(payload, n, n)
+    check({"G54", "G92", "TLO"} <= seen and values["TLO"] == (0.0,), "usbModes", 409)
+    a, b = values["G54"], values["G92"]
+    return (round(a[0] + b[0], 3), round(a[1] + b[1], 3), round(a[2] + b[2], 3))
+
+
+def validate_settings(settings: dict[int, float], profile: Profile) -> None:
+    check(REQUIRED <= settings.keys(), "reportIncomplete")
+    check(
+        settings[13] == 0
+        and settings[10] in (1, 3)
+        and settings[32] == 1
+        and settings[31] == 0
+        and settings[30] == profile.maxPower
+        and settings[30] > 0
+        and all(settings[k] in (0, 1) for k in (20, 21, 22))
+        and bool(settings[22]) == profile.capabilities.homing
+        and (not profile.capabilities.homing or profile.capabilities.limits)
+        and (not settings[20] or settings[22])
+        and (not settings[21] or profile.capabilities.limits)
+        and 0 <= settings[23] <= 7
+        and 0 <= settings[3] <= 7
+        and all(1 <= settings[k] <= 100000 for k in (100, 101, 110, 111, 120, 121))
+        and 0 < (profile.width or 0) <= settings[130] <= 5000
+        and 0 < (profile.height or 0) <= settings[131] <= 5000
+        and profile.maxFeed
+        and max(settings[110], settings[111]) == profile.maxFeed,
+        "usbSettings",
+        409,
+    )
+
+
+@dataclass(frozen=True)
+class Evidence:
+    firmware: str
+    settings: dict[int, float]
+    origin: Point
+    report: Report
+
+    def resolution(self, record: Installation, profile: Profile) -> Resolution:
+        check(self.firmware == profile.firmware, "firmware", 409)
+        validate_settings(self.settings, profile)
+        check(record.settingsDigest == settings_digest(self.settings), "commissionChanged", 409)
+        if self.settings[20]:
+            # Standard GRBL soft limits occupy negative machine space. Never
+            # guess a positive-space firmware modification from a profile.
+            check(
+                -self.settings[130] <= record.minX
+                and record.minX + (profile.width or 0) <= 0
+                and -self.settings[131] <= record.minY
+                and record.minY + (profile.height or 0) <= 0,
+                "usbSettings",
+                409,
+            )
+        return Resolution(
+            record.minX,
+            record.minY,
+            self.settings[100],
+            self.settings[101],
+            min(self.settings[110], self.settings[111]),
+        )
+
+
+def stationary(report: Report, *, alarm: bool = False, air: bool = False) -> Point:
+    check(
+        report.state in (("Idle", "Alarm") if alarm else ("Idle",))
+        and report.substate is None
+        and not report.pins
+        and report.feed == 0
+        and report.spindle == 0
+        and (
+            (report.accessories or "") == ("F" if air else "")
+            or air
+            and "Ov" not in report.fields
+            and not report.accessories
+        )
+        and report.machine
+        and "MPos" in report.fields,
+        "uncertain",
+        409,
+    )
+    assert report.machine is not None
+    return (report.machine[0], report.machine[1], report.machine[2])
+
+
+def translated(point: tuple[float, ...], resolution: Resolution) -> Point:
+    return round(point[0] - resolution.min_x, 3), round(point[1] - resolution.min_y, 3), point[2]
+
+
+def context(profile: Profile, resolution: Resolution, position: Point, origin: Point) -> Context:
+    check(
+        profile.width and profile.height and profile.maxFeed and profile.maxPower,
+        "commissionProfile",
+    )
+    ctx = Context(
+        translated(position, resolution),
+        translated(origin, resolution),
+        profile.width or 0,
+        profile.height or 0,
+        min(resolution.feed, profile.maxFeed or 0),
+        profile.maxPower or 0,
+        profile.capabilities.air,
+        resolution,
+    )
+    check(ctx.valid(*ctx.position[:2]), "bounds", 409)
+    return ctx
+
+
+def close_to(actual: Point, expected: Point, resolution: Resolution) -> None:
+    for first, second, steps in zip(
+        actual[:2], expected[:2], (resolution.steps_x, resolution.steps_y), strict=True
+    ):
+        check(
+            math.isclose(first, second, abs_tol=0.0011 + 0.5 / steps, rel_tol=0),
+            "positionChange",
+            409,
+        )
+    check(actual[2] == expected[2], "positionChange", 409)
