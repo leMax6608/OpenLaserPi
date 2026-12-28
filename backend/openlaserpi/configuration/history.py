@@ -14,13 +14,19 @@ PROFILE_LIMIT = 200
 
 def save_new(db: Store, profile: Profile, actor: str) -> dict[str, Any]:
     with db.atomic():
-        count = db.get("SELECT count(*) n FROM records WHERE kind='profiles'")["n"]
-        check(count < PROFILE_LIMIT, "limit")
-        key = uid()
-        db.reserve(len(compact_json(profile.model_dump())))
-        result = db.save("profiles", key, profile.name, profile.model_dump(), actor)
-        db.audit(actor, "profile.create", key)
-        return result
+        return insert_in_transaction(db, profile, actor)
+
+
+def insert_in_transaction(db: Store, profile: Profile, actor: str) -> dict[str, Any]:
+    if not db.db.in_transaction:
+        raise RuntimeError("An active write transaction is required")
+    count = db.get("SELECT count(*) n FROM records WHERE kind='profiles'")["n"]
+    check(count < PROFILE_LIMIT, "limit")
+    key = uid()
+    db.reserve(len(compact_json(profile.model_dump())))
+    result = db.save("profiles", key, profile.name, profile.model_dump(), actor)
+    db.audit(actor, "profile.create", key)
+    return result
 
 
 def validated(row: dict[str, Any]) -> Profile:

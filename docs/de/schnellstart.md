@@ -35,6 +35,20 @@ make demo
 
 Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Reale Ausführung ist in dieser Alpha gesperrt.
 
+### Arbeitsfläche des S30 simulieren
+
+Ab dem Entwicklungsstand nach Alpha 1 kannst du eine vorhandene Vorlage wie **Holz 4 mm schneiden** für eine eigene Simulation übernehmen. Du brauchst weder USB noch Internet. Für eine neue Vorlage kannst du auch zuerst die Simulation erstellen und darin dein Material anlegen.
+
+1. Öffne als Administrator **Maschinenprofile**. Wähle in der Zeile **SCULPFUN S30** das Bildschirmsymbol **Simulationsprofil erstellen**.
+2. Wähle den passenden Standardrahmen oder **Maße eingeben** für eine eigene Fläche. Vergib einen Namen. Die Herstellerwerte beschreiben den Standardrahmen. Die tatsächlich nutzbare Fläche kann kleiner sein.
+3. Verwende die virtuellen Grenzen oder trage deine eigenen ein. Aktiviere virtuelle Druckluft nur, wenn du sie in der Simulation brauchst. Öffne **Prüfen und Vorlagen wählen**.
+4. Markiere bei Bedarf die zum Ausgangsprofil gehörende Holzvorlage. Bestätige die Simulation und erstelle die Kopie. Originale bleiben unverändert. Die Kopien sind persönlich und ungeprüft.
+5. Drücke **Simulation auswählen**. Im **Studio** kannst du jetzt über **Material wählen** die Kopie auf eine Ebene legen. Prüfe Wege, Arbeitsfläche und die getrennten Werte für Schneiden und Gravieren, bevor du den simulierten Auftrag freigibst.
+
+![Arbeitsfläche eines S30 mit virtuellen Grenzen und XY-Vorschau einrichten](../screenshots/s30-simulation-de.png)
+
+Die Simulation prüft den Ablauf. Ob dein Werkstück durchtrennt wird, lässt sich daraus nicht ableiten. Die [Hardwareprüfung](hardware.md) steht weiterhin aus.
+
 ### Nach Änderungen am Maschinenprofil
 
 Ab dem Entwicklungsstand nach Alpha 1 merkt sich eine maschinengebundene Vorlage auch die Profilversion. Nach einer Änderung oder Wiederherstellung öffnest du die Vorlage über **Bearbeiten**. Prüfe Modul, Leistungsskala, Vorschub und Druckluft. Erst nach deiner Bestätigung kannst du die Werte für das geänderte Profil übernehmen. Prüfe bei bestehenden Projekten die verwendeten Ebenen und Objektwerte getrennt. Erzeuge anschließend neuen G-Code. Die alte Datei bleibt unverändert. Eine generische Vorlage ohne Maschinenbindung durchläuft weiterhin die Prüfung gegen das gewählte Profil.

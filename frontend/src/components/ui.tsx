@@ -125,13 +125,16 @@ export function Modal({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const commands = useContext(AppContext)?.commands
+  const context = useContext(AppContext)
+  const commands = context?.commands
+  const dismissSuccess = context?.dismissSuccess
   const { t } = useLang()
   useEffect(() => {
     const el = ref.current!
+    dismissSuccess?.()
     el.showModal()
     return () => el.close()
-  }, [])
+  }, [dismissSuccess])
   return (
     <dialog ref={ref} aria-label={title} className={wide ? 'wide' : ''} onCancel={close}>
       <div className="section-title">

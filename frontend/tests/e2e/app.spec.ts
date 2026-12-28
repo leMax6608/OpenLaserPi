@@ -866,6 +866,7 @@ test('File library pages, Unicode search, selected links and atomic folder renam
     buffer: program,
   }))
   await page.locator('input[type=file]').setInputFiles(programs)
+  await expect(page.locator('.toast')).toHaveText('Saved', { timeout: 15000 })
   await expect(page.getByText('Page 1 of 2')).toBeVisible({ timeout: 15000 })
   await expect(page.locator('.list-item')).toHaveCount(25)
   await page.getByRole('button', { name: 'Next page', exact: true }).first().click()
@@ -891,7 +892,8 @@ test('File library pages, Unicode search, selected links and atomic folder renam
   await page.mouse.move(1, 1)
   await search.blur()
   await expect(page.locator('.list-item').first()).toContainText('Straße%_ 2.gc')
-  await page.locator('.toast button').click()
+  // Opening the preview and duplicate dialogs dismissed the earlier upload confirmation.
+  await expect(page.locator('.toast')).toHaveCount(0)
   await shot(page, 'folders-mobile')
   await scan(page)
   await page.setViewportSize({ width: 1280, height: 840 })
@@ -1776,4 +1778,170 @@ test('Changing the PWM scale invalidates a copied preset until the new profile i
     },
   })
   expect((await status()).state).toBe('idle')
+})
+
+test('Review an S30 frame and its personal 4 mm wood preset in a separate simulation', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  await page.setViewportSize({ width: 1366, height: 900 })
+  const modal = page.getByRole('dialog')
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const plan = 'Simulationsprofil erstellen · SCULPFUN S30'
+  const original = page.locator('.profile-row').filter({ hasText: 'SCULPFUN S30' })
+  const unexpected: string[] = []
+  const selection: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/api/machine/') || req.url().includes('sculpfun.com'))
+      unexpected.push(req.url())
+    if (req.url().includes('/select')) selection.push(req.url())
+  })
+  await page.goto('/#/profiles')
+  await original.getByRole('button', { name: 'Auswählen', exact: true }).click()
+  await expect(original.getByRole('button', { name: 'Ausgewählt' })).toBeVisible()
+  await page.goto('/#/materials')
+  await go('Neues Material')
+  await expect(modal).toContainText('SCULPFUN S30')
+  await modal.getByLabel('Material', { exact: true }).fill('Holz')
+  await modal.getByLabel('Stärke (mm)', { exact: true }).fill('4')
+  await modal.getByLabel('Geschwindigkeit', { exact: true }).fill('420')
+  await modal.getByLabel('Leistung (%)', { exact: true }).fill('0')
+  await modal.getByLabel('Durchgänge', { exact: true }).fill('2')
+  await go('Eine Vorlage speichern')
+  await expect(modal).toHaveCount(0)
+  await page.goto('/#/profiles')
+  await go(plan)
+  const size = modal.getByRole('combobox', { name: 'Arbeitsfläche für die Simulation' })
+  await expect(size).toHaveValue('custom')
+  await expect(modal.getByLabel('Breite (mm)')).toHaveValue('')
+  await expect(modal.getByRole('button', { name: 'Prüfen und Vorlagen wählen' })).toBeDisabled()
+  await size.selectOption('frame:s30-pro-max-20')
+  await expect(modal.getByText('370 × 360 mm', { exact: true })).toBeVisible()
+  await size.selectOption('frame:s30-5')
+  await expect(modal.getByText('380 × 385 mm', { exact: true })).toBeVisible()
+  await expect(modal.getByRole('link')).toHaveAttribute('href', /https:\/\/www.sculpfun.com\//)
+  await expect(page.locator('.toast')).toHaveCount(0)
+  await shot(page, 's30-sim')
+  await scan(page)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await shot(page, 's30-sim-small')
+  expect(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await scan(page)
+  await go('Prüfen und Vorlagen wählen')
+  await modal.getByRole('checkbox', { name: /Holz/ }).check()
+  await expect(modal).toContainText('Persönliche Vorlagenkopien · 1')
+  await expect(modal.getByRole('button', { name: 'Simulationsprofil erstellen' })).toBeDisabled()
+  await shot(page, 's30-sim-select')
+  await scan(page)
+  await modal.getByRole('checkbox', { name: /nur zur Simulation/ }).check()
+  await go('Simulationsprofil erstellen')
+  await expect(modal).toContainText('Simulationsprofil erstellt')
+  expect(selection).toHaveLength(1)
+  await go('Simulation auswählen')
+  await expect(modal).toHaveCount(0)
+  await page.setViewportSize({ width: 1366, height: 900 })
+  const selected = page.locator('.profile-row').filter({ hasText: 'S30 · Simulation' })
+  await expect(selected.getByRole('button', { name: 'Ausgewählt' })).toBeVisible()
+  await expect(selected).toContainText('380 × 385 mm')
+  const state = (await (await page.request.get('/api/status')).json()).machine
+  expect(state).toMatchObject({
+    simulation: true,
+    state: 'idle',
+    profile: { port: '', maxPower: 1000, width: 380, height: 385 },
+  })
+  const items = (await (await page.request.get('/api/materials')).json()).filter(
+    (e: { name: string }) => e.name.startsWith('Holz'),
+  )
+  expect(items).toHaveLength(2)
+  expect(
+    items
+      .map((e: { data: { settings: { profileId: string } } }) => e.data.settings.profileId)
+      .sort(),
+  ).toEqual([state.profileId, 'sculpfun-s30'].sort())
+  expect(items[0].data).toMatchObject({
+    status: 'untested',
+    personal: true,
+    thickness: 4,
+    settings: { speed: 420, power: 0, passes: 2 },
+  })
+  await page.goto('/#/workspace/new')
+  await go('Material wählen')
+  await expect(modal).toContainText('Holz · 4 mm · Schneiden · Simulation')
+  await go('Auf Ebene anwenden')
+  await expect(page.getByLabel('Geschwindigkeit', { exact: true })).toHaveValue('420')
+  await expect(page.getByLabel('Durchgänge', { exact: true })).toHaveValue('2')
+  expect(selection).toHaveLength(2)
+  expect(unexpected).toEqual([])
+})
+
+test('Simulation review checks manual limits and live changes before copying settings', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const original = await (
+    await page.request.post('/api/materials', {
+      headers,
+      data: {
+        name: 'Wood test',
+        version: 1,
+        category: 'Wood',
+        personal: true,
+        thickness: 4,
+        settings: {
+          operation: 'line',
+          speed: 25,
+          unit: 'mm/s',
+          power: 0,
+          profileId: 'sculpfun-s30',
+        },
+      },
+    })
+  ).json()
+  const modal = page.getByRole('dialog')
+  const go = (name: string) => modal.getByRole('button', { name, exact: true }).click()
+  await page.goto('/#/profiles')
+  await page.getByRole('button', { name: 'Create simulation profile · SCULPFUN S30' }).click()
+  await modal.getByLabel('Width (mm)').fill('301.5')
+  await modal.getByLabel('Height (mm)').fill('270')
+  await modal.getByRole('combobox', { name: 'Feed and controller scale' }).selectOption('custom')
+  const feed = modal.getByLabel('Maximum feed (mm/min)')
+  await feed.fill('900')
+  await modal.getByLabel('PWM maximum').fill('255.5')
+  await expect(modal.getByRole('alert')).toContainText('65535')
+  await modal.getByLabel('PWM maximum').fill('255')
+  await go('Review and choose presets')
+  const wood = modal.getByRole('checkbox', { name: /Wood test/ })
+  await expect(wood).toBeDisabled()
+  await expect(modal.getByText('Exceeds the selected feed limit')).toBeVisible()
+  await go('Back')
+  await feed.fill('1500')
+  await go('Review and choose presets')
+  await wood.check()
+  const confirm = modal.getByRole('checkbox', { name: /for simulation only/ })
+  await confirm.check()
+  const save = modal.getByRole('button', { name: 'Create simulation profile' })
+  await expect(save).toBeEnabled()
+  const changed = await page.request.put('/api/materials/' + original.id + '?revision=1', {
+    headers,
+    data: {
+      ...original.data,
+      settings: { ...original.data.settings, passes: 2 },
+    },
+  })
+  expect(changed.ok()).toBe(true)
+  await expect(modal.getByRole('alert')).toContainText('A selected preset changed')
+  await expect(save).toBeDisabled()
+  await go('Clear selection')
+  await wood.check()
+  await expect(save).toBeDisabled()
+  await confirm.check()
+  await save.click()
+  await go('Select later')
+  await expect(modal).toHaveCount(0)
+  const status = await (await page.request.get('/api/status')).json()
+  expect(status.machine.profileId).toBe('simulator')
+  const list = await (await page.request.get('/api/profiles')).json()
+  const sim = list.find((r: { name: string }) => r.name === 'SCULPFUN S30 · Simulation')
+  expect(sim.data).toMatchObject({ width: 301.5, height: 270, maxPower: 255, maxFeed: 1500 })
 })

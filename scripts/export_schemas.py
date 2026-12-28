@@ -6,6 +6,7 @@ from pathlib import Path
 
 from openlaserpi.cameras.schema import Camera
 from openlaserpi.configuration.profiles import Profile
+from openlaserpi.configuration.simulations import Reference
 from openlaserpi.core import ROOT
 from openlaserpi.materials.schema import Collection
 from openlaserpi.plugins.catalog import Manifest
@@ -13,6 +14,7 @@ from openlaserpi.projects.schema import Pattern, Project
 
 MODELS = {
     "machine": Profile,
+    "reference": Reference,
     "materials": Collection,
     "project": Project,
     "pattern": Pattern,

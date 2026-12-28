@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "manufacturer": "SCULPFUN",
+  "models": [
+    "S30",
+    "S30 Pro",
+    "S30 Pro Max"
+  ],
+  "standardFrames": [
+    {
+      "id": "s30-5",
+      "name": "S30",
+      "watts": 5,
+      "width": 380,
+      "height": 385,
+      "url": "https://www.sculpfun.com/products/sculpfun-s30-laser-engraver-machine-5w"
+    },
+    {
+      "id": "s30-pro-10",
+      "name": "S30 Pro",
+      "watts": 10,
+      "width": 380,
+      "height": 385,
+      "url": "https://eu.sculpfun.com/en-at/products/sculpfun-s30-pro-laser-engraving-machine-10w"
+    },
+    {
+      "id": "s30-pro-max-20",
+      "name": "S30 Pro Max",
+      "watts": 20,
+      "width": 370,
+      "height": 360,
+      "url": "https://www.sculpfun.com/collections/standard-frame/products/sculpfun-s30-pro-max-laser-engraver-machine"
+    }
+  ]
+}

@@ -71,17 +71,23 @@ def bookmark(db: Store, actor: str, key: str, favorite: bool) -> dict[str, Any]:
 
 def add(db: Store, actor: str, entries: list[Recipe]) -> list[dict[str, Any]]:
     with db.atomic():
-        count = db.get("SELECT count(*) n FROM records WHERE kind='materials'")["n"]
-        check(count + len(entries) <= 500, "limit")
-        result = []
-        for data in entries:
-            validate(db, data)
-            key = uid()
-            db.save("materials", key, data.name, {**data.model_dump(), "favorite": False}, actor)
-            if data.favorite:
-                _star(db, actor, key, True)
-            result.append(get(db, actor, key))
-        return result
+        return insert_in_transaction(db, actor, entries)
+
+
+def insert_in_transaction(db: Store, actor: str, entries: list[Recipe]) -> list[dict[str, Any]]:
+    if not db.db.in_transaction:
+        raise RuntimeError("An active write transaction is required")
+    count = db.get("SELECT count(*) n FROM records WHERE kind='materials'")["n"]
+    check(count + len(entries) <= 500, "limit")
+    result = []
+    for data in entries:
+        validate(db, data)
+        key = uid()
+        db.save("materials", key, data.name, {**data.model_dump(), "favorite": False}, actor)
+        if data.favorite:
+            _star(db, actor, key, True)
+        result.append(get(db, actor, key))
+    return result
 
 
 def edit(db: Store, actor: str, key: str, revision: int, data: Recipe) -> dict[str, Any]:

@@ -12,6 +12,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Strict parsing, preview, approvals, persistent queue and history
 - [x] Native installation and recovery
 - [x] Revision comparison, privacy-aware sharing and explicit local profile restore after alpha.1
+- [x] Isolated virtual beds with reviewed S30 dimensions and private copies of compatible presets
 
 ### C · Studio
 - [x] Design editing, imports, projects and deterministic transforms
