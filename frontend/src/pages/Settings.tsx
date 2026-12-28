@@ -80,6 +80,11 @@ export default function Settings() {
                 {t('save')}
               </Button>
               {admin && <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>}
+              {admin && (
+                <Button onClick={() => navigate('connections/profile-camera-mqtt')}>
+                  {t('connectionsSetup')}
+                </Button>
+              )}
             </div>
             <details>
               <summary>

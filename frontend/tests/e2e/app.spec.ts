@@ -43,7 +43,19 @@ test('first run, administrator, controls, faults and localized session', async (
   await go('Weiter')
   await page.getByRole('checkbox').check()
   await go('Weiter')
+  await page.getByLabel('Eine Kamera einrichten').check()
+  await page.getByLabel('MQTT und Home Assistant einrichten').check()
+  await shot(page, 'setup-review')
   await go('Einrichtung abschließen')
+  await expect(page.getByRole('heading', { name: 'Verbindungen einrichten' })).toBeVisible()
+  await shot(page, 'onboarding-mobile')
+  await scan(page)
+  await go('Weiter')
+  await expect(page.locator('input[placeholder="mqtt.local"]')).toBeVisible()
+  await go('Weiter')
+  await expect(page.getByRole('heading', { name: 'Verbindungen im Überblick' })).toBeVisible()
+  await go('Zur Übersicht')
+  await expect(page.getByRole('heading', { name: 'Übersicht', exact: true })).toBeVisible()
   await expect(page.locator('.top .state')).toHaveText('Bereit')
   await shot(page, 'dashboard-mobile')
   await scan(page)
@@ -389,4 +401,71 @@ test('Recovery archive, verification, reauthentication and forced sign-in', asyn
   await page.goto('/#/system')
   await expect(page.getByText(/Recovery point ·/)).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('USB setup uses enumeration only, and snapshots stay separate from live status', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  expect((await page.request.post('/api/profiles/sculpfun-s30/select', { headers })).ok()).toBe(
+    true,
+  )
+  const device = {
+    path: '/dev/serial/by-id/fixture',
+    device: '/dev/fake',
+    serial: 'Fixture 01',
+    description: 'Test USB fixture',
+  }
+  let probes = 0
+  await page.route('**/api/machine/ports*', (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        ports: [device],
+        ticket: 'fixture',
+      },
+    }),
+  )
+  await page.route('**/api/machine/inspect', (route) => {
+    probes++
+    expect(route.request().postDataJSON()).toEqual({ isolated: true, ticket: 'fixture' })
+    return route.fulfill({
+      json: {
+        protocol: 'grbl',
+        captured: 1720000000,
+        identity: ['[VER:1.1h.fixture]'],
+        units: 'mm',
+        settings: { 30: 1000, 130: 400 },
+        status: { machine: [5, 3, 0] },
+      },
+    })
+  })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/#/connections/profile')
+  await expect(page.getByText('Choose a serial device in a profile copy first.')).toBeVisible()
+  await expect(button('Inspect controller')).toBeDisabled()
+  await button('Configure a profile copy').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Detected devices').selectOption(device.path)
+  await dialog.getByLabel('Baud rate').selectOption('115200')
+  await scan(page)
+  await button('Save and select copy').click()
+  await expect(page.getByText('Fixture 01')).toBeVisible()
+  await expect(button('Inspect controller')).toBeDisabled()
+  expect(probes).toBe(0)
+  await page.getByLabel(/I have isolated/).check()
+  await button('Inspect controller').click()
+  await expect(page.getByText('Read-only snapshot')).toBeVisible()
+  await expect(page.getByText('$30 · Maximum spindle value')).toBeVisible()
+  await expect(button('Inspect controller')).toBeDisabled()
+  await expect(page.locator('.top .state')).toHaveText('Disconnected')
+  expect(probes).toBe(1)
+  await page.setViewportSize({ width: 360, height: 800 })
+  if (await page.locator('.toast button').count()) await page.locator('.toast button').click()
+  await shot(page, 'diagnostics-mobile')
+  await scan(page)
+  expect((await page.request.post('/api/profiles/simulator/select', { headers })).ok()).toBe(true)
+  await expect(page.locator('.top .state')).toHaveText('Idle')
+  await expect(button('Inspect controller')).toHaveCount(0)
 })

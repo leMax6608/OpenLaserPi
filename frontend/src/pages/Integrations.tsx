@@ -25,7 +25,7 @@ interface BrokerStatus {
   passwordSet: boolean
   error?: string
 }
-function Mqtt() {
+export function Mqtt() {
   const { t, language } = useLang()
   const { action, online } = useApp()
   const [draft, set] = useState<Broker>()

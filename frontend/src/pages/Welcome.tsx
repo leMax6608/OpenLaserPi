@@ -26,6 +26,8 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
   const [code, setCode] = useState('')
   const [profile, setProfile] = useState('simulator')
   const [custom, setCustom] = useState<Profile | null>(null)
+  const [camera, chooseCamera] = useState(false)
+  const [mqtt, chooseBroker] = useState(false)
   const [safety, accept] = useState(false)
   const current = custom ?? setup.profiles?.find((v) => v.id === profile)?.data
   const sim = current?.protocol === 'simulator'
@@ -42,6 +44,7 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
         !candidate ||
         candidate.version !== 1 ||
         typeof candidate.name !== 'string' ||
+        (candidate.origin != null && typeof candidate.origin !== 'string') ||
         !['simulator', 'grbl', 'grblhal', 'fluidnc'].includes(candidate.protocol) ||
         ['width', 'height'].some(
           (k) =>
@@ -96,6 +99,10 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
               code,
             },
       )
+      if (!login) {
+        const extras = [!sim && 'profile', camera && 'camera', mqtt && 'mqtt'].filter(Boolean)
+        location.hash = extras.length ? '/connections/' + extras.join('-') : '/dashboard'
+      }
       signedIn(user)
     } catch (e) {
       setError(e)
@@ -197,7 +204,12 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
                       key={v}
                       aria-pressed={sim === (v === 'simulation')}
                       onClick={() => {
-                        setProfile(v === 'simulation' ? 'simulator' : 'sculpfun-s30')
+                        setProfile(
+                          v === 'simulation'
+                            ? 'simulator'
+                            : (setup.profiles?.find((p) => p.data.protocol !== 'simulator')?.id ??
+                                'grbl'),
+                        )
                         setCustom(null)
                       }}
                     >
@@ -273,7 +285,26 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
                     [t('originLabel'), t(current?.origin ?? 'unknown')],
                   ]}
                 />
-                <p>{t('setupOptions')}</p>
+                {!sim && <p>{t('setupUSB')}</p>}
+                <div className="stack">
+                  <b>{t('setupOptions')}</b>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={camera}
+                      onChange={(e) => chooseCamera(e.target.checked)}
+                    />
+                    {t('setupCamera')}
+                  </label>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={mqtt}
+                      onChange={(e) => chooseBroker(e.target.checked)}
+                    />
+                    {t('setupBroker')}
+                  </label>
+                </div>
               </>
             )}
             {!!error && (

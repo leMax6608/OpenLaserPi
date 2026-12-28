@@ -39,6 +39,7 @@ const Profiles = lazy(() => import('./pages/Profiles'))
 
 const pages: Record<string, React.ComponentType> = {
   dashboard: Dashboard,
+  connections: lazy(() => import('./pages/Connections')),
   plugins: lazy(() => import('./pages/Plugins')),
   cameras: lazy(() => import('./pages/Cameras')),
   integrations: lazy(() => import('./pages/Integrations')),

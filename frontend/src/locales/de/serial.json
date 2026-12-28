@@ -1,0 +1,9 @@
+{
+  "error.serialReview": "Gerät oder Profil geändert oder Freigabe abgelaufen. Suche die USB-Schnittstelle erneut und prüfe das Gerät vor Ort.",
+  "serialCheck": "Überprüfe die Gerätekennung vor Ort. Für eine weitere Abfrage ist eine neue Suche nötig.",
+  "serialNumber": "USB-Seriennummer",
+  "serialPending": "Leseabfrage läuft",
+  "serialExpired": "Aktualisiere die Anschlussliste für eine erneute Freigabe.",
+  "serialUnknown": "Kein passendes Gerät",
+  "serialReports": "Controllerbericht"
+}

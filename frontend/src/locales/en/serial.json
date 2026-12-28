@@ -1,0 +1,9 @@
+{
+  "error.serialReview": "The device or profile changed, or your review expired. Search for USB ports again and verify the device locally.",
+  "serialCheck": "Check the identity of the attached device. Search again to repeat an inspection.",
+  "serialNumber": "USB serial number",
+  "serialPending": "Read-only inspection in progress",
+  "serialExpired": "Refresh the port list to review this device again.",
+  "serialUnknown": "No matching device",
+  "serialReports": "Controller report"
+}

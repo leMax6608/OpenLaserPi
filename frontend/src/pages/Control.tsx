@@ -9,86 +9,15 @@ import {
   LocateFixed,
   RefreshCw,
   Terminal,
-  PlugZap,
 } from 'lucide-react'
 import { api, post } from '../api/http'
 import { useApp } from '../components/context'
-import { Field, Header, Panel, Notice, Button, KeyValue } from '../components/ui'
+import { Field, Header, Panel, Button } from '../components/ui'
 import { Position, Metrics } from '../components/Position'
 import { JobReadout, MachineState } from '../components/Status'
 import { useLang } from '../locales'
 import { stamp } from '../utils/format'
-import type { Port } from '../api/types'
-
-export function Inspection() {
-  const { t } = useLang()
-  const {
-    admin,
-    action,
-    status: { machine: m },
-    navigate,
-  } = useApp()
-  const [isolated, setIsolated] = useState(false)
-  const [devices, setDevices] = useState<{ ports: Port[]; enabled: boolean }>()
-  const [result, setResult] = useState<unknown>()
-  const [loading, setLoading] = useState(false)
-  const inspect = () =>
-    void action(async () => {
-      setLoading(true)
-      try {
-        setResult(await post('/machine/inspect', { isolated }))
-      } finally {
-        setLoading(false)
-      }
-    })
-  return (
-    <Panel title={t('diagnostics')}>
-      <Notice>{t('diagnosticsOnly')}</Notice>
-      <KeyValue
-        items={[
-          [t('profile'), m.profile.name],
-          [t('port'), m.profile.port || '—'],
-          [t('baud'), m.profile.baud],
-        ]}
-      />
-      {admin && (
-        <>
-          <div className="row">
-            <Button
-              onClick={() => void action(async () => setDevices(await api('/machine/ports')))}
-            >
-              <RefreshCw />
-              {t('port')}
-            </Button>
-            <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>
-          </div>
-          {devices && (
-            <>
-              <p>{devices.ports.map((p) => p.path).join(', ') || t('unavailable')}</p>
-              {!devices.enabled && <Notice>{t('diagnosticOff')}</Notice>}
-            </>
-          )}
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={isolated}
-              onChange={(e) => setIsolated(e.target.checked)}
-            />
-            {t('isolate')}
-          </label>
-          <Button
-            onClick={inspect}
-            disabled={!isolated || loading || !m.profile.port || devices?.enabled === false}
-          >
-            <PlugZap />
-            {t(loading ? 'loading' : 'inspection')}
-          </Button>
-        </>
-      )}
-      {!!result && <pre>{JSON.stringify(result, null, 2)}</pre>}
-    </Panel>
-  )
-}
+import { Inspection } from '../features/Inspection'
 
 export default function Control() {
   const { t, language } = useLang()
@@ -116,7 +45,7 @@ export default function Control() {
         {admin && <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>}
       </Header>
       {!m.simulation ? (
-        <Inspection />
+        <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
       ) : (
         <div className="two-col">
           <div className="stack">

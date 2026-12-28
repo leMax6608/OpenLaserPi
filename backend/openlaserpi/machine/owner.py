@@ -15,6 +15,7 @@ from openlaserpi.controllers.simulator import Failure, VirtualSerial
 from openlaserpi.core import Config, Problem, check
 from openlaserpi.database.store import Store, now
 from openlaserpi.gcode.model import Block, Context, Point
+from openlaserpi.machine.diagnostics import Diagnostics
 from openlaserpi.safety.policy import Policy, State
 
 logger = logging.getLogger(__name__)
@@ -64,7 +65,7 @@ class Machine:
         self.state = State.DISCONNECTED
         self.fault: str | None = None
         self.normal_pause = False
-        self.inspecting = False
+        self.diagnostics = Diagnostics()
         self.wire: VirtualSerial | None = None
         self.offset: Point = (0, 0, 0)
         self.log: deque[dict[str, Any]] = deque(maxlen=60)
@@ -73,7 +74,7 @@ class Machine:
 
     @property
     def busy(self) -> bool:
-        return self.state in ACTIVE or self.inspecting
+        return self.state in ACTIVE or self.diagnostics.busy
 
     def select(self, key: str) -> None:
         check(not self.busy and self.state in (State.DISCONNECTED, State.IDLE), "unsafeState", 409)
@@ -88,6 +89,7 @@ class Machine:
         self.revision = row["revision"]
         self.state = State.DISCONNECTED
         self.epoch += 1
+        self.diagnostics.reviews.clear()
         self.log.clear()
         if profile.simulated:
             self.connect()
@@ -100,7 +102,7 @@ class Machine:
             self.normal_pause,
             bool(self.wire and self.wire.open and not self.fault),
         )
-        check(not self.inspecting, "unsafeState", 409)
+        check(not self.diagnostics.busy, "unsafeState", 409)
 
     def connect(self) -> None:
         self.allow("connect")
@@ -141,7 +143,7 @@ class Machine:
             "revision": self.revision,
             "simulation": self.profile.simulated,
             "epoch": self.epoch,
-            "inspection": self.inspecting,
+            "inspection": self.diagnostics.busy,
             "fault": self.fault,
             "connected": bool(live),
             "position": live.position if live else None,
@@ -381,6 +383,7 @@ class Machine:
         self.stop("failed", kind)
 
     async def shutdown(self) -> None:
+        await self.diagnostics.close()
         task = self.task
         if task:
             self.stop("interrupted", "restart")

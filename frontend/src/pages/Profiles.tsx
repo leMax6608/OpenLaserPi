@@ -15,12 +15,14 @@ import {
   Panel,
 } from '../components/ui'
 
-function EditProfile({
+export function EditProfile({
   draft,
+  copy = false,
   save,
   close,
 }: {
   draft: Profile
+  copy?: boolean
   save: (data: Profile) => void
   close: () => void
 }) {
@@ -60,6 +62,21 @@ function EditProfile({
                   ))}
                 </select>
               </Field>
+              {ports.length > 0 && (
+                <Field label={t('setupPortChoice')}>
+                  <select
+                    value={ports.some((v) => v.path === p.port) ? p.port : ''}
+                    onChange={(e) => change('port', e.target.value)}
+                  >
+                    <option value="">{t('setupManual')}</option>
+                    {ports.map((port) => (
+                      <option key={port.path} value={port.path}>
+                        {port.description} · {port.path}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
               <Field label={t('port')}>
                 <input
                   list="ports"
@@ -152,7 +169,7 @@ function EditProfile({
                   change('capabilities', { ...p.capabilities, [k]: e.target.checked })
                 }
               />
-              {t(k)}
+              {t(k === 'homing' ? 'setupHoming' : k === 'door' ? 'setupPinDoor' : k)}
             </label>
           ))}
         </div>
@@ -160,7 +177,7 @@ function EditProfile({
           <textarea value={p.notes} onChange={(e) => change('notes', e.target.value)} />
         </Field>
         <Button variant="primary" type="submit">
-          {t('save')}
+          {t(copy ? 'activateCopy' : 'save')}
         </Button>
       </form>
     </Modal>

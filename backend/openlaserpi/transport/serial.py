@@ -63,6 +63,7 @@ def ports() -> list[dict[str, str]]:
             "device": p.device,
             "description": p.description or p.device,
             "serial": p.serial_number or "",
+            "usb": f"{p.vid}:{p.pid}:{p.location}",
         }
         for p in list_ports.comports()
         if p.vid is not None or p.device in aliases
@@ -87,7 +88,15 @@ def inspect(port: Transport, adapter: Grbl, timeout: float = 5) -> dict[str, Any
             event = adapter.parse(raw)
             if event.kind == "status":
                 status = event.value
-                check(status.state == "Idle" and not status.pins, "unsafeState")
+                check(
+                    status.state == "Idle"
+                    and status.substate is None
+                    and not status.pins
+                    and not status.accessories
+                    and status.feed in (None, 0)
+                    and status.spindle in (None, 0),
+                    "unsafeState",
+                )
                 if cmd == STATUS:
                     break
             elif event.kind == "ack":
@@ -119,9 +128,13 @@ def inspect(port: Transport, adapter: Grbl, timeout: float = 5) -> dict[str, Any
     }
 
 
-def probe(profile: Profile) -> dict[str, Any]:
+def probe(profile: Profile, expected: dict[str, str]) -> dict[str, Any]:
     check(profile.protocol in ADAPTERS, "profileMismatch")
-    check(any(profile.port in (p["path"], p["device"]) for p in ports()), "port")
+    check(
+        expected in ports() and profile.port in (expected["path"], expected["device"]),
+        "serialReview",
+        409,
+    )
     link = serial.Serial(
         port=None, baudrate=profile.baud, timeout=0.25, write_timeout=0.5, exclusive=True
     )

@@ -73,3 +73,140 @@ def test_never_write_after_fault(raw, reason):
     with pytest.raises(Problem, match=reason):
         inspect(link, Grbl())
     assert link.sent == [b"?"]
+
+
+@pytest.mark.parametrize("extra", [b"FS:0,100", b"F:35", b"A:S", b"A:F"])
+def test_idle_with_activity_does_not_authorize_additional_queries(extra):
+    link = FakeSerial(b"<Idle|MPos:0,0,0|" + extra + b">\n")
+    with pytest.raises(Problem, match="unsafeState"):
+        inspect(link, Grbl())
+    assert link.sent == [b"?"]
+
+
+def test_reject_out_of_range_numeric_reply():
+    with pytest.raises(Problem, match="badFrame"):
+        Grbl().parse(b"$30=" + b"9" * 450)
+    with pytest.raises(Problem, match="badFrame"):
+        Grbl().parse(b"<Idle|MPos:0,0,0|FS:0,0|F:2>")
+
+
+DEVICE = {"path": "/dev/serial/by-id/fake", "serial": "test", "device": "/dev/test"}
+
+
+def test_inspection_requires_fresh_isolation_review(tmp_path, setup_data, monkeypatch):
+    from fastapi.testclient import TestClient
+    from openlaserpi.core import Config
+    from openlaserpi.main import create_app
+
+    log = []
+
+    def fake_probe(p, dev):
+        log.append((p.port, dev))
+        return {"protocol": p.protocol}
+
+    monkeypatch.setattr("openlaserpi.api.machine.ports", lambda: [DEVICE])
+    monkeypatch.setattr("openlaserpi.machine.diagnostics.probe", fake_probe)
+    server = create_app(Config(tmp_path, tmp_path / "web", serial_enabled=True))
+    with TestClient(server, headers={"x-openlaserpi": "1"}) as client:
+        assert client.post("/api/setup", json=setup_data).status_code == 200
+        assert not client.get("/api/machine/ports?epoch=2").json()["ticket"]
+        base = next(x for x in client.get("/api/profiles").json() if x["id"] == "grbl")["data"]
+        profile = client.post(
+            "/api/profiles", json={**base, "name": "Fixture", "port": DEVICE["path"]}
+        ).json()
+        path = "/api/profiles/" + profile["id"] + "/select"
+
+        def select():
+            return client.post(path).json()["machine"]["epoch"]
+
+        def review(epoch):
+            return client.get(f"/api/machine/ports?epoch={epoch}").json()["ticket"]
+
+        def submit(ticket, isolated=True):
+            return client.post(
+                "/api/machine/inspect", json={"isolated": isolated, "ticket": ticket}
+            )
+
+        previous = select()
+        stale = review(previous)
+        assert stale
+        epoch = select()
+        assert review(previous) is None
+        assert submit(stale).json()["code"] == "serialReview"
+        current = review(epoch)
+        assert submit(current, False).status_code == 403
+        assert log == []
+        assert submit(current).json() == {"protocol": "grbl"}
+        assert submit(current).status_code == 409
+        assert log == [(DEVICE["path"], DEVICE)]
+        assert client.get("/api/status").json()["machine"]["state"] == "disconnected"
+
+
+def test_recheck_device_before_open(monkeypatch):
+    from openlaserpi.configuration.profiles import builtin_profiles
+    from openlaserpi.transport.serial import probe
+
+    monkeypatch.setattr(
+        "openlaserpi.transport.serial.ports", lambda: [{**DEVICE, "serial": "replacement"}]
+    )
+    monkeypatch.setattr("serial.Serial", lambda *a, **k: pytest.fail("Unexpected port access"))
+    profile = builtin_profiles()["grbl"].model_copy(update={"port": DEVICE["path"]})
+    with pytest.raises(Problem, match="serialReview"):
+        probe(profile, DEVICE)
+
+
+async def test_http_cancellation_cannot_release_an_open_port(monkeypatch):
+    import asyncio
+
+    from openlaserpi.configuration.profiles import builtin_profiles
+    from openlaserpi.machine.diagnostics import Diagnostics
+
+    entered = threading.Event()
+    release = threading.Event()
+
+    def probe(*args):
+        entered.set()
+        release.wait(5)
+        return {}
+
+    owner = Diagnostics()
+    p = builtin_profiles()["grbl"]
+    monkeypatch.setattr("openlaserpi.machine.diagnostics.probe", probe)
+
+    def start():
+        return owner.begin(owner.review("admin", 3, DEVICE), "admin", 3, p)
+
+    try:
+        waiting = asyncio.shield(start())
+        assert await asyncio.to_thread(entered.wait, 2)
+        waiting.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiting
+        assert owner.busy
+        with pytest.raises(Problem, match="unsafeState"):
+            start()
+    finally:
+        release.set()
+        await owner.close()
+    assert not owner.busy
+
+
+async def test_stale_review_and_different_session_cannot_open(monkeypatch):
+    from dataclasses import replace
+
+    from openlaserpi.configuration.profiles import builtin_profiles
+    from openlaserpi.machine.diagnostics import Diagnostics
+
+    monkeypatch.setattr(
+        "openlaserpi.machine.diagnostics.probe", lambda *a: pytest.fail("Unexpected port access")
+    )
+    owner = Diagnostics()
+    profile = builtin_profiles()["grbl"]
+    other = owner.review("one", 1, DEVICE)
+    with pytest.raises(Problem, match="serialReview"):
+        owner.begin(other, "two", 1, profile)
+    key = owner.review("one", 1, DEVICE)
+    owner.reviews[key] = replace(owner.reviews[key], expires=0)
+    with pytest.raises(Problem, match="serialReview"):
+        owner.begin(key, "one", 1, profile)
+    assert not owner.busy

@@ -2,14 +2,14 @@ import asyncio
 from typing import Literal
 
 from fastapi import APIRouter, Request
-from pydantic import Field
+from pydantic import Field, StrictBool
 
 from openlaserpi.authentication.service import Administrator, Operator, Reader
 from openlaserpi.configuration.profiles import Profile, builtin_profiles
 from openlaserpi.controllers.simulator import Failure
 from openlaserpi.core import Model, Problem, check, uid
 from openlaserpi.machine.owner import State
-from openlaserpi.transport.serial import ports, probe
+from openlaserpi.transport.serial import ports
 
 router = APIRouter(prefix="/api", tags=["machine"])
 
@@ -43,7 +43,8 @@ class Query(Model):
 
 
 class Inspection(Model):
-    isolated: bool
+    isolated: StrictBool
+    ticket: str = Field(default="", max_length=32, repr=False)
 
 
 @router.get("/status")
@@ -87,29 +88,44 @@ async def inject(data: Inject, who: Administrator, request: Request):
 
 
 @router.get("/machine/ports")
-async def devices(who: Administrator, request: Request):
-    return {
-        "ports": await asyncio.to_thread(ports),
-        "enabled": request.app.state.service.cfg.serial_enabled,
-    }
+async def devices(who: Administrator, request: Request, epoch: int | None = None):
+    svc = request.app.state.service
+    svc.auth.limits.charge("ports:" + who.id, 30)
+    machine = svc.machine
+    found = await asyncio.to_thread(ports)
+    selected = [dev for dev in found if machine.profile.port in (dev["path"], dev["device"])]
+    ticket = None
+    if (
+        svc.cfg.serial_enabled
+        and not svc.maintenance
+        and not machine.profile.simulated
+        and not machine.busy
+        and machine.state == State.DISCONNECTED
+        and epoch == machine.epoch
+        and len(selected) == 1
+    ):
+        ticket = machine.diagnostics.review(who.key, machine.epoch, selected[0])
+    return {"ports": found, "enabled": svc.cfg.serial_enabled, "ticket": ticket}
 
 
 @router.post("/machine/inspect")
 async def inspect(data: Inspection, who: Administrator, request: Request):
     svc = request.app.state.service
     machine = svc.machine
-    check(
-        svc.cfg.serial_enabled and data.isolated and not machine.profile.simulated,
-        "physicalLocked",
-        403,
-    )
-    check(not machine.busy and machine.state == State.DISCONNECTED, "unsafeState", 409)
-    machine.inspecting = True
-    svc.db.audit(who.id, "serial.inspect", machine.key)
+    svc.auth.limits.charge("serial:" + who.id, 6)
     try:
-        return await asyncio.to_thread(probe, machine.profile)
-    finally:
-        machine.inspecting = False
+        check(
+            svc.cfg.serial_enabled and data.isolated and not machine.profile.simulated,
+            "physicalLocked",
+            403,
+        )
+        check(not machine.busy and machine.state == State.DISCONNECTED, "unsafeState", 409)
+        svc.db.audit(who.id, "serial.inspect", machine.key)
+        task = machine.diagnostics.begin(data.ticket, who.key, machine.epoch, machine.profile)
+        return await asyncio.shield(task)
+    except Problem as exc:
+        svc.db.audit(who.id, "serial.denied", machine.key, exc.code)
+        raise
 
 
 @router.get("/profiles")

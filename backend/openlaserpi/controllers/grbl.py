@@ -88,6 +88,7 @@ class Grbl:
             report.work = pos
             if self.offset is not None:
                 report.machine = tuple(w + o for w, o in zip(pos, self.offset, strict=True))
+        check(not ("FS" in raw and "F" in raw), "badFrame")
         if "FS" in raw:
             report.feed, report.spindle = numbers(raw["FS"], 2, 2)
         elif "F" in raw:
@@ -113,7 +114,7 @@ class Grbl:
             self.offset = None
             return Event("reset", text)
         if match := re.fullmatch(r"\$(\d{1,4})=([-+]?\d+(?:\.\d+)?)", text):
-            return Event("setting", (int(match[1]), float(match[2])))
+            return Event("setting", (int(match[1]), numbers(match[2], 1, 1)[0]))
         if text.startswith("[") and text.endswith("]"):
             return Event("message", text)
         raise Problem("badFrame")
