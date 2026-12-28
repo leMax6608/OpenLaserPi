@@ -207,6 +207,7 @@ def test_changed_configuration_rechecked_before_every_action(data, code):
         ("config", "commissionChanged"),
         ("abort", "abortRequested"),
         ("lostKey", "keyLost"),
+        ("stalledKey", "localStale"),
         ("timeout", "timeout"),
         ("unplug", "linkLost"),
     ],
@@ -220,6 +221,13 @@ def test_active_failures_never_advance_or_restart(kind, code):
             s.box.abort.set()
         elif kind == "lostKey":
             s.lab.keys.close()
+        elif kind == "stalledKey":
+
+            def delayed_read():
+                time.sleep(0.3)
+                return b""
+
+            s.lab.keys.events = delayed_read
         elif kind == "local":
             s.lab.keys.send(1, 1)
         elif kind == "config":

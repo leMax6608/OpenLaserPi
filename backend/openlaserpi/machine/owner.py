@@ -159,7 +159,7 @@ class Machine:
             p.capabilities.air,
         )
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self, viewer: str = "") -> dict[str, Any]:
         live = (
             self.wire
             if self.wire
@@ -198,7 +198,7 @@ class Machine:
             "air": live.air if live and self.profile.capabilities.air else None,
             "job": self.run.public(self.cfg.simulation_rate) if self.run else None,
             "rate": self.cfg.simulation_rate if live else None,
-            **(self.usb.snapshot() if not self.profile.simulated else {}),
+            **(self.usb.snapshot(viewer) if not self.profile.simulated else {}),
         }
 
     def log_line(self, command: str, reply: str) -> None:

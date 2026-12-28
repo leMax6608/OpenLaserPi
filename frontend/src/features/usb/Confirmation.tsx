@@ -23,6 +23,8 @@ export default function Confirmation({ review: r, close }: { review: Review; clo
     r.instance !== instance ||
     r.epoch !== m.epoch ||
     !usb?.active ||
+    !usb.owned ||
+    !usb.reviewMs ||
     usb.uncertain ||
     usb.requestId !== r.requestId
   const confirmed = !stale && usb?.confirmed
@@ -83,6 +85,11 @@ export default function Confirmation({ review: r, close }: { review: Review; clo
                 <small>{t(confirmed ? 'usbConfirmExpires' : 'usbGesture')}</small>
               </div>
             </div>
+            <small className="usb-countdown" aria-live="off">
+              {t(confirmed ? 'usbKeyTime' : 'usbTimeLeft', {
+                seconds: Math.ceil((confirmed ? usb.confirmationMs : usb.reviewMs) / 1000),
+              })}
+            </small>
           </>
         )}
         <div className="row between">

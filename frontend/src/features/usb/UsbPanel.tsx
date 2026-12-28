@@ -5,6 +5,7 @@ import { useApp } from '../../components/context'
 import { Button, KeyValue, Modal, Notice, Panel } from '../../components/ui'
 import { useLang } from '../../locales'
 import { Enrollment, utility, type SetupInfo } from './Enrollment'
+import { ConnectionReport } from './ConnectionReport'
 import { ProfileSurvey } from './ProfileSurvey'
 import './usb.css'
 
@@ -80,6 +81,7 @@ function Active() {
     status: { machine: m, instance },
     action,
     control,
+    admin,
     canOperate,
     online,
   } = useApp()
@@ -96,15 +98,18 @@ function Active() {
       title={t('usbMode')}
       action={
         canOperate && (
-          <Button
-            disabled={!idle}
-            onClick={() =>
-              void action(() => post('/machine/usb/close', { instance, epoch: m.epoch }))
-            }
-          >
-            <Unplug />
-            {t('disconnect')}
-          </Button>
+          <div className="row">
+            {admin && <ConnectionReport />}
+            <Button
+              disabled={!idle}
+              onClick={() =>
+                void action(() => post('/machine/usb/close', { instance, epoch: m.epoch }))
+              }
+            >
+              <Unplug />
+              {t('disconnect')}
+            </Button>
+          </div>
         )
       }
     >
@@ -148,7 +153,8 @@ function Active() {
             ) : (
               <small>{t('usbNoSensing')}</small>
             )}
-            {reference && (
+            {!usb.owned && canOperate && <Notice tone="info">{t('usbOtherOwner')}</Notice>}
+            {reference && usb.owned && (
               <>
                 <Notice>{t(fixture ? 'usbFixtureHint' : 'usbHomeHint')}</Notice>
                 {canOperate && (
@@ -332,7 +338,7 @@ export function UsbPanel() {
               {!admin && !config.stage && <small>{t('usbAskAdmin')}</small>}
             </div>
             {config.method === 'key' && admin && (
-              <details>
+              <details open={config.issue === 'keyAccess' || undefined}>
                 <summary>{t('usbRestoreKey')}</summary>
                 <p>{t('usbAclHelp')}</p>
                 <pre>

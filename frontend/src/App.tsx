@@ -31,7 +31,7 @@ import { api, post } from './api/http'
 import type { Language, Theme, User, Setup } from './api/types'
 import { describe, LocaleContext, translator, useLang } from './locales'
 import { AppContext } from './components/context'
-import { Brand, Button, IconButton, Notice } from './components/ui'
+import { Brand, Button, IconButton, Modal, Notice } from './components/ui'
 import { JobControls, MachineState, SurfaceStatus } from './components/Status'
 import { Welcome } from './pages/Welcome'
 import Dashboard from './pages/Dashboard'
@@ -105,6 +105,7 @@ function Shell({
   const page = path.split('/')[0]
   const [drawer, toggle] = useState(false)
   const [review, reviewOnDevice] = useState<Review>()
+  const [signingOut, askToLeave] = useState(false)
   const planning = useRef(false)
   const [notice, setNotice] = useState<{ text: string; error: boolean }>()
   const content = useRef<HTMLElement>(null)
@@ -222,6 +223,16 @@ function Shell({
       </main>
     )
   const m = status.machine
+  const exit = () => {
+    if (m.usb?.active && m.usb.owned) {
+      toggle(false)
+      askToLeave(true)
+    } else logout()
+  }
+  const moving = !!(
+    m.usb?.owned &&
+    (!online || m.air || m.job || !['idle', 'unreferenced'].includes(m.state))
+  )
   return (
     <AppContext.Provider
       value={{
@@ -238,7 +249,7 @@ function Shell({
         dismissSuccess,
         navigate,
         refresh,
-        logout,
+        logout: exit,
       }}
     >
       <div
@@ -305,7 +316,7 @@ function Shell({
               <b>{user.name}</b>
               <small>{t(user.role)}</small>
             </div>
-            <IconButton label={t('logout')} onClick={logout}>
+            <IconButton label={t('logout')} onClick={exit}>
               <LogOut />
             </IconButton>
           </div>
@@ -344,6 +355,14 @@ function Shell({
                 {t('stale')} {t('uncertain')}
               </Notice>
             )}
+            {online &&
+              m.usb?.owned &&
+              m.usb.sessionSeconds != null &&
+              m.usb.sessionSeconds <= 900 && (
+                <Notice>
+                  {t('usbSessionSoon', { minutes: Math.ceil(m.usb.sessionSeconds / 60) })}
+                </Notice>
+              )}
             {online && m.fault && (
               <Notice tone="error" alert>
                 {t('error.' + m.fault)} {m.usb?.uncertain && <>{t('usbUncertain')} </>}
@@ -363,6 +382,21 @@ function Shell({
             </Suspense>
           </main>
         </div>
+        {signingOut && (
+          <Modal title={t('logout')} close={() => askToLeave(false)}>
+            <div className="stack">
+              <Notice tone={moving ? 'error' : 'warning'}>
+                {t(moving ? 'usbSignOutLive' : 'usbSignOut')}
+              </Notice>
+              <div className="row between">
+                <Button onClick={() => askToLeave(false)}>{t('cancel')}</Button>
+                <Button variant={moving ? 'stop' : 'primary'} onClick={logout}>
+                  {t(moving ? 'usbSignOutButton' : 'logout')}
+                </Button>
+              </div>
+            </div>
+          </Modal>
+        )}
         {review && (
           <Suspense fallback={null}>
             <Confirmation

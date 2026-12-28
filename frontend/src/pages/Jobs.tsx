@@ -11,6 +11,7 @@ import {
   Repeat,
   Trash2,
 } from 'lucide-react'
+import { readyForWork } from '../features/usb/review'
 import { JobProcesses } from '../features/JobProcesses'
 import { PinnedReview, ProgramInfo } from '../features/ProgramInfo'
 import type { Design } from '../features/studio/model'
@@ -43,6 +44,7 @@ function JobView({ id }: { id: string }) {
   const active = m.job?.id === id
   const stale = !online && (active || ['running', 'paused', 'aborting'].includes(item?.state ?? ''))
   const queued = item?.state === 'queued'
+  const allowReview = readyForWork(m) && (m.simulation || !!m.usb?.owned)
   const valid =
     proof &&
     proof.epoch === m.epoch &&
@@ -50,7 +52,7 @@ function JobView({ id }: { id: string }) {
     proof.expires > time &&
     online &&
     queued &&
-    m.state === 'idle'
+    allowReview
   const preview = queued ? (valid ? proof.preview : undefined) : archived
   useEffect(() => {
     if (!online) {
@@ -136,6 +138,12 @@ function JobView({ id }: { id: string }) {
                     <Notice tone="ok">
                       {t('approved')} · {t('expires')} {stamp(proof.expires, language)}
                     </Notice>
+                    {m.usb?.sessionSeconds != null &&
+                      proof.preview.seconds >= m.usb.sessionSeconds && (
+                        <Notice tone="error" alert>
+                          {t('usbJobTooLong')}
+                        </Notice>
+                      )}
                     {proof.preview.program?.header && <Notice>{t('programUntrusted')}</Notice>}
                     {proof.preview.program?.startDependent && (
                       <Notice>{t('programDepends')}</Notice>
@@ -177,11 +185,23 @@ function JobView({ id }: { id: string }) {
                   </>
                 ) : (
                   <>
-                    <p>{t(online && m.state === 'idle' ? 'jobInfo' : 'needIdle')}</p>
+                    <p>
+                      {t(
+                        !online
+                          ? 'offline'
+                          : m.usb?.active && !m.usb.owned
+                            ? 'usbOtherOwner'
+                            : readyForWork(m)
+                              ? 'jobInfo'
+                              : m.simulation
+                                ? 'needIdle'
+                                : 'usbPrepare',
+                      )}
+                    </p>
                     <div className="row">
                       <Button
                         variant="primary"
-                        disabled={busy || !online || m.state !== 'idle'}
+                        disabled={busy || !online || !allowReview}
                         onClick={() => void action(() => send('preflight'))}
                       >
                         <CheckCheck />

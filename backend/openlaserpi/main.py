@@ -159,9 +159,9 @@ def create_app(config: Config | None = None) -> FastAPI:
                 if svc.restoring:
                     await ws.close(code=1012)
                     return
-                svc.auth.principal(ws)
+                viewer = svc.auth.principal(ws)
                 async with asyncio.timeout(2):
-                    await ws.send_json(svc.snapshot())
+                    await ws.send_json(svc.snapshot(viewer))
                 try:
                     async with asyncio.timeout(0.25 if svc.machine.busy else 1):
                         msg = await ws.receive()

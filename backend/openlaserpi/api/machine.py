@@ -58,7 +58,7 @@ class Inspection(Model):
 
 @router.get("/status")
 async def status(who: Reader, request: Request):
-    return request.app.state.service.snapshot()
+    return request.app.state.service.snapshot(who)
 
 
 @router.post("/machine/control")
@@ -68,7 +68,7 @@ async def control(data: Command, who: Operator, request: Request):
     try:
         if not svc.machine.profile.simulated and data.action in ("pause", "abort"):
             svc.machine.usb.interrupt(who, data.action)
-            return svc.snapshot()
+            return svc.snapshot(who)
         # A stale browser must not release a later hold or move a different selection.
         # A stop attempt remains available even when telemetry has been lost.
         if data.action not in ("pause", "abort"):
@@ -87,7 +87,7 @@ async def control(data: Command, who: Operator, request: Request):
     except Problem as exc:
         svc.db.audit(who.id, "control." + data.action, svc.machine.key, exc.code)
         raise
-    return svc.snapshot()
+    return svc.snapshot(who)
 
 
 @router.get("/machine/log")
@@ -108,7 +108,7 @@ async def inject(data: Inject, who: Administrator, request: Request):
     svc = request.app.state.service
     svc.machine.inject(data.kind)
     svc.db.audit(who.id, "inject", data.kind)
-    return svc.snapshot()
+    return svc.snapshot(who)
 
 
 class SavedReport(Model):
@@ -280,4 +280,4 @@ async def select_profile(
     svc.machine.select(key)
     svc.db.set("profile", key)
     svc.db.audit(who.id, "profile.select", key)
-    return svc.snapshot()
+    return svc.snapshot(who)

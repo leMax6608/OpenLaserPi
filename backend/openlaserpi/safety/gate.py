@@ -24,6 +24,7 @@ class LocalEnable(Protocol):
 
     def poll(self, active: Mode | None = None) -> Levels | None: ...
     def valid(self, after: int) -> bool: ...
+    def expires(self, after: int) -> int: ...
     def consume(self, mode: Mode, after: int, generation: int) -> None: ...
     def close(self) -> None: ...
 
@@ -71,7 +72,7 @@ class Gate:
     def _sample(self, active: Mode | None) -> Levels:
         current, changes = self.source.sample()
         now = time.monotonic_ns()
-        check(0 <= now - self.stamp <= MAX_GAP_NS, "gpioLost", 503)
+        check(0 <= now - self.stamp <= MAX_GAP_NS, "localStale", 503)
         assert self.levels is not None
         previous = list(astuple(self.levels))
         last = self.stamp
@@ -128,6 +129,9 @@ class Gate:
             and self.levels is not None
             and not self.levels.confirm
         )
+
+    def expires(self, after: int) -> int:
+        return self.confirmed[1] + VALID_NS if self.confirmed and self.valid(after) else 0
 
     def consume(self, mode: Mode, after: int, generation: int) -> None:
         state = self.poll()

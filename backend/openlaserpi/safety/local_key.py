@@ -84,6 +84,27 @@ def devices() -> dict[str, Path]:
     return found
 
 
+def check_access(fingerprint: str) -> None:
+    """Check the selected input's identity and ACL without reading any events."""
+    entry = devices().get(fingerprint)
+    if entry is None:
+        raise Problem("keyUnavailable", 409)
+    path = Path("/dev/input") / entry.name
+    try:
+        info = path.lstat()
+        check(
+            stat.S_ISCHR(info.st_mode)
+            and (entry / "dev").read_text().strip()
+            == f"{os.major(info.st_rdev)}:{os.minor(info.st_rdev)}"
+            and identify(entry) == fingerprint,
+            "keyUnavailable",
+            409,
+        )
+        check(os.access(path, os.R_OK), "keyAccess", 409)
+    except (OSError, ValueError) as exc:
+        raise Problem("keyUnavailable", 409) from exc
+
+
 def _enable_filter(fd: int, kind: int, mask: int) -> None:
     data = ctypes.create_string_buffer(mask.to_bytes(KEY_MASK_BYTES, "little"), KEY_MASK_BYTES)
     arg = bytearray(struct.pack("=IIQ", kind, KEY_MASK_BYTES, ctypes.addressof(data)))
@@ -182,10 +203,9 @@ class LocalKey:
         try:
             events = self.reader.events()
             now = time.monotonic_ns()
+            check(0 <= now - self.stamp <= MAX_GAP_NS, "localStale", 503)
             check(
-                0 <= now - self.stamp <= MAX_GAP_NS
-                and len(events) % EVENT.size == 0
-                and len(events) < BATCH * EVENT.size,
+                len(events) % EVENT.size == 0 and len(events) < BATCH * EVENT.size,
                 "keyLost",
                 503,
             )
@@ -226,6 +246,9 @@ class LocalKey:
             and self.press[0] > after
             and 0 <= time.monotonic_ns() - self.press[1] < VALID_NS
         )
+
+    def expires(self, after: int) -> int:
+        return self.press[1] + VALID_NS if self.press and self.valid(after) else 0
 
     def consume(self, mode: Mode, after: int, generation: int) -> None:
         self.poll(mode)

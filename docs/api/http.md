@@ -24,7 +24,8 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | `/status`, `/events` | Authenticated current snapshot and server-to-client WebSocket snapshots |
 | `/profiles/{id}/validation` | Administrator sessions only. [Private observations, host sampling and a shareable report](profiles.md#hardware-log). |
 | `/profiles` | List, create or explicitly select a profile. After alpha.1, deletion and editing both require a current `revision`. See the [schema and profile history](profiles.md). |
-| `/machine/control`, `/machine/console`, `/machine/log` | Simulator control requests, enumerated read-only simulator queries and their recent responses. No general serial proxy. |
+| `/machine/control`, `/machine/console`, `/machine/log` | Simulator control, selected read-only simulator queries and their recent responses. On an active USB connection, only pause and software stop go through this control route. |
+| `/machine/usb/*` | [Experimental supervised GRBL](#supervised-usb). No general serial proxy. |
 | `/machine/ports`, `/machine/inspect` | Administrator-only [USB review and read-only snapshot](../hardware/controllers.md#diagnostic-transaction). The optional review ticket includes a server-defined `queries` list for display. Discovery opens no device. |
 | `/machine/reports` | Administrator-only POST with `text`. [Parse a saved response](../hardware/controllers.md#review-a-saved-firmware-response) without opening a device. |
 | `/files`, `/folders` | Upload one multipart file under the field `file` with optional `folder`. List metadata, use a record ID for download, preview, move, duplicate or removal. Use `?limit=4` for recent entries. |
@@ -42,6 +43,31 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 
 Use status codes and machine-readable error codes. Validation failures generally use 400 or 422. Expect 401 for a lost credential, 403 for a denied operation, 404 for a missing object, 409 for conflicting state or revision, 413 for a size limit, 429 for throttling and 503 during maintenance or some transport failures. An error may include a program line or field identifiers. Map codes through the [English](https://github.com/leMax6608/OpenLaserPi/tree/main/frontend/src/locales/en) or [German](https://github.com/leMax6608/OpenLaserPi/tree/main/frontend/src/locales/de) catalogs. Never retry a state-changing request automatically after an ambiguous response. Read current state and require a new operator decision.
 
+## Supervised USB
+
+This interface is for the local web app on an explicitly enabled Linux installation. A port, profile, successful diagnostic or local key alone is insufficient. Verify the independent physical safety measures first. The factory default stays in simulation. Nothing in this interface installs a trusted configuration, changes firmware or turns a status message into proof that the machine stopped.
+
+All routes in this section are relative to `/api/machine/usb`. Requests tied to a machine carry the server `instance` and `machine.epoch` observed in the same live snapshot. Use query parameters on GET and a JSON object on POST. On stale state, discard the request and its confirmation. Never automatically repeat a command that lost its response.
+
+| Route | Authorization and effect |
+| --- | --- |
+| `GET /configuration` | Operator session. Inspect eligibility, review stage and the selected local input's availability. Only administrators receive the keyboard inventory. The inventory reads metadata without opening input or serial devices. A lost read permission is `keyAccess`. |
+| `GET /inventory`, `POST /survey` | Administrator session. Enumerate unique ports, then use an expiring single-use ticket for one explicit, isolated read. The survey stores no profile and does not connect for control. |
+| `POST /enroll` | Administrator session. With a custom profile, issue a separate review using a ticket from `/api/machine/ports`. The local administrator must inspect and authorize the matching fingerprint independently at the Pi. |
+| `POST /open` | Operator session, physically isolated machine and a current local installation record. Begins identification. A successful response does not imply the connection is ready. Await the new state. |
+| `GET /evidence` | Administrator session, fresh connection. Returns firmware, the numeric XY settings used for qualification, selected named settings, reported work offset at check, reviewed bed corner, effective feed limit and Unix check time. Reads immutable evidence without any additional controller queries. No device ID, installation digest or setup ticket is returned. |
+| `POST /plan`, `DELETE /plan?reference=…` | Owning operator session. Request one reviewed operation or withdraw it. The response includes a private single-use token and a separate request ID. Store the token only in memory. An outstanding request expires in 60 seconds and a newer request replaces it. |
+| `POST /execute` | Owning session. Execute only the reviewed manual action or approved normal resume. Requires a fresh local press and release after planning, its matching token, continued presence, checked protection and unchanged state. The local event is valid for at most 15 seconds and never starts motion on its own. |
+| `POST /close`, `POST /recover` | An operator can disconnect a known idle or unreferenced connection with air off. Only an administrator can acknowledge physical isolation after a fault. Recovery clears the previous frame qualification. It cannot home, resume, unlock or reconnect. |
+
+For a job, use the normal preflight first. Include its approval and job ID in the plan. Submit the fresh local token as `localToken` together with the original approval, `present` and `protections` on the job's start or frame endpoint. Manual execution cannot substitute for these endpoints. Each frame, start and resume needs its own review. The backend checks the profile, file, epoch, reference, input and session again.
+
+### Multiple clients
+
+The session that explicitly opens the link owns it. A second login by the same person is a different session. Other operators can request a pause or stop. Only the owner can initiate motion or release a confirmed normal hold. An API token cannot own the connection. In `GET /status` and the `/events` stream, `machine.usb.owned` is specific to the viewer. Only the owning session sees `sessionSeconds`, `request`, `requestId`, `confirmed`, `reviewMs`, `confirmationMs` and resume eligibility. The control token never appears in telemetry. Browser tabs sharing a cookie share the session. They still need the exact one-shot token for the current plan. `sampleMs` measures the age of the last available status at the server when the snapshot was made.
+
+Closing a page or losing the browser connection does not log the operator out or stop a server job. The operator must remain present. Explicit logout, credential revocation, account disablement, role change or session timeout release a known idle connection. With active work or air assist, the server attempts a software stop and latches an uncertain fault. Independent physical intervention may be required. Do not rely on notification timing for protection.
+
 ## Upload admission and limits
 
 Authenticate before sending the body. Protected writes require either the session header convention above or exactly one Bearer authorization header. The server checks authorization before parsing file data. File and Studio uploads accept one multipart `file` and at most one optional UTF-8 field (`folder` or `unit` respectively, up to 1024 bytes). The CSV extension accepts only the file, up to 512 KiB. Send each file separately. The standard file size cap is 8 MiB and the multipart envelope has 64 KiB of extra space.
@@ -55,7 +81,7 @@ Use `GET /api/files` for metadata and counts. Pass `limit` (1–200, default 50)
 - `GET /api/files/{id}` returns the metadata for a single record across all folders. It omits the original project snapshot.
 - `PUT /api/files/{id}` accepts `name`, `folder`, an optional `duplicate` flag and an optional expected `revision`. Send the revision to prevent editing an outdated entry. A DELETE can specify `?revision=N`.
 - `PUT /api/folders` accepts `previous` and `name`. It renames every member in one transaction. Duplicate targets fail and affected file revisions change. Folder removal requires an empty folder.
-- `GET /api/files/{id}/preview` requires an idle simulator and a valid compiled file. It returns the verified toolpath, `instance`, `epoch` and file `revision`. Send these three fields under `preview` in the queue request to reject outdated views. A queue entry created without preview also requires a fresh, mandatory server preflight before authorization.
+- `GET /api/files/{id}/preview` requires an idle machine with a known work position and a valid compiled file. It returns the verified toolpath, `instance`, `epoch` and file `revision`. Send these three fields under `preview` in the queue request to reject outdated views. A queue entry created without preview also requires a fresh, mandatory server preflight before authorization.
 
 ## WebSocket lifecycle
 

@@ -207,6 +207,8 @@ class Scheduler:
         )
 
     async def preflight(self, key: str, who: Principal) -> dict[str, Any]:
+        if not self.machine.profile.simulated and self.machine.usb.active:
+            self.machine.usb.require_owner(who)
         actor = who.id
         row = self.job(key)
         try:
@@ -242,7 +244,7 @@ class Scheduler:
         who.recheck(self.db)
         who.allow("operate")
         if approval.ctx.physical:
-            check(who.scope == "session", "usbSession", 403)
+            self.machine.usb.require_owner(who)
         check(
             approval.actor == who.id
             and approval.credential == who.key

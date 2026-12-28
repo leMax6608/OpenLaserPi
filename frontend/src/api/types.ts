@@ -81,6 +81,11 @@ export interface Observation {
   } | null
 }
 export interface UsbStatus {
+  owned: boolean
+  sessionSeconds: number | null
+  sampleMs: number | null
+  reviewMs: number
+  confirmationMs: number
   enabled: boolean
   active: boolean
   stage: 'motion' | 'laser' | null

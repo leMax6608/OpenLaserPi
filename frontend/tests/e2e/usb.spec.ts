@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { test, expect } from './isolated'
-import { signed, shot, scan } from './helpers'
+import { password, signed, shot, scan } from './helpers'
 
 test.use({ usbRig: true })
 const headers = { 'X-OpenLaserPi': '1' }
@@ -21,6 +21,7 @@ async function station(page: Page, lang: 'en' | 'de' = 'en') {
 test('Supervised USB via a private PTY, two enrollment stages and a confirmed job', async ({
   page,
   rig,
+  browser,
 }) => {
   const machine = await station(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -71,12 +72,60 @@ test('Supervised USB via a private PTY, two enrollment stages and a confirmed jo
       await page.mouse.move(1, 1)
       await page.screenshot({ path: '../.tmp/screens/usb-approval.png' })
     }
+    await expect(modal.getByText(/^Request expires in \d+ s$/)).toBeVisible()
     rig.signal('confirm')
+    await expect(modal.getByText(/^Confirmation expires in \d+ s$/)).toBeVisible()
     await expect(send).toBeEnabled()
     await send.click()
     await expect(modal).toHaveCount(0)
   }
   await enroll(false)
+  await button('Controller readings').click()
+  const filter = modal.getByRole('searchbox')
+  await expect(modal.getByText('1.1h.20190825')).toBeVisible()
+  await filter.fill('$30')
+  await expect(modal.locator('tbody tr')).toHaveCount(1)
+  await expect(modal.locator('tbody tr')).toContainText('Maximum spindle value')
+  await expect(modal.locator('tbody td')).toHaveText('1000')
+  await filter.fill('steps')
+  await expect(modal.locator('tbody tr')).toHaveCount(2)
+  await scan(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await shot(page, 'usb-readings-phone')
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await shot(page, 'usb-readings')
+  const download = page.waitForEvent('download')
+  await submit('Download · JSON').click()
+  const readings = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  expect(readings.settings['30']).toBe(1000)
+  expect(Object.keys(readings).sort()).toEqual([
+    'captured',
+    'feed',
+    'firmware',
+    'minX',
+    'minY',
+    'named',
+    'origin',
+    'settings',
+  ])
+  await page.keyboard.press('Escape')
+  await button('Sign out').click()
+  await expect(modal.getByText(/Signing out ends your USB session/)).toBeVisible()
+  await submit('Cancel').click()
+  const other = await browser.newContext({
+    baseURL: rig.address,
+    viewport: { width: 390, height: 834 },
+  })
+  const phone = await other.newPage()
+  const login = await phone.request.post('/api/login', {
+    headers,
+    data: { name: 'Operator', password },
+  })
+  expect(login.ok()).toBe(true)
+  await phone.goto('/#/machine')
+  await expect(phone.getByText(/Another session controls/)).toBeVisible()
+  await expect(phone.getByRole('button', { name: 'X+', exact: true })).toBeDisabled()
+  await expect(phone.getByRole('button', { name: 'Disconnect', exact: true })).toBeEnabled()
   await button('X+').click()
   await confirm('Move axis')
   await expect.poll(async () => (await machine()).position).toEqual([2, 1, 0])
@@ -120,8 +169,10 @@ test('Supervised USB via a private PTY, two enrollment stages and a confirmed jo
   await button('Start USB job').click()
   await confirm('Start USB job')
   await expect.poll(async () => (await machine()).usb.phase).toBe('running')
-  await button('Pause').click()
+  await phone.getByRole('button', { name: 'Pause', exact: true }).click()
   await expect.poll(async () => (await machine()).state).toBe('paused')
+  await expect(phone.getByRole('button', { name: 'Resume', exact: true })).toHaveCount(0)
+  await other.close()
   await button('Resume').click()
   await confirm('Resume job')
   await expect.poll(async () => (await machine()).usb.phase).toBe('running')

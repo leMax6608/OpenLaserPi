@@ -255,7 +255,7 @@ def test_lost_events_and_observer_stalls_are_faults(source):
     source.levels = Levels(True, False, True, False, False)
     g = Gate(source, "motion")
     source.now += MAX_GAP_NS + 1
-    with pytest.raises(Problem, match="gpioLost"):
+    with pytest.raises(Problem, match="localStale"):
         g.poll()
 
 
@@ -307,7 +307,7 @@ def test_usb_local_key_never_invents_interlock_telemetry_and_cannot_replay(sourc
     assert k.valid(review)
     source.now += VALID_NS
     assert not k.valid(review)
-    with pytest.raises(Problem, match="keyLost"):
+    with pytest.raises(Problem, match="localStale"):
         k.poll()
     k.close()
     assert source.closed
@@ -364,3 +364,45 @@ def test_disconnected_evdev_is_a_fault_even_without_new_events():
         if write >= 0:
             os.close(write)
         os.close(read)
+
+
+@pytest.mark.parametrize(
+    ("case", "error"),
+    [
+        ("ok", None),
+        ("no-acl", "keyAccess"),
+        ("changed", "keyUnavailable"),
+        ("symlink", "keyUnavailable"),
+        ("wrong-device", "keyUnavailable"),
+        ("missing", "keyUnavailable"),
+    ],
+)
+def test_keyboard_access_probe_only_uses_metadata(monkeypatch, tmp_path, case, error):
+    entry = tmp_path / "event1"
+    entry.mkdir()
+    (entry / "dev").write_text("13:65")
+    metadata = SimpleNamespace(
+        st_mode=stat.S_IFLNK if case == "symlink" else stat.S_IFCHR,
+        st_rdev=os.makedev(13, 66 if case == "wrong-device" else 65),
+    )
+    accesses = []
+
+    def probe(path, mode):
+        accesses.append((str(path), mode))
+        return case != "no-acl"
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            local_key, "devices", lambda: {} if case == "missing" else {"approved": entry}
+        )
+        patch.setattr(local_key, "identify", lambda _: "other" if case == "changed" else "approved")
+        patch.setattr(local_key.Path, "lstat", lambda p: metadata)
+        patch.setattr(local_key.os, "access", probe)
+        patch.setattr(local_key.os, "open", lambda *a, **k: pytest.fail("No input device may open"))
+        if error:
+            with pytest.raises(Problem) as failure:
+                local_key.check_access("approved")
+            assert failure.value.code == error
+        else:
+            local_key.check_access("approved")
+    assert accesses == ([("/dev/input/event1", os.R_OK)] if case in {"ok", "no-acl"} else [])

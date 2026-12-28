@@ -11,13 +11,14 @@ from openlaserpi.configuration.profiles import Profile
 from openlaserpi.controllers import esp32
 from openlaserpi.controllers.grbl import HOLD, RESUME, Report
 from openlaserpi.controllers.qualification import (
+    Evidence,
     close_to,
     context,
     stationary,
     translated,
 )
 from openlaserpi.core import Problem, check
-from openlaserpi.gcode.model import Context, Point
+from openlaserpi.gcode.model import Context, Point, Resolution
 from openlaserpi.machine.operations import Operation, Permit
 from openlaserpi.safety.commission import Installation, installed, lease
 from openlaserpi.safety.gate import LocalEnable, Mode
@@ -46,6 +47,7 @@ class View:
     completed: int
     generation: int
     confirmation: int
+    confirmed_until: int
     levels: Levels | None
     controller: str
     phase: str
@@ -60,6 +62,18 @@ class View:
     seconds: float
 
 
+@dataclass(frozen=True, slots=True)
+class ConnectionReport:
+    """Immutable, bounded data from the most recent successful identity check."""
+
+    captured: int
+    firmware: str
+    settings: tuple[tuple[int, float], ...]
+    named: tuple[tuple[str, str], ...]
+    origin: Point
+    resolution: Resolution
+
+
 class Mailbox:
     """One user request, one hold release and out-of-band stop flags. Never queue jobs."""
 
@@ -72,6 +86,7 @@ class Mailbox:
         self.ended = threading.Event()
         self.requested = 0
         self.view: View | None = None
+        self.report: ConnectionReport | None = None
         self.failure: str | None = None
 
 
@@ -117,12 +132,14 @@ class Controller:
             live_air = self.air
         elif "Ov" in report.fields:
             live_air = "F" in (report.accessories or "")
+        expires = self.gate.expires(since) if since else 0
         self.box.view = View(
             now,
             self.wire.last_status,
             self.completed,
             self.gate.generation,
-            since if since and self.gate.valid(since) else 0,
+            since if expires else 0,
+            expires,
             self.gate.levels,
             report.state,
             self.phase,
@@ -279,12 +296,23 @@ class Controller:
         self.last = report
         self.publish(force=True)
 
+    def _record(self, evidence: Evidence) -> None:
+        self.box.report = ConnectionReport(
+            int(time.time()),
+            evidence.firmware,
+            tuple(sorted(evidence.settings.items())),
+            tuple(sorted(evidence.named.items())),
+            evidence.origin,
+            self.resolution,
+        )
+
     def open(self, settle: float) -> None:
         snapshot = self.wire.identify(settle=settle)
         self.resolution = snapshot.resolution(self.record, self.profile)
         self.origin = snapshot.origin
         self.reference = stationary(snapshot.report, alarm=self.wire.lock_notice)
         self.expected_home = snapshot.expected_home(self.reference)
+        self._record(snapshot)
         self.wire.stoppable = True
         self.gate.connected = True
         self.transition("reference")
@@ -298,6 +326,8 @@ class Controller:
             "commissionChanged",
             409,
         )
+
+        self._record(snapshot)
 
     def permit(self, op: Operation) -> None:
         check(op.context == self.ctx and (self.ctx or op.kind == "home"), "changedState", 409)

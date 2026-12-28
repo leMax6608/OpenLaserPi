@@ -54,7 +54,8 @@ export default function Control() {
   const [query, choose] = useState('?')
   const [log, display] = useState<{ time: number; command: string; reply: string }[]>([])
   const [failure, setFailure] = useState('alarm')
-  const free = online && m.state === 'idle' && canOperate && m.connected
+  const free =
+    online && m.state === 'idle' && canOperate && m.connected && (m.simulation || !!m.usb?.owned)
   const idle = free && (m.simulation || !m.air)
   const jog = (axis: string, sign: number) =>
     control('jog', { axis, delta: sign * (axis === 'A' ? angle : delta), ...motion })

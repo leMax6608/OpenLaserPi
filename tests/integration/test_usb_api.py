@@ -58,7 +58,7 @@ class Station:
             assert not current["fault"], (
                 current["fault"],
                 usb_state["phase"],
-                self.peer.events[-8:],
+                self.peer.events[-8:] if self.peer else (),
             )
             assert usb_state["requestId"] == review["requestId"]
             return usb_state["confirmed"]
@@ -226,7 +226,23 @@ def test_token_and_other_sessions_cannot_control_but_operator_can_stop(station, 
     )
     s.open()
     review = s.confirm("home")
+    owner = s.state()["usb"]
+    assert owner["owned"] and 0 < owner["sessionSeconds"] <= 28800
+    assert 0 < owner["confirmationMs"] <= 15_000 < owner["reviewMs"] <= 60_000
+    assert owner["confirmed"] and owner["requestId"] and owner["request"] == "home"
+    for channel in (
+        ok(s.client.get("/api/status", headers=headers))["machine"]["usb"],
+        s.client.portal.call(s.client.app.state.service.snapshot)["machine"]["usb"],
+    ):
+        assert channel["active"] and not channel["owned"] and not channel["confirmed"]
+        assert channel["request"] is None and channel["requestId"] is None
+        assert channel["sessionSeconds"] is None and channel["confirmationMs"] == 0
+    s.client.cookies.clear()
     ok(s.client.post("/api/login", json={k: setup_data[k] for k in ("name", "password")}))
+    with s.client.websocket_connect("/api/events", headers={"origin": "http://testserver"}) as ws:
+        channel = ws.receive_json()["machine"]["usb"]
+        assert not channel["owned"] and not channel["confirmed"]
+        assert channel["requestId"] is None and channel["reviewMs"] == 0
     assert s.execute(review).status_code == 403
     assert s.call("plan", action="home").status_code == 403
     ok(s.interrupt("abort"))
@@ -503,3 +519,119 @@ def test_supervised_export_reimport_checks_usb_target_before_any_output(station)
     ok(station.call("close"))
     station.until("disconnected")
     assert ok(c.get(f"/api/jobs/{key}/preview"))["bounds"] == report["bounds"]
+
+
+def independent_login(s, setup_data):
+    s.client.cookies.clear()
+    ok(s.client.post("/api/login", json={k: setup_data[k] for k in ("name", "password")}))
+
+
+def test_checked_settings_are_private_bound_and_never_request_more_serial_data(station):
+    s = station
+    client = s.client
+    assert client.get(USB + "evidence", params=s.stamp()).status_code == 403
+    s.open()
+    stamp = s.stamp()
+    initial_reads = [v for v in s.peer.events if v != "?"]
+    payload = ok(client.get(USB + "evidence", params=stamp))
+    assert payload["firmware"] == PROFILE.firmware
+    assert payload["settings"]["30"] == 1000 and payload["settings"]["100"] == 250
+    assert payload["origin"] == [-100, -100, 0]
+    assert payload["minX"] == payload["minY"] == -100 and payload["feed"] == PROFILE.maxFeed
+    assert payload["named"] == {} and set(payload) == {
+        "captured",
+        "firmware",
+        "settings",
+        "named",
+        "origin",
+        "minX",
+        "minY",
+        "feed",
+    }
+    assert payload == ok(client.get(USB + "evidence", params=stamp))
+    assert client.get(USB + "evidence", params=dict(stamp, instance="f" * 32)).status_code == 409
+    assert [v for v in s.peer.events if v != "?"] == initial_reads
+    s.perform("home")
+    assert client.get(USB + "evidence", params=stamp).status_code == 409
+    queued = s.queue()
+    user = dict(name="op", password=secrets.token_urlsafe(15))
+    ok(client.post("/api/users", json=dict(user, role="operator")))
+    client.cookies.clear()
+    ok(client.post("/api/login", json=user))
+    assert client.get(USB + "evidence", params=s.stamp()).status_code == 403
+    assert s.state()["usb"]["sampleMs"] is not None
+    assert client.post(f"/api/jobs/{queued}/preflight").json()["code"] == "usbOwner"
+    assert s.job(queued)["error"] is None
+    ok(s.call("close"))
+    assert not s.until("disconnected")["usb"]["active"]
+
+
+@pytest.mark.parametrize("event", ["logout", "expired", "revoke"])
+def test_idle_link_released_without_movement_when_session_ends(station, setup_data, event):
+    s = station
+    s.open()
+    receipt = s.confirm("home")
+    machine = s.client.app.state.service.machine
+    if event == "logout":
+        ok(s.client.post("/api/logout"))
+    if event == "expired":
+        s.client.portal.call(lambda: machine.db.execute("UPDATE credentials SET expires=0"))
+    independent_login(s, setup_data)
+    if event == "revoke":
+        assert ok(s.client.delete("/api/me/sessions"))["revoked"] == 1
+    state = s.until("disconnected")
+    assert not state["fault"] and not state["usb"]["active"]
+    assert s.execute(receipt).status_code == 403
+    assert not {"$H", "!", "\x18"}.intersection(s.peer.events)
+    assert s.client.portal.call(machine.db.setting, "usbActive") is None
+
+
+@pytest.mark.parametrize("action", ["job", "paused", "air"])
+def test_active_logout_requests_stop_and_latches_uncertainty(station, setup_data, action):
+    s = station
+    s.ready()
+    if action == "air":
+        s.perform("air", enabled=True)
+        assert s.state()["air"]
+    else:
+        s.peer.skip = POWERED
+        job = s.queue()
+        s.run(job)
+        wait(lambda: s.peer.pending)
+        if action == "paused":
+            ok(s.interrupt("pause"))
+            s.until("paused")
+            s.confirm("resume")
+    ok(s.client.post("/api/logout"))
+    independent_login(s, setup_data)
+    state = s.until("fault")
+    assert state["fault"] == "usbSessionEnded" and state["usb"]["uncertain"]
+    wait(lambda: s.peer.events[-2:] == ["!", "\x18"])
+    assert "~" not in s.peer.events
+    if action != "air":
+        assert s.job(job)["state"] == "failed" and s.job(job)["error"] == "usbSessionEnded"
+    assert s.client.portal.call(s.client.app.state.service.db.setting, "usbActive")
+
+
+def test_only_the_owner_can_release_a_hold_requested_by_a_second_operator(station, setup_data):
+    s = station
+    s.ready()
+    s.peer.skip = POWERED
+    job = s.queue()
+    s.run(job)
+    wait(lambda: s.peer.pending)
+    saved = dict(s.client.cookies)
+    independent_login(s, setup_data)
+    ok(s.interrupt("pause"))
+    assert not s.until("paused")["usb"]["resume"]
+    assert s.call("plan", action="resume").status_code == 403
+    s.client.cookies.clear()
+    s.client.cookies.update(saved)
+    assert s.state()["usb"]["resume"]
+    with s.client.websocket_connect("/api/events", headers={"origin": "http://testserver"}) as ws:
+        assert ws.receive_json()["machine"]["usb"]["owned"]
+    ok(s.execute(s.confirm("resume")))
+    wait(lambda: "~" in s.peer.events)
+    s.peer.release.set()
+    s.until("idle")
+    assert s.job(job)["state"] == "completed" and s.peer.events.count("~") == 1

@@ -220,6 +220,7 @@ def station(monkeypatch, tmp_path, setup_data):
     monkeypatch.setattr(
         enrollment, "available_keys", lambda: [dict(id=KEY, event="event-test", name="Test")]
     )
+    monkeypatch.setattr(enrollment.local_key, "check_access", lambda _: None)
     monkeypatch.setattr(enrollment, "measure", fake)
     monkeypatch.setattr(enrollment, "attach", lambda *_: pytest.fail("Unexpected port access"))
     with TestClient(create_app(cfg), headers={"x-openlaserpi": "1"}) as client:
@@ -451,3 +452,46 @@ def test_enrollment_refuses_a_mismatched_firmware_even_after_a_survey(
     )
     assert c.post(API + "enroll", json=payload).json()["code"] == "firmware"
     assert calls == [PROFILE] and not (tmp_path / "private" / enrollment.PENDING).exists()
+
+
+@pytest.mark.parametrize("reason", ["keyAccess", "keyUnavailable"])
+def test_settings_explain_a_lost_key_without_any_serial_or_input_access(
+    station, monkeypatch, reason
+):
+    c, _, calls, key = station
+    local = installation("motion", key=key)
+    monkeypatch.setattr(commission, "installed", lambda: local)
+
+    def denied(fingerprint):
+        assert fingerprint == local.localKey
+        raise Problem(reason, 409)
+
+    monkeypatch.setattr(enrollment.local_key, "check_access", denied)
+    view = c.get(API + "configuration").json()
+    assert view["issue"] == reason and view["stage"] is None and view["method"] == "key"
+    assert not calls
+    monkeypatch.setattr(enrollment.local_key, "check_access", lambda _: None)
+    view = c.get(API + "configuration").json()
+    assert view["issue"] is None and view["stage"] == "motion" and not calls
+
+
+def test_new_selection_during_usb_inventory_cannot_label_a_different_profile(station, monkeypatch):
+    c, _, calls, _ = station
+    entered, finish = threading.Event(), threading.Event()
+
+    def delayed():
+        entered.set()
+        assert finish.wait(3)
+        return []
+
+    monkeypatch.setattr(enrollment, "available_keys", delayed)
+    with ThreadPoolExecutor(1) as pool:
+        future = pool.submit(c.get, API + "configuration")
+        try:
+            assert entered.wait(3)
+            assert c.post("/api/profiles/simulator/select").status_code == 200
+        finally:
+            finish.set()
+        response = future.result()
+        assert response.status_code == 409 and response.json()["code"] == "changedState"
+    assert not calls

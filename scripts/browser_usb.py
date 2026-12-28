@@ -121,6 +121,7 @@ def laboratory(root):
             "available_keys",
             return_value=[{"id": KEY, "event": "event-test", "name": "Virtual F8 test input"}],
         ),
+        patch.object(enrollment.local_key, "check_access", return_value=None),
         patch.object(enrollment, "measure", fixture.measure),
         patch.object(usb, "run_usb", fixture.run),
     ):

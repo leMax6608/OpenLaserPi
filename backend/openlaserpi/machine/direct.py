@@ -49,6 +49,8 @@ class Direct:
         self.record: Installation | None = None
         self.watch: asyncio.Task[None] | None = None
         self.owner = ""
+        self.operator: Principal | None = None
+        self.expires = 0
         self.review: Review | None = None
         self.target = 0
         self.generation = 0
@@ -60,16 +62,19 @@ class Direct:
     def active(self) -> bool:
         return self.box is not None
 
-    def _session(self, who: Principal, *, own: bool = True) -> None:
+    def _session(self, who: Principal, *, own: bool = True) -> int:
         who.allow("operate")
         check(who.scope == "session", "usbSession", 403)
         if own:
             check(self.active and self.owner == who.key, "usbOwner", 403)
-        who.recheck(self.m.db)
+        return who.recheck(self.m.db)
+
+    def require_owner(self, who: Principal) -> None:
+        self._session(who)
 
     def open(self, who: Principal) -> None:
         m = self.m
-        self._session(who, own=False)
+        expiration = self._session(who, own=False)
         check(m.cfg.serial_control and not m.profile.simulated, "physicalLocked", 403)
         check(not m.busy and not m.fault, "unsafeState", 409)
         record = commission.installed()
@@ -94,6 +99,8 @@ class Direct:
         m.state = State.CONNECTING
         m.epoch += 1
         self.owner, self.record, self.box = who.key, record, box
+        self.operator = who
+        self.expires = expiration
         self.target = self.generation = 0
         self.failure = None
         self.emitting = False
@@ -167,6 +174,12 @@ class Direct:
         )
         check(view.generation == self.generation, "changedState", 409)
         return box, view
+
+    def evidence(self) -> usb.ConnectionReport:
+        box, view = self._current()
+        check(view.phase != "homing" and box.report is not None, "unsafeState", 409)
+        assert box.report is not None
+        return box.report
 
     def context(self) -> Context:
         m = self.m
@@ -263,7 +276,8 @@ class Direct:
         _, view = self._ready(review.action, review.emitting)
         check(
             view.generation == review.permission.generation
-            and view.confirmation == review.permission.requested,
+            and view.confirmation == review.permission.requested
+            and time.monotonic_ns() < view.confirmed_until,
             "localConfirm",
             409,
         )
@@ -388,8 +402,39 @@ class Direct:
             m.epoch += 1
             self.checkpoint()
 
+    def _check_operator(self, box: usb.Mailbox, view: usb.View) -> None:
+        # A closed browser keeps its session. Explicit logout, account changes
+        # and expiry remove authority, including on an otherwise healthy link.
+        who = self.operator
+        try:
+            if who is None:
+                raise Problem("unauthorized", 401)
+            self.expires = who.recheck(self.m.db)
+            return
+        except Problem:
+            pass
+        m = self.m
+        idle = (
+            not m.run
+            and not view.air
+            and view.phase in ("idle", "reference")
+            and m.state in (State.IDLE, State.REFERENCE)
+            and box.commands.empty()
+        )
+        if idle:
+            self.clear()
+            box.disconnect.set()
+            m.state = State.ABORTING
+            m.epoch += 1
+        else:
+            self.abort("usbSessionEnded")
+        m.db.audit(
+            who.id if who else "controller", "usb.session-ended", m.key, "idle" if idle else "stop"
+        )
+
     async def _supervise(self, box: usb.Mailbox) -> None:
         deadline = time.monotonic() + 12
+        next_session_check = 0.0
         while not box.ended.is_set():
             try:
                 view = box.view
@@ -401,6 +446,9 @@ class Direct:
                 if not box.abort.is_set() and not box.disconnect.is_set() and not box.failure:
                     if view and self._fresh(view):
                         self._progress(view)
+                        if time.monotonic() >= next_session_check:
+                            self._check_operator(box, view)
+                            next_session_check = time.monotonic() + 0.75
                     elif view or time.monotonic() > deadline:
                         self.abort("timeout")
             except sqlite3.Error:
@@ -427,6 +475,8 @@ class Direct:
             view = self.box.view
             m.run.sent, m.run.accepted, m.run.executed = view.sent, view.accepted, view.executed
         self.owner = ""
+        self.operator = None
+        self.expires = 0
         self.box = None
         self.record = None
         self.watch = None
@@ -464,7 +514,7 @@ class Direct:
                 await asyncio.gather(watch, return_exceptions=True)
                 self._end("uncertain")
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self, viewer: str = "") -> dict[str, Any]:
         m = self.m
         box, record = self.box, self.record
         view = box.view if box else None
@@ -480,9 +530,24 @@ class Direct:
         fresh = bool(view and view.phase != "homing" and time.monotonic() - view.captured <= 1.5)
         ctx = view.ctx if view and fresh else None
         levels = view.levels if view else None
-        plan = self.review
+        owned = bool(viewer and self.owner == viewer and box)
+        plan = self.review if owned else None
+        now = time.monotonic_ns()
+        pending_until = plan.permission.requested + REVIEW_NS if plan else 0
+        confirmed_until = (
+            min(pending_until, view.confirmed_until)
+            if plan and view and view.confirmation == plan.permission.requested
+            else 0
+        )
         return {
             "usb": {
+                "owned": owned,
+                "sessionSeconds": max(0, self.expires - int(time.time())) if owned else None,
+                "sampleMs": max(0, int((time.monotonic() - view.captured) * 1000))
+                if view and fresh
+                else None,
+                "reviewMs": max(0, (pending_until - now) // 1_000_000),
+                "confirmationMs": max(0, (confirmed_until - now) // 1_000_000),
                 "enabled": m.cfg.serial_control,
                 "active": bool(box),
                 "stage": record.stage if record else None,
@@ -494,7 +559,7 @@ class Direct:
                 "levels": asdict(levels) if levels else None,
                 "request": plan.action if plan else None,
                 "requestId": plan.reference if plan else None,
-                "confirmed": bool(view and plan and view.confirmation == plan.permission.requested),
+                "confirmed": now < confirmed_until,
                 "uncertain": bool(
                     m.fault
                     or (
@@ -506,7 +571,7 @@ class Direct:
                         )
                     )
                 ),
-                "resume": m.normal_pause,
+                "resume": owned and m.normal_pause,
                 "feedLimit": ctx.feed if ctx else None,
             },
             "connected": bool(view),

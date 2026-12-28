@@ -10,10 +10,10 @@ from openlaserpi.authentication.service import Administrator, Operator
 from openlaserpi.configuration.profiles import Baud
 from openlaserpi.configuration.simulations import source
 from openlaserpi.controllers import esp32
-from openlaserpi.controllers.qualification import validate_limits
+from openlaserpi.controllers.qualification import REQUIRED, validate_limits
 from openlaserpi.core import Model, Problem, check, uid
 from openlaserpi.database.store import now
-from openlaserpi.safety import commission, enrollment
+from openlaserpi.safety import commission, enrollment, local_key
 from openlaserpi.safety.policy import State
 from openlaserpi.service import Service
 from openlaserpi.transport.serial import ports
@@ -76,7 +76,7 @@ async def open_link(data: Isolated, who: Operator, request: Request):
     check(data.isolated and data.present, "isolateFirst", 409)
     svc.auth.limits.charge("serial:" + who.id, 6)
     svc.machine.usb.open(who)
-    return svc.snapshot()
+    return svc.snapshot(who)
 
 
 @router.post("/close")
@@ -84,7 +84,7 @@ async def close_link(data: Stamp, who: Operator, request: Request):
     svc: Service = request.app.state.service
     data.verify(svc, closing=True)
     svc.machine.usb.close(who)
-    return svc.snapshot()
+    return svc.snapshot(who)
 
 
 @router.post("/recover")
@@ -93,7 +93,7 @@ async def recover(data: Isolated, who: Administrator, request: Request):
     data.verify(svc, closing=True)
     check(data.isolated and data.present, "isolateFirst", 409)
     svc.machine.usb.recover(who)
-    return svc.snapshot()
+    return svc.snapshot(who)
 
 
 @router.post("/plan")
@@ -132,7 +132,28 @@ async def execute(data: Execute, who: Operator, request: Request):
     data.verify(svc)
     check(data.present and data.protections, "safety")
     svc.machine.usb.execute(who, data.token)
-    return svc.snapshot()
+    return svc.snapshot(who)
+
+
+@router.get("/evidence")
+async def evidence(instance: str, epoch: int, who: Administrator, request: Request):
+    """Return a filtered copy of a completed check. A read never polls the controller."""
+    svc: Service = request.app.state.service
+    svc.auth.limits.charge("usb-evidence:" + who.id, 60)
+    check(len(instance) == 32 and 0 <= epoch <= 2**63 - 1, "invalid")
+    Stamp(instance=instance, epoch=epoch).verify(svc)
+    current = svc.machine.usb.evidence()
+    resolution = current.resolution
+    return {
+        "captured": current.captured,
+        "firmware": current.firmware,
+        "settings": {key: value for key, value in current.settings if key in REQUIRED},
+        "named": {key: value for key, value in current.named if key in esp32.CHANNELS},
+        "origin": current.origin,
+        "minX": resolution.min_x,
+        "minY": resolution.min_y,
+        "feed": resolution.feed,
+    }
 
 
 @router.get("/configuration")
@@ -141,6 +162,7 @@ async def configuration(who: Operator, request: Request):
     svc.auth.limits.charge("usb-config:" + who.id, 45)
     m = svc.machine
     check(who.scope == "session", "usbSession", 403)
+    selected = (m.epoch, m.key, m.revision)
     admin = who.role == "admin"
     keys = []
     stage = None
@@ -155,8 +177,8 @@ async def configuration(who: Operator, request: Request):
             current.bind(m.key, m.revision, m.profile)
             current.device(m.profile, await asyncio.to_thread(ports))
             method = "key" if current.localKey else "gpio"
-            if admin and current.localKey:
-                check(any(k["id"] == current.localKey for k in keys), "keyUnavailable", 409)
+            if current.localKey:
+                await asyncio.to_thread(local_key.check_access, current.localKey)
             tested = svc.db.setting("usbMotion") == current.binding()
             check(current.stage == "motion" or tested, "motionReview", 409)
             stage = current.stage
@@ -165,6 +187,7 @@ async def configuration(who: Operator, request: Request):
         except OSError:
             issue = "linkLost"
     who.recheck(svc.db)
+    check(selected == (m.epoch, m.key, m.revision), "changedState", 409)
     return {
         "stage": stage,
         "issue": issue,

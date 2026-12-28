@@ -348,7 +348,7 @@ async def approve(
         local_token=data.localToken,
         protections=data.protections,
     )
-    return svc.snapshot()
+    return svc.snapshot(who)
 
 
 @router.delete("/jobs/{key}")

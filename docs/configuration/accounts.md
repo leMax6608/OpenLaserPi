@@ -11,13 +11,15 @@ Before the first account exists, only first-run information, health and static w
 | Principal | Allowed |
 | --- | --- |
 | Monitor | Observe status, alarms, positions and job history. Read shared workshop files, designs and preview streams. |
-| Operator | Monitor access plus file, design and process editing, preflight, simulator controls and job authorization |
+| Operator | Monitor access plus file, design and process editing, preflight, simulator controls, eligible local USB operation and job authorization |
 | Administrator | Operator access plus other accounts, machine profile changes, optional connection settings, extensions, USB inspection, recovery and release staging |
-| API token | Read or operate within the owner's role. No administrator or credential-management access. |
+| API token | Read or operate within the owner's role. No administrator or credential-management access. An operator token can interrupt a running USB job, but cannot open, own, start or resume it. |
 
 OpenLaserPi is a shared workshop. Monitor access includes work products and camera views. Organize separate installations if those resources require separate access boundaries. Never give a token access it does not need.
 
 Under **Settings**, create a user with the intended role. A role change requires the acting administrator's password. The target must sign in again and issue new API tokens. You cannot change your own role or disable your own account. Disabling an account revokes its sessions and tokens. Re-enabling it keeps the password and does not restore old credentials.
+
+On [supervised USB](../api/http.md#multiple-clients), ownership is tied to the login that opened the connection. Plan for the full job and pauses to fit within the remaining session. The machine page shows the time left under **Controller readings** for administrators. The top bar warns the owner during the last fifteen minutes. If a password change, revocation or logout affects the owner, the Pi will try to stop active work. An independent physical stop and continuous in-person supervision are essential. Finish work and disconnect first when possible.
 
 Under **Account**, inspect signed-in sessions and their expiry, revoke other sessions or change your password. Changing it verifies the current one and removes every existing session and API token for your account. Save open designs first. A currently running simulation remains under server ownership and never auto-resumes after a fault. Create and test an additional administrator account before losing access to the first one.
 
