@@ -1,0 +1,18 @@
+[Unit]
+Description=OpenLaserPi disposable guest assertions
+ConditionKernelCommandLine=openlaserpi.ci=guest
+After=local-fs.target
+SuccessAction=poweroff
+FailureAction=poweroff
+
+[Service]
+Type=simple
+ExecStart=/bin/bash /var/lib/openlaserpi-ci.sh
+TimeoutStopSec=15s
+RuntimeMaxSec=12min
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyAMA0
+
+[Install]
+WantedBy=multi-user.target

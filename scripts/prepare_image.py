@@ -25,6 +25,7 @@ MEDIA = ROOT / "deployment/image"
 OS = json.loads((MEDIA / "raspios-lite.json").read_text())
 SEED = "/usr/local/share/openlaserpi-seed"
 UNIT = "openlaserpi-firstboot.service"
+TIMER = "openlaserpi-firstboot.timer"
 SYSTEM = "/etc/systemd/system"
 CHUNK = 1024**2
 WHEELS = {
@@ -125,7 +126,7 @@ def prepare(work: Path, server: Path, server_hash: str, wheels: Path, wheel_hash
     verified_copy(wheels, wheel_copy, offline.MAX_PACK, wheel_hash)
     offline.verify(wheel_copy, wheel_hash, work / "verify-wheels", WHEELS)
     (work / "SHA256SUMS").write_text(f"{server_hash}  server.tar.gz\n{wheel_hash}  wheels.zip\n")
-    for item in (UNIT, "provision.sh"):
+    for item in (UNIT, TIMER, "provision.sh"):
         shutil.copyfile(MEDIA / item, work / item)
 
 
@@ -164,18 +165,24 @@ def inject(work: Path):
         for item in ("server.tar.gz", "wheels.zip", "SHA256SUMS", "provision.sh")
     }
     items[UNIT] = SYSTEM + "/" + UNIT
-    link = SYSTEM + "/multi-user.target.wants/" + UNIT
+    items[TIMER] = SYSTEM + "/" + TIMER
+    # cloud-final can run after multi-user.target. Directly enabling our service
+    # on that target would add a conflicting implicit Before= dependency.
+    parent = SYSTEM + "/timers.target.wants"
+    link = parent + "/" + TIMER
     commands = ["mkdir " + SEED, "sif " + SEED + " mode 040700"]
+    if "Type: directory" not in tool(work, "debugfs", "-R", "stat " + parent):
+        commands.append("mkdir " + parent)
     for local, remote in items.items():
         commands.extend(
             [
                 f"write {local} {remote}",
                 f"sif {remote} uid 0",
                 f"sif {remote} gid 0",
-                f"sif {remote} mode " + ("0100644" if local == UNIT else "0100600"),
+                f"sif {remote} mode " + ("0100644" if local in (UNIT, TIMER) else "0100600"),
             ]
         )
-    commands.append(f"symlink {link} ../{UNIT}")
+    commands.append(f"symlink {link} ../{TIMER}")
     (work / "commands").write_text("\n".join(commands) + "\n")
     tool(work, "debugfs", "-w", "-f", "commands")
     tool(work, "e2fsck", "-fn")
@@ -183,7 +190,7 @@ def inject(work: Path):
         tool(work, "debugfs", "-R", f"dump {remote} copy-{local}")
         require(digest(work / local) == digest(work / ("copy-" + local)), "Injected file changed")
     require(
-        "../" + UNIT in tool(work, "debugfs", "-R", "stat " + link), "First boot unit not enabled"
+        "../" + TIMER in tool(work, "debugfs", "-R", "stat " + link), "First boot unit not enabled"
     )
     print("Verified filesystem, first boot link and all injected bytes.", flush=True)
 

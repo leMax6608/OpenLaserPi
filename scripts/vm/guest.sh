@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Installed only in a throwaway copy of the root filesystem. Never run on the host.
+set -euo pipefail
+grep -qw 'openlaserpi.ci=guest' /proc/cmdline
+test "$(uname -m)" = aarch64
+test -e /sys/class/block/vda
+seed=/usr/local/share/openlaserpi-seed
+first=openlaserpi-firstboot.service
+echo "OLP_CI guest $(uname -r) $(systemctl --version | head -n1)"
+function diagnostics() {
+    echo "OLP_CI failure near guest assertion $1"
+    systemctl list-jobs --no-pager
+    systemctl --no-pager --failed
+    journalctl --no-pager -b -u "$first" -u openlaserpi-firstboot.timer -u openlaserpi.service | tail -60
+}
+trap 'diagnostics "$LINENO"' ERR
+for attempt in $(seq 1 270); do
+    if systemctl is-failed --quiet "$first"; then false; fi
+    if [[ -s $seed/completed ]] && systemctl is-active --quiet openlaserpi; then break; fi
+    if (( attempt % 15 == 0 )); then
+        echo "OLP_CI waiting $attempt $(systemctl show -p ActiveState "$first") $(systemctl show -p ActiveState cloud-final.service)"
+    fi
+    sleep 2
+done
+test -s "$seed/completed"
+systemctl is-active --quiet openlaserpi
+systemctl is-enabled --quiet openlaserpi
+test -z "$(ls -A /sys/class/net | grep -v '^lo$' || true)"
+test -e /var/lib/openlaserpi/state.sqlite
+test -s /var/lib/olp-cloud-marker
+test "$(stat -c %U /var/lib/openlaserpi/state.sqlite)" = openlaserpi
+test "$(systemctl show -p User --value openlaserpi)" = openlaserpi
+grep -qx 'OLP_HOST=127.0.0.1' /etc/openlaserpi/server.env
+test "$(getent group dialout | grep -c 'openlaserpi' || true)" -eq 0
+for attempt in $(seq 1 60); do
+    if curl --max-time 4 -fsS http://127.0.0.1:8787/api/health > /run/health.json 2>/dev/null; then break; fi
+    sleep 1
+done
+python3 -I - <<'PY'
+import json, sqlite3
+info = json.load(open("/run/health.json"))
+assert info["ok"] and not info["maintenance"]
+with sqlite3.connect("file:/var/lib/openlaserpi/state.sqlite?mode=ro", uri=True) as db:
+    assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    assert db.execute("SELECT COUNT(*) FROM users").fetchone() == (0,)
+    assert db.execute("SELECT COUNT(*) FROM jobs").fetchone() == (0,)
+    assert db.execute("SELECT COUNT(*) FROM credentials").fetchone() == (0,)
+print("OLP_CI healthy loopback", info["version"], "empty accounts and jobs")
+PY
+if [[ -f /var/lib/olp-ci-boot1 ]]; then
+    test "$(systemctl show "$first" -p ExecMainStartTimestampMonotonic --value)" -eq 0
+    test "$(stat -c '%i %Y' "$seed/attempted" "$seed/completed" /etc/openlaserpi/server.env)" = "$(cat /var/lib/olp-ci-boot1)"
+    echo "OLP_CI second boot passed"
+else
+    test "$(systemctl show "$first" -p ExecMainStartTimestampMonotonic --value)" -gt 0
+    test "$(systemctl show "$first" -p Result --value)" = success
+    test "$(systemctl show cloud-final.service -p ExecMainExitTimestampMonotonic --value)" -gt 0
+    test "$(systemctl show cloud-final.service -p ExecMainExitTimestampMonotonic --value)" -le "$(systemctl show "$first" -p ExecMainStartTimestampMonotonic --value)"
+    stat -c '%i %Y' "$seed/attempted" "$seed/completed" /etc/openlaserpi/server.env > /var/lib/olp-ci-boot1
+    echo "OLP_CI first boot passed"
+fi

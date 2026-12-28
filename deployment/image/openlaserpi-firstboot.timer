@@ -1,0 +1,14 @@
+[Unit]
+Description=Schedule local OpenLaserPi provisioning after the initial boot
+ConditionPathExists=!/usr/local/share/openlaserpi-seed/attempted
+ConditionPathExists=!/opt/openlaserpi
+ConditionPathExists=!/var/lib/openlaserpi
+ConditionPathExists=!/etc/openlaserpi
+
+[Timer]
+OnBootSec=45s
+AccuracySec=5s
+Unit=openlaserpi-firstboot.service
+
+[Install]
+WantedBy=timers.target

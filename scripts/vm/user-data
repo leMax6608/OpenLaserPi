@@ -1,0 +1,14 @@
+#cloud-config
+users: []
+ssh_pwauth: false
+disable_root: true
+locale: C.UTF-8
+package_update: false
+package_upgrade: false
+growpart:
+  mode: "off"
+resize_rootfs: false
+write_files:
+  - path: /var/lib/olp-cloud-marker
+    content: ci
+    permissions: '0600'

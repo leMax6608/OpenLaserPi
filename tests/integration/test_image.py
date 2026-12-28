@@ -83,8 +83,23 @@ def test_local_manifest_and_unit(tmp_path):
     assert os["init_format"] == "cloudinit-rpi"
     assert os["extract_size"] == 12 and os["extract_sha256"] == "a" * 64
     assert all("64bit" in tag for tag in os["devices"])
-    for script in ("scripts/check_pi_image.sh", "deployment/image/provision.sh"):
+    for script in (
+        "scripts/check_pi_image.sh",
+        "deployment/image/provision.sh",
+        "scripts/vm/boot.sh",
+        "scripts/vm/guest.sh",
+    ):
         subprocess.run(["bash", "-n", str(ROOT / script)], check=True)
     service = (image.MEDIA / image.UNIT).read_text()
     assert "ConditionPathExists=!" + image.SEED + "/attempted" in service
     assert "ExecStart=/bin/bash " + image.SEED + "/provision.sh" in service
+
+
+def test_boot_timer_avoids_order_cycle():
+    unit = (image.MEDIA / image.UNIT).read_text()
+    timer = (image.MEDIA / image.TIMER).read_text()
+    assert "WantedBy=" not in unit
+    assert "multi-user.target cloud-final.service" in unit
+    assert "WantedBy=timers.target" in timer
+    assert "Unit=" + image.UNIT in timer and "OnBootSec=45s" in timer
+    assert "ConditionPathExists=!" + image.SEED + "/attempted" in timer

@@ -8,7 +8,7 @@ test "$(id -u)" != 0
 source_dir=$(pwd -P)
 cd "$1"
 test -f root && test ! -L root
-systemd-analyze verify openlaserpi-firstboot.service
+systemd-analyze verify openlaserpi-firstboot.service openlaserpi-firstboot.timer
 mkdir -p userspace/var/lib userspace/tmp
 # Extract only the required directories. No filesystem is ever mounted.
 for part in 'usr userspace' 'etc userspace' 'var/lib/dpkg userspace/var/lib'; do
@@ -21,7 +21,8 @@ test -f userspace/usr/bin/python3.13
 test -f userspace/etc/os-release
 test -f userspace/var/lib/dpkg/status
 test -f userspace/usr/local/share/openlaserpi-seed/wheels.zip
-systemd-analyze verify userspace/etc/systemd/system/openlaserpi-firstboot.service
+systemd-analyze verify userspace/etc/systemd/system/openlaserpi-firstboot.{service,timer}
+test -L userspace/etc/systemd/system/timers.target.wants/openlaserpi-firstboot.timer
 image=$(tar -C userspace --owner=0 --group=0 -cf - . | docker image import -)
 trap 'docker image rm "$image" >/dev/null' EXIT
 docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
@@ -41,3 +42,4 @@ docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-
     cd /tmp
     PYTHONPATH="${release[0]}/backend" /tmp/app/bin/python /check.py
 '
+bash "$source_dir/scripts/vm/boot.sh"

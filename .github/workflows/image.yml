@@ -7,6 +7,7 @@ on:
       - 'deployment/image/**'
       - 'scripts/prepare_image.py'
       - 'scripts/check_pi_image.sh'
+      - 'scripts/vm/**'
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -14,7 +15,7 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,7 +33,12 @@ jobs:
           docker build --platform linux/arm64 --progress plain \
             --build-arg BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 \
             -f deployment/offline/Dockerfile -o type=local,dest=artifacts .
-      - name: Verify the image file and exercise isolated Raspberry Pi OS userspace
+      - name: Prepare the disposable ARM guest
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-arm
+          qemu-system-aarch64 --version
+      - name: Verify the image file, exercise its userspace and boot an offline VM twice
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
