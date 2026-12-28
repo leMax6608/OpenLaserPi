@@ -28,7 +28,9 @@ Choose **Open in Raspberry Pi Imager**. Select your Pi model and **OpenLaserPi**
 > [!WARNING]
 > **Writing erases the entire selected device.** Back up anything you need, disconnect unrelated storage, check the device name and capacity, and only then confirm the write in Imager. Wait for verification to finish.
 
-If OpenLaserPi does not appear, choose **Show folder**. In Imager open **App Options → Content Repository → Edit → Use custom file**. Pick `OpenLaserPi.rpi-imager-manifest` and apply the change. The manifest preserves the Wi-Fi and SSH customization steps. Keep all four files in their original folder. [Imager documentation](https://www.raspberrypi.com/documentation/computers/imager.html)
+On Linux, Imager 2.1.0 needs an active network interface to load even a local catalog. A local connection is enough. If you see the offline screen, connect to your LAN and reopen the manifest.
+
+If OpenLaserPi does not appear, choose **Show folder**. In Imager open **App Options → Content Repository → Edit → Use custom file**. Pick `OpenLaserPi.rpi-imager-manifest` and apply the change. The manifest preserves the Wi-Fi and SSH customization steps. Keep all four files in their original folder. Imager adds “Recommended” to the first option in this custom list. The date shown is the Raspberry Pi OS release date. Hardware validation is still pending. [Imager documentation](https://www.raspberrypi.com/documentation/computers/imager.html)
 
 ## 3. Connect to the Pi
 

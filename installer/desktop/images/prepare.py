@@ -37,20 +37,23 @@ def manifest(
     compressed_hash: str,
     language: str = "en",
 ) -> dict[str, Any]:
+    german = language == "de"
+    status = "experimentell" if german else "experimental"
+    description = "64 Bit · Nur Simulation" if german else "64-bit · Simulation only"
     devices = [
-        {"name": device, "description": device, "tags": [tag], "matching_type": "inclusive"}
+        {"name": device, "description": description, "tags": [tag], "matching_type": "inclusive"}
         for device, tag in base.devices.items()
     ]
     text = (
-        "Raspberry Pi OS Lite 64-bit. Richtet den lokalen Simulator beim ersten Start ein."
-        if language == "de"
+        "Raspberry Pi OS Lite (64 Bit). Richtet den lokalen Simulator beim ersten Start ein."
+        if german
         else "Raspberry Pi OS Lite 64-bit. Installs the local simulator on first boot."
     )
     return {
         "imager": {"devices": devices},
         "os_list": [
             {
-                "name": f"OpenLaserPi {VERSION} (experimental)",
+                "name": f"OpenLaserPi {VERSION} ({status})",
                 "description": text,
                 "icon": image.with_name(ICON_NAME).resolve().as_uri(),
                 "url": image.resolve().as_uri(),

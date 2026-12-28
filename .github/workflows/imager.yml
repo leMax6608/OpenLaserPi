@@ -1,0 +1,32 @@
+name: Imager compatibility
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/imager.yml'
+      - 'scripts/imager/**'
+      - 'installer/desktop/images/**'
+      - 'installer/desktop/card.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gui:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Load the local catalog in the official Imager without drive access
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          python3 -I scripts/imager/sample.py '.tmp/Local OS'
+          bash scripts/imager/check.sh '.tmp/Local OS'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: imager-catalog
+          path: .tmp/imager-evidence/
+          include-hidden-files: true
+          retention-days: 7

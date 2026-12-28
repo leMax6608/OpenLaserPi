@@ -28,7 +28,9 @@ Klicke **In Raspberry Pi Imager öffnen**. Wähle dein Pi-Modell und **OpenLaser
 > [!WARNING]
 > **Beim Schreiben wird das gesamte ausgewählte Laufwerk gelöscht.** Sichere benötigte Daten. Trenne andere Datenträger und prüfe Laufwerksname und Kapazität der microSD-Karte. Bestätige erst dann das Schreiben im Imager und warte auf die Verifikation.
 
-Fehlt OpenLaserPi in der Liste, klicke in Setup auf **Ordner anzeigen**. Öffne im Imager die App-Optionen und wähle bei der Inhaltsquelle die lokale Datei `OpenLaserPi.rpi-imager-manifest`. Übernimm die Änderung. Diese Datei erhält die Einrichtungsoptionen für WLAN und SSH. Lass alle vier Dateien im ursprünglichen Ordner. [Imager-Anleitung](https://www.raspberrypi.com/documentation/computers/imager.html)
+Unter Linux braucht Imager 2.1.0 selbst für die lokale Liste eine aktive Netzwerkverbindung. Dein Heimnetz reicht aus. Bei einer Offline-Meldung verbinde dich mit dem Netzwerk und öffne die Datei erneut.
+
+Fehlt OpenLaserPi in der Liste, klicke in Setup auf **Ordner anzeigen**. Öffne im Imager die App-Optionen und wähle bei der Inhaltsquelle die lokale Datei `OpenLaserPi.rpi-imager-manifest`. Übernimm die Änderung. Diese Datei erhält die Einrichtungsoptionen für WLAN und SSH. Lass alle vier Dateien im ursprünglichen Ordner. Der Imager kennzeichnet den ersten Eintrag dieser eigenen Liste automatisch als Empfehlung. Das Datum bezieht sich auf Raspberry Pi OS. Der Test auf einem echten Pi steht noch aus. [Imager-Anleitung](https://www.raspberrypi.com/documentation/computers/imager.html)
 
 ## 3. Pi starten und öffnen
 

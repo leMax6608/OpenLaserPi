@@ -157,3 +157,24 @@ def test_linux_components_round_trip_through_portable_kit(tmp_path, monkeypatch)
     assert entry["icon"] == (manifest.parent / image.portable.ICON_NAME).as_uri()
     with pytest.raises(ValueError, match="exists"):
         image.recipe(work, output, plan)
+
+
+def test_catalog_smoke_input_is_local_and_non_bootable(tmp_path):
+    import sys
+
+    folder = tmp_path / "Local OS"
+    subprocess.run([sys.executable, "-I", ROOT / "scripts/imager/sample.py", folder], check=True)
+    subprocess.run(["bash", "-n", ROOT / "scripts/imager/check.sh"], check=True)
+    catalog = json.loads((folder / image.portable.MANIFEST_NAME).read_bytes())
+    [entry] = catalog["os_list"]
+    assert set(catalog["imager"]) == {"devices"}
+    assert "experimental" in entry["name"]
+    devices = catalog["imager"]["devices"]
+    assert len(devices) == len(image.OS["devices"]) > 0
+    assert all("Simulation only" in device["description"] for device in devices)
+    assert all(set(device["tags"]).intersection(entry["devices"]) for device in devices)
+    sample = folder / image.portable.IMAGE_NAME
+    assert entry["url"] == sample.as_uri() and "%20" in entry["url"]
+    assert entry["image_download_sha256"] == image.digest(sample)
+    assert lzma.decompress(sample.read_bytes()) == bytes(8192)
+    assert entry["init_format"] == "cloudinit-rpi"
