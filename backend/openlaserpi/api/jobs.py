@@ -19,12 +19,24 @@ class Folder(Model):
     name: str = Field(max_length=150)
 
 
+class RenameFolder(Folder):
+    previous: str = Field(max_length=150)
+
+
 class Change(Folder):
+    revision: int | None = Field(default=None, ge=1)
     folder: str = Field(default="", max_length=150)
     duplicate: bool = False
 
 
+class PreviewStamp(Model):
+    revision: int = Field(ge=1)
+    instance: str = Field(max_length=64)
+    epoch: int = Field(ge=0)
+
+
 class Queue(Model):
+    preview: PreviewStamp | None = None
     file: str = Field(max_length=64)
     material: str = Field(default="", max_length=100)
     project: str = Field(default="", max_length=100)
@@ -36,17 +48,58 @@ class Approval(Model):
 
 
 @router.get("/files")
-async def files(request: Request, who: Reader, limit: int = Query(default=5000, ge=1, le=5000)):
+async def files(
+    request: Request,
+    who: Reader,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=5000),
+    folder: str | None = Query(default=None, max_length=150),
+    search: str = Query(default="", max_length=150),
+    kind: Literal["gcode", "design"] | None = None,
+    sort: Literal["created", "size", "name", "used"] = "created",
+):
     svc = request.app.state.service
+    filters = []
+    args = []
+    if folder is not None:
+        filters.append("folder=?")
+        args.append(folder)
+    if search:
+        filters.append("instr(casefold(name),?)>0")
+        args.append(search.casefold())
+    if kind:
+        filters.append("kind=?")
+        args.append(kind)
+    where = " AND ".join(filters) or "1"
+    order = {
+        "created": "created DESC",
+        "name": "casefold(name) ASC,name ASC",
+        "size": "size DESC",
+        "used": "used DESC,created DESC",
+    }[sort]
+    total = svc.db.get(f"SELECT count(*) n FROM files WHERE {where}", *args)["n"]
     return {
         "files": svc.db.all(
-            f"SELECT {VISIBLE} FROM files ORDER BY created DESC,rowid DESC LIMIT ?", limit
+            f"SELECT {VISIBLE} FROM files WHERE {where} ORDER BY {order},rowid DESC LIMIT ? OFFSET ?",
+            *args,
+            limit,
+            offset,
         ),
-        "folders": [r["name"] for r in svc.db.all("SELECT name FROM folders ORDER BY name")],
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "folders": [
+            r["name"] for r in svc.db.all("SELECT name FROM folders ORDER BY casefold(name),name")
+        ],
         "usage": svc.library.usage(),
         "quota": svc.cfg.quota,
         "maxFile": svc.cfg.max_file,
     }
+
+
+@router.get("/files/{key}")
+async def metadata(request: Request, who: Reader, key: str):
+    return request.app.state.service.library.file(key)
 
 
 @router.post("/folders")
@@ -55,6 +108,25 @@ async def add_folder(request: Request, who: Operator, data: Folder):
     check(svc.db.get("SELECT count(*) n FROM folders")["n"] < 256, "limit")
     svc.db.execute("INSERT INTO folders VALUES(?,?)", safe_name(data.name), now())
     return {"ok": True}
+
+
+@router.put("/folders")
+async def rename_folder(request: Request, who: Operator, data: RenameFolder):
+    db = request.app.state.service.db
+    name, previous = safe_name(data.name), safe_name(data.previous)
+    with db.atomic():
+        check(
+            db.execute("UPDATE folders SET name=? WHERE name=?", name, previous).rowcount,
+            "notFound",
+            404,
+        )
+        count = 0
+        if name != previous:
+            count = db.execute(
+                "UPDATE files SET folder=?,revision=revision+1 WHERE folder=?", name, previous
+            ).rowcount
+            db.audit(who.id, "folder.rename")
+    return {"ok": True, "moved": count}
 
 
 @router.delete("/folders")
@@ -81,14 +153,20 @@ async def upload(
 @router.put("/files/{key}")
 async def change(request: Request, who: Operator, key: str, data: Change):
     svc = request.app.state.service
+    if data.revision is not None:
+        check(svc.library.file(key)["revision"] == data.revision, "conflict", 409)
     row = svc.library.change(key, data.name, data.folder, data.duplicate, who.id)
     svc.db.audit(who.id, "file.duplicate" if data.duplicate else "file.rename", key)
     return row
 
 
 @router.delete("/files/{key}")
-async def delete(request: Request, who: Operator, key: str):
+async def delete(
+    request: Request, who: Operator, key: str, revision: int | None = Query(default=None, ge=1)
+):
     svc = request.app.state.service
+    if revision is not None:
+        check(svc.library.file(key)["revision"] == revision, "conflict", 409)
     svc.library.delete(key)
     svc.db.audit(who.id, "file.delete", key)
     return {"ok": True}
@@ -111,9 +189,14 @@ async def file_preview(request: Request, who: Reader, key: str):
     row = svc.library.file(key)
     check(row["kind"] == "gcode", "compiled")
     ctx = svc.machine.ctx()
+    epoch = svc.machine.epoch
     async with svc.worker:
         report = await asyncio.to_thread(evaluate, svc.library, row["hash"], ctx)
-    return JSONResponse(report)
+    check(epoch == svc.machine.epoch and svc.machine.ctx() == ctx, "expired", 409)
+    check(svc.library.file(key)["revision"] == row["revision"], "conflict", 409)
+    return JSONResponse(
+        {**report, "epoch": epoch, "revision": row["revision"], "instance": svc.instance}
+    )
 
 
 @router.get("/jobs")
@@ -143,7 +226,11 @@ async def jobs(
 
 @router.post("/jobs")
 async def queue(request: Request, who: Operator, data: Queue):
-    return request.app.state.service.jobs.queue(data.file, who.id, data.material, data.project)
+    svc = request.app.state.service
+    if stamp := data.preview:
+        check(stamp.instance == svc.instance and stamp.epoch == svc.machine.epoch, "expired", 409)
+        check(stamp.revision == svc.library.file(data.file)["revision"], "conflict", 409)
+    return svc.jobs.queue(data.file, who.id, data.material, data.project)
 
 
 @router.get("/jobs/{key}")

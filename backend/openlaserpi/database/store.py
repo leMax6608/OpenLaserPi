@@ -32,6 +32,8 @@ class Store:
                 raise RuntimeError("Data directory already in use") from exc
         self.db = sqlite3.connect(root / "state.sqlite", isolation_level=None)
         self.db.row_factory = sqlite3.Row
+        # SQLite's built-in NOCASE only folds ASCII characters.
+        self.db.create_function("casefold", 1, str.casefold, deterministic=True)
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA busy_timeout=1000")

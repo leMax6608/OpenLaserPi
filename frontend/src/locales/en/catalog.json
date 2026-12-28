@@ -1,0 +1,10 @@
+{
+  "renameFolder": "Rename folder",
+  "renameFolderHint": "Files move with the folder. Run preflight again for affected jobs.",
+  "fileTypes": "All file types",
+  "fileType": "File type",
+  "fileCount": "Files found · {total}",
+  "previewIdle": "A new preview will load when the simulator is connected and idle.",
+  "noImagePreview": "No thumbnail is available. Open this design in Studio to check it.",
+  "filesUploadFailed": "{count} files could not be uploaded."
+}

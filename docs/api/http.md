@@ -38,6 +38,15 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 
 Use status codes and machine-readable error codes. Validation failures generally use 400 or 422. Expect 401 for a lost credential, 403 for a denied operation, 404 for a missing object, 409 for conflicting state or revision, 413 for a size limit, 429 for throttling and 503 during maintenance or some transport failures. An error may include a program line or field identifiers. Map codes through the [English](../../frontend/src/locales/en) or [German](../../frontend/src/locales/de) catalogs. Never retry a state-changing request automatically after an ambiguous response. Read current state and require a new operator decision.
 
+## File collections
+
+Use `GET /api/files` for metadata and counts. Pass `limit` (1–200, default 50), `offset` (0–5000), `sort` (`created`, `name`, `size`, `used`), optional `kind` (`design`, `gcode`), an optional exact `folder` (empty for root) and a literal `search` substring. Unicode case folding applies to the name filter. All sorts except name are descending. The result includes filtered `total`, `limit`, `offset`, `files`, available `folders` and overall storage accounting. Storage counts the bytes of distinct file and job blobs. See System for disk free space. Paging reflects current records and is not a frozen export. Reload when `catalogRevision` or `instance` changes.
+
+- `GET /api/files/{id}` returns the metadata for a single record across all folders. It omits the original project snapshot.
+- `PUT /api/files/{id}` accepts `name`, `folder`, an optional `duplicate` flag and an optional expected `revision`. Send the revision to prevent editing an outdated entry. A DELETE can specify `?revision=N`.
+- `PUT /api/folders` accepts `previous` and `name`. It renames every member in one transaction. Duplicate targets fail and affected file revisions change. Folder removal requires an empty folder.
+- `GET /api/files/{id}/preview` requires an idle simulator and a valid compiled file. It returns the verified toolpath, `instance`, `epoch` and file `revision`. Send these three fields under `preview` in the queue request to reject outdated views. A queue entry created without preview also requires a fresh, mandatory server preflight before authorization.
+
 ## WebSocket lifecycle
 
 Use `ws://127.0.0.1:8787/api/events` for a local loopback connection or `wss://` on an HTTPS origin. A browser supplies its same-origin cookie and Origin header. Native clients can supply their bearer header directly. The server verifies credentials on each iteration. Clients must not send application messages. Unsupported client messages, invalid origins, invalid credentials and excess clients cause closure. The service allows up to 24 clients, with a two-second send deadline.

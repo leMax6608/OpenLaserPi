@@ -1,0 +1,10 @@
+{
+  "renameFolder": "Ordner umbenennen",
+  "renameFolderHint": "Die Dateien werden mit dem Ordner verschoben. Prüfe betroffene Aufträge vor dem Start erneut.",
+  "fileTypes": "Alle Dateitypen",
+  "fileType": "Dateityp",
+  "fileCount": "Gefundene Dateien · {total}",
+  "previewIdle": "Eine neue Vorschau wird geladen, sobald der Simulator verbunden und bereit ist.",
+  "noImagePreview": "Keine Vorschau verfügbar. Öffne diesen Entwurf zur Prüfung in Studio.",
+  "filesUploadFailed": "{count} Dateien konnten nicht hochgeladen werden."
+}

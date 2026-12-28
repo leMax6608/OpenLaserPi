@@ -41,6 +41,8 @@
 | Ubuntu 24.04 hosted runner | Chunked uploads, metadata migration, ID-bound preflight and file integrity | [Quality 52283410520](https://github.com/leMax6608/OpenLaserPi/actions/runs/52283410520) |
 | macOS 27 arm64 | 323 Python tests including desktop and PDF isolation, 23 Vitest cases. Two-page local document conversion, thumbnail pixels, print size, G-code, rejection of links and offline network checks in Chromium. Reviewed 390 and 1440 px layouts. | Local runs, 2026-12-28 |
 | macOS 27 arm64 | 108 focused checks for parser, jobs, Studio and translations. Invalid stationary M3, precision loss and ambiguous arcs produce matching line errors in preview and preflight with no virtual TX or approval. | Local runs, 2026-12-28 |
+| Ubuntu 24.04 hosted runner | PDF isolation, 12 Chromium journeys and gates | [Quality 52285428706](https://github.com/leMax6608/OpenLaserPi/actions/runs/52285428706) |
+| macOS 27 arm64 | 50 catalog, storage, job and live status checks. Chromium upload, paging, rename, duplicate, session, preview invalidation and profile change. Layout and axe checks at 360 and 1280 px. | Local runs, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

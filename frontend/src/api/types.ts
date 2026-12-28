@@ -140,6 +140,9 @@ export interface Asset {
   revision: number
 }
 export interface Library {
+  total: number
+  limit: number
+  offset: number
   files: Asset[]
   folders: string[]
   usage: number

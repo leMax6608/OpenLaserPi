@@ -16,7 +16,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { api, ApiError, jsonFile, post } from '../api/http'
-import type { Entry, Library } from '../api/types'
+import type { Entry, Asset } from '../api/types'
 import { useApp } from '../components/context'
 import { Button, Field, FileButton, IconButton, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
@@ -49,7 +49,7 @@ const keyValid = (key: string) => /^[a-zA-Z0-9_-]+$/.test(key)
 async function importFile(source: File | string, unit: string) {
   if (typeof source === 'string') {
     if (!keyValid(source)) throw new ApiError('invalid')
-    const row = (await api<Library>('/files')).files.find((f) => f.id === source)
+    const row = await api<Asset>('/files/' + source)
     if (!row || row.kind !== 'design') throw new ApiError('compiled')
     return {
       data: await api<Imported>('/studio/assets/' + source + '?unit=' + unit),
