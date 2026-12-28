@@ -54,17 +54,28 @@ class Base:
     init_format: str
     devices: dict[str, str]
 
+    @property
+    def arch(self) -> str:
+        return "armhf" if "/raspios_lite_armhf/" in self.url else "arm64"
+
+    @property
+    def bits(self) -> int:
+        return 32 if self.arch == "armhf" else 64
+
     def __post_init__(self) -> None:
         require(
             re.fullmatch(
-                r"https://downloads\.raspberrypi\.com/raspios_lite_arm64/images/[a-zA-Z0-9._/-]+\.img\.xz",
+                r"https://downloads\.raspberrypi\.com/raspios_lite_arm(?:hf|64)/images/[a-zA-Z0-9._/-]+\.img\.xz",
                 self.url,
             )
         )
         require(".." not in self.url and self.init_format == "cloudinit-rpi")
         require(0 < self.size <= 1024 * BLOCK and 0 < self.extract_size <= 6144 * BLOCK)
         require(re.fullmatch(r"\d{4}-\d{2}-\d{2}", self.published))
-        require(self.devices and all(tag.endswith("-64bit") for tag in self.devices.values()))
+        require(self.name == f"Raspberry Pi OS Lite ({self.bits}-bit)")
+        allowed = {f"pi{n}-{self.bits}bit" for n in range(2 if self.bits == 32 else 3, 6)}
+        require(self.devices and set(self.devices.values()) <= allowed)
+        require(self.url.endswith(f"-{self.arch}-lite.img.xz"))
         for digest in (self.sha256, self.extract_sha256):
             require(re.fullmatch(r"[a-f0-9]{64}", digest))
 

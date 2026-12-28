@@ -3,7 +3,13 @@
 set -euo pipefail
 export LC_ALL=C
 grep -qw 'openlaserpi.ci=guest' /proc/cmdline
-test "$(uname -m)" = aarch64
+arch=$(dpkg --print-architecture)
+grep -qw "openlaserpi.arch=$arch" /proc/cmdline
+case "$arch:$(uname -m):$(getconf LONG_BIT)" in
+    arm64:aarch64:64|armhf:armv7l:32) ;;
+    *) echo "OLP_CI wrong guest architecture $arch $(uname -m)" >&2; exit 1 ;;
+esac
+echo "OLP_CI observed $arch $(uname -m) $(getconf LONG_BIT)-bit guest"
 test -e /sys/class/block/vda
 echo "OLP_CI entering guest verification"
 findmnt -rn -o TARGET,SOURCE,FSTYPE | grep -E '^(/ |/usr/lib/modules|/boot/)' || true
