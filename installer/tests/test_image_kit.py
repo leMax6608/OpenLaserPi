@@ -70,3 +70,19 @@ def test_absent_kit_keeps_regular_ssh_flow(native):
     _, folder, _ = native
     (folder / image_kit.RECIPE_NAME).unlink()
     assert not image_kit.available()
+
+
+def test_desktop_edition_cannot_be_substituted(native, tmp_path):
+    kit, folder, _ = native
+    data = asdict(kit.base)
+    data.update(
+        name="Raspberry Pi OS Lite (32-bit)",
+        url=kit.base.url.replace("arm64", "armhf"),
+        devices={"Raspberry Pi 4": "pi4-32bit"},
+    )
+    for root in (tmp_path / "deployment/image", folder):
+        (root / image_kit.OS_FILE).write_text(json.dumps(data))
+    with pytest.raises(ImageError):
+        image_kit.packaging(kit.server, kit.digest, folder, tmp_path)
+    with pytest.raises(ImageError):
+        image_kit.bundled(kit.server)

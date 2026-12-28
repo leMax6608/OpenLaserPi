@@ -1,4 +1,27 @@
-# Validation log
+# Compatibility and test results
+
+**Simulation only.** Physical motion and laser output are disabled in every build. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
+
+## Published preview
+
+[Alpha 1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) was published on 28 December 2026. Its [22 release jobs](https://github.com/leMax6608/OpenLaserPi/actions/runs/52318136699) passed, including a retry on Intel macOS. We verified all 28 files after publication. A second [independent download](release.md#verify-the-first-preview) matched all 427,556,628 bytes and the original build manifest.
+
+| Area | Tested | Limits |
+| --- | --- | --- |
+| Browser | Chromium, Firefox and WebKit on Linux, 23 journeys per engine | English and German. Device sizes are simulated. |
+| Server | [Native installation](https://github.com/leMax6608/OpenLaserPi/actions/runs/52332438560), restart, backup and removal on Ubuntu 24.04 x64 and ARM64 | Hosted machines. No Pi board or serial controller. |
+| Desktop Setup | Windows x64 and ARM64, macOS Intel and Apple silicon, Linux x64 | Unsigned. SSH tests use a private test host. |
+| Raspberry Pi OS | Two offline starts of a [64-bit guest](https://github.com/leMax6608/OpenLaserPi/actions/runs/52309584007) | QEMU and a Debian kernel. No card writing, Pi firmware or Wi-Fi. |
+| Machine | Simulator, protocol fixtures and serial loopback | SCULPFUN S30, physical controls and protective equipment remain unverified. |
+
+## Development builds
+
+- [Native upgrade and rollback](https://github.com/leMax6608/OpenLaserPi/actions/runs/52377170497) on x64 and ARM64 recovered a deleted program, snapshot and private preset. Restoring the rescue copy recovered the newer material history.
+- The [controller tests](firmware.md) run GRBL 1.1h in a virtual microcontroller. One test supplements the simulated timer.
+- The [performance report](performance.md) gives hardware context, test inputs, memory use and timings. Timings from virtual guests cannot predict speeds on a Pi.
+
+<details>
+<summary>Detailed results and earlier failures by revision</summary>
 
 The [firmware fixture](firmware.md) passed five tests on macOS 27 arm64 with Python 3.12.16 and Apple Clang 21 on 2026-12-28. An unassisted stalled planner returned a late acknowledgment after an alarm. The separate one-interrupt case reached both expected step counts with zero virtual PWM edges. No physical target was accessed. The [Linux run](https://github.com/leMax6608/OpenLaserPi/actions/runs/52370223825) repeated the five scenarios in 10.65 seconds.
 
@@ -133,6 +156,11 @@ On 2026-12-28 the original public alpha 1 validator on macOS 27 arm64 extracted 
 | macOS 27 arm64 | After [three concurrent-edit timeouts on hosted Linux](https://github.com/leMax6608/OpenLaserPi/actions/runs/52366507071/job/161971428096), checked cancellation at the first obsolete sample and included sensor time in each interval. Ten readings with a 610 ms artificial sensor delay took 10.08 s. 48 focused tests and two Chromium workflows passed. | Local runs, 2026-12-28 |
 | macOS 27 arm64, Chromium and WebKit | Local hardware log with German and English controls at 1440 and 360 px, sampled CPU and memory, profile version conflicts, read-only history, private note removal, shareable output and deletion. Two browser tests passed in both engines, with accessibility checks on both German screen sizes. The equipment was not connected. | Local runs, 2026-12-28 |
 | macOS 27 arm64 | Desktop drop and browse paths, German and English, 740 × 550 and 900 × 724. Rejected remote URLs, ambiguous lists and move-only sources. Verified no writes or upload during selection and intact original bytes after preparation. 99 installer tests passed with deprecations treated as errors. | Local runs, 2026-12-28 |
+| Raspberry Pi OS Lite 32-bit on macOS 27 arm64 | Verified compressed 562,463,932 bytes and expanded 2,818,572,288 bytes against the [2026-12-25 digest](https://downloads.raspberrypi.com/raspios_lite_armhf/images/raspios_lite_armhf-2026-12-25/2026-12-25-raspios-trixie-armhf-lite.img.xz.sha256) and official OS index. No drive opened. | Local, 2026-12-28 |
+| Imager 2.1.0 on Linux arm64 | The complete prepared 64-bit catalog displayed the application icon, version and simulator notice. The test stopped at the operating system list. | [Catalog and screenshots](https://github.com/leMax6608/OpenLaserPi/actions/runs/52361750689) |
+| macOS 27 arm64 | Two fresh simulator preflights of 60,002 and 240,002 blocks, 7,500 preview segments each. Reused the workload for the offline image guest. Unrelated hosts and non-isolated invocations refused. | [Measurements](performance.md#alpha-2-workload), 2026-12-28 |
+| Raspberry Pi OS Lite, QEMU virt, 512 MiB | Two offline starts on each architecture. Logged [peak memory and status latency](performance.md#constrained-offline-guest) during a separate preflight on the installed service. The real Imager 2.1.0 GUI also showed the local 32-bit catalog, logo, version and simulation limit. No storage target selected. | [64-bit](https://github.com/leMax6608/OpenLaserPi/actions/runs/52367261358/job/161974044953), [32-bit](https://github.com/leMax6608/OpenLaserPi/actions/runs/52367261343/job/161974043873), [32-bit catalog](https://github.com/leMax6608/OpenLaserPi/actions/runs/52366507079/job/161971427898) |
+| macOS 27 arm64, installed Setup from a read-only DMG | An initial local build lacked a file needed by its Python runtime for TLS. The managed CPython 3.12.16 build completed the official OS download, reconstruction, digest checks and German ready page from the mounted app in 177.5 s. 266 installer, packaging, document and release tests passed. No Imager launch or media access. | Local run with [the matched server and kit](https://github.com/leMax6608/OpenLaserPi/actions/runs/52367261358), 2026-12-28 |
 | macOS 27 arm64 | Nine GRBL firmware scenarios. In the laser-mode case the virtual X driver reached 250 steps with its PWM output low, then 500 steps with 1,194 PWM edges. No subsequent edges and a low virtual pin after M5. This uses one synthetic timer comparison. | [Firmware test](firmware.md), local run, 2026-12-28 |
 | macOS 27 arm64, Chromium and WebKit | English USB setup, motion review and activation, held job, supervised resume, disconnect handling and German mobile setup including 320 px. Simulated controller and confirmation inputs. | Local runs, 2026-12-28 |
 | Isolated arm64 Linux 6.12.117 guest, 2 virtual CPUs, Python 3.12.16 | Virtual USB CDC ACM and HID through dummy_hcd. Tested an unprivileged service, rejected setup, local setup in both stages, targeted device ACL, frame, 16-block job, pause and resume. Disconnect reported loss of the local device and unconfirmed stop. | Local integration, 2026-12-28. No physical buses, network or shared directories. |
@@ -140,3 +168,5 @@ On 2026-12-28 the original public alpha 1 validator on macOS 27 arm64 extracted 
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.
+
+</details>

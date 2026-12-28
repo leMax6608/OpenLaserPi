@@ -9,7 +9,7 @@ FailureAction=poweroff
 Type=simple
 ExecStart=/bin/bash /var/lib/openlaserpi-ci.sh
 TimeoutStopSec=15s
-RuntimeMaxSec=16min
+RuntimeMaxSec=19min
 StandardOutput=append:/var/lib/olp-guest.log
 StandardError=inherit
 

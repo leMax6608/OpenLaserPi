@@ -1,31 +1,12 @@
 name: Setup packages
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/setup.yml'
-      - 'installer/**'
-      - '.github/workflows/image.yml'
-      - 'deployment/image/**'
-      - 'scripts/prepare_image.py'
-      - 'scripts/check_pi_image.sh'
-      - 'scripts/vm/**'
-      - 'scripts/package_setup.py'
-      - 'scripts/setup_sources.py'
-      - 'backend/openlaserpi/system/releases.py'
-  pull_request:
-    paths:
-      - 'installer/**'
-      - '.github/workflows/image.yml'
-      - 'deployment/image/**'
-      - 'scripts/prepare_image.py'
-      - 'scripts/check_pi_image.sh'
-      - 'scripts/vm/**'
-      - 'scripts/package_setup.py'
-      - 'scripts/setup_sources.py'
-      - '.github/workflows/setup.yml'
   workflow_dispatch:
   workflow_call:
+    inputs:
+      check_images:
+        type: boolean
+        description: Test the official OS download in each installed utility
+        default: false
 permissions:
   contents: read
 jobs:
@@ -68,12 +49,15 @@ jobs:
     env:
       OLP_TEST_IMAGE_HASH: ${{ needs.image.outputs.recipe_sha256 }}
       OLP_TEST_SERVER_HASH: ${{ needs.bundle.outputs.server_sha256 }}
+      # Pull requests and releases exercise the installed binaries. Avoid a second OS
+      # download per platform on each regular merge to main.
+      OLP_TEST_INSTALLED_IMAGE: ${{ (inputs.check_images || github.event_name != 'push') && '1' || '0' }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-26, macos-26-intel, windows-2025, windows-11-arm, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -111,25 +95,25 @@ jobs:
         run: ./installer/platform/windows/compiler.ps1
       - name: Package native app and run binary self-test
         timeout-minutes: 16
-        run: uv run --locked --group setup python scripts/package_setup.py --prebuilt-server
+        run: uv run --isolated --managed-python --python 3.12.16 --locked --group setup python scripts/package_setup.py --prebuilt-server
       - name: Install and remove the packaged Windows utility
-        timeout-minutes: 6
+        timeout-minutes: 23
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         if: runner.os == 'Windows'
         run: ./installer/platform/windows/test.ps1
       - name: Mount and test the packaged Mac utility
-        timeout-minutes: 6
+        timeout-minutes: 23
         if: runner.os == 'macOS'
         run: bash installer/platform/macos/test.sh
       - name: Extract and test the Linux utility
-        timeout-minutes: 6
+        timeout-minutes: 23
         if: runner.os == 'Linux'
         run: |
           (cd artifacts && sha256sum --check OpenLaserPi-Setup-*-linux-*-unsigned.tar.gz.sha256)
           mkdir -p .tmp/linux-portable
           tar -xzf artifacts/OpenLaserPi-Setup-*-linux-*-unsigned.tar.gz -C .tmp/linux-portable
-          timeout 100s ".tmp/linux-portable/OpenLaserPi Setup/OpenLaserPi Setup" --self-test
+          python3 -I scripts/check_installed_setup.py ".tmp/linux-portable/OpenLaserPi Setup/OpenLaserPi Setup"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: setup-${{ matrix.os }}

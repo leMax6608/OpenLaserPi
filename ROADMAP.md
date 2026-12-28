@@ -35,7 +35,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Verify offline deployment on Linux and test proxy access
 - [x] Verify local image assembly, filesystem integrity and extracted Raspberry Pi OS Lite userspace
 - [x] Reconstruct a verified OS image in desktop Setup and display the local catalog in Raspberry Pi Imager
-- [x] Verify provisioning and a second offline start in an ARM64 guest without rerunning installation
+- [x] Verify provisioning, a second offline start and [memory use](docs/development/performance.md#constrained-offline-guest) in 512 MiB ARM64 and ARMv7 guests
 - [x] Test discovery against an authenticated local broker
 - [x] Validate download, staging and version detection with the public preview and a simulated earlier version
 

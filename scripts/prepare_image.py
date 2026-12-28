@@ -12,7 +12,6 @@ import struct
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +27,7 @@ from openlaserpi import VERSION  # noqa: E402
 from openlaserpi.system import releases  # noqa: E402
 
 MEDIA = ROOT / "deployment/image"
-OS = json.loads((MEDIA / "raspios-lite.json").read_text())
+EDITION = {"arm64": "raspios-lite.json", "armhf": "raspios-lite-armhf.json"}
 ICON = ROOT / "frontend/public/icon.png"
 SEED = "/usr/local/share/openlaserpi-seed"
 UNIT = "openlaserpi-firstboot.service"
@@ -40,7 +39,6 @@ SEED_TARGET = 2304 * CHUNK
 MINIMUM_FREE = 2048 * CHUNK
 WHEELS = {
     "release": "trixie",
-    "arch": "arm64",
     "python": "cp313",
     "version": VERSION,
     "lock": hashlib.sha256(offline.LOCK.read_bytes()).hexdigest(),
@@ -60,20 +58,10 @@ def digest(path):
 def verified_copy(source, output, maximum, expected, exact=None):
     """Only copy pinned input into a fresh regular file. Do not follow symlinks."""
     require(re.fullmatch(r"[a-f0-9]{64}", expected), "Use the trusted 64-character SHA-256")
-    if source is None:
-        url = OS["url"]
-        require(
-            url.startswith("https://downloads.raspberrypi.com/raspios_lite_arm64/"),
-            "Unexpected image host",
-        )
-        stream = urllib.request.urlopen(url, timeout=120)
-    else:
-        require(stat.S_ISREG(source.lstat().st_mode), "Use regular files only")
-        fd = os.open(source, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY)
-        stream = os.fdopen(fd, "rb")
-    with stream:
-        if source is not None:
-            require(stat.S_ISREG(os.fstat(stream.fileno()).st_mode), "Unexpected file type")
+    require(stat.S_ISREG(source.lstat().st_mode), "Use regular files only")
+    fd = os.open(source, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY)
+    with os.fdopen(fd, "rb") as stream:
+        require(stat.S_ISREG(os.fstat(stream.fileno()).st_mode), "Unexpected file type")
         with output.open("xb") as target:
             checksum = hashlib.sha256()
             while buf := stream.read(CHUNK):
@@ -82,6 +70,21 @@ def verified_copy(source, output, maximum, expected, exact=None):
                 checksum.update(buf)
             require(exact is None or target.tell() == exact, "Input length mismatch")
             require(checksum.hexdigest() == expected, "Digest mismatch")
+
+
+def distribution(arch: str) -> Base:
+    require(arch in EDITION, "Unsupported Raspberry Pi OS architecture")
+    base = Base(**json.loads((MEDIA / EDITION[arch]).read_bytes()))
+    require(base.arch == arch, "Incorrect architecture in pinned distribution")
+    return base
+
+
+def fetch_system(source: Path | None, output: Path, system: Base) -> None:
+    if source is not None:
+        verified_copy(source, output, system.size, system.sha256, system.size)
+        return
+    with output.open("xb") as target:
+        portable.download(system, target, portable.ignore)
 
 
 def layout(mbr: bytes, length: int) -> tuple[int, int]:
@@ -96,8 +99,8 @@ def layout(mbr: bytes, length: int) -> tuple[int, int]:
     return offset, size
 
 
-def unpack(work: Path):
-    expected = OS["extract_size"]
+def unpack(work: Path, system: Base):
+    expected = system.extract_size
     checksum = hashlib.sha256()
     with lzma.open(work / "base.xz") as source:
         mbr = source.read(512)
@@ -118,7 +121,7 @@ def unpack(work: Path):
                     checksum.update(buf)
                     amount -= len(buf)
         require(
-            not source.read(1) and checksum.hexdigest() == OS["extract_sha256"],
+            not source.read(1) and checksum.hexdigest() == system.extract_sha256,
             "Incorrect OS image",
         )
     with (work / "root").open("rb") as root:
@@ -126,7 +129,9 @@ def unpack(work: Path):
         require(root.read(2) == b"\x53\xef", "Expected ext4 filesystem")
 
 
-def prepare(work: Path, server: Path, server_hash: str, wheels: Path, wheel_hash: str):
+def prepare(
+    work: Path, server: Path, server_hash: str, wheels: Path, wheel_hash: str, system: Base
+):
     release_copy = work / "server.tar.gz"
     verified_copy(server, release_copy, releases.MAX_DOWNLOAD, server_hash)
     releases.validate_archive(
@@ -134,7 +139,7 @@ def prepare(work: Path, server: Path, server_hash: str, wheels: Path, wheel_hash
     )
     wheel_copy = work / "wheels.zip"
     verified_copy(wheels, wheel_copy, offline.MAX_PACK, wheel_hash)
-    offline.verify(wheel_copy, wheel_hash, work / "verify-wheels", WHEELS)
+    offline.verify(wheel_copy, wheel_hash, work / "verify-wheels", {**WHEELS, "arch": system.arch})
     (work / "SHA256SUMS").write_text(f"{server_hash}  server.tar.gz\n{wheel_hash}  wheels.zip\n")
     for item in (UNIT, TIMER, "provision.sh"):
         shutil.copyfile(MEDIA / item, work / item)
@@ -221,15 +226,9 @@ def inject(work: Path):
     print("Verified filesystem, first boot link and all injected bytes.", flush=True)
 
 
-def manifest(image: Path, raw_size: int, raw_hash: str, compressed_size: int, compressed_hash: str):
-    return portable.manifest(
-        image, Base(**OS), raw_size, raw_hash, compressed_size, compressed_hash
-    )
-
-
 def recipe(work: Path, image: Path, plan: Build) -> None:
     """Only keep the portable recipe after a full desktop reconstruction."""
-    target = image.with_name(portable.RECIPE_NAME)
+    target = image.with_name(portable.recipe_name(plan.system.arch))
     checks = target.with_name(target.name + ".sha256")
     require(not target.exists() and not checks.exists(), "Recipe output exists")
     draft = work / "image.olpi"
@@ -254,8 +253,8 @@ def recipe(work: Path, image: Path, plan: Build) -> None:
     print("Verified portable input, raw image digest and recipe", plan.digest, sha, flush=True)
 
 
-def pack(work: Path, output: Path):
-    image = output / portable.IMAGE_NAME
+def pack(work: Path, output: Path, system: Base):
+    image = output / portable.image_name(system.arch)
     checks = output / (image.name + ".sha256")
     repo = output / portable.MANIFEST_NAME
     icon = output / portable.ICON_NAME
@@ -292,7 +291,7 @@ def pack(work: Path, output: Path):
             verified.update(buf)
         require(verified.digest() == raw_hash.digest(), "Image verification failed")
     sha = digest(temp)
-    local = manifest(image, size, raw_hash.hexdigest(), temp.stat().st_size, sha)
+    local = portable.manifest(image, system, size, raw_hash.hexdigest(), temp.stat().st_size, sha)
     (work / "checks").write_text(f"{sha}  {image.name}\n")
     (work / "manifest").write_text(json.dumps(local, indent=2) + "\n")
     shutil.copyfile(ICON, work / "icon.png")
@@ -309,6 +308,7 @@ def pack(work: Path, output: Path):
 
 def build(args):
     require(sys.platform == "linux" and os.geteuid() != 0, "Run on Linux as a non-root user")
+    system = distribution(args.arch)
     os.umask(0o077)
     output = args.output
     require(not output.is_symlink(), "Use a private local directory")
@@ -320,23 +320,32 @@ def build(args):
     require(shutil.disk_usage(output).free >= 8 * 1024**3, "Allow at least 8 GiB of free space")
     with tempfile.TemporaryDirectory(dir=output, prefix="build-") as directory:
         work = Path(directory).resolve()
-        prepare(work, args.server, args.server_sha256, args.wheels, args.wheels_sha256)
-        verified_copy(args.base, work / "base.xz", OS["size"], OS["sha256"], OS["size"])
-        unpack(work)
+        prepare(work, args.server, args.server_sha256, args.wheels, args.wheels_sha256, system)
+        fetch_system(args.base, work / "base.xz", system)
+        unpack(work, system)
         inject(work)
         if args.check_userspace:
-            subprocess.run(["bash", str(ROOT / "scripts/check_pi_image.sh"), str(work)], check=True)
-        image, size, raw_hash = pack(work, output)
+            subprocess.run(
+                ["bash", str(ROOT / "scripts/check_pi_image.sh"), str(work), system.arch],
+                check=True,
+            )
+        image, size, raw_hash = pack(work, output, system)
         if args.setup_recipe:
             recipe(
                 work,
                 image,
-                Build(Base(**OS), args.server_sha256, args.wheels_sha256, size, raw_hash),
+                Build(system, args.server_sha256, args.wheels_sha256, size, raw_hash),
             )
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument(
+        "--arch",
+        choices=sorted(EDITION),
+        default="arm64",
+        help="Pinned Raspberry Pi OS Lite userspace",
+    )
     source = cli.add_mutually_exclusive_group(required=True)
     source.add_argument("--base", type=Path)
     source.add_argument("--download-base", action="store_true")

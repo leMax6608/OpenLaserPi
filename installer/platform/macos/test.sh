@@ -27,8 +27,4 @@ else
     hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$image"
 fi
 attached=1
-python3 -I - "$mount/OpenLaserPi Setup.app/Contents/MacOS/OpenLaserPi Setup" <<'PYTHON'
-import subprocess
-import sys
-subprocess.run([sys.argv[1],"--self-test"],timeout=100,check=True)
-PYTHON
+python3 -I scripts/check_installed_setup.py "$mount/OpenLaserPi Setup.app/Contents/MacOS/OpenLaserPi Setup"

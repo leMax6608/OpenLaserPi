@@ -2,9 +2,11 @@
 
 Für die grafische Einrichtung im Entwicklungsstand nach Alpha 1 nutze [Image vorbereiten in Setup](speicherkarte.md).
 
-Der experimentelle Weg erzeugt unter Linux eine eigene Abbilddatei für Raspberry Pi OS Lite 64 Bit. Der [normale Einrichtungsweg](setup.md) funktioniert mit einem bereits eingerichteten Raspberry Pi OS. Ein echter Pi und Speicherkarten wurden noch nicht geprüft.
+Der experimentelle Weg erzeugt unter Linux eine eigene Abbilddatei für Raspberry Pi OS Lite mit 64 oder 32 Bit. Der [normale Einrichtungsweg](setup.md) funktioniert mit einem bereits eingerichteten Raspberry Pi OS. Ein echter Pi und Speicherkarten wurden noch nicht geprüft.
 
-Im [ARM64-Test mit QEMU](https://github.com/leMax6608/OpenLaserPi/actions/runs/52309584007) hat der erste Start die Offline-Pakete installiert. Beim zweiten Start lief der Dienst ohne erneute Installation. An beiden Prüfpunkten war die lokale Schnittstelle erreichbar. Es gab keine Anwendungskonten, Anmeldedaten oder Aufträge. Der Test verwendete einen Debian-Kernel, ein gesperrtes Gastkonto und eine private Kopie ohne Netzwerkkarte. Er prüft weder den Bootloader des Pi noch WLAN, SSH oder die Einrichtung einer echten Karte.
+In den QEMU-Tests mit [64 Bit](https://github.com/leMax6608/OpenLaserPi/actions/runs/52367261358/job/161974044953) und [32 Bit](https://github.com/leMax6608/OpenLaserPi/actions/runs/52367261343/job/161974043873) installierte der erste Start die Offline-Pakete. Beim zweiten Start lief der Dienst ohne erneute Installation. An beiden Prüfpunkten reagierte die lokale Schnittstelle. Es gab noch keine Benutzer oder Aufträge in OpenLaserPi.
+
+Die virtuellen Systeme hatten jeweils 512 MiB RAM, einen Debian-Kernel und keine Netzwerkkarte. Erst nach den Startprüfungen lief in einer privaten Kopie eine [Speichermessung mit einem Testkonto](../development/performance.md#constrained-offline-guest). Das sagt noch nichts über den Bootloader des Pi, WLAN, SSH oder die Einrichtung einer echten Karte aus.
 
 ## Vorbereitung und Bau
 
@@ -33,6 +35,12 @@ Du brauchst einen Linux-Rechner mit Python ab 3.11, e2fsprogs, xz-utils und mind
 ```
 
 Das Skript prüft den Originaldownload von Raspberry Pi OS Lite 64 Bit vom 24.12.2026 und die entpackte Datei. Mit `--base /pfad/zur/originaldatei.img.xz` anstelle von `--download-base` kannst du offline arbeiten. Verwende nur die im [Bauhandbuch](../installation/image.md) aufgeführte Originalversion. Das Skript arbeitet ausschließlich mit Dateien.
+
+### Optionales 32-Bit-Abbild unter Linux
+
+Die Desktop-App bereitet das 64-Bit-System vor. Der Linux-Bau im Entwicklungsstand nach Alpha 1 kann zusätzlich [Raspberry Pi OS Lite vom 25.12.2026 mit 32 Bit](https://downloads.raspberrypi.com/raspios_lite_armhf/images/raspios_lite_armhf-2026-12-25/2026-12-25-raspios-trixie-armhf-lite.img.xz.sha256) verwenden. Wähle dafür `--arch armhf --download-base`, das Paket `openlaserpi-0.1.0-alpha.2-wheels-trixie-armhf-cp313.zip` mit dessen eigener `--wheels-sha256`, das Serverarchiv mit Prüfsumme aus demselben Bau und einen eigenen leeren Zielordner. Die Ausgabedatei heißt `openlaserpi-0.1.0-alpha.2-trixie-armhf.img.xz`.
+
+Die Abhängigkeiten erfordern ARMv7 oder neuer. Der erste Pi Zero, Zero W und Pi 1 sind ausgeschlossen. Die Geräteauswahl im Imager ist ein Filter für das Abbild. Ein Test auf einem echten Pi steht aus.
 
 ## Einrichtung
 

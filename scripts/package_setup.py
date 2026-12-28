@@ -51,6 +51,13 @@ def run(stage: str, *args, timeout: int, **kwargs):
     print(f"Starting {stage} (limit {timeout}s)", flush=True)
     try:
         subprocess.run([str(x) for x in args], check=True, timeout=timeout, **kwargs)
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode == 22 and stage == "frozen application self-test":
+            raise RuntimeError(
+                "TLS did not initialize in the packaged interpreter. "
+                "Use the managed build in make desktop-package."
+            ) from exc
+        raise
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"Timed out during {stage} after {timeout}s") from exc
     print(f"Finished {stage} in {time.monotonic() - started:.1f}s", flush=True)

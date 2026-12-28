@@ -1,8 +1,9 @@
-"""Launch the installer UI, optionally check a packaged build without connecting."""
+"""Launch Setup or explicitly check the local package or its online image workflow."""
 
 import json
 import logging
 import os
+import ssl
 import sys
 
 from openlaserpi import VERSION
@@ -40,11 +41,19 @@ def application() -> QApplication:
 
 
 def main() -> int:
-    validate = sys.argv[1:] == ["--self-test"]
+    image_test = sys.argv[1:] == ["--self-test-image"]
+    validate = image_test or sys.argv[1:] == ["--self-test"]
     if validate:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
     app = application()
     if validate:
+        # A frozen runtime can be missing files loaded only when HTTPS first starts.
+        try:
+            context = ssl.create_default_context()
+        except (OSError, ValueError):
+            return 22
+        if not context.check_hostname or context.verify_mode != ssl.CERT_REQUIRED:
+            return 22
         if not catalog("en") or catalog("en").keys() != catalog("de").keys() or icon().isNull():
             return 2
         release = Package.bundled().release
@@ -62,7 +71,8 @@ def main() -> int:
             ):
                 return 6
             if (
-                image_kit.available()
+                image_test
+                or image_kit.available()
                 or "OLP_TEST_IMAGE_HASH" in os.environ
                 or info.get("imageRecipeSha256")
             ):
@@ -72,6 +82,12 @@ def main() -> int:
                 with kit.open() as (record, _):
                     if record.server != release.sha256:
                         return 8
+                if image_test:
+                    from desktop.image_check import exercise
+
+                    return exercise(app, kit)
+        if image_test:
+            return 9
         for code in ("de", "en"):
             wizard = Wizard(code)
             wizard.show()
