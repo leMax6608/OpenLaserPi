@@ -46,7 +46,7 @@ def available(path: Path, need: int) -> None:
     check(shutil.disk_usage(path).free > need + RESERVE, "storage", 507)
 
 
-def assets(db: sqlite3.Connection) -> dict[str, str]:
+def assets(db: sqlite3.Connection, *, previous_schema: bool = False) -> dict[str, str]:
     # Validate the immutable Studio archive separately from SQLite's page checks.
     # This iterates over individual rows in the backup worker, never the main loop.
     check(db.execute("PRAGMA foreign_key_check").fetchone() is None, "integrity")
@@ -58,15 +58,18 @@ def assets(db: sqlite3.Connection) -> dict[str, str]:
         is None,
         "integrity",
     )
-    for body, checksum, revision, current, kind in db.execute(
-        """SELECT h.data,h.checksum,h.revision,r.revision,r.kind
-           FROM profile_history h JOIN records r ON r.id=h.profile"""
-    ):
-        check(
-            kind == "profiles" and 0 < current - revision <= HISTORY_LIMIT,
-            "integrity",
-        )
-        validated({"data": body, "checksum": checksum})
+    # The first published database schema predates profile revision storage.
+    # Only the native installer reads it before a schema upgrade.
+    if not (previous_schema and db.execute("PRAGMA user_version").fetchone()[0] == 6):
+        for body, checksum, revision, current, kind in db.execute(
+            """SELECT h.data,h.checksum,h.revision,r.revision,r.kind
+               FROM profile_history h JOIN records r ON r.id=h.profile"""
+        ):
+            check(
+                kind == "profiles" and 0 < current - revision <= HISTORY_LIMIT,
+                "integrity",
+            )
+            validated({"data": body, "checksum": checksum})
     for key, body, size in db.execute("SELECT hash,body,size FROM designs"):
         check(
             isinstance(body, str) and len(body.encode()) == size and digest(body) == key,
@@ -86,11 +89,13 @@ def assets(db: sqlite3.Connection) -> dict[str, str]:
     return result
 
 
-def sqlite_snapshot(cfg: Config, dest: Path) -> dict[str, str]:
+def sqlite_snapshot(cfg: Config, dest: Path, *, previous_schema: bool = False) -> dict[str, str]:
     with (
         closing(sqlite3.connect(cfg.root / "state.sqlite", timeout=3)) as src,
         closing(sqlite3.connect(dest)) as out,
     ):
+        src.execute("PRAGMA trusted_schema=OFF")
+        out.execute("PRAGMA trusted_schema=OFF")
         estimate = (
             src.execute("PRAGMA page_size").fetchone()[0]
             * src.execute("PRAGMA page_count").fetchone()[0]
@@ -103,7 +108,7 @@ def sqlite_snapshot(cfg: Config, dest: Path) -> dict[str, str]:
         out.commit()
         out.execute("VACUUM")
         check(out.execute("PRAGMA integrity_check").fetchone() == ("ok",), "integrity")
-        return assets(out)
+        return assets(out, previous_schema=previous_schema)
 
 
 class EncryptedWriter:
@@ -129,11 +134,16 @@ class EncryptedWriter:
 
 
 def decrypt(src: Path, dest: Path, key: bytes, limit: int) -> None:
+    with src.open("rb") as data:
+        decrypt_stream(data, dest, key, limit)
+
+
+def decrypt_stream(data: BinaryIO, dest: Path, key: bytes, limit: int) -> None:
     n = len(MAGIC) + 12
-    size = src.stat().st_size
+    size = os.fstat(data.fileno()).st_size
     check(n + 16 < size <= limit, "integrity")
     available(dest.parent, 2 * size)
-    with src.open("rb") as data, dest.open("xb") as out:
+    with dest.open("xb") as out:
         header = data.read(n)
         check(header.startswith(MAGIC), "integrity")
         data.seek(-16, os.SEEK_END)
@@ -151,37 +161,64 @@ def decrypt(src: Path, dest: Path, key: bytes, limit: int) -> None:
         out.write(ctx.finalize())
 
 
-def pack(cfg: Config, cache: Path, target: Path, key: bytes, limit: int):
+def pack(cfg: Config, cache: Path, target: Path, key: bytes, limit: int) -> None:
+    with target.open("xb") as out:
+        pack_stream(cfg, cache, out, key, limit)
+
+
+def pack_stream(
+    cfg: Config,
+    cache: Path,
+    out: BinaryIO,
+    key: bytes,
+    limit: int,
+    *,
+    previous_version: str | None = None,
+) -> None:
     db = cache / "state.sqlite"
-    refs = sqlite_snapshot(cfg, db)
+    refs = sqlite_snapshot(cfg, db, previous_schema=previous_version is not None)
     files = {"state.sqlite": db, **{name: cfg.root / name for name in refs}}
     total = 0
     for name, file in files.items():
-        check(file.is_file() and not file.is_symlink(), "integrity")
+        check(
+            not file.parent.is_symlink() and file.is_file() and not file.is_symlink(), "integrity"
+        )
         total += file.stat().st_size
         if name in refs:
             check(checksum(file) == refs[name], "integrity")
     check(total + len(files) * 1024 + 16384 <= limit, "limit")
-    available(target.parent, total + len(files) * 1024)
+    if hasattr(os, "fstatvfs"):
+        statfs = os.fstatvfs(out.fileno())
+        check(
+            statfs.f_bavail * statfs.f_frsize > total + len(files) * 1024 + RESERVE, "storage", 507
+        )
+    else:
+        available(cache, total + len(files) * 1024)
     header = json.dumps(
-        {"version": 1, "app": VERSION, "created": now(), "database": checksum(db)}
+        {
+            "version": 1,
+            "app": previous_version or VERSION,
+            "created": now(),
+            "database": checksum(db),
+        }
     ).encode()
-    with target.open("xb") as out:
-        writer = EncryptedWriter(out, key)
-        with tarfile.open(fileobj=cast(Any, writer), mode="w|", format=tarfile.USTAR_FORMAT) as tar:
-            info = tarfile.TarInfo("metadata.json")
-            info.size = len(header)
-            tar.addfile(info, io.BytesIO(header))
-            for name, file in files.items():
-                member = tarfile.TarInfo(name)
-                member.mode = 0o600
-                member.size = file.stat().st_size
-                with file.open("rb") as stream:
-                    tar.addfile(member, stream)
-        writer.finish()
+    writer = EncryptedWriter(out, key)
+    with tarfile.open(fileobj=cast(Any, writer), mode="w|", format=tarfile.USTAR_FORMAT) as tar:
+        info = tarfile.TarInfo("metadata.json")
+        info.size = len(header)
+        tar.addfile(info, io.BytesIO(header))
+        for name, file in files.items():
+            member = tarfile.TarInfo(name)
+            member.mode = 0o600
+            member.size = file.stat().st_size
+            with file.open("rb") as stream:
+                tar.addfile(member, stream)
+    writer.finish()
 
 
-def unpack(cfg: Config, tarpath: Path, dest: Path) -> dict[str, Any]:
+def extract(
+    cfg: Config, tarpath: Path, dest: Path, *, allow_empty: bool = False
+) -> tuple[dict[str, Any], dict[str, str], int]:
     hashes: dict[str, str] = {}
     total = 0
     with tarfile.open(tarpath, mode="r:") as tar:
@@ -233,9 +270,38 @@ def unpack(cfg: Config, tarpath: Path, dest: Path) -> dict[str, Any]:
             "integrity",
         )
         check(
-            db.execute("SELECT 1 FROM users WHERE role='admin' AND disabled=0").fetchone(),
+            db.execute("SELECT 1 FROM users WHERE role='admin' AND disabled=0").fetchone()
+            or (allow_empty and db.execute("SELECT 1 FROM users LIMIT 1").fetchone() is None),
             "integrity",
         )
+    return meta, hashes, total
+
+
+def disable_external_access(db: sqlite3.Connection) -> None:
+    """Drop all bearer credentials and restore to a quiet local simulator."""
+    simulator = db.execute(
+        "SELECT data FROM records WHERE kind='profiles' AND id='simulator'"
+    ).fetchone()
+    check(simulator and Profile.model_validate_json(simulator[0]).simulated, "integrity")
+    current = db.execute("SELECT value FROM config WHERE key='mqtt'").fetchone()
+    settings = Broker.model_validate(
+        {**(json.loads(current[0]) if current else {}), "enabled": False}
+    )
+    db.execute("DELETE FROM credentials")
+    db.executemany(
+        "INSERT OR REPLACE INTO config VALUES (?,?)",
+        [("profile", json.dumps("simulator")), ("mqtt", settings.model_dump_json())],
+    )
+    db.execute(
+        "UPDATE records SET data=json_set(data,'$.config.enabled',json('false')) WHERE kind='cameras'"
+    )
+    db.execute(
+        "UPDATE records SET data=json_set(data,'$.options.enabled',json('false')) WHERE kind='plugins'"
+    )
+
+
+def unpack(cfg: Config, tarpath: Path, dest: Path) -> dict[str, Any]:
+    meta, hashes, total = extract(cfg, tarpath, dest)
     # Apply the same migrations as a normal boot, within the staging directory.
     stage = Store(dest, cfg.quota)
     try:
@@ -243,22 +309,7 @@ def unpack(cfg: Config, tarpath: Path, dest: Path) -> dict[str, Any]:
         usage = stage.usage()
         check(usage["files"] == total, "integrity")
         check(sum(usage.values()) <= cfg.quota, "storage", 413)
-        check(
-            Profile.model_validate(stage.record("profiles", "simulator")["data"]).simulated,
-            "integrity",
-        )
-        stage.execute("DELETE FROM credentials")
-        stage.set("profile", "simulator")
-        stage.set(
-            "mqtt",
-            Broker.model_validate({**stage.setting("mqtt", {}), "enabled": False}).model_dump(),
-        )
-        stage.execute(
-            "UPDATE records SET data=json_set(data,'$.config.enabled',json('false')) WHERE kind='cameras'"
-        )
-        stage.execute(
-            "UPDATE records SET data=json_set(data,'$.options.enabled',json('false')) WHERE kind='plugins'"
-        )
+        disable_external_access(stage.db)
         return {
             "app": meta["app"],
             "created": meta["created"],
@@ -269,6 +320,45 @@ def unpack(cfg: Config, tarpath: Path, dest: Path) -> dict[str, Any]:
         }
     finally:
         stage.close()
+
+
+def install_snapshot(
+    stage: Path,
+    target: Path,
+    source: sqlite3.Connection,
+    dest: sqlite3.Connection,
+    *,
+    previous_schema: bool = False,
+) -> None:
+    """Commit the database only after all referenced files have been verified."""
+    before = assets(dest, previous_schema=previous_schema)
+    after = assets(source, previous_schema=previous_schema)
+    missing = []
+    for name, expected in after.items():
+        path = target / name
+        check(not path.parent.is_symlink() and not path.is_symlink(), "integrity")
+        if path.exists():
+            check(path.is_file() and checksum(path) == expected, "integrity")
+        else:
+            missing.append(name)
+    for name in missing:
+        path = target / name
+        path.parent.mkdir(mode=0o700, exist_ok=True)
+        os.replace(stage / name, path)
+    deadline = time.monotonic() + (90 if previous_schema else 30)
+
+    def progress(status: int, remaining: int, total: int) -> None:
+        if time.monotonic() > deadline:
+            raise Problem("backupTimeout", 503)
+
+    source.backup(dest, pages=128, progress=progress)
+    for name in before.keys() - after.keys():
+        path = target / name
+        if not path.parent.is_symlink() and not path.is_symlink():
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 class Vault:
@@ -366,30 +456,11 @@ class Vault:
                 closing(sqlite3.connect(stage / "state.sqlite")) as source,
                 closing(sqlite3.connect(target / "state.sqlite")) as dest,
             ):
-                before = assets(dest)
-                after = assets(source)
                 source.execute(
                     "INSERT OR REPLACE INTO config VALUES ('device',?)", (json.dumps(device),)
                 )
                 source.commit()
-                for name, expected in after.items():
-                    path = target / name
-                    if path.exists():
-                        check(not path.is_symlink() and checksum(path) == expected, "integrity")
-                    else:
-                        os.replace(stage / name, path)
-                deadline = time.monotonic() + 30
-
-                def progress(status: int, remaining: int, total: int) -> None:
-                    if time.monotonic() > deadline:
-                        raise Problem("backupTimeout", 503)
-
-                source.backup(dest, pages=128, progress=progress)
-            for name in before.keys() - after.keys():
-                try:
-                    (target / name).unlink(missing_ok=True)
-                except OSError:
-                    pass
+                install_snapshot(stage, target, source, dest)
             return {"recovery": recovery, "report": report}
 
     def delete(self, key: str) -> None:

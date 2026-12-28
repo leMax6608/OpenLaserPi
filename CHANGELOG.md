@@ -4,6 +4,7 @@ Changes follow semantic versioning. The 0.x series is experimental. Store an ind
 
 ## Unreleased
 
+- Prepare alpha.2 builds under a distinct version. Keep and validate encrypted full-state checkpoints across native upgrades and rollback. Restore missing referenced assets, invalidate sessions and tokens, select simulation and disable external integrations. Keep one newer-state rescue copy.
 - Bind equipment-specific process settings to the reviewed profile version and reject old generated artifacts after changing it. Downgrade imported test claims to untested. Preview PWM while typing with the compiler's decimal half-up rounding.
 
 - Keep up to ten earlier versions per custom profile, compare changes and explicitly restore into a new revision. Shared exports omit port and notes by default. Deletion now requires the current revision. Migration 007 adds history to local storage and backups.

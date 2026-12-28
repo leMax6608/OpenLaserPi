@@ -86,6 +86,7 @@ backend/openlaserpi/transport/serial.py
 deployment/nginx/openlaserpi.conf
 deployment/offline/build.txt
 deployment/raspberry-pi/apply_update.py
+deployment/raspberry-pi/checkpoint.py
 deployment/raspberry-pi/maintenance.sh
 deployment/raspberry-pi/offline.py
 deployment/raspberry-pi/runtime.sh

@@ -33,7 +33,7 @@ Studio accepts a documented subset of SVG and DXF, single-frame PNG, JPEG and BM
 
 [Download v0.1.0-alpha.1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) · [Packages and verified SHA-256 values](docs/installation/downloads.md) · [German installation guide](docs/de/setup.md)
 
-The public alpha includes personal material presets, separate settings for cutting and engraving, test grids and the virtual machine. The development branch adds [changes since the release](CHANGELOG.md#unreleased). Follow the [versioned documentation](https://github.com/leMax6608/OpenLaserPi/tree/v0.1.0-alpha.1/docs) for the interface in this build.
+The public alpha includes personal material presets, separate settings for cutting and engraving, test grids and the virtual machine. The `main` branch identifies as `0.1.0-alpha.2` during development. It adds [changes since the release](CHANGELOG.md#unreleased). Follow the [versioned documentation](https://github.com/leMax6608/OpenLaserPi/tree/v0.1.0-alpha.1/docs) for the interface in this build.
 
 | Environment | Start here | Evidence |
 | --- | --- | --- |

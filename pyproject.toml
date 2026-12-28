@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "openlaserpi"
-version = "0.1.0a1"
+version = "0.1.0a2"
 requires-python = ">=3.11"
 description = "Local-first laser preparation and supervised machine management"
 license = "MIT"
