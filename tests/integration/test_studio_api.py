@@ -89,3 +89,37 @@ def test_import_and_asset_boundary(client):
         ).status_code
         == 400
     )
+
+
+def test_pdf_is_not_a_server_format(client):
+    for path in ("/api/studio/import", "/api/files"):
+        result = client.post(path, files={"file": ("sample.pdf", b"%PDF-1.4\n%%EOF")})
+        assert result.status_code == 400
+    assert client.get("/api/files").json()["files"] == []
+
+
+def test_pdf_frame_always_has_restricted_policy(tmp_path):
+    from fastapi.testclient import TestClient
+    from openlaserpi.core import Config
+    from openlaserpi.main import create_app
+
+    site = tmp_path / "web"
+    site.mkdir()
+    (site / "index.html").write_text("<html></html>")
+    (site / "pdf-frame.html").write_text("<html></html>")
+    with TestClient(create_app(Config(tmp_path / "data", site))) as session:
+        frame = session.get("/pdf-frame.html?source=other")
+        assert frame.is_success
+        assert frame.headers["X-Frame-Options"] == "SAMEORIGIN"
+        policy = frame.headers["Content-Security-Policy"].split("; ")
+        for rule in (
+            "default-src 'none'",
+            "frame-ancestors 'self'",
+            "sandbox allow-scripts",
+            "form-action 'none'",
+            "connect-src 'none'",
+        ):
+            assert rule in policy
+        assert "allow-same-origin" not in frame.headers["Content-Security-Policy"]
+        for path in ("/", "/api/health"):
+            assert session.get(path).headers["X-Frame-Options"] == "DENY"

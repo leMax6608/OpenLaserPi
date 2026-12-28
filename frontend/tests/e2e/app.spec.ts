@@ -721,3 +721,95 @@ test('Jog units, speed guard and virtual rotary feedback', async ({ page }) => {
   await shot(page, 'rotary-mobile')
   await scan(page)
 })
+
+// Tiny local fixture. Every offset is computed from ASCII so the reader has a valid xref.
+function twoPages(annotation = false) {
+  const stream = '0 g 5 5 50 50 re f\n'
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 144 72] /Resources << >> /Contents 5 0 R ' +
+      (annotation ? '/Annots [6 0 R]' : '') +
+      ' >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 144] /Resources << >> /Contents 5 0 R >>',
+    '<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream',
+  ]
+  if (annotation)
+    objects.push(
+      '<< /Type /Annot /Subtype /Link /Rect [0 0 20 20] /A << /S /URI /URI (https://example.invalid/) >> >>',
+    )
+  let pdf = '%PDF-1.4\n'
+  let xref = 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n'
+  objects.forEach((value, i) => {
+    xref += String(pdf.length).padStart(10, '0') + ' 00000 n \n'
+    pdf += String(i + 1) + ' 0 obj\n' + value + '\nendobj\n'
+  })
+  return Buffer.from(
+    pdf +
+      xref +
+      'trailer\n<< /Size ' +
+      (objects.length + 1) +
+      ' /Root 1 0 R >>\nstartxref\n' +
+      pdf.length +
+      '\n%%EOF\n',
+  )
+}
+
+test('PDF conversion stays local with a page preview and rejects annotations', async ({
+  page,
+  baseURL,
+}) => {
+  const violations: string[] = []
+  await signed(page)
+  page.on('pageerror', (error) => violations.push(error.message))
+  page.on('request', (req) => {
+    if (req.url().startsWith('http') && !req.url().startsWith(baseURL + '/'))
+      violations.push(req.url())
+    if (req.postDataBuffer()?.includes('%PDF-')) violations.push('uploaded PDF')
+  })
+  await page.goto('/#/workspace')
+  const upload = (buffer: Buffer) =>
+    page
+      .locator('input[accept*=".pdf"]')
+      .setInputFiles({ name: 'sample.pdf', mimeType: 'application/pdf', buffer })
+  const dialog = page.getByRole('dialog')
+  const press = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await upload(twoPages())
+  await expect(dialog.getByText('50.8 × 25.4 mm')).toBeVisible({ timeout: 18000 })
+  const dark = await dialog.locator('canvas').evaluate((node) => {
+    if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing canvas')
+    const canvas = node
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    return data.filter((n, i) => !(i % 4) && n === 0).length
+  })
+  expect(dark).toBeGreaterThan(50000)
+  await shot(page, 'pdf')
+  await scan(page)
+  await dialog.getByRole('combobox', { name: 'Page', exact: true }).selectOption('2')
+  await dialog.getByRole('combobox', { name: 'Long edge (px)' }).selectOption('256')
+  await expect(dialog.getByText('25.4 × 50.8 mm')).toBeVisible({ timeout: 18000 })
+  await expect(dialog.getByText('128 × 256 px')).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await shot(page, 'pdf-mobile')
+  await scan(page)
+  await press('Add raster layer')
+  await expect(page.locator('.design-shape')).toHaveCount(1)
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await press('Generate G-code')
+  await expect(dialog.getByText(/sample.pdf · Page 2/)).toBeVisible()
+  await press('Save G-code')
+  await expect(dialog.getByText(/Program saved/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await upload(twoPages(true))
+  await expect(dialog.getByRole('alert')).toContainText('unsupported content', { timeout: 18000 })
+  await expect(dialog.getByRole('button', { name: 'Add raster layer' })).toBeDisabled()
+  await press('Cancel')
+  await upload(Buffer.alloc(4194305))
+  await expect(dialog.getByRole('alert')).toContainText('4 MiB')
+  await press('Cancel')
+  await upload(Buffer.from('%PDF-1.4\ntruncated'))
+  await expect(dialog.getByRole('alert')).toContainText('could not be converted', {
+    timeout: 18000,
+  })
+  expect(violations).toEqual([])
+})

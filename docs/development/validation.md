@@ -38,6 +38,8 @@
 | Ubuntu 24.04 hosted runner | 11 browser workflows and checks including rotary telemetry and mixed units | [Quality 52282614856](https://github.com/leMax6608/OpenLaserPi/actions/runs/52282614856) |
 | Ubuntu 24.04 arm64 and amd64 hosted runners | Native installation, upgrades, isolated SSH, Docker and benchmark artifacts | [Linux packages 52282614680](https://github.com/leMax6608/OpenLaserPi/actions/runs/52282614680) |
 | macOS 27 arm64 | 321 Python tests including desktop, nine storage boundaries, migration and revoked uploads. 12 Vitest cases, 11 Chromium workflows | Local run, 2026-12-28 |
+| Ubuntu 24.04 hosted runner | Chunked uploads, metadata migration, ID-bound preflight and file integrity | [Quality 52283410520](https://github.com/leMax6608/OpenLaserPi/actions/runs/52283410520) |
+| macOS 27 arm64 | 323 Python tests including desktop and PDF isolation, 23 Vitest cases. Two-page local document conversion, thumbnail pixels, print size, G-code, rejection of links and offline network checks in Chromium. Reviewed 390 and 1440 px layouts. | Local runs, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

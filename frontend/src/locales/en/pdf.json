@@ -1,0 +1,13 @@
+{
+  "error.pdfLimit": "Choose a PDF up to 4 MiB.",
+  "error.pdfRestricted": "This PDF includes unsupported content. Export a flat page without forms, annotations, attachments or passwords (up to 80 pages).",
+  "error.pdfFailed": "This page could not be converted. Check the file or import a PNG instead.",
+  "pdfTitle": "Import PDF page",
+  "pdfInfo": "The PDF stays in this browser (up to 4 MiB). Only the selected page’s grayscale image and file name become part of the project.",
+  "pdfPage": "Page",
+  "pdfPixels": "Long edge (px)",
+  "pdfPreview": "Grayscale preview of this page",
+  "pdfVerify": "Check the image and dimensions. Fonts and fine details may differ. The image is for raster engraving only.",
+  "pdfLoading": "Converting the page locally…",
+  "pdfAdd": "Add raster layer"
+}

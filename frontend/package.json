@@ -9,14 +9,15 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "lint": "eslint src tests --max-warnings=0",
-    "check": "tsc -b",
-    "format": "prettier --write src tests *.ts *.js index.html",
-    "format:check": "prettier --check src tests *.ts *.js index.html",
+    "check": "tsc -b && tsc -p tsconfig.frame.json",
+    "format": "prettier --write src tests *.ts *.js public/pdf-frame.* index.html",
+    "format:check": "prettier --check src tests *.ts *.js public/pdf-frame.* index.html",
     "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",
     "lucide-react": "1.96.0",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

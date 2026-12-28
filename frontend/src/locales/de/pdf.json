@@ -1,0 +1,13 @@
+{
+  "error.pdfLimit": "Wähle eine PDF-Datei mit höchstens 4 MiB.",
+  "error.pdfRestricted": "Die PDF-Datei enthält nicht unterstützte Inhalte. Exportiere eine flache Seite ohne Formulare, Anmerkungen, Anlagen und Passwort (bis zu 80 Seiten).",
+  "error.pdfFailed": "Diese Seite konnte nicht umgewandelt werden. Prüfe die Datei oder importiere ein PNG.",
+  "pdfTitle": "PDF-Seite importieren",
+  "pdfInfo": "Die PDF-Datei bleibt in diesem Browser (bis zu 4 MiB). Nur das Graustufenbild der gewählten Seite und der Dateiname werden Teil des Projekts.",
+  "pdfPage": "Seite",
+  "pdfPixels": "Lange Seite (px)",
+  "pdfPreview": "Graustufenvorschau der Seite",
+  "pdfVerify": "Prüfe Bild und Maße. Schriften und feine Details können abweichen. Das Bild ist nur für Rastergravuren geeignet.",
+  "pdfLoading": "Seite wird lokal umgewandelt…",
+  "pdfAdd": "Rasterebene hinzufügen"
+}

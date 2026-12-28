@@ -1,0 +1,105 @@
+import engineUrl from 'pdfjs-dist/build/pdf.min.mjs?url'
+import protocolUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { ApiError } from '../../api/http'
+import type { Raster } from './model'
+
+export interface RasterPage {
+  image: Raster
+  pages: number
+  width: number
+  height: number
+}
+
+export function pixels(
+  data: {
+    cols: number
+    rows: number
+    pixels: ArrayBuffer
+    pages: number
+    width: number
+    height: number
+  },
+  page: number,
+): RasterPage {
+  const { cols, rows, width, height, pages } = data
+  if (
+    ![cols, rows].every((n) => Number.isInteger(n) && n >= 1 && n <= 1000) ||
+    ![width, height].every((n) => Number.isFinite(n) && n >= 0.1 && n <= 5000) ||
+    !Number.isInteger(pages) ||
+    pages < page ||
+    pages > 80 ||
+    !(data.pixels instanceof ArrayBuffer) ||
+    cols * rows !== data.pixels.byteLength
+  )
+    throw new ApiError('pdfFailed')
+  const view = new Uint8Array(data.pixels)
+  let raw = ''
+  for (let i = 0; i < view.length; i += 8192)
+    raw += String.fromCharCode(...view.subarray(i, i + 8192))
+  return { image: { cols, rows, pixels: btoa(raw) }, pages, width, height }
+}
+
+async function source(url: string, signal: AbortSignal) {
+  const res = await fetch(url, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+    credentials: 'omit',
+    mode: 'same-origin',
+    redirect: 'error',
+  }).catch(() => {
+    throw new ApiError('pdfFailed')
+  })
+  if (!res.ok) throw new ApiError('pdfFailed')
+  return res.text()
+}
+
+// Only prebuilt application scripts are loaded. The file never enters a URL or request.
+export async function renderPage(
+  file: File,
+  pageNumber: number,
+  resolution: number,
+  signal: AbortSignal,
+) {
+  if (file.size > 4194304) throw new ApiError('pdfLimit')
+  if ((await file.slice(0, 5).text()) !== '%PDF-') throw new ApiError('pdfFailed')
+  const [engine, protocol, documentBytes] = await Promise.all([
+    source(engineUrl, signal),
+    source(protocolUrl, signal),
+    file.arrayBuffer(),
+  ])
+  signal.throwIfAborted()
+  const { port1, port2 } = new MessageChannel()
+  const frame = document.createElement('iframe')
+  frame.hidden = true
+  frame.setAttribute('sandbox', 'allow-scripts')
+  frame.referrerPolicy = 'no-referrer'
+  const lifetime = new AbortController()
+  try {
+    return await new Promise<RasterPage>((resolve, reject) => {
+      const fail = () => reject(new ApiError('pdfFailed'))
+      const deadline = AbortSignal.any([signal, AbortSignal.timeout(15000)])
+      deadline.addEventListener('abort', fail, { once: true, signal: lifetime.signal })
+      port1.onmessage = (event) => {
+        try {
+          if (event.data?.error === 'pdfRestricted') throw new ApiError('pdfRestricted')
+          resolve(pixels(event.data, pageNumber))
+        } catch (e) {
+          reject(e instanceof ApiError ? e : new ApiError('pdfFailed'))
+        }
+      }
+      port1.onmessageerror = fail
+      frame.onload = () =>
+        frame.contentWindow?.postMessage(
+          { type: 'olp-document', engine, protocol, documentBytes, pageNumber, resolution },
+          '*',
+          [port2, documentBytes],
+        )
+      frame.onerror = fail
+      frame.src = '/pdf-frame.html'
+      document.body.append(frame)
+    })
+  } finally {
+    lifetime.abort()
+    port1.close()
+    frame.remove()
+  }
+}

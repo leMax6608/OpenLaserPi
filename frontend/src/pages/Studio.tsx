@@ -20,6 +20,7 @@ import type { Entry, Library } from '../api/types'
 import { useApp } from '../components/context'
 import { Button, Field, FileButton, IconButton, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
+import { PdfImport } from '../features/studio/PdfImport'
 import { Bed } from '../features/studio/Bed'
 import { Inspector } from '../features/studio/Inspector'
 import { RecipeEditor } from '../features/studio/RecipeEditor'
@@ -186,6 +187,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [review, preview] = useState(false)
   const [busy, wait] = useState(false)
   const [dxf, units] = useState<File>()
+  const [pdf, documentFile] = useState<File>()
   const layer = project.layers.find((l) => l.id === active) ?? project.layers[0]
   const objects = project.objects.filter((o) => selected.includes(o.id))
   const reload = useCallback(async () => list(await api('/materials')), [])
@@ -319,16 +321,28 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       }
     }, t('saved'))
   }
+  function addShape(data: Imported, name: string, interval?: number) {
+    const result = importShape(project, layer, data, name, t)
+    if (interval !== undefined && data.kind === 'image') {
+      const created = result.project.layers.find((l) => l.id === result.object.layer)!
+      created.engrave.interval = interval
+    }
+    change(result.project)
+    choose([result.object.id])
+    setLayer(result.object.layer)
+    show('objects')
+    documentFile(undefined)
+    units(undefined)
+  }
   async function upload(file: File, unit = '') {
+    if (file.name.toLowerCase().endsWith('.pdf')) {
+      documentFile(file)
+      return
+    }
     await exclusive(async () => {
       try {
         const { data, name } = await importFile(file, unit)
-        const result = importShape(project, layer, data, name, t)
-        change(result.project)
-        choose([result.object.id])
-        setLayer(result.object.layer)
-        show('objects')
-        units(undefined)
+        addShape(data, name)
       } catch (e) {
         if (e instanceof ApiError && e.code === 'dxfUnits' && !unit) {
           units(file)
@@ -448,7 +462,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                   {t('importDesign')}
                 </>
               }
-              accept=".svg,.dxf,.png,.jpeg,.jpg,.bmp"
+              accept=".svg,.dxf,.png,.jpeg,.jpg,.bmp,.pdf"
               choose={(files) => void upload(files[0])}
             />
             <Button disabled={busy || !validName(project.name)} onClick={() => void save()}>
@@ -561,6 +575,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         <RecipeEditor initial={recipe} close={() => savePreset(undefined)} done={reload} />
       )}
       {review && <Review project={project} close={() => preview(false)} />}
+      {pdf && <PdfImport file={pdf} close={() => documentFile(undefined)} add={addShape} />}
       {dxf && <Units close={() => units(undefined)} select={(unit) => void upload(dxf, unit)} />}
       {text && (
         <Modal title={t(text.object ? 'editText' : 'addText')} close={() => write(undefined)}>

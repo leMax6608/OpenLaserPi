@@ -41,6 +41,13 @@ Picking a preset copies its values to a layer. Use **Object settings** for an ex
 | Single-frame PNG, JPEG, BMP | Bounded monochrome source with white transparency background, at most 900 × 900 stored pixels. Grayscale, threshold, Floyd–Steinberg dithering and inversion. The dedicated raster layer supports rotation, mirroring and scan direction. |
 | OpenLaserPi JSON | Versioned projects with embedded geometry and pixel data, or collections of material presets. Use the corresponding library's Import action. |
 | G-code, NC, GC | Immutable compiled programs. Use Files for preview and queueing. |
-| PDF and application-native project files | Unsupported. Export simple SVG or vetted G-code first. |
+| PDF page (experimental) | Studio → Import design on a local file only. Choose the page and preview resolution, check the print appearance, dimensions and line spacing, then add a separate raster layer at zero power. |
+| Application-native project files | Unsupported. Export simple SVG or vetted G-code first. |
 
 Imported colors and stroke widths do not select a process. Every vector contour is a centerline. Curves are approximated as polylines. Fill uses even–odd intersections on closed contours. Visually inspect paths, units and feature sizes before approving even a simulation.
+
+### Local PDF conversion
+
+The browser loads [Mozilla PDF.js](https://mozilla.github.io/pdf.js/) from the installed application on demand. The original PDF stays in the browser. Saving or processing the project sends the selected grayscale image, dimensions and source name to OpenLaserPi. The Files library and the server import endpoint refuse PDFs. A selected page cannot be used as editable vectors or executable code.
+
+Use simple, flat PDF artwork with outlined text. Maximum input is 4 MiB and 80 pages. The longest output edge is 256, 512, 768 or 1,000 pixels. Studio initially sets line spacing to at least 0.25 mm, increasing it for large pages to keep the longest output dimension at most 400 scan samples. The original page size remains unchanged. Document forms, reported actions and attachments, password prompts and annotated pages are rejected. The converter uses print intent. Fonts, optional layers, large images, color spaces and transparency may be missing or different. Always compare against the original. If anything is missing or conversion fails, export a compatible PNG yourself.

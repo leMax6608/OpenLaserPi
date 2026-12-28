@@ -476,3 +476,13 @@ i.engrave {
     display: none;
   }
 }
+
+.pdf-preview {
+  display: block;
+  margin-inline: auto;
+  width: auto;
+  max-width: 100%;
+  max-height: 35dvh;
+  background: #fff;
+  border: 1px solid var(--border);
+}

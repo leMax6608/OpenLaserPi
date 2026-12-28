@@ -75,7 +75,16 @@ class Guard:
                 )
                 out["X-Content-Type-Options"] = "nosniff"
                 out["Referrer-Policy"] = "no-referrer"
-                out["X-Frame-Options"] = "DENY"
+                if url == "/pdf-frame.html":
+                    # The converter runs under an opaque origin, even when opened directly.
+                    out["Content-Security-Policy"] = (
+                        "default-src 'none'; script-src 'self' blob:; worker-src blob:; "
+                        "img-src data: blob:; connect-src 'none'; base-uri 'none'; "
+                        "form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts"
+                    )
+                    out["X-Frame-Options"] = "SAMEORIGIN"
+                else:
+                    out["X-Frame-Options"] = "DENY"
                 out["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
                 if url.startswith("/api"):
                     out["Cache-Control"] = "no-store"

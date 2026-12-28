@@ -9,3 +9,7 @@ Report suspected vulnerabilities privately through GitHub's private security rep
 Run `uv audit --locked` and `pnpm --dir frontend audit`. On 2026-12-28 uv reported [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) against Pillow 13.0.0, with no patched version. OpenLaserPi does not use ImageMath or accept TIFF input. The quality gate uses uv's **ignore until fixed** for just that advisory. It must fail again when remediation is available. Keep the importer restricted and remove the exception on upgrade. Review all new advisories independently.
 
 Security controls reduce risk. They have not been independently audited. Only the current development branch receives fixes during alpha.
+
+## PDF import
+
+Keep the browser updated. Use the packaged application server. It applies a separate sandbox and content security policy to the converter. Preserve those headers in any reverse proxy. The page runs without a same-origin grant, forms, plug-ins or network connections. An isolated worker parses the selected bytes. A private channel passes an explicitly bounded grayscale image to Studio. No PDF scripting API or HTML content is enabled. Input limits and a conversion timeout reduce resource exposure, but malformed documents can still exhaust browser resources. The converter is experimental and cannot establish the correctness of a page rendering. See [Studio limits](docs/getting-started/studio.md).
