@@ -54,8 +54,14 @@ def check(manifest: Path):
         os.getuid() == 0
         or not Path("/.dockerenv").exists()
         or any(p.is_block_device() for p in Path("/dev").iterdir())
+        or any(
+            line.split()[1] == "00000000"
+            for line in Path("/proc/net/route").read_text().splitlines()[1:]
+        )
     ):
-        raise RuntimeError("Require the unprivileged, device-free CI container")
+        raise RuntimeError(
+            "Require the unprivileged, isolated CI container without a default route or drives"
+        )
     if manifest.name != "OpenLaserPi.rpi-imager-manifest" or not manifest.is_file():
         raise ValueError("Missing local manifest")
     [entry] = json.loads(manifest.read_bytes())["os_list"]
