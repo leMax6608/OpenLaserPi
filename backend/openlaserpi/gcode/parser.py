@@ -56,6 +56,9 @@ def circular(a: Point, b: Point, words: dict[str, float], scale: float, cw: bool
     start = math.atan2(-j, -i)
     end = math.atan2(dy - j, dx - i)
     angle = sweep(start, end, cw) if dx or dy else (-math.tau if cw else math.tau)
+    # Only coincident XY coordinates explicitly request a full circle.
+    if dx or dy:
+        check(1e-12 < abs(angle) < math.tau - 1e-12, "arc")
     return Arc((x + i, y + j), radius, start, angle)
 
 
@@ -81,6 +84,10 @@ def tokenize(text: str) -> tuple[dict[str, float], dict[str, float]]:
         check(m.start() == pos, "syntax")
         pos = m.end()
         char, number = m.groups()
+        # Check the literal before binary conversion can erase a fractional
+        # command, turn a tiny move into zero or round power down to the cap.
+        digits = number.lstrip("+-").replace(".", "")
+        check(len(digits) <= 12 and len(number.partition(".")[2]) <= 9, "precision")
         value = float(number)
         check(math.isfinite(value) and abs(value) <= 1e7, "invalid")
         if char in ("G", "M"):
@@ -173,6 +180,12 @@ class Parser:
             if self.motion != 0 and self.spindle in (3, 4):
                 pwm = self.power
             self.moved = self.moved or arc is not None or target != self.pos
+        # In GRBL laser mode M3 can enable constant power with the head
+        # stationary. G0 explicitly suppresses it, M4 depends on motion.
+        if self.spindle == 3 and self.power > 0 and self.motion != 0:
+            check(arc is not None or target != self.pos, "stationaryPower")
+        if not arc and target == self.pos:
+            pwm = 0.0
         block = Block(number, code, self.pos, target, speed, pwm, self.air, arc, dwell, self.layer)
         for x, y in extremes(block):
             check(self.ctx.valid(x, y), "bounds")
@@ -188,7 +201,9 @@ def parse(lines: Iterable[str], ctx: Context) -> Iterator[Block]:
     try:
         for number, raw in enumerate(lines, 1):
             check(number <= MAX_BLOCKS * 2 and len(raw) <= 4096, "limit")
-            check(raw.isascii() and all(ord(c) >= 32 or c in "\t\r\n" for c in raw), "syntax")
+            check(
+                raw.isascii() and all(32 <= ord(c) <= 126 or c in "\t\r\n" for c in raw), "syntax"
+            )
             comment = raw.lstrip()
             if comment.startswith("; OLP-LAYER "):
                 parser.layer = comment[len("; OLP-LAYER ") :].strip()[:64]

@@ -309,3 +309,23 @@ def test_audit_failure_cannot_prevent_software_stop(client, monkeypatch, command
     assert svc.machine.run is None
     assert client.post("/api/machine/control", json={"action": "recover"}).status_code == 503
     assert client.get(job).json()["state"] != "completed"
+
+
+@pytest.mark.parametrize(
+    ("code", "reason"),
+    [
+        (b"G1 X3 F80\nM3 S20\nG1 X4", "stationaryPower"),
+        (b"G0 X3\nG1.000000000000001 X4 F80", "precision"),
+        (b"G0 X30 Y20\nG2 X30.0002 F80 I-10", "arc"),
+    ],
+)
+def test_unrepresentable_program_cannot_obtain_authorization(client, code, reason):
+    entry = upload(client, b"G90 G21\n" + code + b"\nM5")
+    for result in (
+        client.get("/api/files/" + entry["id"] + "/preview"),
+        client.post(queue(client, entry) + "/preflight"),
+    ):
+        assert result.status_code == 400
+        assert result.json() == {"code": reason, "line": 3}
+    assert not client.app.state.service.jobs.approvals
+    assert not client.app.state.service.machine.wire.tx

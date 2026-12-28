@@ -94,3 +94,60 @@ def test_sampling_does_not_skip_checks():
 def test_clockwise_positive_half_circle_at_lower_edge():
     block = run("G90 G21 F100 G2 X10 I5")[0]
     assert block.position(0.5) == pytest.approx((5, 5, 0))
+
+
+@pytest.mark.parametrize(
+    "unsafe",
+    [
+        "M3 S35\nG1 X12 F500",
+        "G0 X5\nM3 S100\nG1\nX15 F100",
+        "G1 X4 F100\nM3 S1",
+        "G0 X3\nG1 X3 M3 F100 S25",
+        "G1 X1 F100 M3 S25\nS10",
+        "G1 X1 F100 M3 S25\nG91 X0",
+        "G0 X3\nM3 S1\nG2",
+        "G0 X3\nM3 S1\nG3",
+        "G1 X1 F100 M3 S25\nM8",
+    ],
+)
+def test_stationary_constant_power_is_not_a_path(unsafe):
+    with pytest.raises(Problem, match="stationaryPower"):
+        run("G90 G21\n" + unsafe + "\nM5 M9")
+
+
+def test_explicit_rapid_off_dynamic_mode_and_powered_motion():
+    blocks = run("G90 G21 G0 X1\nM3 S50\nG1 X2 F60\nG0\nS200\nG1 X7 Y4\nM5")
+    assert [b.pwm for b in blocks] == [0, 0, 50, 0, 0, 200, 0]
+    dynamic = run("G21 G90 G1 M4 S20 F500\nX5\nX5\nS300\nX6\nM5")
+    assert [b.pwm for b in dynamic] == [0, 20, 0, 0, 300, 0]
+    circle = run("G21 G90 G0 X50 Y50\nM3 S20\nG2 I5 J0 F120\nM5")
+    assert circle[2].pwm == 20 and circle[2].length == pytest.approx(math.tau * 5)
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "G0.000000000000001 X4",
+        "G1.00000000000000000000001 X3 F100",
+        "X1.00000000000000000001",
+        "X0.0000000001",
+        "M5.000000000000000001",
+        "X0000000000001",
+        "S1000.00000000000001",
+        "F6000.0000000000001",
+    ],
+)
+def test_numeric_precision_is_bounded_before_conversion(suffix):
+    with pytest.raises(Problem, match="precision"):
+        run("G90 G21 G0 X1\n" + suffix + "\nM5")
+
+
+@pytest.mark.parametrize("direction", [2, 3])
+def test_nearly_closed_arc_is_not_a_stationary_spiral(direction):
+    with pytest.raises(Problem, match="arc"):
+        run(f"G90 G21 G0 X50 Y50\nG{direction} X50.0005 Y50 I-10 F60")
+
+
+def test_del_is_not_printable_ascii_even_in_comments():
+    with pytest.raises(Problem, match="syntax"):
+        run("G90 G21 G0 X3 ; end\x7f")

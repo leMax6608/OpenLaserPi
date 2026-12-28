@@ -1,0 +1,4 @@
+{
+  "error.precision": "Verwende je Zahl höchstens 12 Ziffern, davon höchstens 9 Nachkommastellen.",
+  "error.stationaryPower": "Dieser M3-Befehl könnte im Stillstand Leistung abgeben. Prüfe vor dem erneuten Export Bewegung und Leistung im Entwurf."
+}

@@ -1,0 +1,4 @@
+{
+  "error.precision": "Use at most 12 digits per number, with up to 9 decimal places.",
+  "error.stationaryPower": "This M3 command could apply power at a standstill. Check motion and power in the source design before exporting again."
+}
