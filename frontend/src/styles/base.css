@@ -795,3 +795,72 @@ details .row {
   flex: 1 1 14rem;
   min-width: min(100%, 12rem);
 }
+
+.export-info {
+  flex-shrink: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding-block: 7px;
+}
+.export-info > .stack,
+.compare-program > .stack {
+  padding-block: 10px;
+  gap: 12px;
+}
+.export-info .kv > div {
+  padding-block: 6px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.export-info .kv dd {
+  margin-left: auto;
+}
+.compare-program {
+  background: var(--panel);
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+.reference-table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+.reference-table :is(td, th) {
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  padding-block: 7px;
+  padding-right: 6px;
+  vertical-align: middle;
+}
+.reference-table th:first-child {
+  width: 29%;
+}
+.reference-table th:last-child {
+  width: 31%;
+}
+.reference-table th {
+  color: var(--muted);
+  font-weight: 550;
+}
+.invalid-export {
+  color: var(--red);
+}
+dialog:has(.export-info[open]) > .invalid-export {
+  display: none;
+}
+@media (max-width: 520px) {
+  .compare-program {
+    padding-inline: 7px;
+  }
+  .reference-table {
+    font-size: 0.865rem;
+  }
+  .reference-table th:first-child {
+    width: 33%;
+  }
+  .reference-table :is(td, th) {
+    padding-right: 3px;
+  }
+}

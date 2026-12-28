@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from openlaserpi.core import Problem, check
 from openlaserpi.gcode.model import Arc, Block, Context, Point
+from openlaserpi.gcode.program import CHANNEL, Program
 
 TOKEN = re.compile(r"([A-Z])([+-]?(?:\d+(?:\.\d*)?|\.\d+))")
 PAREN = re.compile(r"\([^()]*\)")
@@ -205,7 +206,7 @@ class Parser:
         return block
 
 
-def parse(lines: Iterable[str], ctx: Context) -> Iterator[Block]:
+def parse(lines: Iterable[str], ctx: Context, program: Program | None = None) -> Iterator[Block]:
     parser = Parser(ctx, ctx.position)
     count = 0
     seconds = 0.0
@@ -217,8 +218,16 @@ def parse(lines: Iterable[str], ctx: Context) -> Iterator[Block]:
                 raw.isascii() and all(32 <= ord(c) <= 126 or c in "\t\r\n" for c in raw), "syntax"
             )
             comment = raw.lstrip()
+            if program is not None and not count and number <= 16 and comment.startswith(";"):
+                program.header(comment)
             if comment.startswith("; OLP-LAYER "):
                 parser.layer = comment[len("; OLP-LAYER ") :].strip()[:64]
+            elif (
+                comment.startswith(";")
+                and len(comment) <= 64
+                and (channel := CHANNEL.fullmatch(comment.strip()))
+            ):
+                parser.layer = channel[1].upper()
             before = raw.split(";", 1)[0].strip()
             code = PAREN.sub("", before).replace(" ", "").replace("\t", "").upper()
             if not code:
@@ -228,6 +237,14 @@ def parse(lines: Iterable[str], ctx: Context) -> Iterator[Block]:
             count += 1
             seconds += block.duration
             check(count <= MAX_BLOCKS and seconds <= MAX_SECONDS, "limit")
+            if program is not None:
+                program.observe(
+                    block,
+                    parser.absolute,
+                    parser.scale,
+                    parser.spindle,
+                    bool(parser.power and parser.spindle in (3, 4) and parser.motion != 0),
+                )
             yield block
         check(parser.moved, "noMotion")
         check(parser.spindle == 5 and not parser.air, "unsafeEnd")

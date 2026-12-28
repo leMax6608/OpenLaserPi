@@ -13,6 +13,7 @@ from openlaserpi.database.store import now
 from openlaserpi.gcode.model import Context
 from openlaserpi.jobs.library import VISIBLE, safe_name
 from openlaserpi.jobs.processes import settings_page
+from openlaserpi.jobs.review import ExportReview
 from openlaserpi.jobs.scheduler import COLUMNS, evaluate
 
 router = APIRouter(prefix="/api", tags=["library"])
@@ -40,6 +41,7 @@ class PreviewStamp(Model):
 
 class Queue(Model):
     preview: PreviewStamp | None = None
+    review: ExportReview | None = None
     file: str = Field(max_length=64)
     material: str = Field(default="", max_length=100)
     project: str = Field(default="", max_length=100)
@@ -224,10 +226,11 @@ async def jobs(
 @router.post("/jobs")
 async def queue(request: Request, who: Operator, data: Queue):
     svc = request.app.state.service
+    check(data.review is None or data.preview is not None, "exportPreview", 409)
     if stamp := data.preview:
         check(stamp.instance == svc.instance and stamp.epoch == svc.machine.epoch, "expired", 409)
         check(stamp.revision == svc.library.file(data.file)["revision"], "conflict", 409)
-    return svc.jobs.queue(data.file, who.id, data.material, data.project)
+    return svc.jobs.queue(data.file, who.id, data.material, data.project, data.review)
 
 
 @router.get("/jobs/{key}")
@@ -294,7 +297,10 @@ async def job_preview(request: Request, who: Reader, key: str):
     row = svc.jobs.job(key)
     profile = row["profile"]["data"]
     meta = row["metadata"]
-    if "position" not in meta:
+    pending = "position" not in meta
+    epoch = svc.machine.epoch
+    if pending:
+        svc.jobs.current(row)
         ctx = svc.machine.ctx()
     else:
         ctx = Context(
@@ -308,6 +314,9 @@ async def job_preview(request: Request, who: Reader, key: str):
         )
     async with svc.worker:
         report = await asyncio.to_thread(evaluate, svc.library, row["hash"], ctx)
+    if pending:
+        check(epoch == svc.machine.epoch and svc.machine.ctx() == ctx, "expired", 409)
+        svc.jobs.current(svc.jobs.job(key))
     return JSONResponse(report)
 
 

@@ -27,6 +27,8 @@
 
 Upload a compatible ASCII `.gcode`, `.nc` or `.gc` under **Files**. [Try this zero-power outline](examples/outline.gcode). A compiled file stays separate from editable designs. Review the [supported G-code](docs/configuration/gcode.md) and the [LightBurn file exchange guide](docs/integrations/lightburn.md) before importing. Direct LightBurn control is unsupported.
 
+After alpha.1, [compare a file with your saved material](docs/integrations/lightburn.md#comparing-a-compiled-file-after-alpha1) without changing a single command. Inspect feed, power and coordinates, declare the exporter’s maximum S value or require the reviewed starting position. See the [five checked program texts and limits](docs/integrations/lightburn.md#posted-program-texts-tested-on-2026-12-28).
+
 Use **Materials → New material** to define a thickness such as **4 mm** and your own cut and engraving settings. Save one or both processes as personal presets or share copies with your workshop. Stars are personal. Use **Choose material** on a Studio layer. [German walkthrough with a screenshot](docs/de/schnellstart.md#eigene-vorlagen-für-holz-und-andere-materialien).
 
 Studio accepts a documented subset of SVG and DXF, single-frame PNG, JPEG and BMP, and experimental local rendering of a selected PDF page. It supports text outlines, path editing, transforms, layers, fill, grayscale and dithering. [Material presets and test patterns](docs/getting-started/studio.md#material-workflow) use the same validation path as other projects. PWM is a controller setpoint. Optical power is unknown.

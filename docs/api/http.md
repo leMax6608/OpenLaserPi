@@ -90,3 +90,15 @@ For a simulated jog, `axis` must be supported. Linear `delta` is in millimetres 
 ## Simulated job ownership
 
 Create or select an immutable artifact. An operator must run fresh preflight and explicitly confirm presence after reviewing the returned preview. A short-lived, one-use approval covers one simulated frame trace or start. It belongs to one credential and the server rechecks job, profile, position, state generation and file fingerprint. Any subsequent trace, profile selection, origin change or restart calls for fresh approval. A normal paused job can resume explicitly. An alarm, reset or interrupted job requires investigation and a new attempt. Monitoring, brokers and plugins have no automatic start path.
+
+### Optional compiled-program checks after alpha.1
+
+`GET /api/files/{id}/preview` and job previews include `program`. Its `header` is null or an untrusted version, origin and optional bounds hint. `units` and `distance` refer to blocks with coordinates, and `startDependent` flags unresolved start axes. `markFeed` (mm/min) and `markS` (controller units) are the minimum and maximum on moving paths with positive commanded output. They are null when there are none. `modes` records the M3 or M4 modes used on those paths. `air` indicates that M8 was requested somewhere in the program. These facts cover all validated blocks, including paths omitted from the drawing sample.
+
+`POST /api/jobs` accepts the following optional fields in addition to `file`, `material` and `project`.
+
+- `preview` contains the exact `instance`, `epoch` and file `revision` of the returned preview. A review requires this stamp.
+- `review.sValueMax` is an optional integer from 1 to 65535. It must equal the active profile scale.
+- `review.pinStart` can be set to true to bind a job to the server's machine position, work offset, profile and revision at queue time. A review must request at least one of these checks.
+
+The stored `metadata.review` includes the maximum or null, and `placement` or null. A placement has `position`, `offset`, `profile` and `revision`. These constraints survive repeats. Current state and approval are always checked independently. Values never generate controller commands. See [program review and export evidence](../integrations/lightburn.md#comparing-a-compiled-file-after-alpha1).

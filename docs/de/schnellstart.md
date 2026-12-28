@@ -89,6 +89,16 @@ Die Beispielwerte sind frei gewählte Testdaten für den Simulator. Die Laufzeit
 
 ![Simulierter Materialtest mit Feld B2, drei Durchgängen und null Prozent Leistung](../screenshots/material-grid-de.png)
 
+### Importierten G-Code mit deiner Vorlage vergleichen
+
+Öffne nach Alpha 1 unter **Dateien → Vorschau** die **Programmdetails**. Bei einer passenden LightBurn-Kopfzeile öffnet sich **Export prüfen**. Vergleiche die Angaben im Dateikommentar mit der berechneten Lage auf der Arbeitsfläche. Kommentare allein sind keine verlässliche Positionsangabe.
+
+Unter **Mit Materialvorlage vergleichen** findest du deine Vorlage über `Holz 4mm`. Die Tabelle stellt Vorschub und Leistungsbefehle der Datei den Vorlagenwerten gegenüber. Angaben in mm/s werden für den Vergleich umgerechnet. Die Vorlage, ihre privaten Notizen und die Datei bleiben unverändert. **Materialnamen eintragen** übernimmt auf Wunsch die sichtbare Materialbezeichnung für alle Konten.
+
+![Vergleich einer simulierten Beispieldatei mit einer ungeprüften Holzvorlage](../screenshots/export-reference-de.png)
+
+Trage bei **S-Wert Max des Exports** den bekannten Höchstwert aus den Geräteeinstellungen der Entwurfssoftware ein. Lasse das Feld bei Unklarheit leer. Der höchste Wert in einer Datei kann deutlich kleiner sein. Mit **Startpunkt und Nullpunktversatz festhalten** verhinderst du eine Vorprüfung oder Wiederholung an einer anderen Position. Es erfolgt keine automatische Bewegung. Die [Testübersicht](../integrations/lightburn.md#posted-program-texts-tested-on-2026-12-28) nennt die fünf öffentlich geteilten Programmtexte und die Grenzen des Vergleichs.
+
 ## Auf dem Raspberry Pi
 
 1. Schreibe mit dem [offiziellen Raspberry Pi Imager](https://www.raspberrypi.com/software/) Raspberry Pi OS Lite in der 64-Bit-Variante auf eine geeignete Speicherkarte. Das ausgewählte Laufwerk wird gelöscht. Konfiguriere Benutzer, SSH-Schlüssel, Netzwerk und bei Bedarf den Hostnamen openlaserpi. Starte den Pi ohne Laser.

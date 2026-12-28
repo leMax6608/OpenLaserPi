@@ -6,6 +6,7 @@ from typing import Any
 
 from openlaserpi.gcode.model import Context
 from openlaserpi.gcode.parser import extremes, parse
+from openlaserpi.gcode.program import Program
 
 MAX_SEGMENTS = 12_000
 
@@ -25,7 +26,8 @@ def preview(lines: Iterable[str], ctx: Context, limit: int = MAX_SEGMENTS) -> di
     step = 1
     seen = count = 0
     layers: list[str] = []
-    for count, b in enumerate(parse(lines, ctx), 1):
+    program = Program()
+    for count, b in enumerate(parse(lines, ctx, program), 1):
         seconds += b.duration
         if not b.length:
             continue
@@ -80,4 +82,5 @@ def preview(lines: Iterable[str], ctx: Context, limit: int = MAX_SEGMENTS) -> di
         "layers": layers,
         "offset": ctx.offset,
         "position": ctx.position,
+        "program": program.report(),
     }

@@ -636,3 +636,119 @@ test('Decimal drafts accept both marks and block Studio output until corrected o
   })
   await expect(power).toHaveValue('16,15')
 })
+
+test('Material comparison leaves exported G-code and library intact', async ({ page }) => {
+  await signed(page, 'de')
+  const headers = { 'X-OpenLaserPi': '1' }
+  const input = await page.request.post('/api/materials', {
+    headers,
+    data: {
+      version: 1,
+      name: 'Holz 4 mm schneiden',
+      category: 'Holz',
+      variant: 'Birke',
+      personal: true,
+      thickness: 4,
+      notes: 'Keep private',
+      settings: {
+        operation: 'cut',
+        speed: 14,
+        unit: 'mm/s',
+        power: 13.5,
+        passes: 3,
+        profileId: 'simulator',
+      },
+    },
+  })
+  expect(input.ok()).toBe(true)
+  const preset = await input.json()
+  // An original synthetic path with an untrusted export header.
+  const raw = Buffer.from(
+    [
+      '; LightBurn 1.4.00',
+      '; GRBL device profile, current position',
+      '; Bounds: X30 Y20 to X42 Y31',
+      'G21 G91 G0 X6 Y7',
+      'M4 S60',
+      '; Layer C03',
+      'G1 X12 F480',
+      'G1 Y11 F720 S140',
+      'M5',
+      'M2',
+      '',
+    ].join('\n'),
+  )
+  const file = await page.request.post('/api/files', {
+    headers,
+    multipart: { file: { name: 'Beispiel.gc', mimeType: 'application/octet-stream', buffer: raw } },
+  })
+  expect(file.ok()).toBe(true)
+  const asset = await file.json()
+  await page.goto('/#/files/' + asset.id)
+  const modal = page.getByRole('dialog')
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(modal.getByText('Export prüfen · LightBurn 1.4.00')).toBeVisible()
+  await expect(modal.getByText(/Kommentar und berechnete/)).toBeVisible()
+  await expect(modal.getByText('X 6 … 18 · Y 7 … 18 mm')).toBeVisible()
+  const receive = page.waitForEvent('download')
+  await btn('Programmbericht herunterladen').click()
+  const content = JSON.parse((await readFile(await (await receive).path())).toString())
+  expect(content.hash).toBe(asset.hash)
+  expect(content.program.markFeed).toEqual([480, 720])
+  expect(content.program.markS).toEqual([60, 140])
+  expect(content.program.startDependent).toBe(true)
+  expect(content).not.toHaveProperty('segments')
+  await modal.getByText('Mit Materialvorlage vergleichen', { exact: true }).click()
+  await modal.locator('.compare-program input[type="search"]').fill('Holz 4mm')
+  const select = modal.locator('.compare-program select')
+  await expect(select.locator('option')).toHaveCount(2)
+  await select.selectOption({ index: 1 })
+  const table = modal.locator('.reference-table')
+  await expect(table).toContainText('8 – 12')
+  await expect(table).toContainText('13,50 %')
+  await expect(table).toContainText('3×')
+  const label = modal.getByRole('textbox', { name: /^Material / })
+  await expect(label).toHaveValue('')
+  const scale = modal.getByLabel('S-Wert Max des Exports', { exact: true })
+  await scale.fill('255')
+  await expect(btn('Zur Warteschlange')).toBeDisabled()
+  await expect(modal.getByRole('alert')).toContainText('Der angegebene S-Maximalwert')
+  await scale.fill('1000')
+  await btn('Materialnamen eintragen').click()
+  await expect(label).toHaveValue(/Holz.*Birke.*4 mm/)
+  await modal.getByRole('checkbox', { name: /Startpunkt und/ }).check()
+  await expect(btn('Zur Warteschlange')).toBeEnabled()
+  await table.scrollIntoViewIfNeeded()
+  await modal.locator('.compare-program').screenshot({ path: '../.tmp/screens/compare-export.png' })
+  await scan(page)
+  await page.setViewportSize({ width: 375, height: 844 })
+  await modal.locator('.compare-program').evaluate((e) => e.scrollIntoView({ block: 'start' }))
+  expect(await modal.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+  await shot(page, 'compare-export-mobile')
+  await scan(page)
+  const created = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/api/jobs'),
+  )
+  await btn('Zur Warteschlange').click()
+  const job = await (await created).json()
+  const url = '/api/jobs/' + job.id
+  await expect(page.getByText('Position festgehalten', { exact: true })).toBeVisible()
+  await btn('Vorprüfung').click()
+  await expect(btn('Simulation starten')).toBeDisabled()
+  const meta = (await (await page.request.get(url)).json()).metadata
+  expect(meta.review).toMatchObject({
+    sValueMax: 1000,
+    placement: { position: [0, 0, 0], offset: [0, 0, 0], profile: 'simulator' },
+  })
+  expect(meta.material).toMatch(/Holz.*Birke.*4 mm/)
+  expect(JSON.stringify(meta)).not.toContain('Keep private')
+  expect(JSON.stringify(meta)).not.toContain(preset.id)
+  await page.getByRole('checkbox', { name: /Ich bin vor Ort/ }).check()
+  await btn('Simulation starten').click()
+  await expect
+    .poll(async () => (await (await page.request.get(url)).json()).state)
+    .toBe('completed')
+  expect(await (await page.request.get(url + '/download')).body()).toEqual(raw)
+  const entries = await (await page.request.get('/api/materials')).json()
+  expect(entries.find((e: { id: string }) => e.id === preset.id).data).toEqual(preset.data)
+})

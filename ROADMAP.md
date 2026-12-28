@@ -40,7 +40,8 @@ A check means there is an implementation and recorded software evidence. See the
 
 ### Next evidence to collect
 
-- [ ] Test LightBurn-generated exports from specific versions and device settings
+- [x] Check [five posted LightBurn program texts](docs/integrations/lightburn.md#posted-program-texts-tested-on-2026-12-28) against the simulator, including two rejections
+- [ ] Verify on-disk LightBurn exports from a current application with recorded version and device settings
 - [ ] Qualify USB, Pi and network cameras and measure calibration error on actual beds
 - [x] Verify Home Assistant entity creation and availability on a separate installation
 - [x] Build ARMv7 dependencies from pinned sources and test on emulated Debian

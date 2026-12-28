@@ -171,7 +171,27 @@ export interface Library {
 }
 export type Bounds = [number, number, number, number]
 export type Segment = [number, number, number, number, number, number, number, number]
+export interface Program {
+  header: {
+    name: 'LightBurn'
+    version: string
+    origin: 'unknown' | 'current' | 'absolute' | 'user'
+    bounds: Bounds | null
+  } | null
+  distance: 'absolute' | 'relative' | 'mixed'
+  units: 'mm' | 'inch' | 'mixed'
+  startDependent: boolean
+  modes: number[]
+  air: boolean
+  markFeed: [number, number] | null
+  markS: [number, number] | null
+}
+export interface ExportReview {
+  sValueMax: number | null
+  placement: { profile: string; revision: number; position: number[]; offset: number[] } | null
+}
 export interface Preview {
+  program?: Program
   bounds: Bounds
   markBounds: Bounds | null
   total: number
@@ -211,6 +231,7 @@ export interface JobDetails extends Job {
     project: string
     size: number
     simulationRate?: number
+    review?: ExportReview
     source: Record<string, unknown>
   }
 }

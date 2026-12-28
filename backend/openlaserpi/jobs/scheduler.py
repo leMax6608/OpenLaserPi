@@ -18,6 +18,7 @@ from openlaserpi.gcode.model import Block, Context
 from openlaserpi.gcode.parser import parse
 from openlaserpi.gcode.preview import preview
 from openlaserpi.jobs.library import Library
+from openlaserpi.jobs.review import ExportReview, compare
 from openlaserpi.machine.owner import Machine, Run
 
 logger = logging.getLogger(__name__)
@@ -94,22 +95,33 @@ class Scheduler:
         row["profile"] = json.loads(row["profile"])
         return row
 
-    def queue(self, key: str, actor: str, material: str = "", project: str = "") -> dict[str, Any]:
+    def queue(
+        self,
+        key: str,
+        actor: str,
+        material: str = "",
+        project: str = "",
+        review: ExportReview | None = None,
+    ) -> dict[str, Any]:
         item = self.library.file(key)
         check(item["kind"] == "gcode", "compiled")
         source, design_hash = self.library.origin(key)
-        meta = {
+        meta: dict[str, Any] = {
             "size": item["size"],
             "source": source,
             "material": material or source.get("material", ""),
             "project": project or source.get("project", ""),
         }
+        if review:
+            m = self.machine
+            meta["review"] = review.bind(m.ctx(), m.key, m.revision)
         return self._insert(item["name"], key, item["hash"], meta, actor, design_hash)
 
     def repeat(self, job: str, actor: str) -> dict[str, Any]:
         row = self.job(job)
         check(row["state"] not in ("queued", "running", "paused", "aborting"), "unsafeState", 409)
-        # Retain the immutable design and material, never a previous starting pose.
+        # Never reuse a previous runtime pose. Explicit placement constraints
+        # are retained and compared against the new live pose.
         meta = {
             k: v
             for k, v in row["metadata"].items()
@@ -135,6 +147,8 @@ class Scheduler:
     ) -> dict[str, Any]:
         m = self.machine
         check(m.profile.simulated, "physicalLocked", 403)
+        if "review" in meta:
+            compare(meta["review"], m.ctx(), m.key, m.revision)
         if source := meta.get("source"):
             if source.get("profile"):
                 check(source["profile"] == m.profile.model_dump(), "profileMismatch")
@@ -176,9 +190,12 @@ class Scheduler:
             row["profile"] == {"id": m.key, "revision": m.revision, "data": m.profile.model_dump()},
             "profileMismatch",
         )
+        if "review" in row["metadata"]:
+            compare(row["metadata"]["review"], m.ctx(), m.key, m.revision)
         file = self.db.one("SELECT revision,hash FROM files WHERE id=?", row["file_id"])
         return (
             row["hash"],
+            json.dumps(row["metadata"].get("review"), sort_keys=True),
             m.key,
             m.revision,
             file["revision"] if file else None,
@@ -188,11 +205,11 @@ class Scheduler:
     async def preflight(self, key: str, who: Principal) -> dict[str, Any]:
         actor = who.id
         row = self.job(key)
-        ctx = self.machine.ctx()
-        approval = Approval(
-            actor, who.key, key, self.machine.epoch, time.monotonic(), self.current(row), ctx
-        )
         try:
+            ctx = self.machine.ctx()
+            approval = Approval(
+                actor, who.key, key, self.machine.epoch, time.monotonic(), self.current(row), ctx
+            )
             async with self.worker:
                 report = await asyncio.to_thread(evaluate, self.library, row["hash"], ctx)
             self.verify(approval, key, who)

@@ -13,6 +13,9 @@ import {
 import type { Asset, Job, Library, Preview } from '../api/types'
 import { api, post, ApiError } from '../api/http'
 import { useApp } from '../components/context'
+import { ProgramInfo } from '../features/ProgramInfo'
+import { ExportCheck } from '../features/ExportCheck'
+import { emptyChecks, expectations, type Checks } from '../features/exchange'
 import {
   Button,
   Field,
@@ -44,6 +47,10 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
   const [result, display] = useState<{ key: string; preview?: FileReport; error?: unknown }>()
   const [noThumbnail, hide] = useState(false)
   const [busy, queueing] = useState(false)
+  const [entry, replace] = useState<{ key: string; value: Checks }>()
+  const changed = !!entry && entry.key !== key
+  const checks = entry?.value ?? emptyChecks
+  const expected = expectations(checks, m.profile.maxPower)
   const preview = result?.key === key ? result.preview : undefined
   const error = result?.key === key ? result.error : undefined
   useEffect(() => {
@@ -67,12 +74,15 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
     return () => request.abort()
   }, [key, file.kind, file.revision, file.id, ready, instance, m.epoch])
   async function enqueue() {
-    if (!preview || busy || !ready) return
+    if (!preview || busy || !ready || !expected.valid || changed) return
     queueing(true)
     const { epoch, revision, instance: server } = preview
     const success = await action(async () => {
       const job = await post<Job>('/jobs', {
         file: file.id,
+        review: expected.review,
+        material: checks.material.trim(),
+        project: checks.project.trim(),
         preview: { epoch, revision, instance: server },
       })
       close()
@@ -89,6 +99,20 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
           <>
             <Toolpath report={preview} profile={m.profile} />
             <PreviewSummary report={preview} profile={m.profile} />
+            {changed ? (
+              <Notice>
+                {t('error.exportPreview')}{' '}
+                <Button onClick={() => replace(undefined)}>{t('refresh')}</Button>
+              </Notice>
+            ) : (
+              <ProgramInfo report={preview} profile={m.profile} hash={file.hash}>
+                <ExportCheck
+                  report={preview}
+                  value={checks}
+                  change={(value) => replace({ key, value })}
+                />
+              </ProgramInfo>
+            )}
           </>
         ) : error ? (
           <Notice tone="error" alert>
@@ -116,7 +140,10 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
           ['SHA-256', <code>{file.hash}</code>],
         ]}
       />
-      <div className="row end">
+      {preview && !changed && !expected.valid && (
+        <small className="invalid-export">{t('error.exportScale')}</small>
+      )}
+      <div className="row end wrap">
         <a className="btn" href={'/api/files/' + file.id + '/download'} download>
           <Download />
           {t('download')}
@@ -136,7 +163,7 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
         {canOperate && file.kind === 'gcode' && (
           <Button
             variant="primary"
-            disabled={!ready || !preview || busy}
+            disabled={!ready || !preview || busy || !expected.valid || changed}
             onClick={() => void enqueue()}
           >
             {t('addQueue')}
