@@ -1,12 +1,12 @@
 # Prerelease procedure
 
-This procedure is for the owner of the [canonical repository](https://github.com/leMax6608/OpenLaserPi). A manual run of [Verified prerelease](../../.github/workflows/release.yml) is a build rehearsal. It cannot publish a release. The publisher accepts preview versions only. It never replaces existing assets, tags or releases.
+This procedure is for the owner of the [canonical repository](https://github.com/leMax6608/OpenLaserPi). A manual run of [Verified prerelease](https://github.com/leMax6608/OpenLaserPi/blob/main/.github/workflows/release.yml) is a build rehearsal. It cannot publish a release. The publisher accepts preview versions only. It never replaces existing assets, tags or releases.
 
 ## Prepare a candidate
 
 1. Review the [delivery checklist](../../ROADMAP.md), [validation matrix](validation.md), [third-party notices](../../NOTICE.md) and [security advisories](../../SECURITY.md). Record the exact limits on physical access and unsigned distribution.
 2. Keep the application, frontend, packaging metadata, installer, documentation examples and changelog consistent. For example, `0.1.0-alpha.1` is `0.1.0a1` in the Python package. Regenerate the lockfiles and reviewed runtime inventory when needed.
-3. Build from a clean public checkout. Follow [Contributing](../../CONTRIBUTING.md) and run the [native and offline checks](../../.github/workflows/linux.yml) on disposable hosts. Never target a real machine.
+3. Build from a clean public checkout. Follow [Contributing](../../CONTRIBUTING.md) and run the [native and offline checks](https://github.com/leMax6608/OpenLaserPi/blob/main/.github/workflows/linux.yml) on disposable hosts. Never target a real machine.
 4. Review the release notes in English. Include the installation paths, migration considerations, known risks, test environments and open hardware work. Use absolute URLs into the versioned source for links on GitHub's release page.
 
 ## Verify the files
@@ -60,4 +60,4 @@ The first tag predates this tool. From a current checkout, use a separate direct
 )
 ```
 
-Preserve the expected digests in [the download record](../installation/downloads.md), pin the tested commit and server digest in the [published installation workflow](../../.github/workflows/published.yml) and refresh both installation guides. A unit check keeps the example commands consistent. Rerun the public check and installation workflow when investigating a report. A mismatch warrants investigation before installation, even when the version name matches.
+Preserve the expected digests in [the download record](../installation/downloads.md), pin the tested commit and server digest in the [published installation workflow](https://github.com/leMax6608/OpenLaserPi/blob/main/.github/workflows/published.yml) and refresh both installation guides. A unit check keeps the example commands consistent. Rerun the public check and installation workflow when investigating a report. A mismatch warrants investigation before installation, even when the version name matches.

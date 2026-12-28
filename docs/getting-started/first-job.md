@@ -1,0 +1,35 @@
+# Run your first simulation
+
+[Documentation](../README.md) / Getting started
+
+Start with the included compass design. It uses two layers at 0% power. You can try the complete workflow without a Raspberry Pi, laser or external design program.
+
+## Set up the simulator
+
+1. [Start the server](../../README.md#getting-started) and open its web interface. Keep physical equipment disconnected.
+2. Choose **English** and create a local administrator account. Use a unique password of at least twelve characters. There is no default login.
+3. Choose **Simulation** and keep the virtual machine. Leave optional integrations off for now. Check the summary before finishing.
+
+![Language and appearance settings in a fresh installation](../screenshots/welcome.png)
+
+## Prepare the compass
+
+1. Open **Help → Create practice project**. This creates a separate copy of the [sample design](../../examples/compass.openlaserpi.json).
+2. In **Studio**, inspect the two layers and their settings. Leave the power at 0% for this exercise. Save any edits.
+3. Select **Generate G-code**. Check travel, processing paths, bounds and estimated time. Save the G-code and add it to the queue.
+
+## Follow the job
+
+Open **Jobs**, choose the queued file and select **Preflight**. Check the active simulator, work origin, starting position and file. Review the confirmation before selecting **Start simulation**. Each approval covers one run. If you move the virtual head or change the origin, repeat preflight.
+
+![Simulated compass job on the Overview page](../screenshots/overview.png)
+
+Use **Pause** and **Resume** to follow a normal pause. **Stop** cancels the software job. It is not a safety-rated emergency stop. The server keeps running a simulation if you close the browser. Reopen **Jobs** to see how it ended. The next queued file always waits for you.
+
+**Sent** counts blocks passed to the controller. **Accepted** counts acknowledgments. **Executed** records completed work reported by the simulator. The job ends only after execution is confirmed.
+
+## Try your own design
+
+- [Make the Summit coaster](studio.md#make-the-summit-coaster) from an SVG. Keep the outline and artwork on separate layers.
+- [Create material presets](studio.md#material-workflow) for a thickness such as 4 mm. Choose the speed, power and passes for each process yourself. Simulation cannot predict whether a physical workpiece will cut through.
+- For an existing file, open **Files** and upload [outline.gcode](../../examples/outline.gcode). Preview the file and add it to the queue. Imported G-code retains its original commands. See the [LightBurn guide](../integrations/lightburn.md) for compatible exports.

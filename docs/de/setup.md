@@ -27,7 +27,7 @@ Bei einem Abbruch kontrollierst du auf dem Pi mit `sudo systemctl status openlas
 
 ## Pi ohne Internetzugang
 
-Installiere die [Systemvoraussetzungen](schnellstart.md#ohne-internetverbindung-installieren) im Voraus. Die lokale SSH-Verbindung muss während der Einrichtung funktionieren. Unter **Python-Abhängigkeiten** stehen je nach Betriebssystem folgende Wege zur Wahl.
+Installiere die [Systemvoraussetzungen](installation.md#ohne-internetverbindung-installieren) im Voraus. Die lokale SSH-Verbindung muss während der Einrichtung funktionieren. Unter **Python-Abhängigkeiten** stehen je nach Betriebssystem folgende Wege zur Wahl.
 
 - **Auf dem Pi herunterladen** setzt den Internetzugang des Pi voraus.
 - **Über diesen Rechner von GitHub übertragen** funktioniert, wenn dein Computer Zugang zum Internet hat. Klicke auf **Diese Version auf GitHub prüfen**. Vergleiche die Prüfsummen der beiden Pakete. Nach der Freigabe lädt der Rechner das zum veröffentlichten Server passende ZIP und überträgt es zum Pi.

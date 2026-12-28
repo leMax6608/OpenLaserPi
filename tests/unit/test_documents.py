@@ -7,6 +7,7 @@ from urllib.parse import unquote, urlsplit
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+PACKAGED = set((ROOT / "scripts/server-files.txt").read_text(encoding="ascii").splitlines())
 DOCUMENTS = sorted(
     {
         *ROOT.glob("*.md"),
@@ -31,6 +32,8 @@ def test_local_links_and_images(file):
             continue
         target = (file.parent / unquote(url.path)).resolve() if url.path else file
         assert target.is_relative_to(ROOT) and target.exists(), link
+        if file.relative_to(ROOT).as_posix() in PACKAGED:
+            assert target.relative_to(ROOT).as_posix() in PACKAGED, (file, link)
         if target.is_file():
             assert target.stat().st_size > 0, link
         if url.fragment and target.suffix == ".md":
@@ -56,7 +59,7 @@ def test_public_guides_and_clean_installer_use_identical_verified_archive():
     workflow = (ROOT / ".github/workflows/published.yml").read_text(encoding="utf-8")
     source = re.search(r"ref: ([a-f0-9]{40})", workflow)
     assert source and source.group(1) in downloads
-    for guide in ["installation/linux.md", "de/schnellstart.md"]:
+    for guide in ["installation/linux.md", "de/installation.md"]:
         text = (ROOT / "docs" / guide).read_text(encoding="utf-8")
         [script] = re.findall(r"^```sh\n(\(\n  set -eu\n.*?^\))\n```", text, re.S | re.M)
         assert script.index("sha256sum --check") < script.index("tar -xzf")
