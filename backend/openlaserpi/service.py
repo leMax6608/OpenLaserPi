@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 class Service:
     def __init__(self, cfg: Config):
         self.cfg = cfg
-        self.db = Store(cfg.root)
+        self.db = Store(cfg.root, cfg.quota)
         seed_profiles(self.db)
         seed_recipes(self.db)
         self.builtins = set(builtin_profiles())

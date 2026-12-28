@@ -62,6 +62,7 @@
 | Ubuntu 24.04 hosted amd64 and arm64 | Online native install, rejected incorrect dependency digest with unchanged PID, offline upgrade, rollback and offline reinstall, SSH target and Docker | [Linux packages 52292798054](https://github.com/leMax6608/OpenLaserPi/actions/runs/52292798054) |
 | Home Assistant Core 2026.12.3, isolated container | Registered one device and all 18 MQTT sensors, idle simulation, absent job/ETA and unavailable state after abrupt loss. Unused analytics and marketplace components reported no network device in this deliberately disconnected namespace. | [Workshop 52293041590](https://github.com/leMax6608/OpenLaserPi/actions/runs/52293041590) |
 | macOS 27 arm64 | 10 synthetic image tests covering both digest fields, partition table, file isolation, shell syntax and Imager metadata. No media or image build on the Mac. | Local run, 2026-12-28 |
+| macOS 27 arm64 | Six archive and quota tests, plus Chromium completion, original design checksum, reopening as a new project and a 375 px job view with axe | Local run, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

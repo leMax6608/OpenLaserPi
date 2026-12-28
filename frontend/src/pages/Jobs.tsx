@@ -7,10 +7,12 @@ import {
   Frame,
   Play,
   RefreshCw,
+  Copy,
   Repeat,
   Trash2,
 } from 'lucide-react'
-import type { Job, JobDetails, JobsList, Proof, Preview } from '../api/types'
+import type { Design } from '../features/studio/model'
+import type { Entry, Job, JobDetails, JobsList, Proof, Preview } from '../api/types'
 import { api, post, jsonFile } from '../api/http'
 import { useApp } from '../components/context'
 import { Button, Header, KeyValue, Notice, Panel } from '../components/ui'
@@ -54,7 +56,7 @@ function JobView({ id }: { id: string }) {
   }, [online])
   useEffect(() => {
     let alive = true
-    void api<JobDetails>(route)
+    void api<JobDetails>(route + '?includeDesign=false')
       .then((data) => {
         if (!alive) return
         show(data)
@@ -225,9 +227,47 @@ function JobView({ id }: { id: string }) {
                   ],
                 ]}
               />
+              {item.design_hash && (
+                <div className="row">
+                  <a className="btn" href={'/api' + route + '/design'} download>
+                    <Download />
+                    {t('archiveDesign')}
+                  </a>
+                  {canOperate && (
+                    <Button
+                      disabled={busy || !online}
+                      onClick={() =>
+                        void action(async () => {
+                          working(true)
+                          try {
+                            const design = await api<Design>(route + '/design')
+                            const copy = await post<Entry<Design>>('/projects', {
+                              ...design,
+                              name: Array.from(design.name).slice(0, 90).join('') + ' (2)',
+                            })
+                            navigate('workspace/' + copy.id)
+                          } finally {
+                            working(false)
+                          }
+                        })
+                      }
+                    >
+                      <Copy />
+                      {t('editArchivedCopy')}
+                    </Button>
+                  )}
+                </div>
+              )}
               <details>
                 <summary>{t('details')}</summary>
-                <code>SHA-256 {item.hash}</code>
+                <code>
+                  {t('gcode')} · SHA-256 {item.hash}
+                </code>
+                {item.design_hash && (
+                  <code>
+                    {t('archiveDesign')} · SHA-256 {item.design_hash}
+                  </code>
+                )}
                 <div className="row">
                   <Button onClick={() => jsonFile(item, item.name + '-record')}>
                     {t('export')}

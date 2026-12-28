@@ -39,3 +39,15 @@ The native **Restart service** and **Stop service** actions affect only this ser
 ## Diagnostics
 
 Use **Export diagnostics** to download an allowlisted snapshot including runtime versions, health, storage, machine state and the last 100 event codes. The database audit is bounded to approximately 2,000 events. The service limits journal output and disables request access logs. Inspect any report before sharing. User preferences can be exported under **Settings**. Machine profiles, projects and materials have separate, versioned exports.
+
+## Content storage
+
+`OLP_STORAGE_MB` sets a logical content budget in MiB (512 by default, minimum 32). `OLP_MAX_FILE_MB` sets the individual program and asset limit (8 by default, range 1–32). Configure the service environment before startup. The System page and `GET /api/system` show the breakdown under `storage.content`.
+
+- **files** counts unique program and asset bytes including files retained only by history.
+- **projects** counts the UTF-8 bytes of each saved editable project.
+- **designs** counts unique immutable Studio design snapshots referenced by files or jobs. Deleting the final reference removes a snapshot. Completed jobs retain their inputs.
+
+This budget excludes indices, accounts, machine metadata, encrypted backups and camera archives. Database size overlaps the project and snapshot totals. Check free disk space separately. A 320 MiB soft limit on database growth for projects, files, jobs and plugins leaves room for maintenance inside the snapshot limit. File uploads and database growth also reserve at least 32 MiB of free space. These checks cannot protect against unrelated disk use.
+
+Migration 005 extracts old embedded designs on first startup. Keep free space for migration and a verified backup before upgrading. Existing data over the configured budget is preserved. Reduce content or increase the budget before adding new data. Recovery rejects corrupt snapshot references, incorrect size counters and archives whose content exceeds the destination quota.

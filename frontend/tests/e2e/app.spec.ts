@@ -1,7 +1,8 @@
 import { test, expect } from './isolated'
 import type { Page } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 
 const password = randomBytes(16).toString('hex')
 const shot = async (page: Page, name: string) => {
@@ -239,6 +240,22 @@ test('Studio, material copies, compiled artifacts, project revisions and complet
   await page.getByRole('checkbox', { name: /I am present/ }).check()
   await go('Start simulation')
   await expect(page.locator('.state.completed').first()).toBeVisible({ timeout: 30000 })
+  const archived = page.getByRole('link', { name: 'Original design' })
+  await expect(archived).toBeVisible()
+  const download = page.waitForEvent('download')
+  await archived.click()
+  const saved = await download
+  const body = await readFile(await saved.path())
+  expect(JSON.parse(body.toString()).name).toBe('Summit coaster')
+  expect(saved.suggestedFilename()).toContain(
+    createHash('sha256').update(body).digest('hex').slice(0, 12),
+  )
+  await page.setViewportSize({ width: 375, height: 812 })
+  await shot(page, 'history-design')
+  await scan(page)
+  await go('Edit a copy')
+  await expect(field('Project name')).toHaveValue('Summit coaster (2)')
+  await page.setViewportSize({ width: 1440, height: 940 })
   await page.getByRole('link', { name: 'Materials' }).click()
   await go('Edit · Summit · contour')
   await expect(field('Power (%)')).toHaveValue('22')

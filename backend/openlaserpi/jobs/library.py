@@ -15,7 +15,7 @@ from typing import Any, BinaryIO
 
 from openlaserpi.authentication.service import Principal
 from openlaserpi.background import finish
-from openlaserpi.core import Config, Problem, check, uid
+from openlaserpi.core import Config, Problem, check, digest, uid
 from openlaserpi.database.store import Store, now
 from openlaserpi.gcode.parser import MAX_BLOCKS, PAREN
 
@@ -72,6 +72,8 @@ class Intake:
     size: int
     kind: str
     source: str | None
+    design: str | None = None
+    design_hash: str | None = None
 
 
 class Library:
@@ -89,13 +91,12 @@ class Library:
         return self.root / sha
 
     def usage(self) -> int:
-        return int(
-            self.db.get("""SELECT coalesce(sum(size),0) n FROM (
-         SELECT hash,max(size) size FROM (
-         SELECT hash,size FROM files UNION ALL
-         SELECT hash,size FROM jobs
-         ) GROUP BY hash)""")["n"]
-        )
+        return sum(self.db.usage().values())
+
+    def design(self, key: str) -> str:
+        row = self.db.get("SELECT body FROM designs WHERE hash=?", key)
+        check(digest(row["body"]) == key, "integrity")
+        return row["body"]
 
     @contextmanager
     def verified(self, sha: str) -> Iterator[io.BufferedReader]:
@@ -129,8 +130,15 @@ class Library:
         """Hash and persist on a worker thread. This method has no database access."""
         suffix = extension(name)
         check(suffix in GCODE or suffix in DESIGN, "format")
-        encoded = json.dumps(source, allow_nan=False, separators=(",", ":")) if source else None
-        check(not encoded or len(encoded) <= 4_000_000, "tooLarge")
+        details = dict(source or {})
+        design = details.pop("design", None)
+        body = (
+            json.dumps(design, allow_nan=False, separators=(",", ":"))
+            if design is not None
+            else None
+        )
+        encoded = json.dumps(details, allow_nan=False, separators=(",", ":")) if source else None
+        check(len(body or "") + len(encoded or "") <= 4_000_000, "tooLarge")
         available = shutil.disk_usage(self.root).free - 32 * 1024**2
         size = 0
         hasher = hashlib.sha256()
@@ -154,7 +162,7 @@ class Library:
         key = hasher.hexdigest()
         if self.path(key).exists():
             self.verify(key)
-        return Intake(key, size, kind, encoded)
+        return Intake(key, size, kind, encoded, body, digest(body) if body else None)
 
     async def add(
         self,
@@ -193,15 +201,26 @@ class Library:
             sha,
             sha,
         )
-        check(shared or self.usage() + intake.size <= self.cfg.quota, "storage", 413)
+        attach = intake.design_hash and not self.db.one(
+            "SELECT 1 FROM designs WHERE hash=?", intake.design_hash
+        )
+        growth = len(intake.design or "") if attach else 0
+        self.db.reserve(growth + len(intake.source or ""), growth + (0 if shared else intake.size))
         # Replacing an unreferenced blob handles a crash between rename and DB commit.
         if not shared or not dest.exists():
             os.replace(tmp, dest)
         try:
             with self.db.atomic():
+                if attach:
+                    self.db.execute(
+                        "INSERT INTO designs VALUES (?,?,?)",
+                        intake.design_hash,
+                        intake.design,
+                        growth,
+                    )
                 self.db.execute(
-                    """INSERT INTO files(id,name,folder,kind,hash,size,created,owner,source)
-                    VALUES (?,?,?,?,?,?,?,?,?)""",
+                    """INSERT INTO files(id,name,folder,kind,hash,size,created,owner,source,design_hash)
+                    VALUES (?,?,?,?,?,?,?,?,?,?)""",
                     key,
                     name,
                     folder,
@@ -211,6 +230,7 @@ class Library:
                     now(),
                     actor,
                     intake.source,
+                    intake.design_hash,
                 )
                 self.db.audit(actor, "studio.generate" if intake.source else "file.upload", key)
         except BaseException:
@@ -229,8 +249,9 @@ class Library:
     def file(self, key: str) -> dict[str, Any]:
         return self.db.get(f"SELECT {VISIBLE} FROM files WHERE id=?", key)
 
-    def origin(self, key: str) -> dict[str, Any]:
-        return json.loads(self.db.get("SELECT source FROM files WHERE id=?", key)["source"] or "{}")
+    def origin(self, key: str) -> tuple[dict[str, Any], str | None]:
+        row = self.db.get("SELECT source,design_hash FROM files WHERE id=?", key)
+        return json.loads(row["source"] or "{}"), row["design_hash"]
 
     def target(self, name: str, folder: str) -> None:
         safe_name(name)
@@ -239,8 +260,10 @@ class Library:
             check(self.db.one("SELECT 1 FROM folders WHERE name=?", folder), "notFound", 404)
 
     def delete(self, key: str) -> None:
-        record = self.file(key)
-        self.db.execute("DELETE FROM files WHERE id=?", key)
+        with self.db.atomic():
+            record = self.db.get("SELECT hash,design_hash FROM files WHERE id=?", key)
+            self.db.execute("DELETE FROM files WHERE id=?", key)
+            self.db.gc_design(record["design_hash"])
         self.gc(record["hash"])
 
     def change(
@@ -252,9 +275,10 @@ class Library:
         if duplicate:
             check(self.db.get("SELECT count(*) n FROM files")["n"] < 5000, "limit")
             new = uid()
+            self.db.reserve()
             self.db.execute(
-                """INSERT INTO files(id,name,folder,kind,hash,size,created,owner,source)
-              SELECT ?,?,?,kind,hash,size,?,?,source FROM files WHERE id=?""",
+                """INSERT INTO files(id,name,folder,kind,hash,size,created,owner,source,design_hash)
+              SELECT ?,?,?,kind,hash,size,?,?,source,design_hash FROM files WHERE id=?""",
                 new,
                 name,
                 folder,

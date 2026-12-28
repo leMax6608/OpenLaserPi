@@ -31,7 +31,8 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | `/studio/import`, `/studio/text`, `/studio/pixels`, `/studio/pattern` | Design inputs, text outlines, image processing and simulated material grids |
 | `/studio/preview`, `/studio/generate` | Validate a project or write a new compiled artifact with its source snapshot. See [Studio](studio.md). |
 | `/jobs` | Queue an artifact by file ID. List jobs with `view=all`, `view=queue` or `view=history`, limit 1–500 and zero-based offset. Statistics cover the whole table. |
-| `/jobs/{id}` | Record, approved workflow, preview, download or explicit repeat. Removing a queued job cannot delete completed history. |
+| `/jobs/{id}` | Record, approved workflow, preview, download or explicit repeat. Use `?includeDesign=false` for compact metadata. Removing a queued job cannot delete completed history. |
+| `/jobs/{id}/design` | Download the verified [original Studio project](studio.md#archived-designs). Returns 404 for an imported machine program. |
 | `/cameras`, `/captures` | Protected frames, optional snapshots, archives and calibration. See [camera API](../integrations/cameras.md). |
 | `/integrations/mqtt`, `/plugins` | [Telemetry](../integrations/mqtt.md) and [versioned extension management](../../plugins/README.md) |
 | `/system`, `/system/backups`, `/system/releases`, `/system/updates`, `/system/service` | Administrator-only diagnostic export and [maintenance](../installation/recovery.md) |
@@ -46,7 +47,7 @@ At most two multipart submissions and eight ordinary writes can be active at onc
 
 ## File collections
 
-Use `GET /api/files` for metadata and counts. Pass `limit` (1–200, default 50), `offset` (0–5000), `sort` (`created`, `name`, `size`, `used`), optional `kind` (`design`, `gcode`), an optional exact `folder` (empty for root) and a literal `search` substring. Unicode case folding applies to the name filter. All sorts except name are descending. The result includes filtered `total`, `limit`, `offset`, `files`, available `folders` and overall storage accounting. Storage counts the bytes of distinct file and job blobs. See System for disk free space. Paging reflects current records and is not a frozen export. Reload when `catalogRevision` or `instance` changes.
+Use `GET /api/files` for metadata and counts. Pass `limit` (1–200, default 50), `offset` (0–5000), `sort` (`created`, `name`, `size`, `used`), optional `kind` (`design`, `gcode`), an optional exact `folder` (empty for root) and a literal `search` substring. Unicode case folding applies to the name filter. All sorts except name are descending. The result includes filtered `total`, `limit`, `offset`, `files`, available `folders` and overall storage accounting. Storage counts distinct file and job blobs, editable projects and unique archived designs. See [content quotas](../installation/recovery.md#content-storage) for accounting rules and System for free disk space. Paging reflects current records and is not a frozen export. Reload when `catalogRevision` or `instance` changes.
 
 - `GET /api/files/{id}` returns the metadata for a single record across all folders. It omits the original project snapshot.
 - `PUT /api/files/{id}` accepts `name`, `folder`, an optional `duplicate` flag and an optional expected `revision`. Send the revision to prevent editing an outdated entry. A DELETE can specify `?revision=N`.

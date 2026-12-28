@@ -11,3 +11,9 @@ Starte den Dienst. Importiere die Sicherung und kontrolliere Prüfsumme, Datum u
 Die Update-Suche kontaktiert GitHub nur auf Anforderung. Aktiviere den Vorabkanal für Alpha-Versionen. Prüfe die Versionshinweise. Die native Installation bereitet das Paket nach Eingabe von Passwort und **UPDATE** vor. Der angezeigte Befehl für den Pi prüft die Veröffentlichung erneut und ruft das Installationsskript auf. Für Docker und die Entwicklungsumgebung erfolgen Updates über den Host.
 
 Details, Größenlimits, Verzeichnisrechte und Rückkehr zur vorherigen Version stehen im [englischen Betriebshandbuch](../installation/recovery.md).
+
+## Projekte und Entwürfe
+
+Unter **System** zeigt der Server getrennt an, wie viel Platz Dateien und Auftragsdaten, bearbeitbare Projekte und archivierte Entwürfe belegen. Das gemeinsame Limit `OLP_STORAGE_MB` beträgt anfangs 512 MiB. Sicherungen und Kameraaufnahmen brauchen zusätzlichen Platz. Prüfe deshalb auch den freien Speicher auf dem Datenträger.
+
+Studio archiviert beim Erzeugen des G-Codes den Entwurf mit allen Ebenen und Einstellungen. Mehrere Aufträge können sich denselben unveränderten Entwurf teilen. Im Auftragsverlauf lädt **Originalentwurf** die JSON-Datei herunter. Mit **Kopie bearbeiten** entsteht ein eigenes Projekt. Der frühere Auftrag bleibt unverändert. Importierter Maschinencode hat keinen bearbeitbaren Originalentwurf.

@@ -1,8 +1,9 @@
 import asyncio
+import json
 from typing import Literal
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import Field, StrictBool
 
 from openlaserpi.api import intake
@@ -229,8 +230,33 @@ async def queue(request: Request, who: Operator, data: Queue):
 
 
 @router.get("/jobs/{key}")
-async def detail(request: Request, who: Reader, key: str):
-    return request.app.state.service.jobs.job(key)
+async def detail(request: Request, who: Reader, key: str, includeDesign: bool = True):
+    svc = request.app.state.service
+    record = svc.jobs.job(key)
+    if includeDesign and record["design_hash"]:
+        async with svc.worker:
+            body = svc.library.design(record["design_hash"])
+
+            def expand():
+                record["metadata"]["source"]["design"] = json.loads(body)
+                return JSONResponse(record)
+
+            return await asyncio.to_thread(expand)
+    return record
+
+
+@router.get("/jobs/{key}/design")
+async def original_design(request: Request, who: Reader, key: str):
+    svc = request.app.state.service
+    design = svc.jobs.job(key)["design_hash"]
+    check(design, "notFound", 404)
+    return Response(
+        svc.library.design(design),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="design-{design[:12]}.openlaserpi.json"'
+        },
+    )
 
 
 @router.get("/jobs/{key}/download")
@@ -291,7 +317,9 @@ async def dequeue(request: Request, who: Operator, key: str):
     svc = request.app.state.service
     row = svc.jobs.job(key)
     check(row["state"] == "queued", "unsafeState", 409)
-    svc.db.execute("DELETE FROM jobs WHERE id=?", key)
+    with svc.db.atomic():
+        svc.db.execute("DELETE FROM jobs WHERE id=?", key)
+        svc.db.gc_design(row["design_hash"])
     svc.library.gc(row["hash"])
     svc.db.audit(who.id, "job.remove", key)
     return {"ok": True}

@@ -60,6 +60,7 @@ async def exclusive(svc: Service, who: Principal, replacing: bool = False) -> As
 async def diagnostics(request: Request, who: Administrator):
     svc: Service = request.app.state.service
     db = svc.db
+    usage = db.usage()
     return {
         "version": 1,
         "time": now(),
@@ -77,7 +78,8 @@ async def diagnostics(request: Request, who: Administrator):
             "fault": svc.machine.fault,
         },
         "storage": {
-            "usage": svc.library.usage(),
+            "usage": sum(usage.values()),
+            "content": usage,
             "quota": svc.cfg.quota,
             "maxFile": svc.cfg.max_file,
             "database": db.execute("PRAGMA page_size").fetchone()[0]

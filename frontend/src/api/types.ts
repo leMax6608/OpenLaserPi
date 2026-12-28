@@ -200,6 +200,7 @@ export interface Job {
   estimate: number | null
 }
 export interface JobDetails extends Job {
+  design_hash: string | null
   profile: { id: string; revision: number; data: Profile }
   metadata: { material: string; project: string; size: number; source: Record<string, unknown> }
 }

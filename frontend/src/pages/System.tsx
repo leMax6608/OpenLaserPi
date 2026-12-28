@@ -24,7 +24,13 @@ interface Diagnostics {
     sqlite: string
     schema: number
   }
-  storage: { usage: number; quota: number; database: number; captures: number }
+  storage: {
+    content: { files: number; projects: number; designs: number }
+    usage: number
+    quota: number
+    database: number
+    captures: number
+  }
   managed: boolean
 }
 interface Copy {
@@ -307,7 +313,10 @@ export default function System() {
                 ['SQLite', runtime.sqlite],
                 [t('sysSchema'), runtime.schema],
                 [t('sysFree'), bytes(host.free)],
-                [t('sysFiles'), bytes(storage.usage) + ' / ' + bytes(storage.quota)],
+                [t('contentQuota'), bytes(storage.usage) + ' / ' + bytes(storage.quota)],
+                [t('sysFiles'), bytes(storage.content.files)],
+                [t('projects'), bytes(storage.content.projects)],
+                [t('archiveDesigns'), bytes(storage.content.designs)],
                 [t('sysDB'), bytes(storage.database)],
                 [t('sysImages'), bytes(storage.captures)],
               ]}

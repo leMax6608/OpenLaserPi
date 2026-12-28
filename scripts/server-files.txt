@@ -12,6 +12,7 @@ backend/migrations/001-initial.sql
 backend/migrations/002-library.sql
 backend/migrations/003-captures.sql
 backend/migrations/004-job-size.sql
+backend/migrations/005-designs.sql
 backend/openlaserpi/__init__.py
 backend/openlaserpi/api/__init__.py
 backend/openlaserpi/api/accounts.py

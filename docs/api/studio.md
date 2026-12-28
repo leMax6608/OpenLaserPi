@@ -36,3 +36,11 @@ GET/POST `/api/materials`, PUT `/api/materials/{id}` and DELETE `/api/studio/mat
 ## Preparation
 
 POST a multipart file to `/api/studio/import`, optionally with unit (mm or in) for unitless DXF. POST a project to `/api/studio/preview` and an object containing project and optional material to `/api/studio/generate`. The latter stores the design and machine profile as source metadata next to a new content-addressed program. Neither endpoint enqueues or starts it. POST `/api/studio/pattern` returns a project and preview. It uses the same compiler and envelope validation. The editor uses `/api/studio/text` for outlines and `/api/studio/pixels` for authenticated PNG previews.
+
+## Archived designs
+
+Each generated program references an immutable, complete project including layer overrides and assets. The active machine profile is captured with it. Files with the same design share a SHA-256 reference. Editable project saves are independent. Changing a preset, deleting the project or removing the original program cannot alter the design retained by a queued or historical job.
+
+- `GET /api/jobs/{id}?includeDesign=false` omits embedded design data. `design_hash` identifies a snapshot, or is null for uploaded G-code. The full response still includes `metadata.source.design` for Studio jobs.
+- `GET /api/jobs/{id}/design` returns the exact archived JSON bytes as an attachment after checking their SHA-256 against `design_hash`. Hash the raw response bytes before parsing. Reserializing may change whitespace and escaping.
+- Use **Jobs → Original design** to export the snapshot. **Edit a copy** creates a new project with this source. Saving new G-code creates a separate file and requires a fresh review and job preflight. Existing machine instructions stay immutable.

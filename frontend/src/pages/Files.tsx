@@ -526,7 +526,7 @@ export default function Files() {
         )}
         {!!library && (
           <small>
-            {t('disk')} · {bytes(library.usage)} / {bytes(library.quota)}
+            {t('contentQuota')} · {bytes(library.usage)} / {bytes(library.quota)}
           </small>
         )}
       </Panel>

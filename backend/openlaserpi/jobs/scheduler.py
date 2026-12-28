@@ -85,14 +85,14 @@ class Scheduler:
     def queue(self, key: str, actor: str, material: str = "", project: str = "") -> dict[str, Any]:
         item = self.library.file(key)
         check(item["kind"] == "gcode", "compiled")
-        source = self.library.origin(key)
+        source, design_hash = self.library.origin(key)
         meta = {
             "size": item["size"],
             "source": source,
             "material": material or source.get("material", ""),
             "project": project or source.get("project", ""),
         }
-        return self._insert(item["name"], key, item["hash"], meta, actor)
+        return self._insert(item["name"], key, item["hash"], meta, actor, design_hash)
 
     def repeat(self, job: str, actor: str) -> dict[str, Any]:
         row = self.job(job)
@@ -100,11 +100,22 @@ class Scheduler:
         # Retain the immutable design and material, never a previous starting pose.
         meta = {k: v for k, v in row["metadata"].items() if k not in ("position", "offset")}
         return self._insert(
-            row["name"], row["file_id"], row["hash"], {**meta, "repeat": job}, actor
+            row["name"],
+            row["file_id"],
+            row["hash"],
+            {**meta, "repeat": job},
+            actor,
+            row["design_hash"],
         )
 
     def _insert(
-        self, name: str, file: str, sha: str, meta: dict[str, Any], actor: str
+        self,
+        name: str,
+        file: str,
+        sha: str,
+        meta: dict[str, Any],
+        actor: str,
+        design_hash: str | None,
     ) -> dict[str, Any]:
         m = self.machine
         check(m.profile.simulated, "physicalLocked", 403)
@@ -113,11 +124,12 @@ class Scheduler:
                 check(source["profile"] == m.profile.model_dump(), "profileMismatch")
         check(self.db.get("SELECT count(*) n FROM jobs WHERE state='queued'")["n"] < 100, "limit")
         key = uid()
+        self.db.reserve()
         profile = {"id": m.key, "revision": m.revision, "data": m.profile.model_dump()}
         with self.db.atomic():
             self.db.execute(
-                """INSERT INTO jobs(id,name,file_id,hash,instructions,profile,metadata,state,created,owner,size)
-             VALUES(?,?,?,?,?,?,?,'queued',?,?,?)""",
+                """INSERT INTO jobs(id,name,file_id,hash,instructions,profile,metadata,state,created,owner,size,design_hash)
+             VALUES(?,?,?,?,?,?,?,'queued',?,?,?,?)""",
                 key,
                 name,
                 file,
@@ -128,6 +140,7 @@ class Scheduler:
                 now(),
                 actor,
                 meta["size"],
+                design_hash,
             )
             self.db.execute("UPDATE files SET used=? WHERE id=?", now(), file)
             self.db.audit(actor, "job.queue", key)

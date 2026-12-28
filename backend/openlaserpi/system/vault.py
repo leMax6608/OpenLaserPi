@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.ciphers.base import AEADEncryptionContext
 
 from openlaserpi import VERSION
 from openlaserpi.configuration.profiles import Profile
-from openlaserpi.core import Config, Problem, check, uid
+from openlaserpi.core import Config, Problem, check, digest, uid
 from openlaserpi.database.store import Store, now
 from openlaserpi.integrations.mqtt import Broker
 
@@ -46,6 +46,22 @@ def available(path: Path, need: int) -> None:
 
 
 def assets(db: sqlite3.Connection) -> dict[str, str]:
+    # Validate the immutable Studio archive separately from SQLite's page checks.
+    # This iterates over individual rows in the backup worker, never the main loop.
+    check(db.execute("PRAGMA foreign_key_check").fetchone() is None, "integrity")
+    check(
+        db.execute(
+            """SELECT 1 FROM records WHERE kind='projects'
+        AND (data_bytes != length(CAST(data AS BLOB)) OR NOT json_valid(data)) LIMIT 1"""
+        ).fetchone()
+        is None,
+        "integrity",
+    )
+    for key, body, size in db.execute("SELECT hash,body,size FROM designs"):
+        check(
+            isinstance(body, str) and len(body.encode()) == size and digest(body) == key,
+            "integrity",
+        )
     result = {}
     for (sha,) in db.execute("SELECT hash FROM files UNION SELECT hash FROM jobs"):
         check(isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{64}", sha), "integrity")
@@ -211,9 +227,12 @@ def unpack(cfg: Config, tarpath: Path, dest: Path) -> dict[str, Any]:
             "integrity",
         )
     # Apply the same migrations as a normal boot, within the staging directory.
-    stage = Store(dest)
+    stage = Store(dest, cfg.quota)
     try:
         check(assets(stage.db) == hashes, "integrity")
+        usage = stage.usage()
+        check(usage["files"] == total, "integrity")
+        check(sum(usage.values()) <= cfg.quota, "storage", 413)
         check(
             Profile.model_validate(stage.record("profiles", "simulator")["data"]).simulated,
             "integrity",
