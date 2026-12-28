@@ -2,7 +2,6 @@ import { useApp } from './context'
 import type { Preview } from '../api/types'
 import { useLang } from '../locales'
 import { KeyValue, Notice, Panel } from './ui'
-import { number } from '../utils/format'
 
 export function ExtensionAlerts() {
   const { status, online } = useApp()
@@ -24,7 +23,7 @@ export function ExtensionAlerts() {
 }
 export function Analysis({ report }: { report: Preview }) {
   const { status } = useApp()
-  const { t, language } = useLang()
+  const { t, language, number, decimal } = useLang()
   const items = status.tools?.filter((tool) => tool.kind === 'analysis')
   if (!items?.length) return null
   return (
@@ -34,7 +33,7 @@ export function Analysis({ report }: { report: Preview }) {
         return (
           <Notice tone={n >= tool.threshold ? 'warning' : 'info'} key={tool.id}>
             <b>{tool.name[language]}</b> · {t('metric.' + tool.metric)} · {number(n)} /{' '}
-            {tool.threshold} {n >= tool.threshold && t('pluginAnalysis')}
+            {decimal(tool.threshold)} {n >= tool.threshold && t('pluginAnalysis')}
           </Notice>
         )
       })}
@@ -46,7 +45,7 @@ export function HostExtensions() {
     status: { host, machine: m, tools },
     online,
   } = useApp()
-  const { t, language } = useLang()
+  const { t, language, number, decimal } = useLang()
   const items = tools?.filter((tool) => tool.kind === 'dashboard')
   if (!items?.length) return null
   return (
@@ -64,7 +63,7 @@ export function HostExtensions() {
           return [
             tool.name[language] + ' · ' + t(key),
             <span className={n != null && n >= tool.threshold ? 'caution' : ''}>
-              {number(n, suffix, 1)} · {t('pluginThreshold')} {tool.threshold}
+              {number(n, suffix, 1)} · {t('pluginThreshold')} {decimal(tool.threshold)}
               {suffix}
             </span>,
           ]

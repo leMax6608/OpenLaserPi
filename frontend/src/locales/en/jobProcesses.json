@@ -1,0 +1,19 @@
+{
+  "jobProcessTitle": "Studio settings for this job",
+  "jobProcessHint": "The saved design supplies these values. They include local changes and stay independent of the current library.",
+  "jobProcessOne": "{layer} · 1 object",
+  "jobProcessMany": "{layer} · {count} objects",
+  "jobProcessOverride": "{layer} · {name} · Object override",
+  "jobProcessPower": "Target PWM",
+  "jobProcessPasses": "{count} passes",
+  "jobProcessSingle": "1 pass",
+  "jobProcessBack": "Previous settings",
+  "jobProcessNext": "Next settings",
+  "jobProcessPage": "{start}–{end} of {total}",
+  "jobProcessOrigin": "Job {hash}",
+  "jobProcessCopy": "Save as new preset",
+  "jobProcessRev": "Source revision {number}",
+  "jobProcessTime": "Wall time · {rate}× simulation",
+  "jobProgramTime": "Estimated program time",
+  "jobProgramFeed": "Peak feed incl. travel"
+}

@@ -188,7 +188,7 @@ interface Props {
   children: ReactNode
 }
 export function Bed({ project: p, change, selected, select, path, draw, finish, children }: Props) {
-  const { t } = useLang()
+  const { t, number, decimal } = useLang()
   const {
     status: { machine: m },
     canOperate,
@@ -568,12 +568,12 @@ export function Bed({ project: p, change, selected, select, path, draw, finish, 
         <small className="grow mono">
           {pointer
             ? 'X ' +
-              (pointer[0] / units).toFixed(2) +
+              number(pointer[0] / units, '', 2) +
               '  Y ' +
-              (pointer[1] / units).toFixed(2) +
+              number(pointer[1] / units, '', 2) +
               ' ' +
               p.unit
-            : w + ' × ' + h + ' mm'}
+            : decimal(w) + ' × ' + decimal(h) + ' mm'}
         </small>
         <IconButton label={t('zoomOut')} onClick={() => zoom(1.25)}>
           <Minus />

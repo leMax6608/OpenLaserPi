@@ -59,9 +59,16 @@ class Grbl:
     def __init__(self):
         self.offset: tuple[float, ...] | None = None
 
+    def build(self, line: str) -> str:
+        match = re.fullmatch(r"\[VER:(1\.1[a-z]?\.\d{1,8})(?::[^\[\]]*)?\]", line)
+        return match[1] if match else ""
+
     def identify(self, lines: list[str]) -> bool:
-        return any(re.match(r"^\[VER:1\.1[a-z]?\.", s) for s in lines) and not any(
-            "grblhal" in s.lower() or "fluidnc" in s.lower() for s in lines
+        return any(self.build(s) for s in lines) and not any(
+            s.startswith(("[FIRMWARE:", "[AXS:", "[NEWOPT:"))
+            or "grblhal" in s.lower()
+            or "fluidnc" in s.lower()
+            for s in lines
         )
 
     def status(self, line: str) -> Report:

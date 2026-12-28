@@ -86,7 +86,7 @@ export function JobReadout() {
     status: { machine: m },
     online,
   } = useApp()
-  const { t } = useLang()
+  const { t, number } = useLang()
   const job = m.job
   if (!job || !online) return null
   return (
@@ -94,7 +94,7 @@ export function JobReadout() {
       <div className="row between">
         <b>{job.name || t(job.kind)}</b>
         <strong>
-          {job.draining ? t('draining') : (Math.floor(job.progress * 10) / 10).toFixed(1) + '%'}
+          {job.draining ? t('draining') : number(Math.floor(job.progress * 10) / 10, '%')}
         </strong>
       </div>
       <progress aria-label={t('progress')} max={100} value={job.progress} />

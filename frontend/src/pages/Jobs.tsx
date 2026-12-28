@@ -11,6 +11,7 @@ import {
   Repeat,
   Trash2,
 } from 'lucide-react'
+import { JobProcesses } from '../features/JobProcesses'
 import type { Design } from '../features/studio/model'
 import type { Entry, Job, JobDetails, JobsList, Proof, Preview } from '../api/types'
 import { api, post, jsonFile } from '../api/http'
@@ -202,6 +203,7 @@ function JobView({ id }: { id: string }) {
                 />
               </Panel>
             )}
+            {item.design_hash && <JobProcesses key={item.id} job={item} />}
           </div>
           <div className="stack">
             <Panel
@@ -220,7 +222,12 @@ function JobView({ id }: { id: string }) {
                   [t('created'), stamp(item.created, language)],
                   [t('material'), item.metadata.material || '—'],
                   [t('project'), item.metadata.project || '—'],
-                  [t('duration'), stale ? '—' : duration(active ? m.job?.elapsed : item.duration)],
+                  [
+                    item.metadata.simulationRate
+                      ? t('jobProcessTime', { rate: item.metadata.simulationRate })
+                      : t('duration'),
+                    stale ? '—' : duration(active ? m.job?.elapsed : item.duration),
+                  ],
                   [
                     t('executed'),
                     stale ? '—' : (active ? m.job?.executed : item.executed) + ' / ' + item.total,

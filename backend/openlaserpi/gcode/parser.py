@@ -186,7 +186,19 @@ class Parser:
             check(arc is not None or target != self.pos, "stationaryPower")
         if not arc and target == self.pos:
             pwm = 0.0
-        block = Block(number, code, self.pos, target, speed, pwm, self.air, arc, dwell, self.layer)
+        block = Block(
+            number,
+            code,
+            self.pos,
+            target,
+            speed,
+            pwm,
+            self.air,
+            arc,
+            dwell,
+            self.layer,
+            program_end=self.end,
+        )
         for x, y in extremes(block):
             check(self.ctx.valid(x, y), "bounds")
         self.pos = target

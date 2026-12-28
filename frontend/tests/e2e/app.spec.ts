@@ -62,7 +62,7 @@ test('first run, administrator, controls, faults and localized session', async (
   await scan(page)
   await go('Maschinensteuerung')
   await go('X+')
-  await expect(page.locator('tbody').first()).toContainText('1.00')
+  await expect(page.locator('tbody').first()).toContainText('1,00 mm')
   await shot(page, 'machine-mobile')
   await go('Störung simulieren')
   await expect(page.locator('.top .state')).toHaveText('Alarm')
@@ -90,6 +90,7 @@ test('first run, administrator, controls, faults and localized session', async (
   await page.getByRole('link', { name: 'Machine', exact: true }).click()
   await expect(button('X+')).toBeVisible()
   await page.locator('.toast button').click()
+  await expect(page.locator('tbody').first()).toContainText('0.00 mm')
   await shot(page, 'machine')
   await page.getByRole('link', { name: 'Overview' }).click()
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
@@ -440,6 +441,7 @@ test('USB setup uses enumeration only, and snapshots stay separate from live sta
         enabled: true,
         ports: [device],
         ticket: 'fixture',
+        queries: ['?', '$I', '$$', '$G'],
       },
     }),
   )
@@ -945,11 +947,14 @@ test.describe('USB observation', () => {
     const status = async () => (await (await page.request.get('/api/status')).json()).machine
     await page.goto('/#/machine')
     await expect(page.getByText('PTY specimen')).toBeVisible()
+    await expect(page.getByText('? → $I → $$ → $G', { exact: true })).toBeVisible()
     const observe = page.getByLabel(/Observe GRBL status/)
     const isolated = page.getByLabel(/I have isolated/)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await isolated.check()
     await observe.check()
+    await expect(page.getByText('During observation only the status query repeats.')).toBeVisible()
+    await shot(page, 'observation-queries')
     await expect(isolated).not.toBeChecked()
     await expect(button('Start observation')).toBeDisabled()
     expect((await status()).inspection).toBe(false)
@@ -1067,6 +1072,7 @@ test('Custom 4 mm wood presets remain independent in the German library and Stud
   await expect(page.locator('.library-line')).toHaveCount(2)
   await shot(page, 'holz-library')
   await page.goto('/#/workspace/new')
+  await page.getByRole('textbox', { name: 'Projektname' }).fill('Holz · Probeschnitt')
   await go('Material wählen')
   await modal.getByLabel('Material, Sorte oder Stärke suchen').fill('holz 4,0 mm')
   await expect(modal.getByText('Holz · 4 mm', { exact: true }).first()).toBeVisible()
@@ -1118,6 +1124,82 @@ test('Custom 4 mm wood presets remain independent in the German library and Stud
     category: 'Holz',
     revision: 2,
   })
+  await go('Vorprüfung')
+  await expect(button('Simulation starten')).toBeDisabled()
+  await page.getByRole('checkbox', { name: /Ich bin vor Ort/ }).check()
+  const started = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/api/jobs/' + ticket.id + '/start'),
+  )
+  await go('Simulation starten')
+  const snapshot = await (await started).json()
+  expect(snapshot.machine.state).toBe('running')
+  const context = page.context()
+  await page.close()
+  expect(context.pages()).toHaveLength(0)
+  const record = async () => await (await context.request.get('/api/jobs/' + ticket.id)).json()
+  await expect.poll(async () => (await record()).state, { timeout: 30000 }).toBe('completed')
+  const finished = await record()
+  expect(finished.total).toBeGreaterThan(1)
+  expect(finished.sent).toBe(finished.total)
+  expect(finished.accepted).toBe(finished.total)
+  expect(finished.executed).toBe(finished.total)
+  const history = await context.newPage()
+  await history.goto('/#/jobs/' + ticket.id)
+  await expect(history.locator('.state.completed').first()).toBeVisible()
+  await expect(history.getByText('Holz · 4 mm', { exact: true }).first()).toBeVisible()
+  const process = history.locator('.job-process')
+  await expect(process).toHaveCount(1)
+  for (const value of [
+    '1400 mm/min',
+    '4 %',
+    '3 Durchgänge',
+    'PWM-Sollwert 40 / 1000',
+    'Druckluft',
+    'Quellversion 2',
+  ]) {
+    await expect(process).toContainText(value)
+  }
+  await expect(history.getByText('Laufzeit · 8× Simulation')).toBeVisible()
+  await expect(history.getByText('80,0 × 50,0 mm')).toBeVisible()
+  await expect(history.getByText('4,0 %')).toBeVisible()
+  await shot(history, 'holz-history')
+  await scan(history)
+  await history.setViewportSize({ width: 375, height: 812 })
+  await process.scrollIntoViewIfNeeded()
+  await shot(history, 'holz-history-mobile')
+  await scan(history)
+  await history.getByRole('button', { name: /Als neue Vorlage speichern/ }).click()
+  const editor = history.getByRole('dialog', { name: 'Neue Vorlage' })
+  await expect(editor.getByLabel('Stärke (mm)', { exact: true })).toHaveValue('4')
+  await expect(editor.getByLabel('Geschwindigkeit', { exact: true })).toHaveValue('1400')
+  await expect(editor.getByLabel('Leistung (%)', { exact: true })).toHaveValue('4')
+  const newName = 'Holz 4 mm · aus Verlauf'
+  await editor.getByLabel('Name', { exact: true }).fill(newName)
+  await editor.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(editor).toHaveCount(0)
+  const library = await (await context.request.get('/api/materials')).json()
+  const byName = (name: string) => library.find((r: { name: string }) => r.name === name)
+  expect(byName(cut).revision).toBe(2)
+  expect(byName(newName)).toMatchObject({
+    revision: 1,
+    data: {
+      personal: true,
+      category: 'Holz',
+      thickness: 4,
+      source: 'Auftrag ' + ticket.id.slice(0, 12),
+      status: 'untested',
+      settings: {
+        stock: null,
+        profileId: 'simulator',
+        speed: 1400,
+        power: 4,
+        passes: 3,
+        air: true,
+        operation: 'cut',
+      },
+    },
+  })
+  expect((await record()).metadata).toEqual(finished.metadata)
 })
 
 test('Offline guide finds wood by thickness and creates an editable zero-output copy', async ({

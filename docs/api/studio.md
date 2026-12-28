@@ -55,6 +55,10 @@ Each generated program references an immutable, complete project including layer
 - `GET /api/jobs/{id}/design` returns the exact archived JSON bytes as an attachment after checking their SHA-256 against `design_hash`. Hash the raw response bytes before parsing. Reserializing may change whitespace and escaping.
 - Use **Jobs → Original design** to export the snapshot. **Edit a copy** creates a new project with this source. Saving new G-code creates a separate file and requires a fresh review and job preflight. Existing machine instructions stay immutable.
 
+### Process summary after alpha.1
+
+`GET /api/jobs/{id}/processes?offset=0&limit=6` requires read access and validates the archived design hash. It returns `items`, `total`, `offset`, `limit` and the archived controller power `ceiling`. Offset is 0–1,000. Page size is 1–20. Each item reports `layer`, `object` (null for inherited settings), object `count`, the copied `settings` and rounded target `pwm` on that scale. Object overrides appear separately. Hidden and empty layers are omitted. Rows summarize preparation choices independently of path order, emitted pixel values or execution progress. A missing design returns 404. Preset deletion or edits cannot change the response. The job metadata field `simulationRate` records the virtual clock multiplier at start for new simulated runs.
+
 ## Consistent previews
 
 Studio sends the complete `review` object from the preview response when saving G-code. It includes `instance` for the running service, the machine `epoch`, a SHA-256 of the normalized `design` and the expected `program` digest. A material label can be supplied separately. A modified design or different program returns HTTP 409. A changed origin, profile, pose or server invalidates the review even when the program would have the same bytes. Discard the old preview and calculate it again. The server rechecks state after compilation and again at file commit.

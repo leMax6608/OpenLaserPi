@@ -21,6 +21,7 @@ interface Discovery {
   ports: Port[]
   enabled: boolean
   ticket: string | null
+  queries?: string[]
 }
 
 function StatusSample({ data }: { data: Observation }) {
@@ -161,6 +162,7 @@ export function Inspection() {
   const ready =
     !!match &&
     !!devices?.ticket &&
+    !!devices.queries?.length &&
     online &&
     !!devices.enabled &&
     !m.inspection &&
@@ -229,6 +231,16 @@ export function Inspection() {
                 {devices.ports.length === 0 && <p>{t('serialUnknown')}</p>}
               </div>
               {!devices.enabled && <Notice>{t('diagnosticOff')}</Notice>}
+              {devices.ticket &&
+                (devices.queries?.length ? (
+                  <div>
+                    <small>{t('diagnosticRequestPlan')}</small>
+                    <code>{devices.queries.join(' → ')}</code>
+                    {watch && <small>{t('diagnosticWatchPlan')}</small>}
+                  </div>
+                ) : (
+                  <Notice>{t('diagnosticReviewNew')}</Notice>
+                ))}
               <p>
                 {t(
                   !m.profile.port

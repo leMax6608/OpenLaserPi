@@ -1,0 +1,5 @@
+{
+  "diagnosticRequestPlan": "Planned read-only queries",
+  "diagnosticWatchPlan": "During observation only the status query repeats.",
+  "diagnosticReviewNew": "The query list is unavailable. Refresh the device list before inspection."
+}

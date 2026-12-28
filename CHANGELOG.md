@@ -2,6 +2,14 @@
 
 Changes follow semantic versioning. The 0.x series is experimental. Store an independent copy of your data and recovery key before changing releases.
 
+## Unreleased
+
+- Review Studio settings per layer and object from a job record, copy them into personal presets and see the simulation rate alongside elapsed time.
+- Use locale-specific decimal marks for machine readouts, storage and preview measurements.
+
+- Check pending protocol feedback during virtual holds, reject duplicate acknowledgments and invalidate an uncertain link after short writes. No change to the physical control lock.
+- Show planned diagnostic reads before an inspection. Parse FluidNC build versions separately from compatibility versions. Request the documented grblHAL extended identity and omit vendor settings.
+
 ## 0.1.0-alpha.1 · initial prerelease
 
 ### Control

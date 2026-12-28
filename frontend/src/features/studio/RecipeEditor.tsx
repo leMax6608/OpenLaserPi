@@ -18,7 +18,7 @@ export function RecipeEditor({
   initial: Recipe
   row?: Entry<Recipe>
   close: () => void
-  done: (row: Entry<Recipe>) => Promise<void>
+  done?: (row: Entry<Recipe>) => Promise<void>
 }) {
   const { t } = useLang()
   const {
@@ -52,7 +52,7 @@ export function RecipeEditor({
         row ? 'PUT' : 'POST',
         row && row.data.favorite === data.favorite ? { ...data, favorite: undefined } : data,
       )
-      await done(entry)
+      await done?.(entry)
       close()
     }, t('saved'))
     wait(false)

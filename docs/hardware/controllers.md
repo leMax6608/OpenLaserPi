@@ -4,14 +4,22 @@
 | --- | --- | --- |
 | OpenLaserPi Virtual 400 | Simulated XY, configurable supplemental Z or A jogging, feed, commanded PWM, air, alarms, jobs | Python and Chromium |
 | GRBL 1.1 | Diagnostic serial subset, status snapshot and temporary read-only observation, build, selected settings, modal report | Software tests with a real PySerial port on a PTY |
-| grblHAL | Experimental extended-axis status and family identification | Parser fixtures only |
-| FluidNC | Experimental family identification and compatible status subset, no network configuration dump | Parser fixtures only |
+| grblHAL | Experimental extended-axis status and family identification | Synthetic build and status responses over a private PTY |
+| FluidNC | Experimental family identification and compatible status subset, no network configuration dump | Synthetic build and status responses over a private PTY |
 | Marlin | Offline build report only. No transport or control support. | Synthetic M115 fixtures |
 | SCULPFUN S30 family | Unconfigured GRBL profile, physical operation locked | No physical tests |
 
 Discovery enumerates USB ports and resolves persistent Linux by-id links. No port opens without an administrator choosing a physical profile and confirming isolation on a server with diagnostics enabled. The adapter limits output to status, build and read-only reports, stops on unexpected state and closes after inspection. Opening a port can still pulse DTR or RTS and reset a controller. Board startup scripts can be hazardous. Keep emission and motor power independently isolated. Captured position units depend on the reporting configuration. A snapshot is never a live connection.
 
 For the simulator, one line is outstanding. Acceptance, planner execution and the final dwell fence plus an idle report are distinct. Feed hold affects the simulation only. Flush and reset do not prove physical motion has stopped. No real recovery, unlock, homing, firmware write or laser emission command path is enabled.
+
+### Ordering and fault tests
+
+The receive-only dialogue handles the controller's [push and response messages](https://github.com/gnea/grbl/wiki/Grbl-v1.1-Interface) separately. A status push cannot pay for an outstanding line. The adapter limits the response window to 32 frames. A program-end message is only acceptable for an explicit M2 or M30, once. A duplicate or unsolicited acknowledgment, door report, reset, alarm or malformed input interrupts streaming. Pending input is also checked during holds, between blocks and before an operator can resume.
+
+The simulator checks each short write, attempts a reset independently of hold and exposes an unknown state on uncertain transmission. A fallback reset cannot prove the original state transition occurred. Recover, review the situation and reconnect explicitly. This behavior applies to the virtual board. No physical transport can be connected to the job scheduler.
+
+The [dialogue tests](../../tests/integration/test_dialogue.py) use disposable local pseudoterminals for send-response timing, early idle, fragmented frames and the synchronization query. The [adapter tests](../../tests/integration/test_controller_families.py) use synthetic versions and check that device and network names stay out of responses. The PTYs are allocated inside the tests. No physical port or host setting is used.
 
 ## Sources
 
@@ -26,6 +34,16 @@ For the simulator, one line is outstanding. Acceptance, planner execution and th
 Enabling the host option only makes read-only inspection available. Start with **Settings → Connection setup** or return to **Machine** from an already selected physical profile. A saved profile copy selects its device by the listed by-id path where possible. Manually entered paths must also match a current USB enumeration. An arbitrary path, TCP URL or pipe is never opened.
 
 An administrator session can request `GET /api/machine/ports?epoch=<selection epoch>`. Enumeration does not open a port. A matching, disconnected selection can yield a single-use ticket valid for at most 120 seconds. Check the controller identity, connected cable, firmware family and baud rate locally before confirming independent physical isolation. Treat missing and duplicated USB serial numbers as ambiguous. USB descriptor matching cannot establish a trusted safety boundary.
+
+The review displays the exact fixed query sequence from the server. These sequences apply to this revision. A selected profile is a declaration by the operator. Always compare it to the controller manual before review.
+
+| Profile | Read-only query sequence | Interpretation |
+| --- | --- | --- |
+| GRBL 1.1 | `?` → `$I` → `$$` → `$G` | Stationary status, family, selected numeric settings and parser modes. `$13` controls reporting units. |
+| grblHAL | `?` → `$I+` → `$G` | The [extended build query](https://github.com/grblHAL/core/blob/master/system.c) must include the exact grblHAL firmware marker. Skip settings. |
+| FluidNC | `?` → `$I` → `$G` | Extract only the numeric FluidNC build from its [version report](https://github.com/bdring/FluidNC/blob/main/FluidNC/src/Report.cpp). The compatibility number can differ. Skip settings. |
+
+Coordinates without reporting units remain raw. Family detection, version parsing and observed axis counts do not validate safety capabilities. No fallback to a different query sequence is attempted.
 
 The UI sends the ticket and the isolation acknowledgement to `POST /api/machine/inspect`. No client-provided path or raw query is accepted. Re-selection, a new session, expiry, a changed USB descriptor or another inspection invalidates the review. The pending I/O task retains ownership even if the request disappears. The adapter stops querying after a fault, unexpected reset, active pins, nonzero reported feed or spindle speed, or reported accessory activity. A response timeout is an unknown condition. A successful response is a historical snapshot. Verify the values against the actual installation. It never writes a setting or promotes a profile to verified.
 

@@ -14,7 +14,7 @@ import {
   IconButton,
 } from '../components/ui'
 import { useLang } from '../locales'
-import { bytes, stamp } from '../utils/format'
+import { stamp } from '../utils/format'
 
 interface Diagnostics {
   runtime: {
@@ -71,7 +71,7 @@ const titles = {
 const base = '/system/backups'
 
 export default function System() {
-  const { t, language } = useLang()
+  const { t, language, bytes } = useLang()
   const {
     admin,
     status: { host, machine },

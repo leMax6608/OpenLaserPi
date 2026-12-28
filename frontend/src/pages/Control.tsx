@@ -16,11 +16,11 @@ import { Field, Header, Panel, Button } from '../components/ui'
 import { Position, Metrics } from '../components/Position'
 import { JobReadout, MachineState } from '../components/Status'
 import { useLang } from '../locales'
-import { stamp, number } from '../utils/format'
+import { stamp } from '../utils/format'
 import { Inspection } from '../features/Inspection'
 
 export default function Control() {
-  const { t, language } = useLang()
+  const { t, language, number, decimal } = useLang()
   const {
     admin,
     online,
@@ -144,7 +144,7 @@ export default function Control() {
                     <select value={delta} onChange={(e) => increment(+e.target.value)}>
                       {choices.map((mm) => (
                         <option key={mm} value={mm}>
-                          {+(mm / length).toFixed(6)}
+                          {decimal(+(mm / length).toFixed(6))}
                         </option>
                       ))}
                     </select>

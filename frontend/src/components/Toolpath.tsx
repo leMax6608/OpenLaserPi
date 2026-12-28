@@ -5,20 +5,20 @@ import type { Preview, Bounds, Profile } from '../api/types'
 import { useLang } from '../locales'
 import { useApp } from './context'
 import { IconButton, KeyValue, Notice } from './ui'
-import { duration, number } from '../utils/format'
+import { duration } from '../utils/format'
 
 export function PreviewSummary({ report, profile }: { report: Preview; profile: Profile }) {
-  const { t } = useLang()
+  const { t, number } = useLang()
   const b = report.markBounds ?? report.bounds
   return (
     <>
       <KeyValue
         items={[
           [t('bounds'), number(b[2] - b[0]) + ' × ' + number(b[3] - b[1]) + ' mm'],
-          [t('estimated'), duration(report.seconds)],
+          [t('jobProgramTime'), duration(report.seconds)],
           [t('travel'), number(report.travel, ' mm')],
           [t('mark'), number(report.burn, ' mm')],
-          [t('maxFeed'), number(report.maxFeed, ' mm/min', 0)],
+          [t('jobProgramFeed'), number(report.maxFeed, ' mm/min', 0)],
           [t('pwm'), number((100 * report.maxPower) / (profile.maxPower || 1), ' %')],
         ]}
       />
@@ -49,7 +49,7 @@ export function Toolpath({
   live?: boolean
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const { t, theme } = useLang()
+  const { t, theme, number, decimal } = useLang()
   const {
     online,
     status: { machine: m },
@@ -175,12 +175,12 @@ export function Toolpath({
     ctx.restore()
     for (let n = Math.ceil((34 - ox) / scale / step); X(n * step) < w - 16; n++) {
       const v = n * step
-      if (v >= 0 && v <= width) ctx.fillText(String(+v.toFixed(3)), X(v), h - 7)
+      if (v >= 0 && v <= width) ctx.fillText(decimal(+v.toFixed(3)), X(v), h - 7)
     }
     ctx.textAlign = 'right'
     for (let n = Math.ceil((oy - h + 25) / scale / step); Y(n * step) > 4; n++) {
       const v = n * step
-      if (v >= 0 && v <= height) ctx.fillText(String(+v.toFixed(3)), 31, Y(v) + 4)
+      if (v >= 0 && v <= height) ctx.fillText(decimal(+v.toFixed(3)), 31, Y(v) + 4)
     }
   }, [
     report,
@@ -199,6 +199,7 @@ export function Toolpath({
     x,
     y,
     theme,
+    decimal,
   ])
   function inspect(px: number, py: number) {
     let best = (7 / scale) ** 2
@@ -310,7 +311,7 @@ export function Toolpath({
           {pointer.length > 2 && (
             <>
               {' '}
-              · {number(pointer[2], ' mm/min', 1)} · {t('pwm')} {pointer[3]}%
+              · {number(pointer[2], ' mm/min', 1)} · {t('pwm')} {decimal(pointer[3])}%
             </>
           )}
         </small>

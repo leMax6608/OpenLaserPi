@@ -38,6 +38,12 @@ Use **New preset** for the full single-process form. Choose vector cut, line, fi
 
 Picking a preset copies its values to a layer. Use **Object settings** for an explicit exception, or return to layer settings. A local override takes precedence over future layer changes. **Save as preset** creates a personal entry. The compiler verifies every effective process against the current profile. A preset can never edit imported G-code.
 
+### Reuse a process from history
+
+On the development branch after alpha.1, open a Studio job in **Jobs**. Under the preview, **Studio settings for this job** groups objects that inherited their layer settings. Objects with a local override have a separate row. Open **Save as new preset** on the desired row, choose a name and confirm the machine, stock and process. This creates a separate personal, untested recipe by default. A stored revision describes the source at the time of copying. Local overrides can differ from it. The original process, archived project and generated program stay unchanged.
+
+The readout shows the requested speed, power, pass count and the configured PWM target. Raster settings give a ceiling. Pixel processing can command lower levels. The preview also reports the peak feed across all moves, including travel. A simulation rate next to wall time explains why an accelerated run can be shorter than its program estimate. No material recipe is inferred from imported machine code.
+
 ### Compare values and keep a new preset
 
 Use the flask next to a compatible cut, line or fill preset in simulation. This copies the material, units and starting values into **Material test**. For a blank comparison use the button above the library. Set the cell size, spacing and starting position in mm.

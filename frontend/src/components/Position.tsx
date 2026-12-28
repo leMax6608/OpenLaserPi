@@ -1,7 +1,6 @@
 import { KeyValue } from './ui'
 import { useApp } from './context'
 import { useLang } from '../locales'
-import { number } from '../utils/format'
 
 export function Position({
   compact = false,
@@ -14,7 +13,7 @@ export function Position({
     status: { machine: m },
     online,
   } = useApp()
-  const { t } = useLang()
+  const { t, number } = useLang()
   const axes = m.profile.axes.split('')
   return (
     <div className="coords">
@@ -55,7 +54,7 @@ export function Metrics() {
     status: { machine: m },
     online,
   } = useApp()
-  const { t } = useLang()
+  const { t, number } = useLang()
   return (
     <KeyValue
       items={[
