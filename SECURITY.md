@@ -10,6 +10,10 @@ Run `uv audit --locked` and `pnpm --dir frontend audit`. On 2026-12-28 uv report
 
 Security controls reduce risk. They have not been independently audited. Only the current development branch receives fixes during alpha.
 
+## Upload handling
+
+Follow the [upload contract](docs/api/http.md#upload-admission-and-limits). The server uses a separate unprivileged data directory, generated immutable content paths and attachment downloads. File types are allowlisted. Route authorization precedes [bounded multipart parsing](https://www.starlette.io/requests/#request-files), with credential checks repeated after an upload. Limit access to trusted workshop users. These [defense-in-depth practices](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) cannot eliminate the risks of malformed content or denial of service.
+
 ## PDF import
 
 Keep the browser updated. Use the packaged application server. It applies a separate sandbox and content security policy to the converter. Preserve those headers in any reverse proxy. The page runs without a same-origin grant, forms, plug-ins or network connections. An isolated worker parses the selected bytes. A private channel passes an explicitly bounded grayscale image to Studio. No PDF scripting API or HTML content is enabled. Input limits and a conversion timeout reduce resource exposure, but malformed documents can still exhaust browser resources. The converter is experimental and cannot establish the correctness of a page rendering. See [Studio limits](docs/getting-started/studio.md).

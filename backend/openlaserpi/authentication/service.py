@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.requests import HTTPConnection
 
 from openlaserpi.configuration.profiles import Language, Role, Theme
 from openlaserpi.core import Config, Model, Problem, check, digest, uid
@@ -214,14 +215,18 @@ class Auth:
             raise Problem("unauthorized", 401)
         return Principal(**row, key=hashed)
 
+    def principal(self, request: HTTPConnection) -> Principal:
+        headers = request.headers.getlist("authorization")
+        if not headers:
+            return self.authenticate(request.cookies.get(COOKIE))
+        check(len(headers) == 1 and headers[0].startswith("Bearer "), "unauthorized", 401)
+        return self.authenticate(headers[0].removeprefix("Bearer "), True)
+
 
 def require(permission: str):
     async def authorize(request: Request) -> Principal:
         auth: Auth = request.app.state.service.auth
-        header = request.headers.get("authorization", "")
-        who = auth.authenticate(
-            header.removeprefix("Bearer ") if header else request.cookies.get(COOKIE), bool(header)
-        )
+        who = auth.principal(request)
         who.allow(permission)
         return who
 

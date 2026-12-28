@@ -30,6 +30,7 @@ class Service:
         self.host = health(cfg.root)
         self.clients = 0
         self.writers = 0
+        self.uploads = 0
         self.readers = 0
         self.locked = False
         self.restoring = False

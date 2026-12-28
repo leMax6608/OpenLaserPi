@@ -43,6 +43,8 @@
 | macOS 27 arm64 | 108 focused checks for parser, jobs, Studio and translations. Invalid stationary M3, precision loss and ambiguous arcs produce matching line errors in preview and preflight with no virtual TX or approval. | Local runs, 2026-12-28 |
 | Ubuntu 24.04 hosted runner | PDF isolation, 12 Chromium journeys and gates | [Quality 52285428706](https://github.com/leMax6608/OpenLaserPi/actions/runs/52285428706) |
 | macOS 27 arm64 | 50 catalog, storage, job and live status checks. Chromium upload, paging, rename, duplicate, session, preview invalidation and profile change. Layout and axe checks at 360 and 1280 px. | Local runs, 2026-12-28 |
+| Ubuntu 24.04 hosted runner | Constant power, arc and numeric validation | [Quality 52285535685](https://github.com/leMax6608/OpenLaserPi/actions/runs/52285535685) |
+| macOS 27 arm64 | 93 integration regressions plus five request-level admission tests with delayed uploads, unconsumed bodies, WebSocket denial, parallel pause and abort. 43 documentation, translation and admission checks including those five. | Local runs, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

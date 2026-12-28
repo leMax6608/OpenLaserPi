@@ -17,7 +17,7 @@ from starlette.exceptions import HTTPException
 from openlaserpi import VERSION
 from openlaserpi.api import accounts, cameras, integrations, jobs, machine, plugins, studio, system
 from openlaserpi.authentication.http import Guard, origin_ok
-from openlaserpi.authentication.service import COOKIE, Reader
+from openlaserpi.authentication.service import Reader
 from openlaserpi.core import Config, Problem
 from openlaserpi.service import Service
 
@@ -85,7 +85,11 @@ def create_app(config: Config | None = None) -> FastAPI:
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
         return JSONResponse(
-            {"code": "notFound" if exc.status_code == 404 else "invalid"},
+            {
+                "code": {404: "notFound", 408: "transferTimeout", 413: "tooLarge"}.get(
+                    exc.status_code, "invalid"
+                )
+            },
             status_code=exc.status_code,
         )
 
@@ -110,9 +114,8 @@ def create_app(config: Config | None = None) -> FastAPI:
         if svc.restoring or not origin_ok(ws.headers, cfg, not header) or svc.clients >= 24:
             await ws.close(code=1008)
             return
-        raw = header.removeprefix("Bearer ") if header else ws.cookies.get(COOKIE)
         try:
-            svc.auth.authenticate(raw, bool(header))
+            svc.auth.principal(ws)
         except Problem:
             await ws.close(code=1008)
             return
@@ -123,7 +126,7 @@ def create_app(config: Config | None = None) -> FastAPI:
                 if svc.restoring:
                     await ws.close(code=1012)
                     return
-                svc.auth.authenticate(raw, bool(header))
+                svc.auth.principal(ws)
                 async with asyncio.timeout(2):
                     await ws.send_json(svc.snapshot())
                 try:

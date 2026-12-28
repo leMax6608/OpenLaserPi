@@ -1,0 +1,4 @@
+{
+  "error.transferBusy": "The server is handling other uploads. Try again shortly.",
+  "error.transferTimeout": "The upload timed out. Check your connection and try again."
+}

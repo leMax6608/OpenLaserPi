@@ -1,9 +1,13 @@
 """Same-origin browser boundary, upload caps and secure response headers."""
 
+import asyncio
+import time
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.exceptions import HTTPException
+from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -41,21 +45,37 @@ class Guard:
         method = scope["method"]
         url = scope["path"]
         size = 0
-        cap = (
-            self.cfg.max_file + 65536
-            if url in ("/api/files", "/api/studio/import")
-            else 5 * 1024**2
-        )
-
-        if url == "/api/system/backups/import":
+        cap = 64 * 1024
+        if url in ("/api/files", "/api/studio/import"):
+            cap = self.cfg.max_file + 65536
+        elif url == "/api/system/backups/import":
             cap = self.cfg.quota + 512 * 1024**2
+        elif url.startswith("/api/plugins/") and url.endswith("/import"):
+            cap = 512 * 1024 + 65536
+        elif url.startswith(
+            ("/api/projects", "/api/studio/", "/api/plugins", "/api/materials/import")
+        ):
+            cap = 5 * 1024**2
+        elif url in ("/api/login", "/api/machine/control"):
+            cap = 4096
+        elif url == "/api/machine/reports":
+            cap = 256 * 1024
+
+        deadline = time.monotonic() + (600 if url == "/api/system/backups/import" else 180)
 
         async def limited() -> Message:
             nonlocal size
-            message = await receive()
+            if method in ("GET", "HEAD"):
+                return await receive()
+            try:
+                async with asyncio.timeout(min(30, deadline - time.monotonic())):
+                    message = await receive()
+            except TimeoutError as exc:
+                raise HTTPException(408) from exc
             size += len(message.get("body", b""))
             if size > cap:
-                raise Problem("tooLarge", 413)
+                # FastAPI preserves HTTPException during its own JSON decoding.
+                raise HTTPException(413)
             return message
 
         async def secure(message: Message) -> None:
@@ -117,6 +137,14 @@ class Guard:
             if write and svc.maintenance and url != "/api/machine/control":
                 raise Problem("maintenance", 503)
             if write:
+                if url.startswith("/api/") and url not in ("/api/login", "/api/setup"):
+                    # Before JSON buffering. Endpoint dependencies authenticate
+                    # again after the body arrives and check route permissions.
+                    who = svc.auth.principal(HTTPConnection(scope))
+                    if cap > 65536 and url != "/api/system/backups/import":
+                        who.allow("operate")
+                if svc.writers >= 8 and url != "/api/machine/control":
+                    raise Problem("transferBusy", 429)
                 svc.writers += 1
             if read:
                 svc.readers += 1

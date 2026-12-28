@@ -1,0 +1,4 @@
+{
+  "error.transferBusy": "Der Server verarbeitet weitere Übertragungen. Versuche es gleich erneut.",
+  "error.transferTimeout": "Die Übertragung hat zu lange gedauert. Prüfe die Verbindung und versuche es erneut."
+}

@@ -2,17 +2,17 @@
 
 import asyncio
 import io
-from typing import Annotated, Literal
+from typing import Literal
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageDraw
 from pydantic import Field
 
+from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import Model, check, uid
-from openlaserpi.jobs.library import safe_name
 from openlaserpi.jobs.scheduler import evaluate
 from openlaserpi.materials.schema import Collection, Process, Recipe
 from openlaserpi.projects.compiler import Compiler, pattern, processed_image
@@ -131,16 +131,11 @@ async def text(request: Request, who: Operator, data: Text):
         return await asyncio.to_thread(text_paths, data.text)
 
 
-@router.post("/studio/import")
-async def design(
-    request: Request,
-    who: Operator,
-    file: Annotated[UploadFile, File()],
-    unit: Annotated[Literal["mm", "in", ""], Form()] = "",
-):
+@router.post("/studio/import", openapi_extra=intake.upload_schema("unit"))
+async def design(request: Request, who: Operator):
     svc: Service = request.app.state.service
-    name = safe_name(file.filename or "")
-    async with svc.worker:
+    async with intake.upload(request, who, "unit") as (file, name, unit), svc.worker:
+        check(unit in ("mm", "in", ""), "invalid", 422)
         payload = await file.read(svc.cfg.max_file + 1)
         check(len(payload) <= svc.cfg.max_file, "tooLarge", 413)
         return await asyncio.to_thread(convert, name, payload, unit)

@@ -1,14 +1,13 @@
 """Curated data packages always go through normal model and role checks."""
 
 import asyncio
-from typing import Annotated, Literal
+from typing import Literal
 
-from fastapi import APIRouter, File, Request, UploadFile
+from fastapi import APIRouter, Request
 
-from openlaserpi.api import cameras, machine, studio
+from openlaserpi.api import cameras, intake, machine, studio
 from openlaserpi.authentication.service import Administrator, Operator, Reader
 from openlaserpi.core import Problem, check
-from openlaserpi.jobs.library import safe_name
 from openlaserpi.plugins.catalog import Install, Manifest, Options, examples
 from openlaserpi.service import Service
 
@@ -86,17 +85,17 @@ async def copy(
     return result
 
 
-@router.post("/{key}/import")
-async def load_csv(request: Request, who: Operator, key: str, file: Annotated[UploadFile, File()]):
+@router.post("/{key}/import", openapi_extra=intake.upload_schema())
+async def load_csv(request: Request, who: Operator, key: str):
     svc: Service = request.app.state.service
     revision, item = svc.plugins.get(key, True)
     importer = item.manifest.contributes.importer
-    name = safe_name(file.filename or "")
-    check(name.lower().endswith(".csv"), "format")
     if not importer:
         raise Problem("unsupported")
-    async with svc.worker:
+    async with intake.upload(request, who, maximum=512 * 1024) as (file, name, _), svc.worker:
+        check(name.lower().endswith(".csv"), "format")
         data = await file.read(512 * 1024 + 1)
         project = await asyncio.to_thread(importer.project, data, svc.machine.key, name)
+    who.recheck(svc.db)
     check(svc.plugins.get(key, True)[0] == revision, "conflict", 409)
     return await studio.create_project(request, who, project)

@@ -1,10 +1,11 @@
 import asyncio
-from typing import Annotated, Literal
+from typing import Literal
 
-from fastapi import APIRouter, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import Field, StrictBool
 
+from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
 from openlaserpi.core import Model, check
 from openlaserpi.database.store import now
@@ -137,16 +138,10 @@ async def delete_folder(request: Request, who: Operator, name: str):
     return {"ok": True}
 
 
-@router.post("/files")
-async def upload(
-    request: Request,
-    who: Operator,
-    file: Annotated[UploadFile, File()],
-    folder: Annotated[str, Form()] = "",
-):
+@router.post("/files", openapi_extra=intake.upload_schema("folder"))
+async def upload(request: Request, who: Operator):
     svc = request.app.state.service
-    name = safe_name(file.filename or "")
-    async with svc.worker:
+    async with intake.upload(request, who, "folder") as (file, name, folder), svc.worker:
         return await svc.library.add(name, folder, file.file, who)
 
 
