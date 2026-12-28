@@ -13,7 +13,10 @@ if ($sidecar -cne "$digest  $($packages[0].Name)") { throw 'Windows installer di
 $install = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$destination`"") -PassThru -Wait
 if ($install.ExitCode -ne 0) { throw "Installer returned $($install.ExitCode)" }
 $application = Join-Path $destination 'OpenLaserPi Setup.exe'
-$test = Start-Process -FilePath $application -ArgumentList '--self-test' -Wait -PassThru
-if ($test.ExitCode -ne 0) { throw "Installed self-test returned $($test.ExitCode)" }
-$remove = Start-Process -FilePath (Join-Path $destination 'unins000.exe') -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
-if ($remove.ExitCode -ne 0 -or (Test-Path $application)) { throw 'Removal failed' }
+try {
+    uv run --locked --group setup python -I scripts/check_installed_setup.py $application
+    if ($LASTEXITCODE -ne 0) { throw 'Installed Setup failed verification' }
+} finally {
+    $remove = Start-Process -FilePath (Join-Path $destination 'unins000.exe') -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
+    if ($remove.ExitCode -ne 0 -or (Test-Path $application)) { throw 'Removal failed' }
+}

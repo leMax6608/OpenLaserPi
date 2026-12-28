@@ -62,4 +62,4 @@ desktop-check:
 	uv run --locked --group setup pytest installer/tests
 
 desktop-package: build
-	uv run --locked --group setup python scripts/package_setup.py
+	uv run --isolated --managed-python --python 3.12.16 --locked --group setup python scripts/package_setup.py
