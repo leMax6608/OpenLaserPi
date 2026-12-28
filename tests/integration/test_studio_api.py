@@ -99,6 +99,9 @@ def test_pdf_is_not_a_server_format(client):
 
 
 def test_pdf_frame_always_has_restricted_policy(tmp_path):
+    import base64
+    import hashlib
+
     from fastapi.testclient import TestClient
     from openlaserpi.core import Config
     from openlaserpi.main import create_app
@@ -106,12 +109,18 @@ def test_pdf_frame_always_has_restricted_policy(tmp_path):
     site = tmp_path / "web"
     site.mkdir()
     (site / "index.html").write_text("<html></html>")
-    (site / "pdf-frame.html").write_text("<html></html>")
+    source = "const name = 'OpenLaserPi';\n"
+    (site / "pdf-frame.js").write_text(source)
     with TestClient(create_app(Config(tmp_path / "data", site))) as session:
         frame = session.get("/pdf-frame.html?source=other")
         assert frame.is_success
         assert frame.headers["X-Frame-Options"] == "SAMEORIGIN"
         policy = frame.headers["Content-Security-Policy"].split("; ")
+        expected = base64.b64encode(hashlib.sha256(source.encode()).digest()).decode()
+        assert f"script-src 'sha256-{expected}' blob:" in policy
+        assert f"<script>{source}</script>" in frame.text
+        assert "unsafe-inline" not in frame.headers["Content-Security-Policy"]
+        assert frame.headers["Cache-Control"] == "no-store"
         for rule in (
             "default-src 'none'",
             "frame-ancestors 'self'",

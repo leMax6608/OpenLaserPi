@@ -138,7 +138,6 @@ frontend/dist/bundle.json
 frontend/dist/icon.png
 frontend/dist/index.html
 frontend/dist/mark.svg
-frontend/dist/pdf-frame.html
 frontend/dist/pdf-frame.js
 frontend/dist/plotter.svg
 frontend/dist/third-party.txt

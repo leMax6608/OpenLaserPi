@@ -34,8 +34,9 @@ def origin_ok(headers: Headers, cfg: Config, required: bool = False) -> bool:
 
 
 class Guard:
-    def __init__(self, app: ASGIApp, cfg: Config):
+    def __init__(self, app: ASGIApp, cfg: Config, pdf_hash: str | None = None):
         self.app, self.cfg = app, cfg
+        self.pdf_scripts = f"'sha256-{pdf_hash}' blob:" if pdf_hash else "'none'"
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -104,7 +105,7 @@ class Guard:
                 if url == "/pdf-frame.html":
                     # The converter runs under an opaque origin, even when opened directly.
                     out["Content-Security-Policy"] = (
-                        "default-src 'none'; script-src 'self' blob:; worker-src blob:; "
+                        f"default-src 'none'; script-src {self.pdf_scripts}; worker-src blob:; "
                         "img-src data: blob:; connect-src 'none'; base-uri 'none'; "
                         "form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts"
                     )

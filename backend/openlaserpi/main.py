@@ -1,6 +1,8 @@
 """Local HTTP entry point. Use a single worker per data directory."""
 
 import asyncio
+import base64
+import hashlib
 import json
 import logging
 import os
@@ -10,7 +12,7 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
@@ -54,7 +56,25 @@ def create_app(config: Config | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url=None,
     )
-    app.add_middleware(Guard, cfg=cfg)
+    # A sandboxed document has an opaque origin. Some engines therefore reject
+    # external scripts even from 'self'. Bind a single, packaged bootstrap by hash.
+    bootstrap = cfg.web / "pdf-frame.js"
+    pdf_hash = None
+    if bootstrap.is_file() and not bootstrap.is_symlink() and bootstrap.stat().st_size <= 32768:
+        source = bootstrap.read_text(encoding="utf-8")
+        if "</script" in source.lower():
+            raise RuntimeError("Unexpected closing tag in PDF bootstrap")
+        pdf_hash = base64.b64encode(hashlib.sha256(source.encode()).digest()).decode("ascii")
+        frame = (
+            '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            "<title>OpenLaserPi</title></head><body><script>" + source + "</script></body></html>"
+        )
+
+        @app.get("/pdf-frame.html", include_in_schema=False)
+        async def pdf_frame():
+            return HTMLResponse(frame, headers={"Cache-Control": "no-store"})
+
+    app.add_middleware(Guard, cfg=cfg, pdf_hash=pdf_hash)
     app.include_router(accounts.router)
     app.include_router(machine.router)
     app.include_router(jobs.router)

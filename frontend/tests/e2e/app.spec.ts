@@ -1293,10 +1293,10 @@ test('PDF reader initiates one private channel from an opaque document', async (
   const policy: string[] = []
   page.on('console', (m) => {
     const message = m.text()
-    const directive = message.match(
-      /(?:script-src|frame-src|frame-ancestors|worker-src|X-Frame-Options|Cross-Origin|Content-Security-Policy)[^\s:]*/i,
+    const directives = message.match(
+      /(?:script-src|frame-src|frame-ancestors|worker-src|default-src|X-Frame-Options|Cross-Origin|Content-Security-Policy)[^\s:]*/gi,
     )
-    if (directive) policy.push(directive[0])
+    if (directives) policy.push(...directives)
   })
   const observed = await page.evaluate(async () => {
     const frame = document.createElement('iframe')
