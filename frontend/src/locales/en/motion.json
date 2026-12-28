@@ -1,0 +1,8 @@
+{
+  "angularSpeed": "Rotary speed",
+  "angleStep": "Angle step",
+  "jogUnits": "Jog units",
+  "rotaryLimit": "Simulated rotation is limited to ±360°. The rotary axis moves separately.",
+  "rangeMotion": "Select a speed from {min} to {max} {unit}.",
+  "unsupportedHome": "Homing is unavailable with this profile."
+}

@@ -3,7 +3,13 @@ import { useApp } from './context'
 import { useLang } from '../locales'
 import { number } from '../utils/format'
 
-export function Position({ compact = false }: { compact?: boolean }) {
+export function Position({
+  compact = false,
+  inches = false,
+}: {
+  compact?: boolean
+  inches?: boolean
+}) {
   const {
     status: { machine: m },
     online,
@@ -26,8 +32,14 @@ export function Position({ compact = false }: { compact?: boolean }) {
               <th>{axis}</th>
               {[m.work, ...(compact ? [] : [m.position])].map((p, j) => (
                 <td key={j}>
-                  {online && p ? number(p[i], '', 2) : '—'}{' '}
-                  <small>{axis === 'A' ? '°' : 'mm'}</small>
+                  {online && p
+                    ? number(
+                        inches && axis !== 'A' ? p[i] / 25.4 : p[i],
+                        '',
+                        inches && axis !== 'A' ? 4 : 2,
+                      )
+                    : '—'}{' '}
+                  <small>{axis === 'A' ? '°' : inches ? 'in' : 'mm'}</small>
                 </td>
               ))}
             </tr>
@@ -47,7 +59,9 @@ export function Metrics() {
   return (
     <KeyValue
       items={[
-        [t('feed'), online ? number(m.feed, ' mm/min', 0) : '—'],
+        online && m.angularFeed != null
+          ? [t('angularSpeed'), number(m.angularFeed, ' °/min', 0)]
+          : [t('feed'), online ? number(m.feed, ' mm/min', 0) : '—'],
         [
           <abbr title={t('powerHelp')}>{t('pwm')}</abbr>,
           online && m.pwm != null && m.profile.maxPower

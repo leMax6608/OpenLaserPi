@@ -678,3 +678,46 @@ test('Saved reports compare GRBL settings offline and scope Marlin capabilities'
   await expect(field).toBeEmpty()
   expect((await (await page.request.get('/api/status')).json()).machine.profileId).toBe('simulator')
 })
+test('Jog units, speed guard and virtual rotary feedback', async ({ page }) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const source = (await (await page.request.get('/api/status')).json()).machine.profile
+  const created = await page.request.post('/api/profiles', {
+    headers,
+    data: {
+      ...source,
+      name: 'Rotary simulation',
+      axes: 'XYA',
+      capabilities: { ...source.capabilities, rotary: true },
+    },
+  })
+  expect(created.ok()).toBe(true)
+  expect(
+    (
+      await page.request.post('/api/profiles/' + (await created.json()).id + '/select', { headers })
+    ).ok(),
+  ).toBe(true)
+  await page.goto('/#/machine')
+  const go = (name: string) => page.getByRole('button', { name, exact: true })
+  const unit = page.getByLabel('Jog units')
+  await unit.selectOption('mm/s')
+  await expect(page.getByLabel('Speed (mm/s)')).toHaveValue('10')
+  await unit.selectOption('in/min')
+  await page.getByLabel('Step size (in)').selectOption({ label: '0.5' })
+  await page.getByLabel('Speed (in/min)').fill('999')
+  await expect(go('X+')).toBeDisabled()
+  await page.getByLabel('Speed (in/min)').fill('60')
+  await go('X+').click()
+  const position = page.locator('tbody').first()
+  await expect(position).toContainText('0.5000')
+  await unit.selectOption('mm/min')
+  await expect(page.getByLabel('Speed (mm/min)')).toHaveValue('1524')
+  await expect(position).toContainText('12.70')
+  await go('A +').click()
+  await expect(position).toContainText('5.00 °')
+  await shot(page, 'rotary')
+  await scan(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await shot(page, 'rotary-mobile')
+  await scan(page)
+})

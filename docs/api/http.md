@@ -59,6 +59,10 @@ The browser marks a stream stale after 4.5 seconds without a fresh frame, on net
 
 Send `POST /api/machine/control` with an enumerated action. Include the current snapshot's `instance` and `machine.epoch` as top-level `instance` and `epoch` in the request. A mismatch fails with `409 changedState` or the more specific current-state denial. Review the new state before acting again. A new WebSocket or repeated HTTP call cannot grant control. A pause or abort request does not require the two fields, so a client can still attempt a stop after losing live data. The server still checks authorization and state. If history or audit storage fails during control, the simulation stops. Resolve storage errors, restart and inspect the history. An interrupted attempt is never resumed.
 
+### Jog and feed units
+
+For a simulated jog, `axis` must be supported. Linear `delta` is in millimetres and `speed` in mm/min. The web control converts inch increments, in/min and mm/s at the UI boundary. Supplemental Z travel must be configured. In an XYA simulator, `delta` on A is in degrees and `angularSpeed` in degrees/min (1 to 3600, default 180). The simulation limits absolute A position to ±360° and each jog to 100 units. Mixed home and return moves split linear and angular travel. For a rotary segment `machine.angularFeed` replaces `machine.feed`, which is null. A and Z are manual simulator axes only. Compiled jobs remain planar.
+
 ## Simulated job ownership
 
 Create or select an immutable artifact. An operator must run fresh preflight and explicitly confirm presence after reviewing the returned preview. A short-lived, one-use approval covers one simulated frame trace or start. It belongs to one credential and the server rechecks job, profile, position, state generation and file fingerprint. Any subsequent trace, profile selection, origin change or restart calls for fresh approval. A normal paused job can resume explicitly. An alarm, reset or interrupted job requires investigation and a new attempt. Monitoring, brokers and plugins have no automatic start path.

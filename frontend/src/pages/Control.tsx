@@ -16,7 +16,7 @@ import { Field, Header, Panel, Button } from '../components/ui'
 import { Position, Metrics } from '../components/Position'
 import { JobReadout, MachineState } from '../components/Status'
 import { useLang } from '../locales'
-import { stamp } from '../utils/format'
+import { stamp, number } from '../utils/format'
 import { Inspection } from '../features/Inspection'
 
 export default function Control() {
@@ -31,12 +31,31 @@ export default function Control() {
     navigate,
   } = useApp()
   const [delta, increment] = useState(1)
-  const [speed, feed] = useState(600)
+  const [speed, feed] = useState(Math.min(600, m.profile.maxFeed ?? 600))
+  const [unit, setUnit] = useState('mm/min')
+  const [angle, setAngle] = useState(5)
+  const [angularSpeed, setAngularSpeed] = useState(180)
+  const inches = unit === 'in/min'
+  const rotary = m.profile.axes === 'XYA'
+  const length = inches ? 25.4 : 1
+  const factor = unit === 'mm/s' ? 60 : length
+  const maximum = m.profile.maxFeed ?? 0
+  const validLinear = speed >= 1 && speed <= maximum
+  const validAngle = !rotary || (angularSpeed >= 1 && angularSpeed <= 3600)
+  const ready = validLinear && validAngle
+  const steps = inches
+    ? [0.001, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2]
+    : [0.01, 0.1, 1, 5, 10, 25, 50, 100]
+  const choices = [...new Set([delta, ...steps.map((n) => +(n * length).toFixed(6))])].sort(
+    (a, b) => a - b,
+  )
+  const motion = { speed, angularSpeed: rotary ? angularSpeed : 180 }
   const [query, choose] = useState('?')
   const [log, display] = useState<{ time: number; command: string; reply: string }[]>([])
   const [failure, setFailure] = useState('alarm')
   const idle = online && m.state === 'idle' && canOperate
-  const jog = (axis: string, sign: number) => control('jog', { axis, delta: sign * delta, speed })
+  const jog = (axis: string, sign: number) =>
+    control('jog', { axis, delta: sign * (axis === 'A' ? angle : delta), ...motion })
   const refresh = async () => display(await api('/machine/log'))
   return (
     <>
@@ -47,7 +66,7 @@ export default function Control() {
       {!m.simulation ? (
         <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
       ) : (
-        <div className="two-col">
+        <div className="two-col control-layout">
           <div className="stack">
             <Panel
               title={t('manual')}
@@ -65,6 +84,23 @@ export default function Control() {
               }
             >
               {!idle && <p>{t(!canOperate ? 'readOnly' : 'needIdle')}</p>}
+              <div className="jog-position" aria-label={t('workPosition')} role="group">
+                <small>{t('workPosition')}</small>
+                <div className="row between">
+                  {m.profile.axes.split('').map((axis, i) => {
+                    const inch = inches && axis !== 'A'
+                    return (
+                      <span key={axis}>
+                        <b>{axis}</b>{' '}
+                        {online && m.work
+                          ? number(m.work[i] / (inch ? 25.4 : 1), '', inch ? 4 : 2)
+                          : '—'}{' '}
+                        <small>{axis === 'A' ? '°' : inch ? 'in' : 'mm'}</small>
+                      </span>
+                    )
+                  })}
+                </div>
+              </div>
               <fieldset className="manual" disabled={!idle}>
                 <div className="jog">
                   {(
@@ -75,7 +111,12 @@ export default function Control() {
                       ['Y', -1, ArrowDown, 'down'],
                     ] as const
                   ).map(([axis, sign, Icon, where]) => (
-                    <Button key={where} className={where} onClick={() => jog(axis, sign)}>
+                    <Button
+                      key={where}
+                      className={where}
+                      disabled={!ready}
+                      onClick={() => jog(axis, sign)}
+                    >
                       <Icon />
                       {axis}
                       {sign === 1 ? '+' : '−'}
@@ -83,35 +124,82 @@ export default function Control() {
                   ))}
                   <Button
                     className="center"
-                    title={t('home')}
+                    title={t(m.profile.capabilities.homing ? 'home' : 'unsupportedHome')}
                     aria-label={t('home')}
-                    disabled={!m.profile.capabilities.homing}
-                    onClick={() => control('home', { speed })}
+                    disabled={!m.profile.capabilities.homing || !ready}
+                    onClick={() => control('home', motion)}
                   >
                     <Home />
                   </Button>
                 </div>
                 <div className="stack">
-                  <Field label={t('increment') + ' (mm)'}>
-                    <select value={delta} onChange={(e) => increment(+e.target.value)}>
-                      {[0.1, 1, 5, 10, 25, 50].map((n) => (
-                        <option key={n}>{n}</option>
+                  <Field label={t('jogUnits')}>
+                    <select value={unit} onChange={(e) => setUnit(e.target.value)}>
+                      {['mm/min', 'mm/s', 'in/min'].map((v) => (
+                        <option key={v}>{v}</option>
                       ))}
                     </select>
                   </Field>
-                  <Field label={t('speed') + ' (mm/min)'}>
+                  <Field label={t('increment') + (inches ? ' (in)' : ' (mm)')}>
+                    <select value={delta} onChange={(e) => increment(+e.target.value)}>
+                      {choices.map((mm) => (
+                        <option key={mm} value={mm}>
+                          {+(mm / length).toFixed(6)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t('speed') + ' (' + unit + ')'}>
                     <input
                       type="number"
-                      min={1}
-                      max={m.profile.maxFeed ?? 6000}
-                      value={speed || ''}
-                      onChange={(e) => feed(+e.target.value)}
+                      step="any"
+                      min={Math.floor(1e6 / factor) / 1e6}
+                      max={Math.ceil((1e6 * maximum) / factor) / 1e6}
+                      aria-invalid={!validLinear}
+                      value={speed ? +(speed / factor).toFixed(6) : ''}
+                      onChange={(e) => feed(+(+e.target.value * factor).toFixed(7))}
                     />
+                    {!validLinear && (
+                      <small role="alert">
+                        {t('rangeMotion', {
+                          min: Math.ceil(1e6 / factor) / 1e6,
+                          max: Math.floor((1e6 * maximum) / factor) / 1e6,
+                          unit,
+                        })}
+                      </small>
+                    )}
                   </Field>
+                  {rotary && (
+                    <>
+                      <Field label={t('angleStep') + ' (°)'}>
+                        <select value={angle} onChange={(e) => setAngle(+e.target.value)}>
+                          {[0.1, 1, 5, 10, 15, 30, 45, 90].map((v) => (
+                            <option key={v}>{v}</option>
+                          ))}
+                        </select>
+                      </Field>
+                      <Field label={t('angularSpeed') + ' (°/min)'}>
+                        <input
+                          type="number"
+                          step="any"
+                          min={1}
+                          max={3600}
+                          aria-invalid={!validAngle}
+                          value={angularSpeed || ''}
+                          onChange={(e) => setAngularSpeed(+e.target.value)}
+                        />
+                        {!validAngle && (
+                          <small role="alert">
+                            {t('rangeMotion', { min: 1, max: 3600, unit: '°/min' })}
+                          </small>
+                        )}
+                      </Field>
+                    </>
+                  )}
                   {m.profile.axes.length === 3 && (
                     <div className="row">
                       {[-1, 1].map((n) => (
-                        <Button key={n} onClick={() => jog(m.profile.axes[2], n)}>
+                        <Button key={n} disabled={!ready} onClick={() => jog(m.profile.axes[2], n)}>
                           {m.profile.axes[2]} {n < 0 ? '−' : '+'}
                         </Button>
                       ))}
@@ -119,12 +207,13 @@ export default function Control() {
                   )}
                 </div>
               </fieldset>
+              {rotary && <small>{t('rotaryLimit')}</small>}
               <div className="row">
                 <Button disabled={!idle} onClick={() => control('origin')}>
                   <Crosshair />
                   {t('origin')}
                 </Button>
-                <Button disabled={!idle} onClick={() => control('return', { speed })}>
+                <Button disabled={!idle || !ready} onClick={() => control('return', motion)}>
                   <LocateFixed />
                   {t('return')}
                 </Button>
@@ -141,6 +230,7 @@ export default function Control() {
             </Panel>
             {canOperate && (
               <Panel
+                className="console-panel"
                 title={
                   <>
                     <Terminal />
@@ -188,13 +278,13 @@ export default function Control() {
             )}
           </div>
           <div className="stack">
-            <Panel title={t('coordinates')}>
-              <Position />
+            <Panel title={t('coordinates')} className="coordinates">
+              <Position inches={inches} />
               <Metrics />
               <JobReadout />
             </Panel>
             {admin && (
-              <Panel title={t('inject')}>
+              <Panel title={t('inject')} className="inject-panel">
                 <div className="row">
                   <select
                     aria-label={t('fault')}

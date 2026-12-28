@@ -84,6 +84,7 @@ SENSORS = {
     "disk": ("Disk usage", "Speicherbelegung", "%"),
     "temperature": ("CPU temperature", "CPU-Temperatur", "°C"),
     "feed": ("Feed", "Vorschub", "mm/min"),
+    "angularFeed": ("Rotary speed", "Drehgeschwindigkeit", "°/min"),
     "pwm": ("Commanded PWM", "PWM-Sollwert", ""),
     "last_result": ("Last result", "Letztes Ergebnis", ""),
 }
@@ -135,7 +136,17 @@ def telemetry(snapshot: dict[str, Any], names: bool, last: str | None = None) ->
     return {
         "time": snapshot["time"],
         **{
-            k: m.get(k) for k in ("connected", "state", "simulation", "air", "feed", "pwm", "fault")
+            k: m.get(k)
+            for k in (
+                "connected",
+                "state",
+                "simulation",
+                "air",
+                "feed",
+                "angularFeed",
+                "pwm",
+                "fault",
+            )
         },
         **{k: h.get(k) for k in ("cpu", "memory", "disk", "temperature")},
         "camera": snapshot.get("camera"),

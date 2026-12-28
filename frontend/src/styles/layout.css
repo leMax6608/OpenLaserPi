@@ -620,7 +620,7 @@
   }
   .manual .field {
     flex: 1;
-    min-width: 95px;
+    min-width: 118px;
   }
   .setup-content .field > span {
     font-size: 0.98rem;
@@ -793,5 +793,41 @@ dialog > .surface-status {
     flex-direction: column;
     align-items: flex-end;
     gap: 2px;
+  }
+}
+
+.jog-position {
+  display: none;
+}
+@media (max-width: 760px) {
+  .jog-position {
+    display: grid;
+    gap: 4px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: var(--panel);
+  }
+  .jog-position .row {
+    font-size: 1.04rem;
+    gap: 6px;
+  }
+  .jog-position small {
+    display: inline;
+  }
+  .control-layout > .stack {
+    display: contents;
+  }
+  .control-layout .coordinates {
+    order: 1;
+  }
+  .control-layout .console-panel {
+    order: 2;
+  }
+  .control-layout .inject-panel {
+    order: 3;
+  }
+  .manual {
+    padding: 16px 0;
+    gap: 18px;
   }
 }

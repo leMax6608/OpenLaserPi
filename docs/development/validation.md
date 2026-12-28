@@ -32,6 +32,8 @@
 | macOS 27 arm64 | 281 Python tests including desktop tests, stale command rejection, off-loop parsing, write failures and confirmation fence. 12 Vitest cases. Nine isolated browser workflows checked the state-bound command API. | Local runs, 2026-12-28 |
 | Ubuntu 24.04 hosted runner | Server validation including stop ordering, stream isolation and observed-state checks | [Quality 52280581982](https://github.com/leMax6608/OpenLaserPi/actions/runs/52280581982) |
 | macOS 27 arm64 | 23 tests for saved firmware responses, four catalog checks, one Chromium workflow for report comparison, mobile overflow and axe checks. No serial device. | Local runs, 2026-12-28 |
+| Ubuntu 24.04 hosted runner | Report import, comparison and bilingual coverage | [Quality 52281299731](https://github.com/leMax6608/OpenLaserPi/actions/runs/52281299731) |
+| macOS 27 arm64 | 62 targeted tests including simulated XYZ and XYA travel, return, mixed units and MQTT. Two Chromium flows with inch conversion and mobile control review. | Local runs, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

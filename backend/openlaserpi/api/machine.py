@@ -33,6 +33,7 @@ class Command(Model):
     axis: Literal["X", "Y", "Z", "A"] = "X"
     delta: float = 0
     speed: float = 600
+    angularSpeed: float = Field(default=180, ge=1, le=3600)
     enabled: StrictBool = False
     instance: str | None = Field(default=None, max_length=32)
     epoch: StrictInt | None = Field(default=None, ge=0)

@@ -79,6 +79,7 @@ export interface Machine {
   offset: number[] | null
   work: number[] | null
   feed: number | null
+  angularFeed: number | null
   pwm: number | null
   air: boolean | null
   job: Run | null

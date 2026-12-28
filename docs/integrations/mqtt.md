@@ -39,4 +39,6 @@ actions:
       message: "{{ trigger.payload_json.id }} · {{ trigger.payload_json.state }}"
 ```
 
+Linear feed is in mm/min. During a simulated A-axis rotation it is null and `angularFeed` reports degrees/min. Neither quantity represents measured speed.
+
 See [HA device discovery](https://www.home-assistant.io/integrations/mqtt/#device-discovery) and the [Paho client reference](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html). Tests exchange real packets with a local scripted broker. An end-to-end HA installation and a private TLS broker remain separate validation targets.

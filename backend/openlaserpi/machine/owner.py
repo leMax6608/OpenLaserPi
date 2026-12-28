@@ -153,6 +153,12 @@ class Machine:
             and self.state not in (State.UNKNOWN, State.FAULT, State.DISCONNECTED)
             else None
         )
+        turning = bool(
+            live
+            and self.profile.axes == "XYA"
+            and live.active
+            and live.active.start[2] != live.active.end[2]
+        )
         return {
             "state": self.state,
             "profile": self.profile.model_dump(),
@@ -168,7 +174,8 @@ class Machine:
             "work": [p - o for p, o in zip(live.position, self.offset, strict=True)]
             if live
             else None,
-            "feed": live.feed if live else None,
+            "feed": live.feed if live and not turning else None,
+            "angularFeed": live.feed if live and turning else None,
             "pwm": live.pwm if live else None,
             "air": live.air if live and self.profile.capabilities.air else None,
             "job": self.run.public(self.cfg.simulation_rate) if self.run else None,
@@ -202,6 +209,7 @@ class Machine:
         axis: str = "X",
         delta: float = 0,
         speed: float = 600,
+        angularSpeed: float = 180,
         enabled: bool = False,
         bounds: list[float] | None = None,
     ) -> None:
@@ -249,7 +257,7 @@ class Machine:
             wire.air = enabled
         else:
             ctx = self.ctx()
-            check(1 <= speed <= ctx.feed, "feed")
+            check(1 <= speed <= ctx.feed and 1 <= angularSpeed <= 3600, "feed")
             x, y, z = ctx.position
             path: list[Point] = []
             if action == "jog":
@@ -270,6 +278,10 @@ class Machine:
                 path = [(x1, y1, z), (x2, y1, z), (x2, y2, z), (x1, y2, z), (x1, y1, z)]
             else:
                 raise Problem("invalid")
+            # Travel and angular distance have distinct units and feed limits.
+            rotary = self.profile.axes == "XYA"
+            if rotary and path[0][2] != z and path[0][:2] != (x, y):
+                path.insert(0, (path[0][0], path[0][1], z))
             blocks = []
             prev = ctx.position
             for index, pt in enumerate(path):
@@ -279,7 +291,12 @@ class Machine:
                     else 0 <= pt[2] <= (self.profile.zTravel or 0)
                 )
                 check(ctx.valid(*pt[:2]) and valid_z, "bounds")
-                blocks.append(Block(index + 1, f"G0 X{pt[0]:.3f} Y{pt[1]:.3f} S0", prev, pt, speed))
+                angular = rotary and pt[2] != prev[2]
+                feed = angularSpeed if angular else speed
+                coordinates = " ".join(
+                    f"{ax}{coord:.5f}" for ax, coord in zip(self.profile.axes, pt, strict=False)
+                )
+                blocks.append(Block(index + 1, f"G0 {coordinates} S0", prev, pt, feed))
                 prev = pt
             run = Run(
                 action, "", "", len(blocks), sum(b.duration for b in blocks), time.monotonic()

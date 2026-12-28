@@ -1,0 +1,8 @@
+{
+  "angularSpeed": "Drehgeschwindigkeit",
+  "angleStep": "Winkelschritt",
+  "jogUnits": "Einheiten zum Verfahren",
+  "rotaryLimit": "Die simulierte Drehung ist auf ±360° begrenzt. Die Drehachse verfährt getrennt.",
+  "rangeMotion": "Wähle eine Geschwindigkeit von {min} bis {max} {unit}.",
+  "unsupportedHome": "Dieses Profil unterstützt keine Referenzfahrt."
+}
