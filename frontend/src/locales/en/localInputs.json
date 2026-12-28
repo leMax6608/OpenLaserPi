@@ -1,0 +1,15 @@
+{
+  "error.commissionChanged": "The machine, firmware settings or local installation changed. Repeat the local review.",
+  "error.commissionFile": "The local authorization file is missing required data or has unsafe permissions.",
+  "error.commissionProfile": "Check the variant, module, GRBL build, XY dimensions, origin, homing and limits in your profile.",
+  "error.datumChanged": "The reference signal changed at rest. Check the position locally and repeat referencing.",
+  "error.enableRequired": "The local enable or the selected hardware mode is missing.",
+  "error.gpioLost": "Feedback was interrupted. Stop at the machine and verify independent isolation.",
+  "error.gpioUnavailable": "The selected feedback contacts are unavailable. Check the approved installation locally.",
+  "error.isolateFirst": "Check protection and independent power isolation at the machine before continuing.",
+  "error.keyLost": "The local confirmation device stopped reporting reliably. Stop and check the machine in person.",
+  "error.keyUnavailable": "Check the dedicated USB keyboard at the server. Release its keys and verify the device permissions.",
+  "error.localConfirm": "Confirm the current operation again at the machine.",
+  "error.localStop": "A local software stop was requested. Verify shutdown at the machine.",
+  "error.lostEnable": "Hardware permission changed. Stop at the machine and verify independent isolation."
+}
