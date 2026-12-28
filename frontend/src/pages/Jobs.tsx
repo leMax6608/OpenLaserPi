@@ -23,27 +23,35 @@ function JobView({ id }: { id: string }) {
   const { t, language } = useLang()
   const {
     online,
-    status: { machine: m, time },
+    status: { machine: m, time, instance, catalogRevision },
     action,
     navigate,
     canOperate,
   } = useApp()
   const [item, show] = useState<JobDetails>()
   const [error, setError] = useState<unknown>()
-  const [proof, approve] = useState<Proof & { epoch: number }>()
+  const [proof, approve] = useState<Proof & { epoch: number; instance: string }>()
   const [preview, render] = useState<Preview>()
   const [present, agree] = useState(false)
   const [busy, working] = useState(false)
   const route = '/jobs/' + id
   const active = m.job?.id === id
+  const stale = !online && (active || ['running', 'paused', 'aborting'].includes(item?.state ?? ''))
   const queued = item?.state === 'queued'
   const valid =
     proof &&
     proof.epoch === m.epoch &&
+    proof.instance === instance &&
     proof.expires > time &&
     online &&
     queued &&
     m.state === 'idle'
+  useEffect(() => {
+    if (!online) {
+      approve(undefined)
+      agree(false)
+    }
+  }, [online])
   useEffect(() => {
     let alive = true
     void api<JobDetails>(route)
@@ -65,7 +73,7 @@ function JobView({ id }: { id: string }) {
     return () => {
       alive = false
     }
-  }, [route, m.epoch])
+  }, [route, m.epoch, instance, catalogRevision])
   async function send(command: 'preflight' | 'frame' | 'start') {
     working(true)
     setError(undefined)
@@ -75,7 +83,7 @@ function JobView({ id }: { id: string }) {
         approve(undefined)
         render(undefined)
         const result = await post<Proof>(route + '/preflight')
-        approve({ ...result, epoch: m.epoch })
+        approve({ ...result, epoch: m.epoch, instance })
         render(result.preview)
         show((prev) => (prev ? { ...prev, total: result.preview.total, error: null } : prev))
       } else if (valid && present) {
@@ -176,12 +184,12 @@ function JobView({ id }: { id: string }) {
                 )}
               </Panel>
             )}
-            {active && (
+            {active && online && (
               <Panel title={t('activeJob')}>
                 <JobReadout />
               </Panel>
             )}
-            {preview && (
+            {preview && !stale && (
               <Panel title={t('preview')}>
                 <Toolpath
                   key={id}
@@ -197,9 +205,9 @@ function JobView({ id }: { id: string }) {
             <Panel
               title={t('record')}
               action={
-                <span className={'state ' + item.state}>
+                <span className={'state ' + (stale ? 'unknown' : active ? m.state : item.state)}>
                   <i />
-                  {t(active ? m.state : item.state)}
+                  {t(stale ? 'unknown' : active ? m.state : item.state)}
                 </span>
               }
             >
@@ -210,8 +218,11 @@ function JobView({ id }: { id: string }) {
                   [t('created'), stamp(item.created, language)],
                   [t('material'), item.metadata.material || '—'],
                   [t('project'), item.metadata.project || '—'],
-                  [t('duration'), duration(active ? m.job?.elapsed : item.duration)],
-                  [t('executed'), (active ? m.job?.executed : item.executed) + ' / ' + item.total],
+                  [t('duration'), stale ? '—' : duration(active ? m.job?.elapsed : item.duration)],
+                  [
+                    t('executed'),
+                    stale ? '—' : (active ? m.job?.executed : item.executed) + ' / ' + item.total,
+                  ],
                 ]}
               />
               <details>
@@ -237,7 +248,7 @@ function JobView({ id }: { id: string }) {
                 </Button>
               )}
             </Panel>
-            {preview && (
+            {preview && !stale && (
               <Panel title={t('bounds')}>
                 <PreviewSummary report={preview} profile={item.profile.data} />
               </Panel>
@@ -251,18 +262,43 @@ function JobView({ id }: { id: string }) {
 export default function Jobs() {
   const { t, language } = useLang()
   const {
-    status: { machine: m },
+    status: { machine: m, catalogRevision },
+    online,
     navigate,
     action,
   } = useApp()
   const [list, set] = useState<JobsList>()
-  const [limit, more] = useState(100)
+  const [queue, setQueue] = useState<Job[]>([])
+  const [page, show] = useState(0)
+  const size = 50
   const [refresh, rerun] = useState(0)
   const id = location.hash.split('/')[2]
   useEffect(() => {
-    if (!id) void action(async () => set(await api('/jobs?limit=' + limit)))
-  }, [action, id, m.epoch, limit, refresh])
+    if (id) return
+    let current = true
+    void action(async () => {
+      const [pending, history] = await Promise.all([
+        api<JobsList>('/jobs?view=queue'),
+        api<JobsList>('/jobs?view=history&limit=' + size + '&offset=' + page * size),
+      ])
+      if (current) {
+        setQueue(pending.items)
+        set(history)
+      }
+    })
+    return () => {
+      current = false
+    }
+  }, [action, id, m.epoch, page, refresh, catalogRevision, online])
+  const pages = Math.max(1, Math.ceil((list?.stats.history ?? 0) / size))
   if (id) return <JobView key={id} id={id} />
+  function state(j: Job) {
+    if (['running', 'paused', 'aborting'].includes(j.state)) {
+      if (!online) return 'unknown'
+      if (m.job?.id === j.id) return m.state
+    }
+    return j.state
+  }
   function rows(items: Job[]) {
     return items.length === 0 ? (
       <p>{t('empty')}</p>
@@ -274,12 +310,15 @@ export default function Jobs() {
               {j.name}
             </button>
             <small>
-              {stamp(j.created, language)} · {duration(j.duration)}
+              {stamp(j.created, language)} ·{' '}
+              {state(j) === 'unknown'
+                ? '—'
+                : duration(m.job?.id === j.id && online ? m.job.elapsed : j.duration)}
             </small>
           </div>
-          <span className={'state ' + j.state}>
+          <span className={'state ' + state(j)}>
             <i />
-            {t(j.state)}
+            {t(state(j))}
           </span>
           <Button onClick={() => navigate('jobs/' + j.id)}>{t('open')}</Button>
         </div>
@@ -308,11 +347,7 @@ export default function Jobs() {
               </small>
             }
           >
-            {rows(
-              list.items.filter((j) =>
-                ['queued', 'running', 'paused', 'aborting'].includes(j.state),
-              ),
-            )}
+            {rows(queue)}
           </Panel>
           <Panel
             title={t('history')}
@@ -323,13 +358,17 @@ export default function Jobs() {
               </small>
             }
           >
-            {rows(
-              list.items.filter(
-                (j) => !['queued', 'running', 'paused', 'aborting'].includes(j.state),
-              ),
-            )}
-            {list.stats.total > limit && limit < 500 && (
-              <Button onClick={() => more(limit + 100)}>{t('showMore')}</Button>
+            {rows(list.items)}
+            {pages > 1 && (
+              <div className="row between">
+                <Button disabled={page === 0} onClick={() => show(page - 1)}>
+                  {t('prevPage')}
+                </Button>
+                <small>{t('historyPage', { page: page + 1, total: pages })}</small>
+                <Button disabled={page + 1 >= pages} onClick={() => show(page + 1)}>
+                  {t('nextPage')}
+                </Button>
+              </div>
             )}
           </Panel>
         </>

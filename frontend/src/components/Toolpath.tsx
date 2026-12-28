@@ -175,12 +175,12 @@ export function Toolpath({
     ctx.restore()
     for (let n = Math.ceil((34 - ox) / scale / step); X(n * step) < w - 16; n++) {
       const v = n * step
-      ctx.fillText(String(+v.toFixed(3)), X(v), h - 7)
+      if (v >= 0 && v <= width) ctx.fillText(String(+v.toFixed(3)), X(v), h - 7)
     }
     ctx.textAlign = 'right'
     for (let n = Math.ceil((oy - h + 25) / scale / step); Y(n * step) > 4; n++) {
       const v = n * step
-      ctx.fillText(String(+v.toFixed(3)), 31, Y(v) + 4)
+      if (v >= 0 && v <= height) ctx.fillText(String(+v.toFixed(3)), 31, Y(v) + 4)
     }
   }, [
     report,
@@ -315,7 +315,23 @@ export function Toolpath({
           )}
         </small>
       )}
-      {report.sampled && !compact && <Notice tone="info">{t('sampled')}</Notice>}
+      {compact && (
+        <div className="row legend">
+          <small>
+            <i className="line-travel" />
+            {t('travel')}
+          </small>
+          <small>
+            <i className="line-work" />
+            {t('mark')}
+          </small>
+          <small>
+            <i className="line-done" />
+            {t('executed')}
+          </small>
+        </div>
+      )}
+      {report.sampled && <Notice tone="info">{t('sampled')}</Notice>}
     </div>
   )
 }

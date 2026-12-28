@@ -1,3 +1,5 @@
+import { Customize } from '../features/DashboardLayout'
+import type { Layout } from '../features/DashboardLayout'
 import { HostExtensions } from '../components/Extensions'
 import { DashboardCamera } from '../features/cameras/Preview'
 import { useEffect, useState } from 'react'
@@ -58,7 +60,7 @@ export function HostHealth() {
                   {t(k)}
                 </span>
                 <b>{number(n, ' %')}</b>
-                <meter min={0} max={100} value={n ?? 0} aria-label={t(k)} />
+                {n != null && <meter min={0} max={100} value={n} aria-label={t(k)} />}
               </div>
             ))}
           </div>
@@ -158,20 +160,28 @@ function Recent() {
   const {
     navigate,
     action,
-    status: { machine: m },
+    online,
+    status: { machine: m, catalogRevision },
   } = useApp()
   const [jobs, showJobs] = useState<JobsList>()
   const [files, showFiles] = useState<Library>()
   useEffect(() => {
+    if (!online) return
+    let current = true
     void action(async () => {
       const [jobs, files] = await Promise.all([
         api<JobsList>('/jobs?limit=4'),
-        api<Library>('/files'),
+        api<Library>('/files?limit=4'),
       ])
+      if (!current) return
       showJobs(jobs)
       showFiles(files)
     })
-  }, [action, m.epoch])
+    return () => {
+      current = false
+    }
+  }, [action, m.epoch, catalogRevision, online])
+  if (!online) return null
   return (
     <div className="form-grid recent">
       <Panel
@@ -253,9 +263,14 @@ export default function Dashboard() {
     status: { machine: m },
     navigate,
     canOperate,
+    action,
     online,
   } = useApp()
   const { t } = useLang()
+  const [layout, setLayout] = useState<Layout>()
+  useEffect(() => {
+    void action(async () => setLayout(await api<Layout>('/me/dashboard')))
+  }, [action])
   return (
     <>
       <Header
@@ -272,10 +287,11 @@ export default function Dashboard() {
           <SlidersHorizontal />
           {t('openControls')}
         </Button>
+        {layout && <Customize current={layout} change={setLayout} />}
       </Header>
       <div className="overview">
         <Panel title={m.profile.name} action={<MachineState />} className="main-bed">
-          <LiveBed key={m.job?.id} />
+          {online ? <LiveBed key={m.job?.id} /> : <Bed />}
           <div className="row between">
             <small>
               {t('area')} ·{' '}
@@ -306,10 +322,18 @@ export default function Dashboard() {
           </Panel>
         </div>
       </div>
-      <DashboardCamera />
-      <Recent />
-      <HostExtensions />
-      <HostHealth />
+      {layout?.camera && <DashboardCamera />}
+      {layout?.recent && <Recent />}
+      {layout?.tools && <HostExtensions />}
+      {layout?.health ? <HostHealth /> : online && <StorageWarning />}
     </>
   )
+}
+
+function StorageWarning() {
+  const {
+    status: { host },
+  } = useApp()
+  const { t } = useLang()
+  return host.lowStorage ? <Notice>{t('lowStorage')}</Notice> : null
 }

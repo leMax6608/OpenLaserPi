@@ -84,7 +84,7 @@ export interface Machine {
   rate: number | null
 }
 export interface Host {
-  cpu?: number
+  cpu?: number | null
   memory?: number
   ramTotal?: number
   disk?: number
@@ -95,6 +95,9 @@ export interface Host {
   lowStorage?: boolean
 }
 export interface Snapshot {
+  instance: string
+  sequence: number
+  catalogRevision: number
   tools?: Array<{
     id: string
     kind: string
@@ -181,7 +184,14 @@ export interface JobDetails extends Job {
 }
 export interface JobsList {
   items: Job[]
-  stats: { total: number; completed: number; failed: number; queued: number; duration: number }
+  stats: {
+    history: number
+    total: number
+    completed: number
+    failed: number
+    queued: number
+    duration: number
+  }
 }
 export interface Proof {
   approval: string

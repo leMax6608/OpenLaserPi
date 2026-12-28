@@ -1,0 +1,13 @@
+{
+  "layoutTitle": "Übersicht anpassen",
+  "layoutInfo": "Maschine, aktueller Auftrag, Position und Warnungen bleiben immer sichtbar. Diese Einstellungen werden für dein Konto gespeichert.",
+  "layoutCamera": "Konfigurierte Kameravorschau",
+  "layoutRecent": "Letzte Aufträge und Dateien",
+  "layoutTools": "Erweiterungen der Übersicht",
+  "historyPage": "Seite {page} von {total}",
+  "nextPage": "Nächste Seite",
+  "prevPage": "Vorherige Seite",
+  "estimation": "Schätzung",
+  "statusPending": "Verbindung zum lokalen Server wird aufgebaut…",
+  "attemptStop": "Stopp versuchen. Bei unterbrochener Verbindung ist keine Bestätigung möglich."
+}

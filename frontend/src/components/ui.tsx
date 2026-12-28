@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { AppContext } from './context'
+import { useEffect, useRef, useContext } from 'react'
 import type { ReactNode, ButtonHTMLAttributes } from 'react'
 import { AlertTriangle, Check, ChevronDown, Globe2, Monitor, Moon, Sun, X } from 'lucide-react'
 import { useLang } from '../locales'
@@ -124,6 +125,7 @@ export function Modal({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const commands = useContext(AppContext)?.commands
   const { t } = useLang()
   useEffect(() => {
     const el = ref.current!
@@ -138,6 +140,7 @@ export function Modal({
           <X />
         </IconButton>
       </div>
+      {commands}
       {children}
     </dialog>
   )

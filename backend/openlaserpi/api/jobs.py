@@ -1,7 +1,7 @@
 import asyncio
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import Field, StrictBool
 
@@ -36,10 +36,12 @@ class Approval(Model):
 
 
 @router.get("/files")
-async def files(request: Request, who: Reader):
+async def files(request: Request, who: Reader, limit: int = Query(default=5000, ge=1, le=5000)):
     svc = request.app.state.service
     return {
-        "files": svc.db.all(f"SELECT {VISIBLE} FROM files ORDER BY created DESC,rowid DESC"),
+        "files": svc.db.all(
+            f"SELECT {VISIBLE} FROM files ORDER BY created DESC,rowid DESC LIMIT ?", limit
+        ),
         "folders": [r["name"] for r in svc.db.all("SELECT name FROM folders ORDER BY name")],
         "usage": svc.library.usage(),
         "quota": svc.cfg.quota,
@@ -119,17 +121,26 @@ async def file_preview(request: Request, who: Reader, key: str):
 
 
 @router.get("/jobs")
-async def jobs(request: Request, who: Reader, limit: int = 200, offset: int = 0):
+async def jobs(
+    request: Request,
+    who: Reader,
+    limit: int = 200,
+    offset: int = 0,
+    view: Literal["all", "queue", "history"] = "all",
+):
     svc = request.app.state.service
-    check(1 <= limit <= 500 and 0 <= offset, "invalid")
+    check(1 <= limit <= 500 and 0 <= offset < 2**63, "invalid")
+    active = "state IN ('queued','running','paused','aborting')"
+    condition = {"all": "1", "history": f"NOT ({active})", "queue": active}[view]
     return {
         "items": svc.db.all(
-            f"SELECT {COLUMNS} FROM jobs ORDER BY created DESC,rowid DESC LIMIT ? OFFSET ?",
+            f"SELECT {COLUMNS} FROM jobs WHERE {condition} ORDER BY created DESC,rowid DESC LIMIT ? OFFSET ?",
             limit,
             offset,
         ),
-        "stats": svc.db.get("""SELECT count(*) total,count(*) FILTER(WHERE state='completed') completed,
+        "stats": svc.db.get(f"""SELECT count(*) total,count(*) FILTER(WHERE state='completed') completed,
             count(*) FILTER(WHERE state='queued') queued,count(*) FILTER(WHERE state='failed') failed,
+            count(*) FILTER(WHERE NOT ({active})) history,
             coalesce(sum(duration),0) duration FROM jobs"""),
     }
 

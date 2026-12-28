@@ -1,7 +1,7 @@
 import { Pause, Play, Square } from 'lucide-react'
 import { useApp } from './context'
 import { useLang } from '../locales'
-import { Button, KeyValue } from './ui'
+import { Button, KeyValue, Notice } from './ui'
 import { duration } from '../utils/format'
 
 export function MachineState() {
@@ -41,13 +41,46 @@ export function JobControls() {
           <span>{t(paused ? 'resume' : 'pause')}</span>
         </Button>
       )}
-      <Button variant="stop" onClick={() => control('abort')} title={t('safetyStop')}>
+      <Button
+        variant="stop"
+        onClick={() => control('abort')}
+        title={t(online ? 'safetyStop' : 'attemptStop')}
+      >
         <Square fill="currentColor" />
         {t('abort')}
       </Button>
     </div>
   )
 }
+export function SurfaceStatus() {
+  const {
+    status: { machine: m },
+    online,
+  } = useApp()
+  const { t } = useLang()
+  if (online && !m.job && !m.fault) return null
+  return (
+    <div className="surface-status">
+      <div className="row between">
+        <small>{t(m.simulation ? 'simulation' : 'diagnostics')}</small>
+        <MachineState />
+        <JobControls />
+      </div>
+      {!online ? (
+        <Notice alert tone="error">
+          {t('stale')} {t('uncertain')}
+        </Notice>
+      ) : (
+        m.fault && (
+          <Notice alert tone="error">
+            {t('error.' + m.fault)}
+          </Notice>
+        )
+      )}
+    </div>
+  )
+}
+
 export function JobReadout() {
   const {
     status: { machine: m },

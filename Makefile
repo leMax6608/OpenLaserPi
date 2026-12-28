@@ -23,15 +23,15 @@ schemas:
 
 check:
 	uv run --locked python scripts/export_schemas.py --check
-	uv run --locked ruff check backend tests scripts installer deployment/raspberry-pi
-	uv run --locked ruff format --check backend tests scripts installer deployment/raspberry-pi
+	uv run --locked ruff check backend tests scripts installer deployment/raspberry-pi examples
+	uv run --locked ruff format --check backend tests scripts installer deployment/raspberry-pi examples
 	uv run --locked mypy backend
 	pnpm --dir frontend format:check
 	pnpm --dir frontend lint
 	pnpm --dir frontend check
 
 format:
-	uv run --locked ruff format backend tests scripts installer deployment/raspberry-pi
+	uv run --locked ruff format backend tests scripts installer deployment/raspberry-pi examples
 	pnpm --dir frontend format
 
 audit:

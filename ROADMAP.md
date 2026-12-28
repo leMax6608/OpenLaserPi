@@ -1,6 +1,6 @@
 # Delivery checklist
 
-A check means there is an implementation and recorded software evidence. See the validation matrix before relying on any target.
+A check means there is an implementation and recorded software evidence. See the [validation matrix](docs/development/validation.md) before relying on any target.
 
 ### A · Foundation
 - [x] Local build, versioned storage, access control, bilingual setup and diagnostics
@@ -22,11 +22,13 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Backups, restore, diagnostics, GitHub discovery and authenticated staging with local privileged apply
 
 ### E · Distribution
-- [ ] Desktop setup, build automation, platform checks and artifacts
+- [x] Desktop setup, build automation, platform checks and artifacts
 - [ ] English and German guides, screenshots, accessibility and performance review
 - [ ] Fresh clone verification and alpha publication
 
 ### Independent validation gates
+
+Hardware qualification is tracked in [issue #1](https://github.com/leMax6608/OpenLaserPi/issues/1).
 - [ ] Actual Pi installation and power-loss tests
 - [ ] Identify the installed S30 variant, firmware, physical safety chain and travel
 - [ ] Approved emission-disabled controller and motion qualification

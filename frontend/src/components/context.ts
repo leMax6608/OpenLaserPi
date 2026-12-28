@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 import type { User, Snapshot } from '../api/types'
 export interface AppContextValue {
@@ -5,6 +6,7 @@ export interface AppContextValue {
   setUser: (v: User) => void
   status: Snapshot
   online: boolean
+  commands?: ReactNode
   admin: boolean
   canOperate: boolean
   refresh: () => Promise<void>

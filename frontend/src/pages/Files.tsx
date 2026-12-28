@@ -114,7 +114,12 @@ export function FilePreview({ file, close }: { file: Asset; close: () => void })
 
 export default function Files() {
   const { t, language } = useLang()
-  const { action, canOperate, notify } = useApp()
+  const {
+    action,
+    canOperate,
+    notify,
+    status: { catalogRevision },
+  } = useApp()
   const [library, setLibrary] = useState<Library>()
   const [folder, setFolder] = useState('*')
   const [search, find] = useState('')
@@ -134,7 +139,7 @@ export default function Files() {
   const reload = useCallback(async () => setLibrary(await api('/files')), [])
   useEffect(() => {
     void action(reload)
-  }, [action, reload])
+  }, [action, reload, catalogRevision])
   const list = library?.files
     .filter(
       (f) =>

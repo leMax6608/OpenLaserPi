@@ -25,6 +25,9 @@
 | macOS 26 arm64 hosted runner | Not run. GitHub could not allocate a machine after repeated attempts. Retrying with a macOS 15 arm64 image and an explicit architecture check. | [Queue cancellation](https://github.com/leMax6608/OpenLaserPi/actions/runs/52273664821/job/161656816323) |
 | Ubuntu 24.04 hosted runner | Server tests, credentials, seven isolated Chromium journeys and dependency checks | [Quality 52277040896](https://github.com/leMax6608/OpenLaserPi/actions/runs/52277040896) |
 | macOS 27 arm64 | Six generated exchange schemas verified, 32 local document link checks and three issue forms parsed | Local run, 2026-12-28 |
+| Windows x64 and ARM64, macOS 15 arm64 and 26 Intel, Ubuntu x64 hosted runners | All five Setup builds, installer tests and native package smoke tests passed. Unsigned distribution rehearsal. | [Setup packages 52277040961](https://github.com/leMax6608/OpenLaserPi/actions/runs/52277040961) |
+| Ubuntu 24.04 hosted runner | Documents, schema exports and seven isolated browser flows | [Quality 52277581896](https://github.com/leMax6608/OpenLaserPi/actions/runs/52277581896) |
+| macOS 27 arm64 | 263 Python tests including desktop tests, 12 Vitest cases, nine isolated Chromium workflows. Separately verified the read-only example with a real loopback WebSocket and retested page focus at desktop and mobile widths. | Local runs, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

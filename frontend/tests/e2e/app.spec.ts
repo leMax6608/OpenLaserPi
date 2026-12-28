@@ -512,3 +512,124 @@ test('Session list, administrator role change and password rotation', async ({ p
   await page.goto('/#/settings')
   await scan(page)
 })
+
+test('Overview preferences, missing live frames, reconnect and independent job updates', async ({
+  page,
+}) => {
+  await signed(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const heading = (name: string) => page.getByRole('heading', { name, exact: true })
+  const headers = { 'X-OpenLaserPi': '1' }
+  let passing = true
+  let streams = 0
+  await page.routeWebSocket('**/api/events', (ws) => {
+    const server = ws.connectToServer()
+    streams++
+    server.onMessage((frame) => {
+      if (passing) ws.send(frame)
+    })
+  })
+  await page.goto('/')
+  await expect(heading('Server health')).toBeVisible()
+  await button('Customize overview').click()
+  const modal = page.getByRole('dialog')
+  await modal.getByLabel('Server health').uncheck()
+  await modal.getByRole('button', { name: 'Save' }).click()
+  await expect(modal).toHaveCount(0)
+  await page.reload()
+  await expect(heading('Recent jobs')).toBeVisible()
+  await expect(heading('Server health')).toHaveCount(0)
+  await expect(heading('Position')).toBeVisible()
+  const res = await page.request.post('/api/files', {
+    headers,
+    multipart: {
+      file: {
+        name: 'Concurrent.nc',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('G21 G90\nM5\nG0 X2 Y2\n'),
+      },
+    },
+  })
+  expect(res.ok()).toBe(true)
+  const file = await res.json()
+  await expect(page.getByRole('button', { name: file.name })).toBeVisible()
+  await button('Machine controls').click()
+  await expect(button('X+')).toBeEnabled()
+  const count = streams
+  passing = false
+  await expect(page.locator('.top .state')).toHaveText('Unknown', { timeout: 9500 })
+  await expect(button('X+')).toBeDisabled()
+  await expect(page.locator('tbody').first()).not.toContainText('0.00')
+  await expect(page.getByRole('alert')).toContainText('Live data interrupted')
+  await page.request.post('/api/machine/inject', { headers, data: { kind: 'alarm' } })
+  passing = true
+  await expect(page.locator('.top .state')).toHaveText('Alarm', { timeout: 9500 })
+  expect(streams).toBeGreaterThan(count)
+  await expect(button('X+')).toBeDisabled()
+})
+
+test('Project exchange, live toolpath, controls inside dialogs and keyboard navigation on phones', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const go = (name: string) => button(name).click()
+  await page.goto('/#/projects')
+  await page.locator('input[accept=".json"]').setInputFiles('../examples/compass.openlaserpi.json')
+  await expect(button('Compass rose')).toBeVisible()
+  await page.locator('.toast button').click()
+  const records = await (await page.request.get('/api/projects')).json()
+  const key = records.find((r: { name: string }) => r.name === 'Compass rose').id
+  const project = (await (await page.request.get('/api/projects/' + key)).json()).data
+  expect(project.layers[0].engrave.power).toBe(0)
+  expect(project.layers[1].cut.power).toBe(0)
+  project.layers[0].engrave.power = 24
+  project.layers[1].cut.power = 39
+  const compiled = await page.request.post('/api/studio/generate', {
+    headers,
+    data: { project, material: 'Virtual stock' },
+  })
+  expect(compiled.ok()).toBe(true)
+  const { file } = await compiled.json()
+  const queued = await page.request.post('/api/jobs', { headers, data: { file: file.id } })
+  expect(queued.ok()).toBe(true)
+  const job = await queued.json()
+  await page.goto('/#/jobs/' + job.id)
+  await go('Preflight')
+  await page.getByRole('checkbox', { name: /I am present/ }).check()
+  await go('Start simulation')
+  await page.getByRole('link', { name: 'Overview' }).click()
+  await expect(page.locator('.toolpath canvas')).toBeVisible()
+  await expect
+    .poll(async () => Number(await page.locator('progress').getAttribute('value')), {
+      timeout: 15000,
+    })
+    .toBeGreaterThan(27)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await shot(page, 'live-job')
+  await page.screenshot({ path: '../.tmp/screens/overview.png' })
+  await go('Customize overview')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Pause' }).click()
+  await expect(dialog.getByText('Paused', { exact: true })).toBeVisible()
+  await go('Cancel')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect(page.locator('.top .state')).toHaveText('Paused')
+  await shot(page, 'job-controls-mobile')
+  await page.screenshot({ path: '../.tmp/screens/controls.png' })
+  await scan(page)
+  await button('Navigation').focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(dialog.getByRole('button', { name: 'Sign out' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(button('Navigation')).toBeFocused()
+  await go('Navigation')
+  await dialog.getByRole('button', { name: 'Stop' }).click()
+  await expect(dialog.getByRole('button', { name: 'Stop' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.top .state')).toHaveText('Idle')
+  expect((await (await page.request.get('/api/jobs/' + job.id)).json()).state).toBe('aborted')
+})

@@ -7,7 +7,7 @@ import psutil
 from openlaserpi import VERSION
 
 
-def health(root: Path) -> dict[str, Any]:
+def health(root: Path, sample: float = 0) -> dict[str, Any]:
     ram = psutil.virtual_memory()
     disk = psutil.disk_usage(str(root))
     temp = None
@@ -19,7 +19,7 @@ def health(root: Path) -> dict[str, Any]:
     except (OSError, RuntimeError, ValueError):
         pass
     return {
-        "cpu": psutil.cpu_percent(),
+        "cpu": psutil.cpu_percent(interval=sample) if sample > 0 else None,
         "memory": ram.percent,
         "ramTotal": ram.total,
         "disk": disk.percent,

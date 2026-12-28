@@ -1,0 +1,59 @@
+# Server API and events
+
+Use a private, authenticated connection. The native default is [loopback](http://127.0.0.1:8787). Access it through a verified SSH tunnel when the Pi is on another computer. A running server serves the current [OpenAPI document](http://127.0.0.1:8787/api/openapi.json) to a signed-in client. Replace the origin with yours. All paths below start with `/api`. This interface may change during alpha. Use the server version from `GET /health` and test integrations on isolated simulation data.
+
+## Authentication
+
+The web app uses an HttpOnly session cookie. Cookie clients send `X-OpenLaserPi: 1` for every non-read request, including first run, login and logout. Browser origins must match the configured origin. Third-party sites have no general CORS access.
+
+A local script can send `Authorization: Bearer <secret>` with a scoped token created under **Settings → API tokens**. Start with read-only access. Tokens cannot administer the server or issue or list credentials. See [accounts](../configuration/accounts.md) for role and revocation semantics. Never pass a credential in the URL or a command-line argument.
+
+```sh
+uv run --locked python examples/monitor.py --count 5
+```
+
+The [example](../../examples/monitor.py) prompts locally, connects only to the loopback web service, consumes events and sends no application data. A local port forward must point to a trusted server. It outputs no names, device identifiers or tokens.
+
+## Resource map
+
+| Path | Contract |
+| --- | --- |
+| `/health`, `/setup` | Public health and initial setup state. First setup creates a local administrator. Remote first run requires the one-time pairing code. |
+| `/login`, `/logout`, `/me` | Create or revoke a session, read identity or update language and theme. Session-only account endpoints include `/me/password`, `/me/sessions` and `/me/dashboard`. |
+| `/users`, `/tokens` | Administrator account management and per-session token management. Credentials are only returned once. |
+| `/status`, `/events` | Authenticated current snapshot and server-to-client WebSocket snapshots |
+| `/profiles` | List or create profiles, update a named revision or explicitly select one. See [machine schema](profiles.md). |
+| `/machine/control`, `/machine/console`, `/machine/log` | Simulator control requests, enumerated read-only simulator queries and their recent responses. No general serial proxy. |
+| `/machine/ports`, `/machine/inspect` | Administrator-only [USB review and read-only snapshot](../hardware/controllers.md#diagnostic-transaction). No discovery writes. |
+| `/files`, `/folders` | Upload one multipart file under the field `file` with optional `folder`. List metadata, use a record ID for download, preview, move, duplicate or removal. Use `?limit=4` for recent entries. |
+| `/projects`, `/materials`, `/materials/import` | Versioned shared records and collection import. Updates carry `?revision=N`. A stale revision conflicts. |
+| `/studio/import`, `/studio/text`, `/studio/pixels`, `/studio/pattern` | Design inputs, text outlines, image processing and simulated material grids |
+| `/studio/preview`, `/studio/generate` | Validate a project or write a new compiled artifact with its source snapshot. See [Studio](studio.md). |
+| `/jobs` | Queue an artifact by file ID. List jobs with `view=all`, `view=queue` or `view=history`, limit 1–500 and zero-based offset. Statistics cover the whole table. |
+| `/jobs/{id}` | Record, approved workflow, preview, download or explicit repeat. Removing a queued job cannot delete completed history. |
+| `/cameras`, `/captures` | Protected frames, optional snapshots, archives and calibration. See [camera API](../integrations/cameras.md). |
+| `/integrations/mqtt`, `/plugins` | [Telemetry](../integrations/mqtt.md) and [versioned extension management](../../plugins/README.md) |
+| `/system`, `/system/backups`, `/system/releases`, `/system/updates`, `/system/service` | Administrator-only diagnostic export and [maintenance](../installation/recovery.md) |
+
+Use status codes and machine-readable error codes. Validation failures generally use 400 or 422. Expect 401 for a lost credential, 403 for a denied operation, 404 for a missing object, 409 for conflicting state or revision, 413 for a size limit, 429 for throttling and 503 during maintenance or some transport failures. An error may include a program line or field identifiers. Map codes through the [English](../../frontend/src/locales/en) or [German](../../frontend/src/locales/de) catalogs. Never retry a state-changing request automatically after an ambiguous response. Read current state and require a new operator decision.
+
+## WebSocket lifecycle
+
+Use `ws://127.0.0.1:8787/api/events` for a local loopback connection or `wss://` on an HTTPS origin. A browser supplies its same-origin cookie and Origin header. Native clients can supply their bearer header directly. The server verifies credentials on each iteration. Clients must not send application messages. Unsupported client messages, invalid origins, invalid credentials and excess clients cause closure. The service allows up to 24 clients, with a two-second send deadline.
+
+A message is a complete JSON snapshot. Expect roughly one per second when idle and up to four per second while busy.
+
+| Field | Interpretation |
+| --- | --- |
+| `instance`, `sequence` | The runtime instance and its increasing packet number. Discard duplicates and older packets from that instance. Gaps are normal. A different instance needs a fresh live subscription and a new review. |
+| `time`, `catalogRevision` | Server Unix seconds and in-memory revision for file and job list refresh. Time is informational, not the ordering mechanism. |
+| `machine` | Simulation flag, profile data and revision, state generation (`epoch`), connection, inspection activity, fault, machine and work positions, offset, commanded feed and PWM, air and current job. A null value means unavailable. |
+| `machine.job` | Job or manual action, sent, accepted and executed block counts, elapsed seconds, estimated time left and progress by executed block count. An acknowledgement is not proof of motion. |
+| `host`, `camera` | Host telemetry and camera availability. CPU is sampled off the machine loop. Missing values must not be interpreted as zero. |
+| `tools`, `notices` | Enabled declarative dashboard and analysis metadata and extension notices |
+
+The browser marks a stream stale after 4.5 seconds without a fresh frame, on network loss or on socket closure. It reopens a read-only stream. Reconnect never starts or resumes work. A lost link cannot establish that equipment has stopped. Use the independent local safety procedure.
+
+## Simulated job ownership
+
+Create or select an immutable artifact. An operator must run fresh preflight and explicitly confirm presence after reviewing the returned preview. A short-lived, one-use approval covers one simulated frame trace or start. It belongs to one credential and the server rechecks job, profile, position, state generation and file fingerprint. Any subsequent trace, profile selection, origin change or restart calls for fresh approval. A normal paused job can resume explicitly. An alarm, reset or interrupted job requires investigation and a new attempt. Monitoring, brokers and plugins have no automatic start path.

@@ -60,6 +60,14 @@ class Guard:
 
         async def secure(message: Message) -> None:
             if message["type"] == "http.response.start":
+                if (
+                    method in ("POST", "PUT", "DELETE")
+                    and 200 <= message["status"] < 300
+                    and url.startswith(
+                        ("/api/files", "/api/folders", "/api/jobs", "/api/studio/generate")
+                    )
+                ):
+                    scope["app"].state.service.catalog_revision += 1
                 out = MutableHeaders(scope=message)
                 out["Content-Security-Policy"] = (
                     "default-src 'self'; base-uri 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "

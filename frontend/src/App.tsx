@@ -1,3 +1,4 @@
+import { useLive } from './hooks/useLive'
 import { ExtensionAlerts } from './components/Extensions'
 import { createPortal } from 'react-dom'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from 'react'
@@ -26,11 +27,11 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { api, post } from './api/http'
-import type { Language, Theme, User, Snapshot, Setup } from './api/types'
+import type { Language, Theme, User, Setup } from './api/types'
 import { describe, LocaleContext, translator, useLang } from './locales'
 import { AppContext } from './components/context'
 import { Brand, Button, Header, IconButton, Notice, Panel } from './components/ui'
-import { JobControls, MachineState } from './components/Status'
+import { JobControls, MachineState, SurfaceStatus } from './components/Status'
 import { Welcome } from './pages/Welcome'
 import Dashboard from './pages/Dashboard'
 const Control = lazy(() => import('./pages/Control'))
@@ -110,54 +111,6 @@ function Help() {
   )
 }
 
-function useLive() {
-  const [status, setStatus] = useState<Snapshot>()
-  const [online, setOnline] = useState(false)
-  const refresh = useCallback(async () => {
-    setStatus(await api<Snapshot>('/status'))
-  }, [])
-  useEffect(() => {
-    let stopped = false,
-      socket: WebSocket,
-      timer: number,
-      timeout: number
-    function connect() {
-      if (stopped) return
-      socket = new WebSocket(
-        (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/events',
-      )
-      socket.onmessage = (e) => {
-        if (stopped) return
-        setStatus(JSON.parse(e.data))
-        setOnline(true)
-        window.clearTimeout(timeout)
-        timeout = window.setTimeout(() => {
-          setOnline(false)
-          socket.close()
-        }, 4500)
-      }
-      socket.onclose = () => {
-        if (stopped) return
-        setOnline(false)
-        window.clearTimeout(timeout)
-        timer = window.setTimeout(() => {
-          void refresh().catch(() => {})
-          connect()
-        }, 1800)
-      }
-    }
-    connect()
-    void refresh().catch(() => {})
-    return () => {
-      stopped = true
-      socket.close()
-      window.clearTimeout(timer)
-      window.clearTimeout(timeout)
-    }
-  }, [refresh])
-  return { status, online, refresh }
-}
-
 const route = () => location.hash.replace(/^#\/?/, '') || 'dashboard'
 function Shell({
   user,
@@ -169,12 +122,19 @@ function Shell({
   logout: () => void
 }) {
   const { t } = useLang()
-  const { status, online, refresh } = useLive()
+  const { status, online, refresh, pending } = useLive()
   const [path, show] = useState(route)
   const page = path.split('/')[0]
   const [drawer, toggle] = useState(false)
   const [notice, setNotice] = useState<{ text: string; error: boolean }>()
   const content = useRef<HTMLElement>(null)
+  const sidebar = useRef<HTMLElement>(null)
+  const closeMenu = useCallback(() => {
+    toggle(false)
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLButtonElement>('.top-row > .icon')?.focus(),
+    )
+  }, [])
   const admin = user.role === 'admin',
     canOperate = user.role !== 'monitor'
   const notify = useCallback((text: string, error = false) => setNotice({ text, error }), [])
@@ -201,19 +161,41 @@ function Shell({
     const change = () => {
       show(route())
       toggle(false)
-      content.current?.focus()
+      requestAnimationFrame(() => content.current?.focus({ preventScroll: true }))
       window.scrollTo(0, 0)
     }
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') toggle(false)
-    }
     window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  useEffect(() => {
+    if (!drawer) return
+    const media = window.matchMedia('(min-width:981px)')
+    const resize = () => {
+      if (media.matches) toggle(false)
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeMenu()
+      if (e.key !== 'Tab') return
+      const entries = sidebar.current?.querySelectorAll<HTMLElement>('a,button:not(:disabled)')
+      if (!entries?.length) return
+      const first = entries[0],
+        last = entries[entries.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    sidebar.current?.querySelector('button')?.focus()
+    media.addEventListener('change', resize)
     window.addEventListener('keydown', key)
     return () => {
-      window.removeEventListener('hashchange', change)
+      media.removeEventListener('change', resize)
       window.removeEventListener('keydown', key)
     }
-  }, [])
+  }, [drawer, closeMenu])
   const navigate = useCallback((to: string) => {
     location.hash = '/' + to
     toggle(false)
@@ -229,8 +211,8 @@ function Shell({
     return (
       <main className="loader">
         <Brand />
-        <p>{t(online ? 'loading' : 'offline')}</p>
-        <Button onClick={() => location.reload()}>{t('retry')}</Button>
+        <p>{t(pending ? 'statusPending' : 'offline')}</p>
+        {!pending && <Button onClick={() => location.reload()}>{t('retry')}</Button>}
       </main>
     )
   const m = status.machine
@@ -241,6 +223,7 @@ function Shell({
         setUser,
         status,
         online,
+        commands: <SurfaceStatus />,
         admin,
         canOperate,
         action,
@@ -260,6 +243,7 @@ function Shell({
       >
         <a
           className="skip"
+          inert={drawer}
           href="#content"
           onClick={(e) => {
             e.preventDefault()
@@ -269,15 +253,23 @@ function Shell({
           {t('skip')}
         </a>
         {drawer && (
-          <button className="scrim" onClick={() => toggle(false)} aria-label={t('close')} />
+          <button className="scrim" tabIndex={-1} onClick={closeMenu} aria-label={t('close')} />
         )}
-        <aside className="sidebar">
+        <aside
+          className="sidebar"
+          id="navigation"
+          ref={sidebar}
+          role={drawer ? 'dialog' : undefined}
+          aria-modal={drawer || undefined}
+          aria-label={t('menu')}
+        >
           <div className="side-logo">
             <Brand />
-            <IconButton label={t('close')} onClick={() => toggle(false)}>
+            <IconButton label={t('close')} onClick={closeMenu}>
               <X />
             </IconButton>
           </div>
+          {drawer && <SurfaceStatus />}
           <nav aria-label={t('menu')}>
             {groups.map(([group, items]) => (
               <div key={group}>
@@ -311,10 +303,15 @@ function Shell({
             </IconButton>
           </div>
         </aside>
-        <div className="main-column">
+        <div className="main-column" inert={drawer}>
           <div className="top">
             <div className="top-row">
-              <IconButton label={t('menu')} aria-expanded={drawer} onClick={() => toggle(!drawer)}>
+              <IconButton
+                label={t('menu')}
+                aria-controls="navigation"
+                aria-expanded={drawer}
+                onClick={() => toggle(!drawer)}
+              >
                 <Menu />
               </IconButton>
               <span className="machine-name">
@@ -329,7 +326,7 @@ function Shell({
               <div className="spacer" />
               {m.job && online && (
                 <span className="top-job">
-                  {m.job.name || t(m.job.kind)} · {m.job.progress.toFixed(0)}%
+                  <span>{m.job.name || t(m.job.kind)}</span> <b>{m.job.progress.toFixed(0)}%</b>
                 </span>
               )}
               <JobControls />

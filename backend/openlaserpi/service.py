@@ -5,7 +5,7 @@ from typing import Any
 from openlaserpi.authentication.service import Auth
 from openlaserpi.cameras.hub import Cameras
 from openlaserpi.configuration.profiles import builtin_profiles, seed_profiles
-from openlaserpi.core import Config
+from openlaserpi.core import Config, uid
 from openlaserpi.database.store import Store, now
 from openlaserpi.integrations.mqtt import Publisher
 from openlaserpi.jobs.library import Library
@@ -42,6 +42,9 @@ class Service:
         self.poller = asyncio.create_task(self.monitor())
 
     def attach(self) -> None:
+        self.instance = uid()
+        self.sequence = 0
+        self.catalog_revision = 0
         self.machine = Machine(self.db, self.cfg)
         self.jobs = Scheduler(self.db, self.machine, self.library, self.worker)
         self.cameras = Cameras(self.db)
@@ -89,7 +92,11 @@ class Service:
         ]
 
     def snapshot(self) -> dict[str, Any]:
+        self.sequence += 1
         return {
+            "instance": self.instance,
+            "sequence": self.sequence,
+            "catalogRevision": self.catalog_revision,
             "machine": self.machine.snapshot(),
             "host": self.host,
             "camera": self.cameras.available,
@@ -114,12 +121,12 @@ class Service:
 
     async def monitor(self) -> None:
         while True:
-            await asyncio.sleep(4)
             try:
-                self.host = await asyncio.to_thread(health, self.cfg.root)
+                self.host = await asyncio.to_thread(health, self.cfg.root, 0.15)
             except Exception:
                 logger.warning("Host health unavailable")
                 self.host = {}
+            await asyncio.sleep(4)
 
     async def close(self) -> None:
         self.poller.cancel()

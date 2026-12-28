@@ -19,10 +19,17 @@ from openlaserpi.authentication.service import (
     verify,
 )
 from openlaserpi.configuration.profiles import Language, Profile, Theme
-from openlaserpi.core import Problem, check, digest, uid
+from openlaserpi.core import Model, Problem, check, digest, uid
 from openlaserpi.database.store import now
 
 router = APIRouter(prefix="/api", tags=["accounts"])
+
+
+class Dashboard(Model):
+    recent: StrictBool = True
+    health: StrictBool = True
+    camera: StrictBool = True
+    tools: StrictBool = True
 
 
 class Setup(Login):
@@ -140,6 +147,19 @@ async def preferences(data: Preferences, who: Reader, request: Request):
         "UPDATE users SET language=?,theme=? WHERE id=?", data.language, data.theme, who.id
     )
     return {**who.public(), **data.model_dump()}
+
+
+@router.get("/me/dashboard")
+async def dashboard(who: Reader, request: Request):
+    check(who.scope == "session", "forbidden", 403)
+    return Dashboard.model_validate(request.app.state.service.db.setting("dashboard/" + who.id, {}))
+
+
+@router.put("/me/dashboard")
+async def dashboard_preferences(data: Dashboard, who: Reader, request: Request):
+    check(who.scope == "session", "forbidden", 403)
+    request.app.state.service.db.set("dashboard/" + who.id, data.model_dump())
+    return data
 
 
 @router.post("/me/password")
