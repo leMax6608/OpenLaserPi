@@ -3,12 +3,14 @@ import secrets
 from typing import Literal
 
 from fastapi import APIRouter, Request, Response
-from pydantic import Field
+from pydantic import Field, StrictBool
 
 from openlaserpi.authentication.service import (
     COOKIE,
     Administrator,
+    AssignRole,
     Auth,
+    ChangePassword,
     Login,
     NewToken,
     NewUser,
@@ -17,7 +19,8 @@ from openlaserpi.authentication.service import (
     verify,
 )
 from openlaserpi.configuration.profiles import Language, Profile, Theme
-from openlaserpi.core import Problem, check, uid
+from openlaserpi.core import Problem, check, digest, uid
+from openlaserpi.database.store import now
 
 router = APIRouter(prefix="/api", tags=["accounts"])
 
@@ -28,7 +31,7 @@ class Setup(Login):
     mode: Literal["simulation", "diagnostics"]
     profile: str = Field(max_length=64)
     custom: Profile | None = None
-    safety: bool
+    safety: StrictBool
     code: str = Field(default="", max_length=80, repr=False)
 
 
@@ -98,9 +101,22 @@ async def login(data: Login, request: Request, response: Response):
         valid = await asyncio.to_thread(
             verify, data.password, account["password"] if account else ""
         )
-    if not valid or not account:
+    if (
+        not valid
+        or not account
+        or not auth.db.one(
+            "SELECT 1 FROM users WHERE id=? AND password=? AND disabled=0",
+            account["id"],
+            account["password"],
+        )
+    ):
         auth.db.audit("anonymous", "login", "", "denied")
         raise Problem("badLogin", 401)
+    previous = request.cookies.get(COOKIE)
+    if previous:
+        auth.db.execute(
+            "DELETE FROM credentials WHERE hash=? AND scope='session'", digest(previous)
+        )
     auth.db.audit(account["id"], "login")
     return auth.session(response, account["id"])
 
@@ -126,6 +142,44 @@ async def preferences(data: Preferences, who: Reader, request: Request):
     return {**who.public(), **data.model_dump()}
 
 
+@router.post("/me/password")
+async def change_password(data: ChangePassword, who: Reader, request: Request, response: Response):
+    auth: Auth = request.app.state.service.auth
+    await auth.confirm(who, data.password)
+    check(data.password != data.replacement, "passwordReuse")
+    hashed = await auth.hash_new(Login(name=who.name, password=data.replacement))
+    with auth.db.atomic():
+        who.recheck(auth.db)
+        auth.db.execute("UPDATE users SET password=? WHERE id=?", hashed, who.id)
+        auth.db.execute("DELETE FROM credentials WHERE user=?", who.id)
+        auth.db.audit(who.id, "password.change")
+    response.delete_cookie(COOKIE, secure=auth.cfg.secure, httponly=True, samesite="strict")
+    return {"ok": True}
+
+
+@router.get("/me/sessions")
+async def list_sessions(who: Reader, request: Request):
+    check(who.scope == "session", "forbidden", 403)
+    return request.app.state.service.db.all(
+        """SELECT created,expires,hash=? AS current FROM credentials
+           WHERE user=? AND scope='session' AND expires>? ORDER BY current DESC, created DESC""",
+        who.key,
+        who.id,
+        now(),
+    )
+
+
+@router.delete("/me/sessions")
+async def revoke_sessions(who: Reader, request: Request):
+    check(who.scope == "session", "forbidden", 403)
+    db = request.app.state.service.db
+    revoked = db.execute(
+        "DELETE FROM credentials WHERE user=? AND scope='session' AND hash<>?", who.id, who.key
+    ).rowcount
+    db.audit(who.id, "session.revokeOthers")
+    return {"revoked": revoked}
+
+
 @router.get("/users")
 async def users(who: Administrator, request: Request):
     return request.app.state.service.db.all(
@@ -136,7 +190,9 @@ async def users(who: Administrator, request: Request):
 @router.post("/users")
 async def new_user(data: NewUser, who: Administrator, request: Request):
     auth: Auth = request.app.state.service.auth
-    key = auth.add(data, await auth.hash_new(data), data.role, data.language)
+    hashed = await auth.hash_new(data)
+    who.recheck(auth.db)
+    key = auth.add(data, hashed, data.role, data.language)
     auth.db.audit(who.id, "user.create", key)
     return {"id": key}
 
@@ -155,12 +211,29 @@ async def disable_user(key: str, disabled: bool, who: Administrator, request: Re
     return {"ok": True}
 
 
+@router.put("/users/{key}/role")
+async def change_role(key: str, data: AssignRole, who: Administrator, request: Request):
+    auth: Auth = request.app.state.service.auth
+    check(who.id != key, "selfRole", 403)
+    await auth.confirm(who, data.password)
+    with auth.db.atomic():
+        check(
+            auth.db.execute("UPDATE users SET role=? WHERE id=?", data.role, key).rowcount,
+            "notFound",
+            404,
+        )
+        auth.db.execute("DELETE FROM credentials WHERE user=?", key)
+        auth.db.audit(who.id, "user.role." + data.role, key)
+    return {"ok": True}
+
+
 @router.get("/tokens")
 async def tokens(request: Request, who: Reader):
     check(who.scope == "session", "forbidden", 403)
     return request.app.state.service.db.all(
-        "SELECT substr(hash,1,16) id,name,scope,expires,created FROM credentials WHERE user=? AND scope!='session'",
+        "SELECT substr(hash,1,16) id,name,scope,expires,created FROM credentials WHERE user=? AND scope!='session' AND expires>?",
         who.id,
+        now(),
     )
 
 

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './isolated'
 import type { Page } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { randomBytes } from 'node:crypto'
@@ -135,20 +135,17 @@ test('first run, administrator, controls, faults and localized session', async (
 })
 async function signed(page: Page) {
   const headers = { 'X-OpenLaserPi': '1' }
-  const ready = (await (await page.request.get('/api/setup')).json()).ready
-  const data = { name: 'Operator', password }
-  const result = await page.request.post(ready ? '/api/login' : '/api/setup', {
+  const result = await page.request.post('/api/setup', {
     headers,
-    data: ready
-      ? data
-      : {
-          ...data,
-          language: 'en',
-          theme: 'light',
-          mode: 'simulation',
-          profile: 'simulator',
-          safety: true,
-        },
+    data: {
+      name: 'Operator',
+      password,
+      language: 'en',
+      theme: 'light',
+      mode: 'simulation',
+      profile: 'simulator',
+      safety: true,
+    },
   })
   expect(result.ok()).toBe(true)
 }
@@ -468,4 +465,50 @@ test('USB setup uses enumeration only, and snapshots stay separate from live sta
   expect((await page.request.post('/api/profiles/simulator/select', { headers })).ok()).toBe(true)
   await expect(page.locator('.top .state')).toHaveText('Idle')
   await expect(button('Inspect controller')).toHaveCount(0)
+})
+
+test('Session list, administrator role change and password rotation', async ({ page }) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  expect(
+    (
+      await page.request.post('/api/users', {
+        headers,
+        data: { name: 'Viewer', password: randomBytes(18).toString('hex'), role: 'monitor' },
+      })
+    ).ok(),
+  ).toBe(true)
+  const token = (
+    await (await page.request.post('/api/tokens', { headers, data: { name: 'Test' } })).json()
+  ).token
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await page.goto('/#/settings')
+  await page.locator('summary').filter({ hasText: 'Signed-in sessions' }).click()
+  await expect(page.getByText('This session')).toBeVisible()
+  await go('Change role for Viewer')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Role', exact: true }).selectOption('operator')
+  await dialog.getByLabel('Current password').fill(password)
+  await go('Change role')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.list-item').filter({ hasText: 'Viewer' })).toContainText('Operator')
+  await go('Change password')
+  const replacement = randomBytes(16).toString('hex')
+  await dialog.getByLabel('Current password').fill(password)
+  await dialog.getByLabel('New password', { exact: true }).fill(replacement)
+  await dialog.getByLabel('Repeat new password').fill('does not match')
+  await go('Change password and sign out')
+  await expect(dialog.getByRole('alert')).toContainText('do not match')
+  await dialog.getByLabel('Repeat new password').fill(replacement)
+  await go('Change password and sign out')
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  expect(
+    (await page.request.get('/api/me', { headers: { authorization: 'Bearer ' + token } })).status(),
+  ).toBe(401)
+  await page.getByLabel('Username').fill('Operator')
+  await page.getByLabel('Password', { exact: true }).fill(replacement)
+  await go('Sign in')
+  await expect(page.locator('.top .state')).toHaveText('Idle')
+  await page.goto('/#/settings')
+  await scan(page)
 })

@@ -218,3 +218,37 @@ def test_crash_reconciliation(tmp_path: Path):
     )
     assert db.get("SELECT state FROM jobs WHERE id='queued'")["state"] == "queued"
     db.close()
+
+
+def test_same_user_cannot_reuse_preflight_after_new_login(client, setup_data):
+    job = queue(client, upload(client))
+    proof = check_job(client, job)
+    assert (
+        client.post(
+            "/api/login", json={"name": setup_data["name"], "password": setup_data["password"]}
+        ).status_code
+        == 200
+    )
+    assert client.post(job + "/start", json=proof).json()["code"] == "expired"
+    assert client.get(job).json()["state"] == "queued"
+
+
+def test_recheck_credentials_during_preparation(client):
+    job = queue(client, upload(client))
+    proof = check_job(client, job)
+    svc = client.app.state.service
+
+    async def revoke(key):
+        svc.db.execute("DELETE FROM credentials")
+
+    svc.jobs.before_start = revoke
+    assert client.post(job + "/start", json=proof).status_code == 401
+    assert svc.machine.run is None
+    assert svc.machine.state == "idle"
+
+
+def test_explicit_presence_is_boolean(client):
+    job = queue(client, upload(client))
+    proof = check_job(client, job)
+    assert client.post(job + "/start", json={**proof, "present": "yes"}).status_code == 422
+    assert client.get(job).json()["state"] == "queued"

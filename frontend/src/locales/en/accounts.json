@@ -1,0 +1,20 @@
+{
+  "passwordTitle": "Change password",
+  "currentPassword": "Current password",
+  "newPassword": "New password",
+  "repeatPassword": "Repeat new password",
+  "passwordSignOut": "Choose at least 12 characters. Changing your password signs you out on all devices and revokes your API tokens. Save your work first.",
+  "passwordAction": "Change password and sign out",
+  "sessions": "Signed-in sessions",
+  "otherSessions": "Sign out other sessions",
+  "otherSessionsHint": "API tokens stay active until expiry or revocation.",
+  "sessionCurrent": "This session",
+  "sessionOther": "Other session",
+  "sessionUpdated": "Other sessions signed out",
+  "roleAction": "Change role",
+  "roleNotice": "This removes all sessions and API tokens for {name}. Confirm with your own administrator password.",
+  "roleUpdate": "Change role for {name}",
+  "error.selfRole": "Another administrator must change your role.",
+  "error.passwordMismatch": "The new passwords do not match.",
+  "error.passwordReuse": "Choose a new password different from your current one."
+}

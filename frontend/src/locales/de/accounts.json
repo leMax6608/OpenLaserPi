@@ -1,0 +1,20 @@
+{
+  "passwordTitle": "Passwort ändern",
+  "currentPassword": "Aktuelles Passwort",
+  "newPassword": "Neues Passwort",
+  "repeatPassword": "Neues Passwort wiederholen",
+  "passwordSignOut": "Wähle mindestens zwölf Zeichen. Die Änderung meldet dich auf allen Geräten ab und widerruft deine API-Schlüssel. Speichere vorher deine Arbeit.",
+  "passwordAction": "Passwort ändern und abmelden",
+  "sessions": "Aktive Sitzungen",
+  "otherSessions": "Andere Sitzungen abmelden",
+  "otherSessionsHint": "API-Schlüssel bleiben bis zum Ablauf oder Widerruf aktiv.",
+  "sessionCurrent": "Diese Sitzung",
+  "sessionOther": "Andere Sitzung",
+  "sessionUpdated": "Andere Sitzungen abgemeldet",
+  "roleAction": "Rolle ändern",
+  "roleNotice": "Dadurch werden alle Sitzungen und API-Schlüssel von {name} entfernt. Bestätige mit deinem eigenen Administratorkennwort.",
+  "roleUpdate": "Rolle von {name} ändern",
+  "error.selfRole": "Deine Rolle kann nur ein anderer Administrator ändern.",
+  "error.passwordMismatch": "Die neuen Passwörter stimmen nicht überein.",
+  "error.passwordReuse": "Wähle ein anderes Passwort als dein aktuelles."
+}

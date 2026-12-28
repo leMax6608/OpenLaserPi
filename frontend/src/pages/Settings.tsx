@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KeyRound, Plus, UserRound } from 'lucide-react'
+import { KeyRound, Plus, UserRound, UserCog } from 'lucide-react'
 import { api, post, ApiError, jsonFile, loadJson } from '../api/http'
 import { useLang } from '../locales'
 import { useApp } from '../components/context'
@@ -8,6 +8,7 @@ import {
   Field,
   FileButton,
   Header,
+  IconButton,
   LanguageSelect,
   Modal,
   Notice,
@@ -15,6 +16,7 @@ import {
   ThemeSelect,
 } from '../components/ui'
 import type { Token, User, Language, Theme } from '../api/types'
+import { Sessions, RoleChange } from '../features/Access'
 import { stamp } from '../utils/format'
 
 export default function Settings() {
@@ -23,6 +25,7 @@ export default function Settings() {
   const [users, listUsers] = useState<(User & { disabled: boolean })[]>([])
   const [tokens, listTokens] = useState<Token[]>([])
   const [secret, setSecret] = useState('')
+  const [target, changeRole] = useState<User>()
   const [modal, open] = useState('')
   const [name, setName] = useState('')
   const [days, setDays] = useState(30)
@@ -123,6 +126,7 @@ export default function Settings() {
               </div>
             </details>
           </Panel>
+          <Sessions />
           {admin && (
             <Panel
               title={t('users')}
@@ -134,12 +138,20 @@ export default function Settings() {
               }
             >
               {users.map((u) => (
-                <div key={u.id} className="list-item">
+                <div key={u.id} className="list-item wrap">
                   <UserRound />
                   <div className="grow">
                     <b>{u.name}</b>
                     <small>{t(u.role)}</small>
                   </div>
+                  {user.id !== u.id && (
+                    <IconButton
+                      label={t('roleUpdate', { name: u.name })}
+                      onClick={() => changeRole(u)}
+                    >
+                      <UserCog />
+                    </IconButton>
+                  )}
                   {user.id !== u.id && (
                     <Button
                       onClick={() =>
@@ -190,6 +202,13 @@ export default function Settings() {
           ))}
         </Panel>
       </div>
+      {target && (
+        <RoleChange
+          target={target}
+          close={() => changeRole(undefined)}
+          refresh={async () => listUsers(await api('/users'))}
+        />
+      )}
       {modal && (
         <Modal title={t(modal)} close={close}>
           {secret ? (

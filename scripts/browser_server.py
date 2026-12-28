@@ -1,5 +1,8 @@
-"""Fresh, isolated local application for browser validation."""
+"""One isolated loopback server and disposable data directory per browser test."""
 
+import socket
+import sys
+import threading
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -7,13 +10,32 @@ import uvicorn
 from openlaserpi.core import Config
 from openlaserpi.main import create_app
 
+
+class BrowserServer(uvicorn.Server):
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets)
+        if self.started:
+            port = self.servers[0].sockets[0].getsockname()[1]
+            print(f"http://127.0.0.1:{port}", flush=True)
+
+    def watch_parent(self) -> None:
+        # EOF also arrives if a Playwright worker is terminated unexpectedly.
+        sys.stdin.buffer.read()
+        self.should_exit = True
+
+
 with TemporaryDirectory(prefix="olp-browser-") as data:
     web = Path(__file__).resolve().parents[1] / "frontend/dist"
     if not (web / "index.html").exists():
         raise SystemExit("Build the SPA before browser tests")
-    uvicorn.run(
-        create_app(Config(Path(data), web, simulation_rate=8)),
-        host="127.0.0.1",
-        port=17873,
-        log_level="warning",
+    server = BrowserServer(
+        uvicorn.Config(
+            create_app(Config(Path(data), web, simulation_rate=8)),
+            host="127.0.0.1",
+            port=0,
+            proxy_headers=False,
+            log_level="warning",
+        )
     )
+    threading.Thread(target=server.watch_parent, daemon=True).start()
+    server.run()

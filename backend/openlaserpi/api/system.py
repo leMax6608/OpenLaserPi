@@ -11,11 +11,10 @@ from typing import Literal, TypeVar
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from openlaserpi import VERSION
-from openlaserpi.authentication.service import Administrator, Principal
-from openlaserpi.authentication.service import verify as check_password
+from openlaserpi.authentication.service import Administrator, Principal, Reauthenticate
 from openlaserpi.core import Problem, check
 from openlaserpi.database.store import now
 from openlaserpi.service import Service
@@ -26,24 +25,9 @@ router = APIRouter(prefix="/api/system", tags=["maintenance"])
 T = TypeVar("T")
 
 
-class Reauthenticate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    password: str = Field(min_length=1, max_length=256, repr=False)
-
-
 class Restore(Reauthenticate):
     confirmation: Literal["RESTORE"]
     sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-
-
-async def verify(svc: Service, who: Principal, password: str) -> None:
-    svc.auth.limits.charge("confirm:" + who.id, 6)
-    stored = svc.db.get("SELECT password FROM users WHERE id=?", who.id)["password"]
-    async with svc.auth.hash_lock:
-        valid = await asyncio.to_thread(check_password, password, stored)
-    if not valid:
-        svc.db.audit(who.id, "confirm", "", "denied")
-        raise Problem("badLogin", 403)
 
 
 async def finish(work: Awaitable[T]) -> T:
@@ -188,7 +172,7 @@ async def replace(svc: Service, key: str, sha: str, actor: str):
 @router.post("/backups/{key}/restore")
 async def restore(request: Request, key: str, data: Restore, who: Administrator):
     svc: Service = request.app.state.service
-    await verify(svc, who, data.password)
+    await svc.auth.confirm(who, data.password)
     async with exclusive(svc, who, replacing=True):
         return await finish(replace(svc, key, data.sha256, who.id))
 
@@ -257,7 +241,7 @@ def prepare(svc: Service, data: Update):
 async def stage(request: Request, who: Administrator, data: Update):
     svc: Service = request.app.state.service
     check(hasattr(request.app.state, "request_exit"), "unmanaged", 409)
-    await verify(svc, who, data.password)
+    await svc.auth.confirm(who, data.password)
     async with exclusive(svc, who):
         result = await finish(asyncio.to_thread(prepare, svc, data))
         svc.db.audit(who.id, "update.stage", data.version)
@@ -268,7 +252,7 @@ async def stage(request: Request, who: Administrator, data: Update):
 async def service(request: Request, who: Administrator, data: Stop):
     svc: Service = request.app.state.service
     check(hasattr(request.app.state, "request_exit"), "unmanaged", 409)
-    await verify(svc, who, data.password)
+    await svc.auth.confirm(who, data.password)
     async with exclusive(svc, who):
         svc.db.audit(who.id, "service." + data.confirmation.lower())
         svc.stopping = True

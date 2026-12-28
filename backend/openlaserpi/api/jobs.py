@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import Field
+from pydantic import Field, StrictBool
 
 from openlaserpi.authentication.service import Operator, Reader
 from openlaserpi.core import Model, check
@@ -32,7 +32,7 @@ class Queue(Model):
 
 class Approval(Model):
     approval: str = Field(max_length=100)
-    present: bool
+    present: StrictBool
 
 
 @router.get("/files")
@@ -184,7 +184,7 @@ async def repeat(request: Request, who: Operator, key: str):
 
 @router.post("/jobs/{key}/preflight")
 async def preflight(request: Request, who: Operator, key: str):
-    return await request.app.state.service.jobs.preflight(key, who.id)
+    return await request.app.state.service.jobs.preflight(key, who)
 
 
 @router.post("/jobs/{key}/{operation}")
@@ -192,7 +192,7 @@ async def approve(
     request: Request, who: Operator, key: str, operation: Literal["start", "frame"], data: Approval
 ):
     svc = request.app.state.service
-    await svc.jobs.approved(key, who.id, data.approval, data.present, operation == "frame")
+    await svc.jobs.approved(key, who, data.approval, data.present, operation == "frame")
     return svc.snapshot()
 
 

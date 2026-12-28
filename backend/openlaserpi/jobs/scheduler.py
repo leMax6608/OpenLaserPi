@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
+from openlaserpi.authentication.service import Principal
 from openlaserpi.core import Problem, check, uid
 from openlaserpi.database.store import Store, now
 from openlaserpi.gcode.model import Block, Context
@@ -34,6 +35,7 @@ def evaluate(library: Library, sha: str, ctx: Context) -> tuple[bytes, dict[str,
 @dataclass(frozen=True)
 class Approval:
     actor: str
+    credential: str
     job: str
     epoch: int
     stamp: float
@@ -135,16 +137,17 @@ class Scheduler:
             file["hash"] if file else None,
         )
 
-    async def preflight(self, key: str, actor: str) -> dict[str, Any]:
+    async def preflight(self, key: str, who: Principal) -> dict[str, Any]:
+        actor = who.id
         row = self.job(key)
         ctx = self.machine.ctx()
         approval = Approval(
-            actor, key, self.machine.epoch, time.monotonic(), self.current(row), ctx
+            actor, who.key, key, self.machine.epoch, time.monotonic(), self.current(row), ctx
         )
         try:
             async with self.worker:
                 _, report = await asyncio.to_thread(evaluate, self.library, row["hash"], ctx)
-            self.verify(approval, key, actor)
+            self.verify(approval, key, who)
         except Problem as exc:
             self.db.execute("UPDATE jobs SET error=? WHERE id=? AND state='queued'", exc.code, key)
             self.db.audit(actor, "job.check", key, exc.code)
@@ -166,9 +169,12 @@ class Scheduler:
             "preview": report,
         }
 
-    def verify(self, approval: Approval, key: str, actor: str) -> dict[str, Any]:
+    def verify(self, approval: Approval, key: str, who: Principal) -> dict[str, Any]:
+        who.recheck(self.db)
+        who.allow("operate")
         check(
-            approval.actor == actor
+            approval.actor == who.id
+            and approval.credential == who.key
             and approval.job == key
             and self.machine.epoch == approval.epoch
             and time.monotonic() - approval.stamp < 120,
@@ -184,18 +190,19 @@ class Scheduler:
         return row
 
     async def approved(
-        self, key: str, actor: str, nonce: str, present: bool, frame: bool = False
+        self, key: str, who: Principal, nonce: str, present: bool, frame: bool = False
     ) -> None:
+        actor = who.id
         check(present, "safety")
         approval = self.approvals.pop(nonce, None)
         if not approval:
             raise Problem("expired", 409)
-        row = self.verify(approval, key, actor)
+        row = self.verify(approval, key, who)
         async with self.worker:
             content, report = await asyncio.to_thread(
                 evaluate, self.library, row["hash"], approval.ctx
             )
-        self.verify(approval, key, actor)
+        self.verify(approval, key, who)
         if frame:
             self.machine.control(
                 "frame",
@@ -206,7 +213,7 @@ class Scheduler:
             return
         if self.before_start:
             await self.before_start(key)
-            self.verify(approval, key, actor)
+            self.verify(approval, key, who)
         run = Run("job", key, row["name"], report["total"], report["seconds"], time.monotonic())
         self.machine.allow("start")
         with self.db.atomic():

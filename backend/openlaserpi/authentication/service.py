@@ -26,6 +26,19 @@ class Login(BaseModel):
     password: str = Field(min_length=1, max_length=256, repr=False)
 
 
+class Reauthenticate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(min_length=1, max_length=256, repr=False)
+
+
+class ChangePassword(Reauthenticate):
+    replacement: str = Field(min_length=1, max_length=256, repr=False)
+
+
+class AssignRole(Reauthenticate):
+    role: Role
+
+
 class Preferences(Model):
     language: Language
     theme: Theme
@@ -54,6 +67,23 @@ class Principal:
 
     def public(self) -> dict[str, str]:
         return {k: getattr(self, k) for k in ("id", "name", "role", "language", "theme", "scope")}
+
+    def recheck(self, db: Store) -> None:
+        """Check the same session or token again after asynchronous work."""
+        check(
+            db.one(
+                """SELECT 1 FROM credentials c JOIN users u ON c.user=u.id
+                 WHERE c.hash=? AND c.user=? AND c.expires>? AND c.scope=?
+                 AND u.role=? AND u.disabled=0""",
+                self.key,
+                self.id,
+                now(),
+                self.scope,
+                self.role,
+            ),
+            "unauthorized",
+            401,
+        )
 
     def allow(self, permission: str) -> None:
         if permission == "read":
@@ -109,6 +139,18 @@ class Auth:
 
     def ready(self) -> bool:
         return bool(self.db.one("SELECT 1 FROM users LIMIT 1"))
+
+    async def confirm(self, who: Principal, password: str) -> None:
+        check(who.scope == "session", "forbidden", 403)
+        self.limits.charge("confirm:" + who.id, 6)
+        async with self.hash_lock:
+            who.recheck(self.db)
+            stored = self.db.get("SELECT password FROM users WHERE id=?", who.id)["password"]
+            valid = await asyncio.to_thread(verify, password, stored)
+            who.recheck(self.db)
+        if not valid:
+            self.db.audit(who.id, "confirm", "", "denied")
+            raise Problem("badLogin", 403)
 
     async def hash_new(self, user: Login) -> str:
         check(len(user.password.strip()) >= 12, "passwordShort")
