@@ -216,7 +216,7 @@ def test_active_failures_never_advance_or_restart(kind, code):
         elif kind == "timeout":
             s.peer.overrides["?"] = []
         elif kind == "unplug":
-            s.lab.link.close()
+            s.lab.unplug()
         else:
             replies = {
                 "alarm": ["ALARM:1", "ok"],

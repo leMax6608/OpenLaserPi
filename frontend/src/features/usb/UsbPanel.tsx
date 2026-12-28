@@ -1,0 +1,348 @@
+import { useState, useEffect, useCallback } from 'react'
+import { Cable, Check, Home, PowerOff, RefreshCw, SlidersHorizontal, Unplug } from 'lucide-react'
+import { api, post } from '../../api/http'
+import { useApp } from '../../components/context'
+import { Button, KeyValue, Modal, Notice, Panel } from '../../components/ui'
+import { useLang } from '../../locales'
+import { Enrollment, utility, type SetupInfo } from './Enrollment'
+import './usb.css'
+
+function Begin({ recover, close }: { recover: boolean; close: () => void }) {
+  const {
+    status: { machine: m, instance },
+    action,
+    online,
+  } = useApp()
+  const { t } = useLang()
+  const [stamp] = useState({ epoch: m.epoch, instance })
+  const [isolated, isolate] = useState(false)
+  const [busy, working] = useState(false)
+  const fresh = online && m.epoch === stamp.epoch && stamp.instance === instance
+  const send = async () => {
+    working(true)
+    if (
+      await action(() =>
+        post('/machine/usb/' + (recover ? 'recover' : 'open'), {
+          ...stamp,
+          isolated,
+          present: true,
+        }),
+      )
+    )
+      close()
+    else working(false)
+  }
+  return (
+    <Modal
+      title={t(recover ? 'usbRecover' : 'usbOpen')}
+      close={() => {
+        if (!busy) close()
+      }}
+    >
+      <div className="stack">
+        <KeyValue
+          items={[
+            [t('profile'), m.profile.name],
+            [t('port'), m.profile.port],
+            [t('firmware'), m.profile.firmware],
+          ]}
+        />
+        <Notice>{t(recover ? 'usbRecoverHint' : 'usbOpenHint')}</Notice>
+        {!fresh && (
+          <Notice tone="error" alert>
+            {t('error.changedState')}
+          </Notice>
+        )}
+        <label className="check">
+          <input type="checkbox" checked={isolated} onChange={(e) => isolate(e.target.checked)} />
+          {t('usbSetupIsolated')}
+        </label>
+        <div className="row between">
+          <Button onClick={close} disabled={busy}>
+            {t('cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!fresh || !isolated || busy}
+            onClick={() => void send()}
+          >
+            {t(recover ? 'usbAcknowledge' : 'usbReadAndOpen')}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+function Active() {
+  const {
+    status: { machine: m, instance },
+    action,
+    control,
+    canOperate,
+    online,
+  } = useApp()
+  const { t, number } = useLang()
+  const usb = m.usb!
+  const reference = m.state === 'unreferenced'
+  const fixture = usb.reference === 'fixture'
+  const levels = usb.levels
+  const closing = m.state === 'aborting'
+  const idle = online && !m.job && !m.air && (m.state === 'idle' || reference) && m.connected
+  return (
+    <Panel
+      className="usb-setup usb-live"
+      title={t('usbMode')}
+      action={
+        canOperate && (
+          <Button
+            disabled={!idle}
+            onClick={() =>
+              void action(() => post('/machine/usb/close', { instance, epoch: m.epoch }))
+            }
+          >
+            <Unplug />
+            {t('disconnect')}
+          </Button>
+        )
+      }
+    >
+      <div className="stack small-gap">
+        {!online || usb.uncertain ? (
+          <Notice tone="error" alert>
+            {t('usbUncertain')}
+          </Notice>
+        ) : closing || m.state === 'connecting' ? (
+          <Notice tone="info">{t(m.state)}</Notice>
+        ) : (
+          <>
+            <KeyValue
+              items={[
+                [t('mode'), t(usb.stage === 'laser' ? 'usbLaser' : 'usbMotion')],
+                [t('usbController'), usb.controller || '—'],
+                [
+                  t('machinePosition'),
+                  usb.raw ? usb.raw.map((n) => number(n, '', 3)).join(' · ') + ' mm' : '—',
+                ],
+                [t('usbInput'), t(usb.method === 'gpio' ? 'usbGpio' : 'usbKey')],
+              ]}
+            />
+            {levels ? (
+              <div className="row">
+                {(
+                  [
+                    'protection',
+                    'enable',
+                    'isolated',
+                    'armed',
+                    ...(fixture ? ['datum'] : []),
+                  ] as (keyof typeof levels)[]
+                ).map((k) => (
+                  <span className="usb-signal" key={k}>
+                    <i className={levels[k] ? 'high' : ''} />
+                    {t('usbSignal.' + k)} · {t(levels[k] ? 'on' : 'off')}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <small>{t('usbNoSensing')}</small>
+            )}
+            {reference && (
+              <>
+                <Notice>{t(fixture ? 'usbFixtureHint' : 'usbHomeHint')}</Notice>
+                {canOperate && (
+                  <div className="row">
+                    <Button variant="primary" disabled={!idle} onClick={() => control('home')}>
+                      <Home />
+                      {t(fixture ? 'usbDatum' : 'home')}
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
+            {m.air && !m.job && <Notice>{t('error.airActive')}</Notice>}
+            {usb.phase && ['holding', 'resuming', 'validating', 'draining'].includes(usb.phase) && (
+              <small role="status">{t('usbPhase.' + usb.phase)}</small>
+            )}
+            <small>{t('usbStopHint')}</small>
+          </>
+        )}
+      </div>
+    </Panel>
+  )
+}
+
+export function UsbPanel() {
+  const {
+    status: { machine: m, instance },
+    action,
+    online,
+    admin,
+    canOperate,
+    navigate,
+  } = useApp()
+  const { t, language } = useLang()
+  const usb = m.usb
+  const [dialog, open] = useState<'recover' | 'open' | 'setup'>()
+  const [result, display] = useState<SetupInfo>()
+  const [loading, scan] = useState(false)
+  const config =
+    result?.instance === instance && result.epoch === m.epoch && result.profileId === m.profileId
+      ? result
+      : undefined
+  const enabled = !!(usb?.enabled && m.profile.protocol === 'grbl')
+  const active = !!usb?.active
+  const check = online && canOperate && enabled && !active && !m.fault
+  const reload = useCallback(async () => {
+    scan(true)
+    try {
+      display(await api<SetupInfo>('/machine/usb/configuration'))
+    } finally {
+      scan(false)
+    }
+  }, [])
+  useEffect(() => {
+    if (check) void action(reload)
+  }, [check, m.profileId, m.epoch, instance, action, reload])
+  const close = () => open(undefined)
+  if (active) return <Active />
+  if (m.fault)
+    return (
+      <Panel title={t('usbRecover')} className="usb-setup">
+        <Notice tone="error">
+          <strong>{t('error.' + m.fault)}</strong> {t('usbUncertain')}
+        </Notice>
+        <p>{t('usbRecoverHint')}</p>
+        {admin ? (
+          <Button onClick={() => open('recover')} disabled={!online}>
+            <PowerOff />
+            {t('usbRecover')}
+          </Button>
+        ) : (
+          <p>{t('usbAskAdmin')}</p>
+        )}
+        {dialog === 'recover' && <Begin recover close={close} />}
+      </Panel>
+    )
+  if (m.profile.protocol !== 'grbl') return null
+  return (
+    <Panel
+      className="usb-setup"
+      title={
+        <span className="usb-heading">
+          <Cable />
+          {t('usbMode')}
+        </span>
+      }
+      action={
+        check && (
+          <Button disabled={loading || m.inspection} onClick={() => void action(reload)}>
+            <RefreshCw />
+            {t('usbReload')}
+          </Button>
+        )
+      }
+    >
+      <div className="stack small-gap">
+        {!enabled ? (
+          <>
+            <p>{t('usbDisabled')}</p>
+            {admin && (
+              <details>
+                <summary>{t('usbActivate')}</summary>
+                <p>{t('usbInstallHelp')}</p>
+                <pre>sudo bash install.sh --install-deps --serial-control</pre>
+              </details>
+            )}
+          </>
+        ) : !canOperate ? (
+          <p>{t('readOnly')}</p>
+        ) : config ? (
+          <>
+            <KeyValue
+              items={[
+                [t('profile'), m.profile.name],
+                [
+                  t('mode'),
+                  config.stage
+                    ? t(config.stage === 'laser' ? 'usbLaser' : 'usbMotion')
+                    : t('usbNotSet'),
+                ],
+                [t('port'), m.profile.port || '—'],
+              ]}
+            />
+            {config.stage ? (
+              <Notice tone="info">
+                {t(
+                  config.stage === 'laser'
+                    ? 'usbLaserReview'
+                    : config.tested
+                      ? 'usbReviewed'
+                      : 'usbCheckMotion',
+                )}
+              </Notice>
+            ) : (
+              <p>
+                {t(
+                  !config.custom
+                    ? 'usbNeedCopy'
+                    : config.issue && config.issue !== 'physicalLocked'
+                      ? 'error.' + config.issue
+                      : 'usbSetupHelp',
+                )}
+              </p>
+            )}
+            <div className="row">
+              {config.stage && (
+                <Button
+                  variant="primary"
+                  disabled={!check || m.inspection || loading}
+                  onClick={() => open('open')}
+                >
+                  <Cable />
+                  {t('usbOpen')}
+                </Button>
+              )}
+              {admin &&
+                (config.custom ? (
+                  <Button
+                    disabled={!check || m.inspection || loading}
+                    onClick={() => open('setup')}
+                  >
+                    <SlidersHorizontal />
+                    {t('usbEnroll')}
+                  </Button>
+                ) : (
+                  <Button onClick={() => navigate('connections')}>
+                    <SlidersHorizontal />
+                    {t('configureCopy')}
+                  </Button>
+                ))}
+              {!admin && !config.stage && <small>{t('usbAskAdmin')}</small>}
+            </div>
+            {config.method === 'key' && admin && (
+              <details>
+                <summary>{t('usbRestoreKey')}</summary>
+                <p>{t('usbAclHelp')}</p>
+                <pre>
+                  {utility}
+                  {language === 'de' ? ' --de' : ''} key
+                </pre>
+              </details>
+            )}
+            {dialog === 'setup' && <Enrollment config={config} close={close} reload={reload} />}
+            {dialog === 'open' && <Begin recover={false} close={close} />}
+            {config.stage && (
+              <small className="usb-heading">
+                <Check size={16} />
+                {t('usbNotConnected')}
+              </small>
+            )}
+          </>
+        ) : (
+          <p>{t(loading ? 'loading' : online ? 'usbNotSet' : 'offline')}</p>
+        )}
+      </div>
+    </Panel>
+  )
+}

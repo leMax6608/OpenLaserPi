@@ -1,0 +1,106 @@
+.usb-confirm .kv dd,
+.usb-setup .kv dd {
+  overflow-wrap: anywhere;
+}
+.local-step {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 6px;
+}
+.local-step svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.local-step small {
+  display: block;
+  margin-top: 3px;
+}
+.local-step.confirmed {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  background: var(--active);
+}
+.usb-setup .command-line {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  width: 100%;
+  min-height: 84px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.usb-setup details > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.usb-setup .usb-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.usb-setup .usb-heading svg {
+  width: 18px;
+  height: 18px;
+}
+.usb-signal {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.usb-signal i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.usb-signal i.high {
+  background: var(--green);
+}
+.usb-setup pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.usb-setup + .control-layout {
+  margin-top: 16px;
+}
+
+.usb-live .kv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 20px;
+}
+.usb-live .kv > div {
+  padding: 0;
+  border: 0;
+  gap: 3px;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.usb-live .kv dd {
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1160px) {
+  .usb-live .kv {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 550px) {
+  .usb-live .kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .usb-live .kv > div {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .usb-live .kv dd {
+    text-align: right;
+  }
+}

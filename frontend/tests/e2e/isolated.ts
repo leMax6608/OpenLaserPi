@@ -3,12 +3,22 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 
-export const test = base.extend<{ serialRig: boolean }>({
+type Input = (signal: 'approve' | 'confirm' | 'release' | 'drop' | 'stop') => void
+export const test = base.extend<{
+  serialRig: boolean
+  usbRig: boolean
+  rig: { address: string; signal: Input }
+}>({
   serialRig: [false, { option: true }],
-  baseURL: async ({ serialRig }, provide) => {
+  usbRig: [false, { option: true }],
+  baseURL: async ({ rig }, provide) => provide(rig.address),
+  rig: async ({ serialRig, usbRig }, provide) => {
     const server = spawn(
       'python',
-      ['../scripts/browser_server.py', ...(serialRig ? ['--serial-fixture'] : [])],
+      [
+        '../scripts/browser_server.py',
+        ...(serialRig ? ['--serial-fixture'] : usbRig ? ['--usb-fixture'] : []),
+      ],
       {
         stdio: ['pipe', 'pipe', 'inherit'],
       },
@@ -23,7 +33,13 @@ export const test = base.extend<{ serialRig: boolean }>({
         }),
       ])
       expect(address).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/)
-      await provide(address)
+      await provide({
+        address,
+        signal: (name) => {
+          expect(usbRig).toBe(true)
+          server.stdin.write(name + '\n')
+        },
+      })
     } finally {
       output.close()
       server.stdin.end()

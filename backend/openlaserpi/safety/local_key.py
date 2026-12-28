@@ -46,7 +46,14 @@ def identify(event: Path) -> str:
     )
     names = ("name", "phys", "uniq", "id/vendor", "id/product", "id/version")
     values = [(device / name).read_text().strip() for name in names]
-    return digest(compact_json([str(device.parent), *values]))
+    # HID instance numbers (....0001) and input/event numbers change at
+    # enumeration. Bind the physical interface, including its USB port chain.
+    interface = next(
+        (p for p in device.parents if re.fullmatch(r"[0-9]+-[0-9.]+:[0-9.]+", p.name)),
+        None,
+    )
+    check(interface is not None, "keyUnavailable", 503)
+    return digest(compact_json([str(interface), *values]))
 
 
 def devices() -> dict[str, Path]:

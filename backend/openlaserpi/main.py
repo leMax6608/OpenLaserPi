@@ -27,6 +27,7 @@ from openlaserpi.api import (
     plugins,
     studio,
     system,
+    usb,
 )
 from openlaserpi.authentication.http import Guard, origin_ok
 from openlaserpi.authentication.service import Reader
@@ -87,6 +88,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     app.add_middleware(Guard, cfg=cfg, pdf_hash=pdf_hash)
     app.include_router(accounts.router)
     app.include_router(machine.router)
+    app.include_router(usb.router)
     app.include_router(hardware.router)
     app.include_router(jobs.router)
     app.include_router(studio.router)

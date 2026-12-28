@@ -18,7 +18,7 @@ from openlaserpi.controllers.qualification import (
 from openlaserpi.core import Problem, check
 from openlaserpi.gcode.model import Context, Point
 from openlaserpi.machine.operations import Operation, Permit
-from openlaserpi.safety.commission import Installation
+from openlaserpi.safety.commission import Installation, installed, lease
 from openlaserpi.safety.gate import LocalEnable, Mode
 from openlaserpi.safety.inputs import Levels
 from openlaserpi.transport.grbl_channel import INTERVAL, STALE, Channel, SerialLink
@@ -440,8 +440,10 @@ def serve(
 
 def run_usb(box: Mailbox, record: Installation, profile: Profile) -> None:
     try:
-        rig = Hardware(record, profile)
-        serve(box, record, profile, rig)
+        with lease():
+            check(installed() == record, "commissionChanged", 409)
+            rig = Hardware(record, profile)
+            serve(box, record, profile, rig)
     except Problem as exc:
         box.failure = exc.code
     except Exception:

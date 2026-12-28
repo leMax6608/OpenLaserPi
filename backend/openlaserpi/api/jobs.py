@@ -10,7 +10,7 @@ from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
 from openlaserpi.core import Model, check
 from openlaserpi.database.store import now
-from openlaserpi.gcode.model import Context
+from openlaserpi.gcode.model import Context, Resolution
 from openlaserpi.jobs.library import VISIBLE, safe_name
 from openlaserpi.jobs.processes import settings_page
 from openlaserpi.jobs.review import ExportReview
@@ -50,6 +50,8 @@ class Queue(Model):
 class Approval(Model):
     approval: str = Field(max_length=100)
     present: StrictBool
+    localToken: str = Field(default="", max_length=32, repr=False)
+    protections: StrictBool = False
 
 
 @router.get("/files")
@@ -303,14 +305,16 @@ async def job_preview(request: Request, who: Reader, key: str):
         svc.jobs.current(row)
         ctx = svc.machine.ctx()
     else:
+        physical = Resolution(**meta["resolution"]) if meta.get("resolution") else None
         ctx = Context(
             tuple(meta["position"]),
             tuple(meta["offset"]),
             profile["width"],
             profile["height"],
-            profile["maxFeed"],
+            min(physical.feed, profile["maxFeed"]) if physical else profile["maxFeed"],
             profile["maxPower"],
             profile["capabilities"]["air"],
+            physical,
         )
     async with svc.worker:
         report = await asyncio.to_thread(evaluate, svc.library, row["hash"], ctx)
@@ -335,7 +339,15 @@ async def approve(
     request: Request, who: Operator, key: str, operation: Literal["start", "frame"], data: Approval
 ):
     svc = request.app.state.service
-    await svc.jobs.approved(key, who, data.approval, data.present, operation == "frame")
+    await svc.jobs.approved(
+        key,
+        who,
+        data.approval,
+        data.present,
+        operation == "frame",
+        local_token=data.localToken,
+        protections=data.protections,
+    )
     return svc.snapshot()
 
 

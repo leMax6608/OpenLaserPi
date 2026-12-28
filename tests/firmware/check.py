@@ -342,3 +342,78 @@ def test_full_usb_identification_is_read_only_and_refuses_milling_defaults(board
         assert snapshot.settings[32] == 0
         with pytest.raises(Problem, match="usbSettings"):
             validate_settings(snapshot.settings, builtin_profiles()["sculpfun-s30"])
+
+
+def test_qualified_serial_channel_against_laser_mode_in_the_disposable_cpu(board):
+    from openlaserpi.configuration.profiles import Profile
+    from openlaserpi.controllers.qualification import context, stationary
+    from openlaserpi.core import digest
+    from openlaserpi.machine.operations import Operation, Permit
+    from openlaserpi.safety.commission import Installation, identity, settings_digest
+    from openlaserpi.transport.grbl_channel import Channel
+
+    with pair(board, "program") as (link, _):
+        link.timeout = 0.012
+        reports = []
+        wire = Channel(link, lambda: None, reports.append)
+        evidence = wire.identify(settle=0)
+        assert not wire.stoppable and evidence.settings[32] == 1
+        profile = Profile.model_validate(
+            dict(
+                version=1,
+                name="Virtual GRBL 1.1h",
+                manufacturer="Test",
+                model="AVR",
+                variant="simavr",
+                protocol="grbl",
+                port="/dev/serial/by-id/virtual",
+                firmware=evidence.firmware,
+                module="virtual",
+                origin="bottom-left",
+                width=10,
+                height=10,
+                maxPower=1000,
+                maxFeed=500,
+                capabilities={"door": True, "localEnable": True, "emergencyStop": True},
+            )
+        )
+        record = Installation.model_validate(
+            dict(
+                version=1,
+                stage="laser",
+                profileId="d" * 32,
+                revision=1,
+                profileDigest=identity(profile),
+                usbDigest="a" * 64,
+                settingsDigest=settings_digest(evidence.settings),
+                pins=dict(
+                    chip="gpiochip2",
+                    label="virtual",
+                    protection=1,
+                    enable=2,
+                    isolated=3,
+                    armed=4,
+                    confirm=5,
+                    datum=6,
+                ),
+                reference="fixture",
+                minX=0.0,
+                minY=0.0,
+            )
+        )
+        record.bind(record.profileId, 1, profile)
+        resolution = evidence.resolution(record, profile)
+        start = stationary(evidence.report)
+        assert start == (0, 0, 0)
+        ctx = context(profile, resolution, start, evidence.origin)
+        data = b"G21 G90 G17 G94 G54\nM5 S0\nG0 X1 Y0 S0\nM4 S0\nG1 X2 Y0 F300 S250\nM5 S0\nM2\n"
+        op = Operation("job", Permit(0, 0), ctx, data, digest(data), 7, True)
+        op.verify(lambda: None)
+        wire.stoppable = True
+        for block in op.blocks(lambda: None):
+            wire.execute(block.code, end=block.program_end)
+        wire.execute("M5S0")
+        assert stationary(wire.drain()) == (2, 0, 0)
+        wire.modes(ready=True)
+        assert wire.origin() == evidence.origin
+        assert stationary(wire.status()) == (2, 0, 0)

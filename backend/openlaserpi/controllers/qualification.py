@@ -98,6 +98,31 @@ def validate_settings(settings: dict[int, float], profile: Profile) -> None:
     )
 
 
+def verified_window(
+    settings: dict[int, float], record: Installation, profile: Profile
+) -> Resolution:
+    validate_settings(settings, profile)
+    check(record.settingsDigest == settings_digest(settings), "commissionChanged", 409)
+    if settings[20]:
+        # Standard GRBL soft limits occupy negative machine space. Never
+        # guess a positive-space firmware modification from a profile.
+        check(
+            -settings[130] <= record.minX
+            and record.minX + (profile.width or 0) <= 0
+            and -settings[131] <= record.minY
+            and record.minY + (profile.height or 0) <= 0,
+            "usbSettings",
+            409,
+        )
+    return Resolution(
+        record.minX,
+        record.minY,
+        settings[100],
+        settings[101],
+        min(settings[110], settings[111]),
+    )
+
+
 @dataclass(frozen=True)
 class Evidence:
     firmware: str
@@ -107,26 +132,7 @@ class Evidence:
 
     def resolution(self, record: Installation, profile: Profile) -> Resolution:
         check(self.firmware == profile.firmware, "firmware", 409)
-        validate_settings(self.settings, profile)
-        check(record.settingsDigest == settings_digest(self.settings), "commissionChanged", 409)
-        if self.settings[20]:
-            # Standard GRBL soft limits occupy negative machine space. Never
-            # guess a positive-space firmware modification from a profile.
-            check(
-                -self.settings[130] <= record.minX
-                and record.minX + (profile.width or 0) <= 0
-                and -self.settings[131] <= record.minY
-                and record.minY + (profile.height or 0) <= 0,
-                "usbSettings",
-                409,
-            )
-        return Resolution(
-            record.minX,
-            record.minY,
-            self.settings[100],
-            self.settings[101],
-            min(self.settings[110], self.settings[111]),
-        )
+        return verified_window(self.settings, record, profile)
 
 
 def stationary(report: Report, *, alarm: bool = False, air: bool = False) -> Point:

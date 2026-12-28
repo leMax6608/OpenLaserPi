@@ -26,21 +26,38 @@ class BrowserServer(uvicorn.Server):
 
 
 with_serial = sys.argv[1:] == ["--serial-fixture"]
+with_control = sys.argv[1:] == ["--usb-fixture"]
 if with_serial:
     from browser_serial import peer
+if with_control:
+    from browser_usb import laboratory
 
-with TemporaryDirectory(prefix="olp-browser-") as data, peer() if with_serial else nullcontext():
+with (
+    TemporaryDirectory(prefix="olp-browser-") as data,
+    peer() if with_serial else nullcontext(),
+    laboratory(Path(data)) if with_control else nullcontext() as lab,
+):
     web = Path(__file__).resolve().parents[1] / "frontend/dist"
     if not (web / "index.html").exists():
         raise SystemExit("Build the SPA before browser tests")
     server = BrowserServer(
         uvicorn.Config(
-            create_app(Config(Path(data), web, simulation_rate=8, serial_enabled=with_serial)),
+            create_app(
+                Config(
+                    Path(data),
+                    web,
+                    simulation_rate=8,
+                    serial_enabled=with_serial or with_control,
+                    serial_control=with_control,
+                )
+            ),
             host="127.0.0.1",
             port=0,
             proxy_headers=False,
             log_level="warning",
         )
     )
-    threading.Thread(target=server.watch_parent, daemon=True).start()
+    threading.Thread(
+        target=server.watch_parent if lab is None else lambda: lab.watch(server), daemon=True
+    ).start()
     server.run()

@@ -4,7 +4,7 @@ import { bounds, moveSelection, round, type Design, type Shape } from './model'
 // A design is expressed in work coordinates. The machine rectangle, camera,
 // ruler limits and selection tools must all apply the same inverse offset.
 export function workArea(
-  machine: Pick<Machine, 'profile' | 'offset' | 'simulation'>,
+  machine: Pick<Machine, 'profile' | 'offset' | 'simulation' | 'usb'>,
   online: boolean,
 ) {
   const { profile: p, offset } = machine
@@ -12,7 +12,7 @@ export function workArea(
   const h = p.height ?? 400
   const known = !!(
     online &&
-    machine.simulation &&
+    (machine.simulation || (machine.usb?.active && !machine.usb.uncertain)) &&
     offset &&
     p.width &&
     p.height &&

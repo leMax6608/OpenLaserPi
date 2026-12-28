@@ -66,6 +66,9 @@ async def control(data: Command, who: Operator, request: Request):
     svc = request.app.state.service
     check(not svc.maintenance or data.action in ("abort", "pause"), "maintenance", 503)
     try:
+        if not svc.machine.profile.simulated and data.action in ("pause", "abort"):
+            svc.machine.usb.interrupt(who, data.action)
+            return svc.snapshot()
         # A stale browser must not release a later hold or move a different selection.
         # A stop attempt remains available even when telemetry has been lost.
         if data.action not in ("pause", "abort"):

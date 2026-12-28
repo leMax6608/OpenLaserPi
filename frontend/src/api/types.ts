@@ -80,7 +80,28 @@ export interface Observation {
     spindle: number
   } | null
 }
+export interface UsbStatus {
+  enabled: boolean
+  active: boolean
+  stage: 'motion' | 'laser' | null
+  method: 'key' | 'gpio' | null
+  reference: 'home' | 'fixture' | null
+  phase: string | null
+  controller: string | null
+  raw: number[] | null
+  levels: Record<
+    'protection' | 'enable' | 'isolated' | 'armed' | 'confirm' | 'datum',
+    boolean
+  > | null
+  request: string | null
+  requestId: string | null
+  confirmed: boolean
+  uncertain: boolean
+  resume: boolean
+  feedLimit: number | null
+}
 export interface Machine {
+  usb?: UsbStatus
   state: string
   profile: Profile
   profileId: string
@@ -230,7 +251,7 @@ export interface JobDetails extends Job {
     material: string
     project: string
     size: number
-    simulationRate?: number
+    simulationRate?: number | null
     review?: ExportReview
     source: Record<string, unknown>
   }

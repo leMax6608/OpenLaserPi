@@ -8,6 +8,7 @@ from typing import Any
 
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import Problem, check, uid
+from openlaserpi.safety import enrollment
 from openlaserpi.transport.observation import Observation
 from openlaserpi.transport.serial import probe
 
@@ -38,7 +39,14 @@ class Diagnostics:
         return key
 
     def begin(
-        self, ticket: str, session: str, epoch: int, profile: Profile, watch: bool = False
+        self,
+        ticket: str,
+        session: str,
+        epoch: int,
+        profile: Profile,
+        watch: bool = False,
+        *,
+        qualify: bool = False,
     ) -> asyncio.Task[dict[str, Any]]:
         check(not self.busy, "unsafeState", 409)
         review = self.reviews.pop(ticket, None)
@@ -51,7 +59,11 @@ class Diagnostics:
             raise Problem("serialReview", 409)
         self.reviews.clear()
         # The owning task must survive a disconnected HTTP client until the port closes.
-        if watch:
+        if qualify:
+            check(not watch and profile.protocol == "grbl", "capability")
+            self.observation = None
+            work = asyncio.to_thread(enrollment.measure, profile, review.device)
+        elif watch:
             check(profile.protocol == "grbl", "capability")
             self.observation = Observation()
             work = asyncio.to_thread(probe, profile, review.device, self.observation)

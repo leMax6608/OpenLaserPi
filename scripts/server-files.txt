@@ -30,6 +30,7 @@ backend/openlaserpi/api/machine.py
 backend/openlaserpi/api/plugins.py
 backend/openlaserpi/api/studio.py
 backend/openlaserpi/api/system.py
+backend/openlaserpi/api/usb.py
 backend/openlaserpi/authentication/__init__.py
 backend/openlaserpi/authentication/http.py
 backend/openlaserpi/authentication/service.py
@@ -69,6 +70,7 @@ backend/openlaserpi/jobs/review.py
 backend/openlaserpi/jobs/scheduler.py
 backend/openlaserpi/machine/__init__.py
 backend/openlaserpi/machine/diagnostics.py
+backend/openlaserpi/machine/direct.py
 backend/openlaserpi/machine/operations.py
 backend/openlaserpi/machine/owner.py
 backend/openlaserpi/machine/usb.py
@@ -88,6 +90,7 @@ backend/openlaserpi/projects/schema.py
 backend/openlaserpi/projects/vector.py
 backend/openlaserpi/safety/__init__.py
 backend/openlaserpi/safety/commission.py
+backend/openlaserpi/safety/enrollment.py
 backend/openlaserpi/safety/gate.py
 backend/openlaserpi/safety/inputs.py
 backend/openlaserpi/safety/local_key.py
@@ -110,6 +113,7 @@ deployment/raspberry-pi/checkpoint.py
 deployment/raspberry-pi/maintenance.sh
 deployment/raspberry-pi/offline.py
 deployment/raspberry-pi/runtime.sh
+deployment/raspberry-pi/usb_setup.py
 deployment/requirements.txt
 deployment/systemd/openlaserpi.service
 docs/README.md
@@ -118,6 +122,7 @@ docs/api/profiles.md
 docs/api/schemas/camera-v1.schema.json
 docs/api/schemas/extension-v1.schema.json
 docs/api/schemas/hardware-report-v1.schema.json
+docs/api/schemas/installation-v1.schema.json
 docs/api/schemas/machine-v1.schema.json
 docs/api/schemas/materials-v1.schema.json
 docs/api/schemas/pattern-v1.schema.json

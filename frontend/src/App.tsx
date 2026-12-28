@@ -1,3 +1,4 @@
+import { machineMode, plan, type Review } from './features/usb/review'
 import { useLive } from './hooks/useLive'
 import { ExtensionAlerts } from './components/Extensions'
 import { createPortal } from 'react-dom'
@@ -88,6 +89,7 @@ const groups: [string, [string, LucideIcon][]][] = [
 ]
 
 const route = () => location.hash.replace(/^#\/?/, '') || 'dashboard'
+const Confirmation = lazy(() => import('./features/usb/Confirmation'))
 function Shell({
   user,
   setUser,
@@ -102,6 +104,8 @@ function Shell({
   const [path, show] = useState(route)
   const page = path.split('/')[0]
   const [drawer, toggle] = useState(false)
+  const [review, reviewOnDevice] = useState<Review>()
+  const planning = useRef(false)
   const [notice, setNotice] = useState<{ text: string; error: boolean }>()
   const content = useRef<HTMLElement>(null)
   const sidebar = useRef<HTMLElement>(null)
@@ -182,6 +186,21 @@ function Shell({
   }, [])
   const control = useCallback(
     (cmd: string, extra?: Record<string, unknown>) => {
+      if (status && !status.machine.simulation && !['abort', 'pause'].includes(cmd)) {
+        if (planning.current) return
+        planning.current = true
+        void action(async () => {
+          const approval = await plan(cmd, extra ?? {}, {
+            instance: status.instance,
+            epoch: status.machine.epoch,
+          })
+          await refresh()
+          reviewOnDevice(approval)
+        }).finally(() => {
+          planning.current = false
+        })
+        return
+      }
       void action(() =>
         post('/machine/control', {
           ...extra,
@@ -191,7 +210,7 @@ function Shell({
         }),
       )
     },
-    [action, status?.instance, status?.machine.epoch],
+    [action, status, refresh],
   )
   const Page = pages[page] ?? Dashboard
   if (!status)
@@ -308,7 +327,7 @@ function Shell({
               </span>
               <span className={'mode ' + (!m.simulation ? 'physical' : '')}>
                 {m.simulation ? <FlaskConical /> : <Usb />}
-                {t(m.simulation ? 'simulation' : 'diagnostics')}
+                {t(machineMode(m))}
               </span>
               <MachineState />
               <div className="spacer" />
@@ -327,8 +346,11 @@ function Shell({
             )}
             {online && m.fault && (
               <Notice tone="error" alert>
-                {t('error.' + m.fault)}{' '}
-                {canOperate && m.fault !== 'historyUnavailable' && (
+                {t('error.' + m.fault)} {m.usb?.uncertain && <>{t('usbUncertain')} </>}
+                {!m.simulation && admin && page !== 'machine' && (
+                  <Button onClick={() => navigate('machine')}>{t('recover')}</Button>
+                )}
+                {m.simulation && canOperate && m.fault !== 'historyUnavailable' && (
                   <Button onClick={() => control('recover')}>{t('recover')}</Button>
                 )}
               </Notice>
@@ -341,6 +363,15 @@ function Shell({
             </Suspense>
           </main>
         </div>
+        {review && (
+          <Suspense fallback={null}>
+            <Confirmation
+              key={review.requestId}
+              review={review}
+              close={() => reviewOnDevice(undefined)}
+            />
+          </Suspense>
+        )}
         {notice &&
           createPortal(
             <div

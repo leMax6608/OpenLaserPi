@@ -12,9 +12,11 @@ from openlaserpi.core import ROOT
 from openlaserpi.materials.schema import Collection
 from openlaserpi.plugins.catalog import Manifest
 from openlaserpi.projects.schema import Pattern, Project
+from openlaserpi.safety.commission import Installation
 
 MODELS = {
     "machine": Profile,
+    "installation": Installation,
     "hardware-report": Summary,
     "reference": Reference,
     "materials": Collection,

@@ -4,12 +4,14 @@ from enum import StrEnum
 
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import check
+from openlaserpi.safety.commission import Installation
 
 
 class State(StrEnum):
     DISCONNECTED = "disconnected"
     CONNECTING = "connecting"
     IDLE = "idle"
+    REFERENCE = "unreferenced"
     HOMING = "homing"
     RUNNING = "running"
     PAUSED = "paused"
@@ -20,6 +22,39 @@ class State(StrEnum):
 
 
 class Policy:
+    @staticmethod
+    def physical(
+        record: Installation | None,
+        profile: Profile,
+        state: State,
+        action: str,
+        *,
+        emitting: bool = False,
+    ) -> None:
+        # The worker independently verifies the installation, live controller
+        # and a fresh local input at the last possible point before dispatch.
+        check(record and profile.protocol == "grbl", "physicalLocked", 403)
+        assert record
+        allowed = {
+            "connect": {State.DISCONNECTED},
+            "disconnect": {State.REFERENCE, State.IDLE},
+            "home": {State.REFERENCE, State.IDLE},
+            "resume": {State.PAUSED},
+            "pause": {State.RUNNING},
+            **{
+                name: {State.IDLE}
+                for name in ("preflight", "start", "jog", "return", "origin", "frame", "air")
+            },
+        }
+        check(state in allowed.get(action, set()), "unsafeState", 409)
+        check(
+            not emitting or (record.stage == "laser" and action in ("start", "resume")),
+            "motionOnly",
+            409,
+        )
+        if action == "air":
+            check(profile.capabilities.air, "capability")
+
     @staticmethod
     def authorize(
         profile: Profile,

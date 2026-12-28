@@ -18,6 +18,7 @@ from openlaserpi.core import Config, Problem, check
 from openlaserpi.database.store import Store, now
 from openlaserpi.gcode.model import Block, Context, Point
 from openlaserpi.machine.diagnostics import Diagnostics
+from openlaserpi.machine.direct import Direct
 from openlaserpi.safety.policy import Policy, State
 
 logger = logging.getLogger(__name__)
@@ -82,15 +83,19 @@ class Machine:
         self.fault: str | None = None
         self.normal_pause = False
         self.diagnostics = Diagnostics()
+        self.usb = Direct(self)
         self.wire: VirtualSerial | None = None
         self.offset: Point = (0, 0, 0)
         self.log: deque[dict[str, Any]] = deque(maxlen=60)
         self.finished: Callable[[Run, str, str | None], None] | None = None
         self.select(db.setting("profile", "simulator"))
+        if not self.profile.simulated and db.setting("usbActive"):
+            self.state = State.UNKNOWN
+            self.fault = "uncertain"
 
     @property
     def busy(self) -> bool:
-        return self.state in ACTIVE or self.diagnostics.busy
+        return self.state in ACTIVE or self.diagnostics.busy or self.usb.active
 
     def select(self, key: str) -> None:
         check(not self.busy and self.state in (State.DISCONNECTED, State.IDLE), "unsafeState", 409)
@@ -137,6 +142,8 @@ class Machine:
         self.epoch += 1
 
     def ctx(self) -> Context:
+        if not self.profile.simulated:
+            return self.usb.context()
         self.allow("preflight")
         p = self.profile
         if not self.wire or not (p.width and p.height and p.maxFeed and p.maxPower):
@@ -189,6 +196,7 @@ class Machine:
             "air": live.air if live and self.profile.capabilities.air else None,
             "job": self.run.public(self.cfg.simulation_rate) if self.run else None,
             "rate": self.cfg.simulation_rate if live else None,
+            **(self.usb.snapshot() if not self.profile.simulated else {}),
         }
 
     def log_line(self, command: str, reply: str) -> None:
@@ -434,6 +442,9 @@ class Machine:
     def storage_fault(self) -> None:
         """Keep failed persistence visible. Uncommitted jobs reconcile on restart."""
         logger.error("Job history or audit write failed")
+        if self.usb.active:
+            self.usb.abort("historyUnavailable")
+            return
         if self.run:
             self.stop("failed", "historyUnavailable")
             return
@@ -442,6 +453,9 @@ class Machine:
         self.epoch += 1
 
     def stop(self, outcome: str, error: str | None = None) -> bool:
+        if self.usb.active:
+            self.usb.abort(error or "abortRequested")
+            return False
         self.state = State.ABORTING
         if self.task and self.task != asyncio.current_task():
             self.task.cancel()
@@ -492,6 +506,7 @@ class Machine:
         self.stop("failed", kind)
 
     async def shutdown(self) -> None:
+        await self.usb.shutdown()
         await self.diagnostics.close()
         task = self.task
         if task:

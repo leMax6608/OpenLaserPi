@@ -4,6 +4,8 @@ import os
 import re
 import stat
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -126,6 +128,10 @@ class Installation(Fixed):
         )
         return chosen
 
+    def binding(self) -> str:
+        """Bind the physical motion check to the complete setup except its stage."""
+        return digest(compact_json(self.model_dump(exclude={"stage"})))
+
 
 def identity(profile: Profile) -> str:
     return digest(compact_json(profile.model_dump()))
@@ -155,6 +161,27 @@ def _trusted(info: os.stat_result, directory: bool = False) -> None:
         "commissionFile",
         403,
     )
+
+
+@contextmanager
+def lease() -> Iterator[None]:
+    """Prevent replacement by the local installer while a worker owns the link."""
+    check(sys.platform == "linux", "physicalLocked", 403)
+    import fcntl
+
+    try:
+        fd = os.open(LOCATION.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as exc:
+        raise Problem("commissionFile", 403) from exc
+    try:
+        _trusted(os.fstat(fd), True)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise Problem("unsafeState", 409) from exc
+        yield
+    finally:
+        os.close(fd)
 
 
 def installed() -> Installation:

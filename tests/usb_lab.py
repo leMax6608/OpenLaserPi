@@ -42,24 +42,8 @@ SETTINGS = {
     130: 100,
     131: 100,
 }
-PROFILE = Profile.model_validate(
-    {
-        "version": 1,
-        "name": "USB protocol fixture",
-        "manufacturer": "Test",
-        "model": "XY",
-        "variant": "Test",
-        "protocol": "grbl",
-        "port": PORT["path"],
-        "firmware": "1.1h.20190825",
-        "module": "Fixture",
-        "origin": "bottom-left",
-        "width": 100,
-        "height": 100,
-        "maxPower": 1000,
-        "maxFeed": 6000,
-        "capabilities": {"limits": True, "homing": True, "air": True},
-    }
+PROFILE = Profile.model_validate_json(
+    (Path(__file__).parent / "fixtures" / "usb-xy.json").read_bytes()
 )
 KEY = "d" * 32
 MIXED = (Path(__file__).parent / "fixtures" / "mixed.gcode").read_bytes()
@@ -265,12 +249,19 @@ class Lab:
         self.enable.close()
         self.link.close()
 
-    def dispose(self):
-        self.close()
+    def unplug(self):
+        # Drop the remote end. The serial owner must retain its own descriptor
+        # until it observes the OS hangup and closes the link itself.
         self.peer.stopped.set()
         self.thread.join(1)
-        os.close(self.slave)
-        os.close(self.master)
         assert not self.thread.is_alive()
+        if self.master is not None:
+            os.close(self.master)
+            self.master = None
+
+    def dispose(self):
+        self.unplug()
+        self.close()
+        os.close(self.slave)
         if self.peer.error:
             raise self.peer.error

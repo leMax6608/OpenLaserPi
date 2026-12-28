@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { api, post, jsonFile, loadJson } from '../api/http'
 import type { Entry } from '../api/types'
+import { readyForWork } from '../features/usb/review'
 import { useApp } from '../components/context'
 import { Button, FileButton, Header, IconButton, Notice, Panel } from '../components/ui'
 import { useLang } from '../locales'
@@ -81,7 +82,7 @@ export default function Materials() {
       <Header title={t('materials')} subtitle={t('presetHelp')}>
         {canOperate && (
           <>
-            {m.simulation && (
+            {(m.simulation || readyForWork(m)) && (
               <Button onClick={() => generate({})}>
                 <FlaskConical />
                 {t('testPattern')}
@@ -247,7 +248,7 @@ export default function Materials() {
                 <div className="row">
                   {canOperate && (
                     <>
-                      {ok && m.simulation && p.operation !== 'raster' && (
+                      {ok && (m.simulation || readyForWork(m)) && p.operation !== 'raster' && (
                         <IconButton
                           label={t('patternLaunch', { name: title })}
                           onClick={() => generate({ initial: copySettings(d, r) })}

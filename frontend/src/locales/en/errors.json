@@ -31,7 +31,7 @@
   "error.firmware": "The firmware did not match this profile.",
   "error.port": "Select a detected USB serial device.",
   "error.unsafeState": "This action is blocked in the current machine state.",
-  "error.physicalLocked": "Physical operation is locked. No verified local safety chain is available.",
+  "error.physicalLocked": "This connection has no local USB permission. Check the installation and active profile on the Pi.",
   "error.resumeBlocked": "Only a normal pause can be resumed.",
   "error.interlock": "The protective interlock is not confirmed.",
   "error.capability": "The selected machine does not support this operation.",

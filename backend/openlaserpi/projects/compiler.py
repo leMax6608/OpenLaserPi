@@ -140,8 +140,11 @@ class Compiler:
 
     def generate(self, project: Project) -> tuple[bytes, dict[str, Any]]:
         check(project.machineId == self.key, "profileMismatch")
-        check(self.profile.simulated, "physicalLocked", 403)
-        self.emit("; OpenLaserPi v1 / simulation / GRBL 1.1 laser mode")
+        if self.profile.simulated:
+            self.emit("; OpenLaserPi v1 / simulation / GRBL 1.1 laser mode")
+        else:
+            check(self.profile.protocol == "grbl" and self.ctx.physical, "physicalLocked", 403)
+            self.emit("; OpenLaserPi v1 / supervised USB / GRBL 1.1 laser mode")
         self.emit("G21 G90 G17 G94 G54")
         self.emit("M5 S0")
         for index, layer in enumerate(project.layers):

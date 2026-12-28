@@ -17,6 +17,7 @@ import { Position, Metrics } from '../components/Position'
 import { JobReadout, MachineState } from '../components/Status'
 import { useLang } from '../locales'
 import { stamp } from '../utils/format'
+import { UsbPanel } from '../features/usb/UsbPanel'
 import { Inspection } from '../features/Inspection'
 
 export default function Control() {
@@ -39,7 +40,7 @@ export default function Control() {
   const rotary = m.profile.axes === 'XYA'
   const length = inches ? 25.4 : 1
   const factor = unit === 'mm/s' ? 60 : length
-  const maximum = m.profile.maxFeed ?? 0
+  const maximum = m.usb?.feedLimit ?? m.profile.maxFeed ?? 0
   const validLinear = speed >= 1 && speed <= maximum
   const validAngle = !rotary || (angularSpeed >= 1 && angularSpeed <= 3600)
   const ready = validLinear && validAngle
@@ -53,24 +54,29 @@ export default function Control() {
   const [query, choose] = useState('?')
   const [log, display] = useState<{ time: number; command: string; reply: string }[]>([])
   const [failure, setFailure] = useState('alarm')
-  const idle = online && m.state === 'idle' && canOperate
+  const free = online && m.state === 'idle' && canOperate && m.connected
+  const idle = free && (m.simulation || !m.air)
   const jog = (axis: string, sign: number) =>
     control('jog', { axis, delta: sign * (axis === 'A' ? angle : delta), ...motion })
   const refresh = async () => display(await api('/machine/log'))
   return (
     <>
       <Header title={t('machine')} subtitle={m.profile.name}>
-        {m.simulation && <MachineState />}
+        <MachineState />
         {admin && <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>}
       </Header>
-      {!m.simulation ? (
-        <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
-      ) : (
+      {!m.simulation && <UsbPanel />}
+      {!m.simulation
+        ? !m.usb?.active &&
+          !m.fault && <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
+        : null}
+      {(m.simulation || (m.usb?.active && m.connected && m.state !== 'unreferenced')) && (
         <div className="two-col control-layout">
           <div className="stack">
             <Panel
               title={t('manual')}
               action={
+                m.simulation &&
                 canOperate &&
                 online &&
                 !m.fault && (
@@ -219,7 +225,7 @@ export default function Control() {
                 </Button>
                 {m.profile.capabilities.air && (
                   <Button
-                    disabled={!idle}
+                    disabled={!free}
                     aria-pressed={!!m.air}
                     onClick={() => control('air', { enabled: !m.air })}
                   >
@@ -228,7 +234,7 @@ export default function Control() {
                 )}
               </div>
             </Panel>
-            {canOperate && (
+            {canOperate && m.simulation && (
               <Panel
                 className="console-panel"
                 title={
@@ -283,7 +289,7 @@ export default function Control() {
               <Metrics />
               <JobReadout />
             </Panel>
-            {admin && (
+            {admin && m.simulation && (
               <Panel title={t('inject')} className="inject-panel">
                 <div className="row">
                   <select

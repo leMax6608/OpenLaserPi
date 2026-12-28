@@ -5,6 +5,7 @@ import type { Entry, Profile } from '../api/types'
 import { useApp } from '../components/context'
 import { Header, Panel, Button, Notice, KeyValue } from '../components/ui'
 import { useLang } from '../locales'
+import { UsbPanel } from '../features/usb/UsbPanel'
 import { Inspection } from '../features/Inspection'
 import { Mqtt } from './Integrations'
 import { EditProfile } from './Profiles'
@@ -49,7 +50,7 @@ function ProfileStep() {
         />
         <Button
           onClick={() => open(true)}
-          disabled={!online || !!m.job || !!m.fault || m.inspection}
+          disabled={!online || !!m.job || !!m.fault || m.inspection || m.usb?.active}
         >
           <Cable />
           {t('configureCopy')}
@@ -70,7 +71,12 @@ function ProfileStep() {
           <Notice>{t('safetyBody')}</Notice>
         </Panel>
       ) : (
-        <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
+        <div className="stack">
+          <UsbPanel />
+          {!m.usb?.active && !m.fault && (
+            <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
+          )}
+        </div>
       )}
     </div>
   )

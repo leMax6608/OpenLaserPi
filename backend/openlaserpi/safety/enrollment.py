@@ -1,0 +1,99 @@
+"""Produce a short-lived review for a local administrator. Never install it here."""
+
+import os
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+from pydantic import Field, StrictInt
+
+from openlaserpi.configuration.profiles import Profile
+from openlaserpi.controllers.qualification import validate_settings, verified_window
+from openlaserpi.core import Model, Problem, check, digest
+from openlaserpi.safety import commission, local_key
+from openlaserpi.safety.commission import Installation, settings_digest
+from openlaserpi.transport.grbl_channel import Channel
+from openlaserpi.transport.local import attach
+from openlaserpi.transport.serial import ports
+
+PENDING = "usb-review.json"
+MAX_BYTES = 32768
+
+
+class Candidate(Model):
+    """The CLI validates this untrusted request independently before displaying it."""
+
+    created: StrictInt
+    record: Installation
+    profile: Profile
+    settings: dict[int, float] = Field(min_length=1, max_length=96)
+
+    def verify(self) -> None:
+        record = self.record
+        check(0 <= time.time() - self.created < 900, "usbReviewExpired", 409)
+        record.bind(record.profileId, record.revision, self.profile)
+        verified_window(self.settings, record, self.profile)
+        if record.stage == "laser":
+            previous = commission.installed()
+            check(
+                previous.stage == "motion" and previous.binding() == record.binding(),
+                "motionReview",
+                409,
+            )
+
+    def save(self, root: Path) -> str:
+        self.verify()
+        content = self.model_dump_json().encode()
+        check(len(content) <= MAX_BYTES, "limit")
+        folder = root / "private"
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as out:
+            try:
+                out.write(content)
+                out.flush()
+                os.fsync(out.fileno())
+                os.replace(out.name, folder / PENDING)
+            except Exception:
+                Path(out.name).unlink(missing_ok=True)
+                raise
+        return digest(content)
+
+
+def available_keys() -> list[dict[str, str]]:
+    choices = []
+    for fingerprint, path in local_key.devices().items():
+        try:
+            title = (path / "device/name").read_text().strip()[:90]
+            label = "".join(c for c in title if c.isprintable())
+            choices.append({"id": fingerprint, "event": path.name, "name": label})
+        except (OSError, ValueError):
+            continue
+    return choices
+
+
+def measure(profile: Profile, expected: dict[str, str]) -> dict[str, Any]:
+    """Strictly bounded identifying queries. Never enable the command channel."""
+    try:
+        # Validate a stable USB identity before opening any descriptor.
+        fingerprint = commission.usb(expected)
+        with commission.lease():
+            link = attach(profile, expected)
+            try:
+                wire = Channel(link, lambda: None, lambda _: None)
+                found = wire.identify()
+            finally:
+                link.close()
+        check(expected in ports(), "serialReview", 409)
+    except (OSError, ValueError) as exc:
+        raise Problem("linkLost", 503) from exc
+    check(found.firmware == profile.firmware, "firmware", 409)
+    validate_settings(found.settings, profile)
+    return {
+        "firmware": found.firmware,
+        "settings": found.settings,
+        "settingsDigest": settings_digest(found.settings),
+        "usbDigest": fingerprint,
+        "state": found.report.state,
+        "position": found.report.machine,
+        "origin": found.origin,
+    }

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import type { Asset, Job, Library, Preview } from '../api/types'
 import { api, post, ApiError } from '../api/http'
+import { readyForWork } from '../features/usb/review'
 import { useApp } from '../components/context'
 import { ProgramInfo } from '../features/ProgramInfo'
 import { ExportCheck } from '../features/ExportCheck'
@@ -42,7 +43,7 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
     online,
     status: { machine: m, instance },
   } = useApp()
-  const ready = online && m.simulation && m.state === 'idle' && m.connected
+  const ready = online && readyForWork(m)
   const key = [file.id, file.revision, instance, m.epoch, ready].join('.')
   const [result, display] = useState<{ key: string; preview?: FileReport; error?: unknown }>()
   const [noThumbnail, hide] = useState(false)
@@ -94,7 +95,7 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
     <Modal title={file.name} close={close} wide>
       {file.kind === 'gcode' &&
         (!ready ? (
-          <Notice>{t(m.simulation ? 'previewIdle' : 'error.physicalLocked')}</Notice>
+          <Notice>{t(m.simulation ? 'previewIdle' : 'usbPrepare')}</Notice>
         ) : preview ? (
           <>
             <Toolpath report={preview} profile={m.profile} />

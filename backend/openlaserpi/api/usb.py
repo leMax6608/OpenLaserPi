@@ -1,0 +1,247 @@
+"""High-level USB intents. The HTTP process can neither mint a local edge nor send text."""
+
+import asyncio
+from typing import Literal
+
+from fastapi import APIRouter, Request
+from pydantic import Field, StrictBool, StrictInt, ValidationError
+
+from openlaserpi.authentication.service import Administrator, Operator
+from openlaserpi.core import Model, Problem, check
+from openlaserpi.database.store import now
+from openlaserpi.safety import commission, enrollment
+from openlaserpi.safety.policy import State
+from openlaserpi.service import Service
+from openlaserpi.transport.serial import ports
+
+router = APIRouter(prefix="/api/machine/usb", tags=["supervised USB"])
+
+
+class Stamp(Model):
+    instance: str = Field(max_length=32)
+    epoch: StrictInt = Field(ge=0)
+
+    def verify(self, svc: Service, *, closing: bool = False) -> None:
+        check(not svc.maintenance or closing, "maintenance", 503)
+        check(
+            svc.instance == self.instance and svc.machine.epoch == self.epoch, "changedState", 409
+        )
+        check(not svc.machine.profile.simulated, "physicalLocked", 403)
+
+
+class Isolated(Stamp):
+    present: StrictBool
+    isolated: StrictBool
+
+
+class Enrollment(Isolated):
+    ticket: str = Field(max_length=32, repr=False)
+    minX: commission.Coordinate
+    minY: commission.Coordinate
+    localKey: commission.Fingerprint | None = None
+    pins: commission.Pins | None = None
+    stage: Literal["motion", "laser"]
+    reviewed: StrictBool
+
+
+class Plan(Stamp):
+    action: Literal["home", "origin", "jog", "return", "air", "start", "frame", "resume"]
+    axis: Literal["X", "Y"] = "X"
+    speed: float = Field(default=600, ge=1)
+    delta: float = Field(default=0, ge=-100, le=100)
+    enabled: StrictBool = False
+    job: str = Field(default="", max_length=32)
+    approval: str = Field(default="", max_length=100, repr=False)
+
+
+class Execute(Stamp):
+    token: str = Field(min_length=32, max_length=32, repr=False)
+    present: StrictBool
+    protections: StrictBool
+
+
+@router.post("/open")
+async def open_link(data: Isolated, who: Operator, request: Request):
+    svc: Service = request.app.state.service
+    data.verify(svc)
+    check(data.isolated and data.present, "isolateFirst", 409)
+    svc.auth.limits.charge("serial:" + who.id, 6)
+    svc.machine.usb.open(who)
+    return svc.snapshot()
+
+
+@router.post("/close")
+async def close_link(data: Stamp, who: Operator, request: Request):
+    svc: Service = request.app.state.service
+    data.verify(svc, closing=True)
+    svc.machine.usb.close(who)
+    return svc.snapshot()
+
+
+@router.post("/recover")
+async def recover(data: Isolated, who: Administrator, request: Request):
+    svc: Service = request.app.state.service
+    data.verify(svc, closing=True)
+    check(data.isolated and data.present, "isolateFirst", 409)
+    svc.machine.usb.recover(who)
+    return svc.snapshot()
+
+
+@router.post("/plan")
+async def plan(data: Plan, who: Operator, request: Request):
+    svc: Service = request.app.state.service
+    data.verify(svc)
+    emitting = False
+    if data.action in ("start", "frame"):
+        approval = svc.jobs.reviewed(data.job, data.approval, who)
+        emitting = approval.emitting and data.action == "start"
+    else:
+        check(not data.job and not data.approval, "invalid")
+    review = svc.machine.usb.plan(
+        who, emitting=emitting, **data.model_dump(exclude={"epoch", "instance"})
+    )
+    return {
+        "token": review.token,
+        "emitting": review.emitting,
+        "action": review.action,
+        "requestId": review.reference,
+    }
+
+
+@router.delete("/plan")
+async def cancel_plan(who: Operator, request: Request, reference: str = ""):
+    svc: Service = request.app.state.service
+    link = svc.machine.usb
+    if link.review and link.review.credential == who.key and link.review.reference == reference:
+        link.clear()
+    return {"ok": True}
+
+
+@router.post("/execute")
+async def execute(data: Execute, who: Operator, request: Request):
+    svc: Service = request.app.state.service
+    data.verify(svc)
+    check(data.present and data.protections, "safety")
+    svc.machine.usb.execute(who, data.token)
+    return svc.snapshot()
+
+
+@router.get("/configuration")
+async def configuration(who: Operator, request: Request):
+    svc: Service = request.app.state.service
+    svc.auth.limits.charge("usb-config:" + who.id, 45)
+    m = svc.machine
+    check(who.scope == "session", "usbSession", 403)
+    admin = who.role == "admin"
+    keys = []
+    stage = None
+    issue = None
+    tested = False
+    method = None
+    if svc.cfg.serial_control and m.profile.protocol == "grbl":
+        try:
+            if admin:
+                keys = await asyncio.to_thread(enrollment.available_keys)
+            current = commission.installed()
+            current.bind(m.key, m.revision, m.profile)
+            current.device(m.profile, await asyncio.to_thread(ports))
+            method = "key" if current.localKey else "gpio"
+            if admin and current.localKey:
+                check(any(k["id"] == current.localKey for k in keys), "keyUnavailable", 409)
+            stage = current.stage
+            tested = svc.db.setting("usbMotion") == current.binding()
+        except Problem as exc:
+            issue = exc.code
+        except OSError:
+            issue = "linkLost"
+    who.recheck(svc.db)
+    return {
+        "stage": stage,
+        "issue": issue,
+        "tested": tested,
+        "method": method,
+        "custom": m.key not in svc.builtins,
+        "keys": keys,
+        "profileId": m.key,
+        "epoch": m.epoch,
+        "instance": svc.instance,
+    }
+
+
+@router.post("/enroll")
+async def enroll(data: Enrollment, who: Administrator, request: Request):
+    """Issue a review fingerprint only. No user in the web app can install this file."""
+    svc: Service = request.app.state.service
+    data.verify(svc)
+    m = svc.machine
+    check(
+        svc.cfg.serial_enabled
+        and svc.cfg.serial_control
+        and m.key not in svc.builtins
+        and m.profile.protocol == "grbl",
+        "physicalLocked",
+        403,
+    )
+    check(data.isolated and data.present and data.reviewed, "isolateFirst", 409)
+    check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
+    svc.auth.limits.charge("serial:" + who.id, 6)
+    if data.localKey:
+        keys = await asyncio.to_thread(enrollment.available_keys)
+        check(any(k["id"] == data.localKey for k in keys), "keyUnavailable", 409)
+    who.recheck(svc.db)
+    data.verify(svc)
+    check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
+    if data.stage == "laser":
+        active = commission.installed()
+        active.bind(m.key, m.revision, m.profile)
+        check(
+            active.stage == "motion" and svc.db.setting("usbMotion") == active.binding(),
+            "motionReview",
+            409,
+        )
+    try:
+        # Fail before accessing the device on a malformed/incomplete local profile.
+        review = commission.Installation(
+            version=1,
+            stage=data.stage,
+            profileId=m.key,
+            revision=m.revision,
+            profileDigest=commission.identity(m.profile),
+            reference="home" if m.profile.capabilities.homing else "fixture",
+            localKey=data.localKey,
+            pins=data.pins,
+            minX=data.minX,
+            minY=data.minY,
+            settingsDigest="0" * 64,
+            usbDigest="0" * 64,
+        )
+        review.bind(m.key, m.revision, m.profile)
+    except ValidationError as exc:
+        raise Problem("commissionProfile", 409) from exc
+    svc.db.audit(who.id, "usb.measure", m.key)
+    task = m.diagnostics.begin(data.ticket, who.key, m.epoch, m.profile, qualify=True)
+    evidence = await asyncio.shield(task)
+    who.recheck(svc.db)
+    data.verify(svc)
+    check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
+    proposed = commission.Installation.model_validate(
+        {
+            **review.model_dump(),
+            "usbDigest": evidence["usbDigest"],
+            "settingsDigest": evidence["settingsDigest"],
+        }
+    )
+    candidate = enrollment.Candidate(
+        record=proposed, created=now(), profile=m.profile, settings=evidence["settings"]
+    )
+    code = candidate.save(svc.cfg.root)
+    svc.db.audit(who.id, "usb.proposal." + data.stage, m.key)
+    return {
+        "code": code,
+        "stage": proposed.stage,
+        "settings": candidate.settings,
+        "firmware": evidence["firmware"],
+        "position": evidence["position"],
+        "origin": evidence["origin"],
+        "expires": candidate.created + 900,
+    }

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { api, ApiError, jsonFile, post } from '../api/http'
 import type { Entry, Asset } from '../api/types'
+import { readyForWork } from '../features/usb/review'
 import { useApp } from '../components/context'
 import { Button, Field, FileButton, IconButton, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
@@ -489,14 +490,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               title={
                 !available
                   ? t('studioHint')
-                  : !m.simulation
-                    ? t('error.physicalLocked')
+                  : !m.simulation && !readyForWork(m)
+                    ? t('usbPrepare')
                     : t('review')
               }
               disabled={
                 !online ||
                 busy ||
-                !m.simulation ||
+                (!m.simulation && !readyForWork(m)) ||
                 !available ||
                 errors.invalid ||
                 mismatch ||

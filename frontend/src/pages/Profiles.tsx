@@ -335,7 +335,13 @@ export default function Profiles() {
                     </>
                   )}
                   <Button
-                    disabled={m.profileId === row.id || !!m.job || !!m.fault || m.inspection}
+                    disabled={
+                      m.profileId === row.id ||
+                      !!m.job ||
+                      !!m.fault ||
+                      m.inspection ||
+                      m.usb?.active
+                    }
                     onClick={() =>
                       void action(() =>
                         post('/profiles/' + row.id + '/select?revision=' + row.revision),
@@ -349,7 +355,7 @@ export default function Profiles() {
             </div>
           </div>
         ))}
-        <Notice>{t('diagnosticsOnly')}</Notice>
+        <Notice>{t('usbProfileHint')}</Notice>
       </Panel>
       {log && (
         <HardwareLog

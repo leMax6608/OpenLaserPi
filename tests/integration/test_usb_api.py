@@ -1,0 +1,373 @@
+"""From authenticated requests through the real scheduler and a private terminal pair."""
+
+import secrets
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from fastapi.testclient import TestClient
+from openlaserpi.core import Config
+from openlaserpi.machine import usb
+from openlaserpi.main import create_app
+from openlaserpi.safety import commission
+from usb_lab import MIXED, PROFILE, Lab, installation, wait
+
+USB = "/api/machine/usb/"
+RAW_JOB = MIXED.split(b"\n", 1)[1]
+POWERED = "G1X7Y6F600S300"
+
+
+def ok(response):
+    assert response.status_code == 200, response.text[:300]
+    return response.json()
+
+
+class Station:
+    def __init__(self, client, lab):
+        self.client, self.lab, self.peer = client, lab, lab.peer
+
+    def state(self):
+        return ok(self.client.get("/api/status"))["machine"]
+
+    def stamp(self, **payload):
+        status = ok(self.client.get("/api/status"))
+        return dict(instance=status["instance"], epoch=status["machine"]["epoch"], **payload)
+
+    def call(self, route, **payload):
+        return self.client.post(USB + route, json=self.stamp(**payload))
+
+    def until(self, state):
+        def read():
+            m = self.state()
+            if m["fault"] and state in ("idle", "unreferenced", "paused"):
+                raise AssertionError(m["fault"])
+            return m if m["state"] == state else None
+
+        return wait(read)
+
+    def open(self):
+        ok(self.call("open", isolated=True, present=True))
+        return self.until("unreferenced")
+
+    def confirm(self, action, **kw):
+        review = ok(self.call("plan", action=action, **kw))
+        self.lab.keys.click()
+        wait(lambda: self.state()["usb"]["confirmed"])
+        return review["token"]
+
+    def execute(self, token):
+        return self.call("execute", token=token, present=True, protections=True)
+
+    def perform(self, action, **kw):
+        token = self.confirm(action, **kw)
+        ok(self.execute(token))
+        return self.until("idle")
+
+    def ready(self):
+        self.open()
+        return self.perform("home")
+
+    def queue(self, content=RAW_JOB):
+        file = ok(self.client.post("/api/files", files={"file": ("custom.nc", content)}))
+        return ok(self.client.post("/api/jobs", json={"file": file["id"]}))["id"]
+
+    def preflight(self, key):
+        return ok(self.client.post(f"/api/jobs/{key}/preflight"))["approval"]
+
+    def start(self, key, approval, token, op="start", protections=True):
+        return self.client.post(
+            f"/api/jobs/{key}/{op}",
+            json=dict(approval=approval, present=True, protections=protections, localToken=token),
+        )
+
+    def run(self, key, op="start"):
+        approval = self.preflight(key)
+        token = self.confirm(op, job=key, approval=approval)
+        ok(self.start(key, approval, token, op))
+
+    def job(self, key):
+        return ok(self.client.get(f"/api/jobs/{key}"))
+
+    def interrupt(self, action):
+        return self.client.post("/api/machine/control", json={"action": action})
+
+
+@pytest.fixture
+def station(tmp_path, setup_data, monkeypatch, request):
+    cfg = Config(tmp_path, tmp_path / "web", serial_control=True, serial_enabled=True)
+    with TestClient(create_app(cfg), headers={"x-openlaserpi": "1"}) as client:
+        ok(client.post("/api/setup", json=setup_data))
+        data = ok(client.post("/api/profiles", json=PROFILE.model_dump()))
+        key = data["id"]
+        ok(client.post(f"/api/profiles/{key}/select"))
+        record = installation(getattr(request, "param", "laser"), key=key)
+        lab = Lab(record)
+
+        def run(box, chosen, profile):
+            assert profile == PROFILE and chosen == record
+            usb.serve(box, chosen, profile, lab, settle=0.0)
+
+        monkeypatch.setattr(commission, "installed", lambda: record)
+        monkeypatch.setattr(usb, "run_usb", run)
+        try:
+            yield Station(client, lab)
+        finally:
+            m = client.app.state.service.machine
+            if m.usb.active:
+                if (
+                    m.run
+                    or m.state not in ("idle", "unreferenced")
+                    or client.portal.call(m.snapshot)["air"]
+                ):
+                    client.post("/api/machine/control", json={"action": "abort"})
+                else:
+                    client.post(USB + "close", json=Station(client, lab).stamp())
+                wait(lambda: not m.usb.active)
+            lab.dispose()
+
+
+def test_link_needs_explicit_review_and_reference(station):
+    s = station
+    assert s.state()["usb"]["enabled"] and not s.state()["simulation"]
+    assert s.call("open", isolated=False, present=True).status_code == 409
+    assert s.call("open", isolated=True, present=False).status_code == 409
+    assert not s.peer.events
+    state = s.open()
+    assert state["usb"]["raw"] == [-99, -99, 0] and state["position"] is None
+    assert state["usb"]["levels"] is None and state["usb"]["method"] == "key"
+    assert s.call("plan", action="jog", delta=1).status_code == 409
+    assert s.client.post("/api/profiles/simulator/select").status_code == 409
+    assert s.client.post("/api/machine/inspect", json={"isolated": True}).status_code == 409
+    assert s.client.post("/api/machine/console", json={"command": "$H"}).status_code == 403
+    assert s.interrupt("home").status_code == 403
+    assert "$H" not in s.peer.events
+    state = s.perform("home")
+    assert s.peer.events.count("$H") == 1
+    assert state["position"] == [1, 1, 0] and state["air"] is False
+    state = s.perform("jog", axis="Y", delta=3.5, speed=200)
+    assert state["work"] == [1, 4.5, 0] and state["usb"]["raw"] == [-99, -95.5, 0]
+    assert s.call("plan", action="jog", axis="X", delta=-2).status_code >= 400
+    assert s.perform("origin")["work"] == [0, 0, 0]
+    s.perform("jog", delta=2)
+    assert s.perform("return")["position"] == [1, 4.5, 0]
+    assert s.perform("air", enabled=True)["air"]
+    assert s.call("plan", action="home").status_code == 409
+    assert s.call("close").status_code == 409
+    assert not s.perform("air", enabled=False)["air"]
+    ok(s.call("close"))
+    assert not s.until("disconnected")["usb"]["uncertain"]
+    assert not s.client.portal.call(s.client.app.state.service.db.setting, "usbActive")
+    assert all(not cmd.startswith(("M3", "M4")) for cmd in s.peer.events)
+    assert ok(s.client.post("/api/profiles/simulator/select"))["machine"]["simulation"]
+
+
+def test_preexisting_key_review_substitution_replay_and_race(station):
+    s = station
+    s.open()
+    s.lab.keys.click()
+    token = ok(s.call("plan", action="home"))["token"]
+    assert s.execute(token).json()["code"] == "localConfirm"
+    s.lab.keys.click()
+    wait(lambda: s.state()["usb"]["confirmed"])
+    assert token not in s.client.get("/api/status").text
+    ok(s.client.delete(USB + "plan?reference=" + s.state()["usb"]["requestId"]))
+    assert s.execute(token).status_code == 409
+    fresh = s.confirm("home")
+    assert s.execute(token).status_code == 409
+    assert s.call("execute", token=fresh, present=True, protections=False).status_code == 400
+    cmd = s.stamp(token=fresh, present=True, protections=True)
+    with ThreadPoolExecutor(2) as pool:
+        results = list(
+            pool.map(lambda _: s.client.post(USB + "execute", json=cmd).status_code, range(2))
+        )
+    assert sorted(results) == [200, 409]
+    s.until("idle")
+    assert s.peer.events.count("$H") == 1
+    assert s.execute(fresh).status_code == 409
+
+
+def test_token_and_other_sessions_cannot_control_but_operator_can_stop(station, setup_data):
+    s = station
+    token = ok(s.client.post("/api/tokens", json={"name": "Test", "scope": "operate"}))["token"]
+    headers = {"authorization": "Bearer " + token}
+    assert (
+        s.client.post(
+            USB + "open", json=s.stamp(isolated=True, present=True), headers=headers
+        ).status_code
+        == 403
+    )
+    s.open()
+    review = s.confirm("home")
+    ok(s.client.post("/api/login", json={k: setup_data[k] for k in ("name", "password")}))
+    assert s.execute(review).status_code == 403
+    assert s.call("plan", action="home").status_code == 403
+    ok(s.interrupt("abort"))
+    assert s.until("fault")["usb"]["uncertain"]
+    assert "$H" not in s.peer.events
+    assert s.client.post("/api/profiles/simulator/select").status_code == 409
+    assert s.call("recover", isolated=False, present=True).status_code == 409
+    ok(s.call("recover", isolated=True, present=True))
+    assert s.state()["state"] == "disconnected" and not s.state()["connected"]
+
+
+def test_monitor_has_no_plan_stop_or_approval(station):
+    s = station
+    data = dict(name="read", password=secrets.token_urlsafe(15))
+    ok(s.client.post("/api/users", json={**data, "role": "monitor"}))
+    ok(s.client.post("/api/login", json=data))
+    assert s.call("open", isolated=True, present=True).status_code == 403
+    assert s.call("plan", action="home").status_code == 403
+    assert s.interrupt("abort").status_code == 403
+    assert not s.peer.events
+
+
+def test_job_uses_two_distinct_single_use_permissions_and_verified_history(station):
+    s = station
+    s.ready()
+    key = s.queue()
+    s.run(key, "frame")
+    s.until("idle")
+    assert s.job(key)["state"] == "queued" and "M4S0" not in s.peer.events
+    approval = s.preflight(key)
+    assert s.start(key, approval, "").status_code == 409
+    token = s.confirm("start", job=key, approval=approval)
+    assert s.execute(token).status_code == 409
+    assert s.start(key, approval, token, "frame").status_code == 409
+    assert s.start(key, approval, token, protections=False).status_code == 400
+    assert "M4S0" not in s.peer.events
+    s.peer.skip = "G4 P0.01"
+    ok(s.start(key, approval, token))
+    wait(lambda: s.peer.pending)
+    wait(lambda: s.state()["job"]["draining"])
+    job = s.state()["job"]
+    assert job["accepted"] == 16 and job["executed"] == 0 and job["progress"] < 100
+    assert s.job(key)["state"] == "running"
+    s.peer.release.set()
+    s.until("idle")
+    job = s.job(key)
+    assert job["executed"] == 16 and job["state"] == "completed"
+    meta = job["metadata"]
+    assert meta["simulationRate"] is None and meta["resolution"]["min_x"] == -100
+    assert meta["commission"]["settings"] == s.lab.record.settingsDigest
+    assert s.start(key, approval, token).status_code == 409
+    ok(s.call("close"))
+    s.until("disconnected")
+    assert ok(s.client.get(f"/api/jobs/{key}/preview"))["total"] == 16
+    assert s.client.get(f"/api/jobs/{key}/download").content == RAW_JOB
+
+
+@pytest.mark.parametrize("station", ["motion"], indirect=True)
+def test_motion_review_rejects_emission_and_allows_frame(station):
+    s = station
+    s.ready()
+    key = s.queue()
+    approval = s.preflight(key)
+    assert s.call("plan", action="start", job=key, approval=approval).json()["code"] == "motionOnly"
+    s.run(key, "frame")
+    s.until("idle")
+    assert all(not line.startswith("M4") for line in s.peer.events)
+
+
+def test_normal_pause_needs_report_and_a_new_local_confirmation(station):
+    s = station
+    s.ready()
+    s.peer.skip = POWERED
+    key = s.queue()
+    s.run(key)
+    wait(lambda: s.peer.pending)
+    wait(lambda: s.state()["usb"]["phase"] == "running")
+    ok(s.interrupt("pause"))
+    held = s.until("paused")
+    assert held["usb"]["controller"] == "Hold" and held["usb"]["resume"]
+    assert s.job(key)["state"] == "paused"
+    plan = ok(s.call("plan", action="resume"))
+    assert s.execute(plan["token"]).status_code == 409
+    assert s.interrupt("resume").status_code == 403
+    assert "~" not in s.peer.events
+    ok(s.execute(s.confirm("resume")))
+    wait(lambda: "~" in s.peer.events)
+    s.peer.release.set()
+    s.until("idle")
+    assert s.job(key)["state"] == "completed" and s.peer.events.count("~") == 1
+
+
+@pytest.mark.parametrize(
+    ("cause", "fault"),
+    [
+        ("unplug", "linkLost"),
+        ("stop", "abortRequested"),
+        ("alarm", "alarm"),
+        ("key", "keyLost"),
+        ("reset", "reset"),
+    ],
+)
+def test_failure_never_marks_complete_or_advances_queue(station, cause, fault):
+    s = station
+    s.ready()
+    s.peer.skip = POWERED
+    key = s.queue()
+    following = ok(s.client.post("/api/jobs", json={"file": s.job(key)["file_id"]}))["id"]
+    s.run(key)
+    wait(lambda: s.peer.pending)
+    if cause == "unplug":
+        s.lab.unplug()
+    elif cause == "key":
+        s.lab.keys.close()
+    elif cause == "stop":
+        ok(s.interrupt("abort"))
+    elif cause == "alarm":
+        s.peer.send("ALARM:1")
+    else:
+        s.peer.send("Grbl 1.1h [test]")
+    wait(lambda: s.state()["fault"])
+    state = s.state()
+    assert state["usb"]["uncertain"] and state["fault"] == fault
+    assert not state["connected"] and state["position"] is None and state["pwm"] is None
+    assert s.job(key)["state"] == "failed" and s.job(key)["error"] == fault
+    assert s.job(following)["state"] == "queued" and s.peer.events.count(POWERED) == 1
+    assert s.client.portal.call(s.client.app.state.service.db.setting, "usbActive")
+    if cause != "unplug":
+        wait(lambda: s.peer.events[-2:] == ["!", "\x18"])
+    ok(s.call("recover", present=True, isolated=True))
+    assert "~" not in s.peer.events
+
+
+def test_crash_latch_prevents_reconnect_or_profile_switch(tmp_path, setup_data, monkeypatch):
+    cfg = Config(tmp_path, tmp_path / "web", serial_control=True)
+    monkeypatch.setattr(usb, "run_usb", lambda *_: pytest.fail("Unexpected device open"))
+    with TestClient(create_app(cfg), headers={"x-openlaserpi": "1"}) as c:
+        ok(c.post("/api/setup", json=setup_data))
+        record = ok(c.post("/api/profiles", json=PROFILE.model_dump()))
+        ok(c.post(f"/api/profiles/{record['id']}/select"))
+        c.portal.call(
+            c.app.state.service.db.set, "usbActive", {"profile": record["id"], "revision": 1}
+        )
+    with TestClient(create_app(cfg), headers={"x-openlaserpi": "1"}) as c:
+        ok(c.post("/api/login", json={k: setup_data[k] for k in ("name", "password")}))
+        status = ok(c.get("/api/status"))
+        assert status["machine"]["state"] == "unknown"
+        assert status["machine"]["usb"]["uncertain"]
+        assert c.post("/api/profiles/simulator/select").status_code == 409
+        assert (
+            c.post(
+                USB + "open",
+                json=dict(
+                    instance=status["instance"],
+                    epoch=status["machine"]["epoch"],
+                    present=True,
+                    isolated=True,
+                ),
+            ).status_code
+            == 409
+        )
+        assert (
+            c.post(
+                USB + "recover",
+                json=dict(
+                    instance=status["instance"],
+                    epoch=status["machine"]["epoch"],
+                    present=True,
+                    isolated=True,
+                ),
+            ).status_code
+            == 200
+        )

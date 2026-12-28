@@ -32,6 +32,7 @@ function JobView({ id }: { id: string }) {
     navigate,
     canOperate,
   } = useApp()
+  const { control } = useApp()
   const [item, show] = useState<JobDetails>()
   const [error, setError] = useState<unknown>()
   const [proof, approve] = useState<Proof & { epoch: number; instance: string }>()
@@ -91,6 +92,10 @@ function JobView({ id }: { id: string }) {
         approve({ ...result, epoch: m.epoch, instance })
         show((prev) => (prev ? { ...prev, total: result.preview.total, error: null } : prev))
       } else if (valid && present) {
+        if (!m.simulation) {
+          control(command, { job: id, name: item.name, approval: proof.approval })
+          return
+        }
         await post(route + '/' + command, { approval: proof.approval, present })
         approve(undefined)
         agree(false)
@@ -146,11 +151,15 @@ function JobView({ id }: { id: string }) {
                     <div className="row">
                       <Button
                         variant="primary"
-                        disabled={!present || busy}
+                        disabled={
+                          !present ||
+                          busy ||
+                          (m.usb?.stage === 'motion' && !!proof.preview.markBounds)
+                        }
                         onClick={() => void action(() => send('start'))}
                       >
                         <Play />
-                        {t('startSimulation')}
+                        {t(m.simulation ? 'startSimulation' : 'usbAction.start')}
                       </Button>
                       <Button
                         disabled={!present || busy}
@@ -161,6 +170,9 @@ function JobView({ id }: { id: string }) {
                         {t('frame')}
                       </Button>
                     </div>
+                    {m.usb?.stage === 'motion' && proof.preview.markBounds && (
+                      <Notice>{t('error.motionOnly')}</Notice>
+                    )}
                     <small>{t('revalidate')}</small>
                   </>
                 ) : (

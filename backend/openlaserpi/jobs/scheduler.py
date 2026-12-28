@@ -8,7 +8,7 @@ import secrets
 import sqlite3
 import time
 from collections.abc import Awaitable, Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 from openlaserpi.authentication.service import Principal
@@ -19,6 +19,7 @@ from openlaserpi.gcode.parser import parse
 from openlaserpi.gcode.preview import preview
 from openlaserpi.jobs.library import Library
 from openlaserpi.jobs.review import ExportReview, compare
+from openlaserpi.machine.operations import Operation, manual
 from openlaserpi.machine.owner import Machine, Run
 
 logger = logging.getLogger(__name__)
@@ -53,6 +54,7 @@ class Approval:
     stamp: float
     fingerprint: tuple[Any, ...]
     ctx: Context
+    emitting: bool = False
 
 
 class Scheduler:
@@ -64,6 +66,7 @@ class Scheduler:
         self.last_checkpoint = 0.0
         self.approvals: dict[str, Approval] = {}
         machine.finished = self.finish
+        machine.usb.checkpoint = self.checkpoint
         self.before_start: Callable[[str], Awaitable[None]] | None = None
         self.observers: list[Callable[[dict[str, Any]], None]] = []
 
@@ -125,7 +128,7 @@ class Scheduler:
         meta = {
             k: v
             for k, v in row["metadata"].items()
-            if k not in ("position", "offset", "simulationRate")
+            if k not in ("position", "offset", "simulationRate", "resolution", "commission")
         }
         return self._insert(
             row["name"],
@@ -146,7 +149,8 @@ class Scheduler:
         design_hash: str | None,
     ) -> dict[str, Any]:
         m = self.machine
-        check(m.profile.simulated, "physicalLocked", 403)
+        if not m.profile.simulated:
+            m.ctx()
         if "review" in meta:
             compare(meta["review"], m.ctx(), m.key, m.revision)
         if source := meta.get("source"):
@@ -220,7 +224,7 @@ class Scheduler:
         while len(self.approvals) >= 32:
             self.approvals.pop(next(iter(self.approvals)))
         nonce = secrets.token_urlsafe(32)
-        self.approvals[nonce] = approval
+        self.approvals[nonce] = replace(approval, emitting=bool(report["markBounds"]))
         self.db.execute(
             "UPDATE jobs SET total=?,estimate=?,error=NULL WHERE id=?",
             report["total"],
@@ -237,6 +241,8 @@ class Scheduler:
     def verify(self, approval: Approval, key: str, who: Principal) -> dict[str, Any]:
         who.recheck(self.db)
         who.allow("operate")
+        if approval.ctx.physical:
+            check(who.scope == "session", "usbSession", 403)
         check(
             approval.actor == who.id
             and approval.credential == who.key
@@ -254,21 +260,58 @@ class Scheduler:
         )
         return row
 
+    def reviewed(self, key: str, nonce: str, who: Principal) -> Approval:
+        approval = self.approvals.get(nonce)
+        if not approval:
+            raise Problem("expired", 409)
+        self.verify(approval, key, who)
+        return approval
+
     async def approved(
-        self, key: str, who: Principal, nonce: str, present: bool, frame: bool = False
+        self,
+        key: str,
+        who: Principal,
+        nonce: str,
+        present: bool,
+        frame: bool = False,
+        *,
+        local_token: str = "",
+        protections: bool = False,
     ) -> None:
         actor = who.id
         check(present, "safety")
-        approval = self.approvals.pop(nonce, None)
-        if not approval:
-            raise Problem("expired", 409)
-        row = self.verify(approval, key, who)
+        m = self.machine
+        action = "frame" if frame else "start"
+
+        def local():
+            return m.usb.validate(who, local_token, job=key, approval=nonce, action=action)
+
+        approval = self.reviewed(key, nonce, who)
+        physical = approval.ctx.physical
+        if physical:
+            check(protections, "safety")
+            local()
+        del self.approvals[nonce]
+        row = self.job(key)
         async with self.worker:
             content, report = await asyncio.to_thread(
                 prepare, self.library, row["hash"], approval.ctx
             )
         self.verify(approval, key, who)
+        check(approval.emitting == bool(report["markBounds"]), "integrity")
         if frame:
+            if physical:
+                plan = local()
+                op = manual(
+                    "frame",
+                    plan.permission,
+                    approval.ctx,
+                    bounds=report["markBounds"] or report["bounds"],
+                    speed=min(1200.0, approval.ctx.feed),
+                )
+                self.db.audit(actor, "usb.frame", key)
+                m.usb.begin(Run("frame", "", "", op.count, 0, time.monotonic()), op, plan)
+                return
             self.machine.control(
                 "frame",
                 actor,
@@ -280,20 +323,51 @@ class Scheduler:
             await self.before_start(key)
             self.verify(approval, key, who)
         run = Run("job", key, row["name"], report["total"], report["seconds"], time.monotonic())
-        self.machine.allow("start")
+        meta = {
+            **row["metadata"],
+            "position": approval.ctx.position,
+            "offset": approval.ctx.offset,
+            "simulationRate": None if physical else m.cfg.simulation_rate,
+        }
+        if physical:
+            plan = local()
+            check(m.usb.record and plan.emitting == approval.emitting, "changedState", 409)
+            assert m.usb.record
+            meta["resolution"] = asdict(physical)
+            meta["commission"] = {
+                "profile": m.usb.record.profileDigest,
+                "settings": m.usb.record.settingsDigest,
+                "stage": m.usb.record.stage,
+            }
+            op = Operation(
+                "job",
+                plan.permission,
+                approval.ctx,
+                content,
+                row["hash"],
+                run.total,
+                approval.emitting,
+            )
+        else:
+            m.allow("start")
         with self.db.atomic():
             changed = self.db.execute(
-                "UPDATE jobs SET state='running',started=?,owner=?,metadata=json_set(metadata,'$.position',json(?),'$.offset',json(?),'$.simulationRate',?) WHERE id=? AND state='queued'",
+                "UPDATE jobs SET state='running',started=?,owner=?,metadata=? WHERE id=? AND state='queued'",
                 now(),
                 actor,
-                json.dumps(approval.ctx.position),
-                json.dumps(approval.ctx.offset),
-                self.machine.cfg.simulation_rate,
+                json.dumps(meta, allow_nan=False),
                 key,
             )
             check(changed.rowcount == 1, "unsafeState", 409)
             self.db.audit(actor, "job.start", key)
-        self.machine.start(run, interpret(content, approval.ctx))
+        if physical:
+            try:
+                m.usb.begin(run, op, plan)
+            except Problem as exc:
+                self.finish(run, "failed", exc.code)
+                raise
+        else:
+            m.start(run, interpret(content, approval.ctx))
         self.approvals.clear()
         self.event(key, "running")
 

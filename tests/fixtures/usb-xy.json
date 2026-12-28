@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Virtual USB test · GRBL",
+  "manufacturer": "Test",
+  "model": "XY",
+  "variant": "Test",
+  "protocol": "grbl",
+  "firmware": "1.1h.20190825",
+  "port": "/dev/serial/by-id/integration",
+  "baud": 115200,
+  "width": 100.0,
+  "height": 100.0,
+  "maxFeed": 6000.0,
+  "maxPower": 1000,
+  "watts": null,
+  "module": "Fixture",
+  "axes": "XY",
+  "zTravel": null,
+  "origin": "bottom-left",
+  "xDirection": 1,
+  "yDirection": 1,
+  "capabilities": {
+    "homing": true,
+    "limits": true,
+    "air": true,
+    "rotary": false,
+    "door": false,
+    "localEnable": false,
+    "emergencyStop": false
+  },
+  "notes": ""
+}

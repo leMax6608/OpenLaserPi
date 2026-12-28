@@ -1,0 +1,7 @@
+{
+  "unreferenced": "Referenz fehlt",
+  "error.usbReviewExpired": "Die Aktion wurde geändert oder ist abgelaufen. Prüfe sie erneut an der Maschine.",
+  "error.usbSession": "Für die USB-Steuerung musst du vor Ort als Bediener angemeldet sein.",
+  "error.usbOwner": "Nutze die Sitzung, die diese Verbindung geöffnet hat. Bediener können den Vorgang stoppen oder eine inaktive Verbindung trennen.",
+  "error.motionOnly": "Dieser Aufbau ist nur für Bewegungen bei isoliertem Laser freigegeben. Aufträge mit Laserleistung erfordern eine gesonderte Prüfung vor Ort."
+}
