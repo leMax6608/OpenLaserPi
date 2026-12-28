@@ -4,6 +4,8 @@ set -euo pipefail
 grep -qw 'openlaserpi.ci=guest' /proc/cmdline
 test "$(uname -m)" = aarch64
 test -e /sys/class/block/vda
+echo "OLP_CI entering guest verification"
+findmnt -rn -o TARGET,SOURCE,FSTYPE | grep -E '^(/ |/usr/lib/modules|/boot/)' || true
 seed=/usr/local/share/openlaserpi-seed
 first=openlaserpi-firstboot.service
 echo "OLP_CI guest $(uname -r) $(systemctl --version | head -n1)"
@@ -13,8 +15,10 @@ function diagnostics() {
     systemctl --no-pager --failed
     journalctl --no-pager -b -u "$first" -u openlaserpi-firstboot.timer -u openlaserpi.service | tail -60
 }
+trap 'echo "OLP_CI verifier exit $?"' EXIT
 trap 'diagnostics "$LINENO"' ERR
 for attempt in $(seq 1 210); do
+    if [[ $attempt -eq 1 ]]; then echo "OLP_CI waiting for the real installer or the existing service"; fi
     if systemctl is-failed --quiet "$first"; then false; fi
     if [[ -s $seed/completed ]] && systemctl is-active --quiet openlaserpi; then break; fi
     if (( attempt % 15 == 0 )); then

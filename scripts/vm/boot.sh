@@ -38,18 +38,27 @@ CFG
 rm root
 for phase in first second; do
     echo "Booting offline guest ($phase)."
-    if ! timeout --kill-after=20s 780s qemu-system-aarch64 \
+    rc=0
+    timeout --kill-after=20s 780s qemu-system-aarch64 \
         -machine virt,accel=tcg -cpu cortex-a72 -m 1536 -smp 2 \
         -no-reboot -nodefaults -display none -nic none -monitor none -serial stdio \
         -kernel linux/kernel -initrd linux/initrd \
-        -append "console=ttyAMA0 root=PARTUUID=$partuuid rw rootwait panic=10 ds=nocloud openlaserpi.ci=guest systemd.show_status=yes systemd.log_color=no systemd.unit=multi-user.target" \
+        -append "console=ttyAMA0 root=PARTUUID=$partuuid rw rootwait panic=10 ds=nocloud openlaserpi.ci=guest systemd.getty_auto=no systemd.show_status=yes systemd.log_color=no systemd.unit=multi-user.target" \
         -drive file=disk.raw,format=raw,if=none,id=os -device virtio-blk-device,drive=os \
         -drive file=modules.ext4,format=raw,if=none,id=modules,readonly=on -device virtio-blk-device,drive=modules \
-        -device virtio-rng-device > "$phase.log" 2>&1 ||
-        ! grep -Fq "OLP_CI $phase boot passed" "$phase.log"; then
+        -device virtio-rng-device > "$phase.log" 2>&1 || rc=$?
+    # Collect test results from the powered-off disposable partition instead of
+    # sharing a terminal with getty and the kernel. Leave the image untouched.
+    offset=$(stat -c %s ../boot)
+    dd if=disk.raw of=checked.root iflag=skip_bytes skip="$offset" bs=2M status=none
+    /usr/sbin/debugfs -R 'cat /var/lib/olp-guest.log' checked.root > checks.log
+    rm checked.root
+    tail -90 checks.log
+    if [[ $rc -ne 0 ]] || ! grep -Fxq "OLP_CI $phase boot passed" checks.log; then
         grep -Ei 'OLP_CI|failed|cycle|error|timeout|openlaserpi|waiting|cloud-init|panic' "$phase.log" | tail -65 || true
+        grep -Ei 'firstboot-check|reboot|poweroff|shutdown|OLP_CI|guest modules|openlaserpi|hangup|assertion' "$phase.log" || true
         grep -Ei 'mount|virtio|vda|vdb|provision|module|ext4|service|emergency' "$phase.log" | tail -65 || true
         exit 1
     fi
-    grep 'OLP_CI' "$phase.log"
+    grep 'OLP_CI' "$phase.log" || true
 done

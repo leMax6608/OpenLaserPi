@@ -10,9 +10,8 @@ Type=simple
 ExecStart=/bin/bash /var/lib/openlaserpi-ci.sh
 TimeoutStopSec=15s
 RuntimeMaxSec=12min
-StandardOutput=tty
-StandardError=tty
-TTYPath=/dev/ttyAMA0
+StandardOutput=append:/var/lib/olp-guest.log
+StandardError=inherit
 
 [Install]
 WantedBy=multi-user.target

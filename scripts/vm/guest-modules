@@ -1,7 +1,12 @@
 #!/bin/sh
 # initramfs hook for the isolated guest only. The Pi kernel on the image is different.
 if [ "$1" = prereqs ]; then exit 0; fi
-grep -qw 'openlaserpi.ci=guest' /proc/cmdline || exit 0
+read -r bootargs </proc/cmdline
+case " $bootargs " in
+    *" openlaserpi.ci=guest "*) ;;
+    *) exit 0 ;;
+esac
+echo "OLP_CI loading guest modules under $rootmnt" >/dev/console
 version=$(uname -r)
 target="$rootmnt/usr/lib/modules/$version"
 mkdir -p "$target"
