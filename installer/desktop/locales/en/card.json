@@ -6,6 +6,7 @@
   "cardBase": "Raspberry Pi OS Lite (64-bit) · {date}",
   "cardAuto": "Download the official OS ({size} MB)",
   "cardLocal": "Use an existing OS file",
+  "cardDrop": "Drop an OS file here or browse (.img, .img.xz)",
   "cardPick": "Select OS file",
   "cardName": "OS file",
   "cardFilter": "Operating system files (*.img.xz *.img)",

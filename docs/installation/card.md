@@ -11,11 +11,13 @@ Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) and open yo
 ![OpenLaserPi Setup with the microSD option selected](../screenshots/setup-card-en.png)
 
 1. Choose **I need to prepare a microSD card → Prepare image**.
-2. Keep **Download the official OS** selected or choose **Use an existing OS file → Select OS file**.
+2. Keep **Download the official OS** selected. If you already have the matching file, drag it into the dashed area or click to browse. Setup switches to **Use an existing OS file**.
 3. Check the destination and choose **Create image**. Setup makes a new folder. It verifies both the source and the finished image locally. It never uploads your OS file.
 
 <details>
 <summary>Which file can I use?</summary>
+
+![Choose the download or select a local OS file](../screenshots/setup-os-en.png)
 
 The bundled changes are specific to [Raspberry Pi OS Lite 64-bit from 2026-12-24](https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-24/2026-12-24-raspios-trixie-arm64-lite.img.xz). Select the original `.img.xz` or its extracted `.img`. A different edition, even if renamed, will fail verification. With an existing OS, use the [SSH workflow](setup.md#existing-pi). See [image preparation](../architecture/0003-image-preparation.md) for the file format and trust boundary.
 
