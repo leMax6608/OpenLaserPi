@@ -12,6 +12,9 @@
 | Ubuntu 24.04 hosted runner | Studio including generated program approval in Chromium | [Quality 52263962098](https://github.com/leMax6608/OpenLaserPi/actions/runs/52263962098) |
 | Ubuntu 24.04 hosted runner | Paho against isolated MQTT wire peer, local image provider and data plugins | [Quality 52267406699](https://github.com/leMax6608/OpenLaserPi/actions/runs/52267406699) |
 | macOS 27 arm64 | 188 Python tests including authenticated backups and update fixtures, 10 Vitest cases, 5 Chromium journeys including restore, verification, forced login and axe scans | Local run, 2026-12-28 |
+| Ubuntu 24.04 hosted runner | 188 Python tests, 10 Vitest cases, five browser workflows and checks | [Quality 52269903890](https://github.com/leMax6608/OpenLaserPi/actions/runs/52269903890) |
+| Ubuntu 24.04 arm64 and amd64 hosted runners | Native backup, stop, restart, upgrade, rollback and container | [Linux packages 52269903841](https://github.com/leMax6608/OpenLaserPi/actions/runs/52269903841) |
+| macOS 27 arm64 | 24 Setup tests with real local SSH/SFTP and simulated target, packaged self-test and mounted unsigned DMG self-test | Local run, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

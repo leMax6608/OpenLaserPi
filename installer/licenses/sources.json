@@ -1,0 +1,82 @@
+{
+  "pyside": {
+    "version": "6.12.1",
+    "url": "https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.1-src/pyside-setup-everywhere-src-6.12.1.tar.xz",
+    "sha256": "0aa1cc6fccad1a3d326c01a793597d2c7cc9c81a9da2c2dd37e5d0bab04f2300"
+  },
+  "qtbase": {
+    "version": "6.12.1",
+    "url": "https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz",
+    "sha256": "cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53"
+  },
+  "qtsvg": {
+    "version": "6.12.1",
+    "url": "https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtsvg-everywhere-src-6.12.1.tar.xz",
+    "sha256": "6a7157a9a0556a129ae6582c7fbe57a0d6c0b83083cfcbd38d5d4a93b30c46e1"
+  },
+  "qtimageformats": {
+    "version": "6.12.1",
+    "url": "https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtimageformats-everywhere-src-6.12.1.tar.xz",
+    "sha256": "20a40732228cf0734c5b2335d4a816c1cab97dcdcc6d13073c0b1065e1c6c608"
+  },
+  "qttranslations": {
+    "version": "6.12.1",
+    "url": "https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qttranslations-everywhere-src-6.12.1.tar.xz",
+    "sha256": "5d537a0b849df9a0586fb20435ce232bc3e21e95025134f6ea8f5cc19622158a"
+  },
+  "qtshadertools": {
+    "version": "6.12.1",
+    "url": "https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtshadertools-everywhere-src-6.12.1.tar.xz",
+    "sha256": "f8c5b9c91eca0927198918c537d1b4d515f96dc9a3b178a88a1ff1d2f85c7877"
+  },
+  "bcrypt": {
+    "version": "5.1.0",
+    "url": "https://files.pythonhosted.org/packages/56/71/ec2b7986aa3de83aa66d64a7e7d151efef639fba5d731b6cb2001d141b3b/bcrypt-5.1.0.tar.gz",
+    "sha256": "2af663381d5f8846b05b05b375ec6f86f6d483990f4b902e95cf287ed86a8e77"
+  },
+  "cffi": {
+    "version": "2.1.1",
+    "url": "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz",
+    "sha256": "dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be"
+  },
+  "cryptography": {
+    "version": "51.0.1",
+    "url": "https://files.pythonhosted.org/packages/e5/a7/3c9b78fd33e9c264b88fb9233dba784eb3516c892386b404f93e4cb5c68b/cryptography-51.0.1.tar.gz",
+    "sha256": "1f763c5bcb70bd3edcf94ba085ea576de3e1f8ca77703b7c06838a67762d7483"
+  },
+  "ifaddr": {
+    "version": "0.2.0",
+    "url": "https://files.pythonhosted.org/packages/e8/ac/fb4c578f4a3256561548cd825646680edcadb9440f3f68add95ade1eb791/ifaddr-0.2.0.tar.gz",
+    "sha256": "cc0cbfcaabf765d44595825fb96a99bb12c79716b73b44330ea38ee2b0c4aed4"
+  },
+  "invoke": {
+    "version": "3.0.3",
+    "url": "https://files.pythonhosted.org/packages/33/f6/227c48c5fe47fa178ccf1fda8f047d16c97ba926567b661e9ce2045c600c/invoke-3.0.3.tar.gz",
+    "sha256": "437b6a622223824380bfb4e64f612711a6b648c795f565efc8625af66fb57f0c"
+  },
+  "paramiko": {
+    "version": "5.1.0",
+    "url": "https://files.pythonhosted.org/packages/76/cb/b1fde76618d84b1acf54d3d03d2b833ba5878afd12b9899346cc080f209d/paramiko-5.1.0.tar.gz",
+    "sha256": "239b5f9b2a53006cd54f83cf8495ee742083708ead947882c8dd2786de79f39b"
+  },
+  "pycparser": {
+    "version": "3.12",
+    "url": "https://files.pythonhosted.org/packages/cb/27/eeb9f307bf07060f3d9f9aa0fb8c15b01bdfded0a941e4b2719c7f94cacd/pycparser-3.12.tar.gz",
+    "sha256": "f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6"
+  },
+  "pyinstaller": {
+    "version": "6.22.3",
+    "url": "https://files.pythonhosted.org/packages/63/41/f90302845945abd4ed647933ff5ee7c6ac93983187be67f897b6cb613331/pyinstaller-6.22.3.tar.gz",
+    "sha256": "05eb2f5615503e72939a7224d68b4aff572c6b0438ee4a17d0a4b481f399362d"
+  },
+  "pynacl": {
+    "version": "1.6.2",
+    "url": "https://files.pythonhosted.org/packages/d9/9a/4019b524b03a13438637b11538c82781a5eda427394380381af8f04f467a/pynacl-1.6.2.tar.gz",
+    "sha256": "018494d6d696ae03c7e656e5e74cdfd8ea1326962cc401bcf018f1ed8436811c"
+  },
+  "zeroconf": {
+    "version": "0.154.1",
+    "url": "https://files.pythonhosted.org/packages/66/84/bfbf32f777495ff9d96aff380570cd1b38e05f8787c0d6d4cc6a144c2033/zeroconf-0.154.1.tar.gz",
+    "sha256": "2fca3578ef75cbb4d623b35679849b7dfbb2ed956910153039354d297e1910b9"
+  }
+}

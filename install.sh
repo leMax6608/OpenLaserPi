@@ -24,7 +24,11 @@ for argument in "$@"; do
     esac
 done
 require_system
+if (( check_only && (rollback || deps) )); then fail "Use --check separately."; fi
+# Prevent a job from starting during dependency or runtime preparation.
+if (( ! check_only )) && [[ -f $base/managed ]]; then guard_maintenance; fi
 if (( deps )); then
+    echo OLP_STAGE=packages
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 python3-venv ca-certificates curl
 fi
@@ -82,6 +86,7 @@ if [[ ! -f $dest/ready ]]; then
         install -D -m 0644 "$file" "$dest/$file"
     done < "$dest/SHA256SUMS"
     (cd "$dest" && sha256sum --check --quiet SHA256SUMS)
+    echo OLP_STAGE=runtime
     python3 -I -m venv "$dest/venv"
     args=(--isolated --disable-pip-version-check install --only-binary=:all: --require-hashes --no-cache-dir)
     if [[ -n $wheels ]]; then args+=(--no-index "--find-links=$wheels"); fi
@@ -95,11 +100,13 @@ if [[ $current == "$dest" ]] && systemctl is-active --quiet openlaserpi && healt
     echo "Already installed and healthy."
     exit 0
 fi
+echo OLP_STAGE=maintenance
 enter_maintenance
 if [[ -d "$current" && $current != "$dest" && -e $data/state.sqlite ]]; then
     snapshot_db "$base/previous.sqlite"
     ln -sfn "$current" "$base/previous"
 fi
+echo OLP_STAGE=service
 point_to "$dest"
 systemctl enable openlaserpi
 systemctl restart openlaserpi

@@ -19,6 +19,7 @@ FOLDERS = (
 )
 FILES = (
     "LICENSE",
+    "NOTICE.md",
     "README.md",
     "SECURITY.md",
     "install.sh",

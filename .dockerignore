@@ -21,3 +21,5 @@
 **/*.sqlite*
 **/node_modules/**
 **/dist/**
+!NOTICE.md
+!LICENSE

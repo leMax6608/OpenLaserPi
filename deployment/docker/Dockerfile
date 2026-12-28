@@ -13,6 +13,7 @@ RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r
     python -m pip check && groupadd -g 11073 openlaserpi && \
     useradd -u 11073 -g 11073 -d /var/lib/openlaserpi -s /usr/sbin/nologin openlaserpi && \
     install -d -o 11073 -g 11073 -m 0700 /var/lib/openlaserpi
+COPY LICENSE NOTICE.md ./
 COPY backend/ backend/
 COPY profiles/ profiles/
 COPY --from=web /src/dist/ frontend/dist/

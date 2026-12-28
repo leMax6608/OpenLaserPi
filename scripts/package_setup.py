@@ -1,0 +1,238 @@
+"""Produce a native, unsigned desktop distribution on the matching OS and CPU."""
+
+import hashlib
+import importlib.metadata
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import sysconfig
+from pathlib import Path
+
+from package_server import ROOT, package, version
+
+NAME = "OpenLaserPi Setup"
+INSTALLER = ROOT / "installer"
+DESKTOP = INSTALLER / "desktop"
+ARTIFACTS = ROOT / "artifacts"
+WORK = ROOT / "build" / "setup"
+V = version()
+ARCH = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(
+    platform.machine().lower()
+)
+OS = {"darwin": "macos", "win32": "windows", "linux": "linux"}[sys.platform]
+ARTIFACT = f"OpenLaserPi-Setup-{V}-{OS}-{ARCH}-unsigned"
+LIBS = (
+    "PyInstaller",
+    "paramiko",
+    "zeroconf",
+    "ifaddr",
+    "cffi",
+    "pycparser",
+    "pynacl",
+    "bcrypt",
+    "cryptography",
+    "invoke",
+    "pyside6-essentials",
+    "shiboken6",
+)
+
+
+def run(*args, **kwargs):
+    subprocess.run([str(x) for x in args], check=True, **kwargs)
+
+
+def metadata(folder: Path) -> None:
+    shutil.copytree(INSTALLER / "licenses", folder)
+    shutil.copyfile(ROOT / "LICENSE", folder / "OpenLaserPi-MIT.txt")
+    shutil.copyfile(ROOT / "NOTICE.md", folder / "NOTICE.md")
+    py_license = next(
+        (
+            path
+            for path in (
+                Path(sys.base_prefix) / "LICENSE.txt",
+                Path(sysconfig.get_path("stdlib")) / "LICENSE.txt",
+                Path(sys.base_prefix) / "LICENSE",
+            )
+            if path.is_file()
+        ),
+        None,
+    )
+    if py_license is None:
+        raise RuntimeError("Python runtime license missing")
+    shutil.copyfile(py_license, folder / "Python-LICENSE.txt")
+    versions = {}
+    sources = json.loads((INSTALLER / "licenses" / "sources.json").read_bytes())
+    for name in LIBS:
+        dist = importlib.metadata.distribution(name)
+        versions[name] = dist.version
+        key = "pyside" if name in ("pyside6-essentials", "shiboken6") else name.lower()
+        if versions[name] != sources[key]["version"]:
+            raise RuntimeError("Update source distribution for " + name)
+        for file in dist.files or []:
+            if ".dist-info" in str(file) and any(
+                x in file.name.lower() for x in ("license", "copying")
+            ):
+                shutil.copyfile(file.locate(), folder / (name + "-" + file.name))
+    data = {
+        "version": V,
+        "platform": OS,
+        "arch": ARCH,
+        "publisherSigned": False,
+        "notarized": False,
+        "python": platform.python_version(),
+        "dependencies": versions,
+    }
+    (folder / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def freeze() -> Path:
+    if WORK.is_dir():
+        shutil.rmtree(WORK)
+    WORK.mkdir(parents=True)
+    if sys.argv[1:] == ["--prebuilt-server"]:
+        server = ARTIFACTS / f"openlaserpi-{V}-server.tar.gz"
+        expected = server.with_suffix(".gz.sha256").read_text().split()[0]
+        if not server.is_file() or hashlib.sha256(server.read_bytes()).hexdigest() != expected:
+            raise RuntimeError("Prebuilt package verification failed")
+    else:
+        server = package(ARTIFACTS)
+    notices = WORK / "licenses"
+    metadata(notices)
+    args = [
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--noconfirm",
+        "--windowed",
+        "--onedir",
+        "--noupx",
+        "--name",
+        NAME,
+        "--paths",
+        str(INSTALLER),
+        "--paths",
+        str(ROOT / "backend"),
+        "--distpath",
+        str(WORK / "dist"),
+        "--specpath",
+        str(WORK),
+        "--workpath",
+        str(WORK / "frozen"),
+        "--log-level",
+        "WARN",
+        "--icon",
+        str(ROOT / "frontend/public/icon.png"),
+        "--collect-submodules",
+        "zeroconf",
+        "--hidden-import",
+        "PySide6.QtSvg",
+    ]
+    if sys.platform == "darwin":
+        args += ["--osx-bundle-identifier", "org.openlaserpi.setup"]
+    for dependency in (
+        "numpy",
+        "matplotlib",
+        "IPython",
+        "tkinter",
+        "pytest",
+        "setuptools",
+        "PIL",
+        "pydantic",
+        "fastapi",
+        "uvicorn",
+        "websockets",
+        "fontTools",
+    ):
+        args += ["--exclude-module", dependency]
+    for path, dest in [
+        (server, "desktop/bundle"),
+        (server.with_suffix(".gz.sha256"), "desktop/bundle"),
+        (ROOT / "frontend/public/icon.png", "desktop/bundle"),
+        (DESKTOP / "target.py", "desktop"),
+        (DESKTOP / "style.qss", "desktop"),
+        (DESKTOP / "check.svg", "desktop"),
+        (DESKTOP / "down.svg", "desktop"),
+        (DESKTOP / "locales", "desktop/locales"),
+        (notices, "desktop/licenses"),
+    ]:
+        args += ["--add-data", str(path) + ":" + dest]
+    args.append(str(DESKTOP / "main.py"))
+    run(*args, cwd=ROOT)
+    folder = WORK / "dist" / NAME
+    if sys.platform == "darwin":
+        folder = folder.with_suffix(".app")
+        executable = folder / "Contents" / "MacOS" / NAME
+    else:
+        executable = folder / (NAME + (".exe" if os.name == "nt" else ""))
+    run(executable, "--self-test", timeout=100, cwd=WORK)
+    return folder
+
+
+def dmg(folder: Path) -> Path:
+    image = ARTIFACTS / (ARTIFACT + ".dmg")
+    root = WORK / "disk"
+    root.mkdir()
+    run("ditto", folder, root / folder.name)
+    (root / "Applications").symlink_to("/Applications", target_is_directory=True)
+    run(
+        "hdiutil",
+        "create",
+        "-quiet",
+        "-ov",
+        "-format",
+        "UDZO",
+        "-fs",
+        "HFS+",
+        "-volname",
+        NAME,
+        "-srcfolder",
+        root,
+        image,
+    )
+    run("hdiutil", "verify", "-quiet", image)
+    return image
+
+
+def windows(folder: Path) -> Path:
+    compiler = os.environ.get("ISCC") or shutil.which("ISCC.exe")
+    if not compiler:
+        raise RuntimeError("Set ISCC to the Inno Setup 7 compiler")
+    architecture = "arm64" if ARCH == "arm64" else "x64compatible"
+    run(
+        compiler,
+        "/Qp",
+        "/DBuildVersion=" + V,
+        "/DArtifact=" + ARTIFACT,
+        "/DArtifactDir=" + str(ARTIFACTS),
+        "/DProgramDir=" + str(folder),
+        "/DTargetArch=" + architecture,
+        INSTALLER / "platform/windows/setup.iss",
+    )
+    return ARTIFACTS / (ARTIFACT + ".exe")
+
+
+def main():
+    if not ARCH:
+        raise SystemExit("Unsupported native packaging target")
+    folder = freeze()
+    if sys.platform == "darwin":
+        result = dmg(folder)
+    elif sys.platform == "win32":
+        result = windows(folder)
+    else:
+        result = Path(
+            shutil.make_archive(str(ARTIFACTS / ARTIFACT), "gztar", folder.parent, folder.name)
+        )
+    with result.open("rb") as stream:
+        sha = hashlib.file_digest(stream, "sha256").hexdigest()
+    result.with_name(result.name + ".sha256").write_text(
+        f"{sha}  {result.name}\n", encoding="ascii", newline="\n"
+    )
+    print(f"Self-test passed. Unsigned artifact created at {result}")
+
+
+if __name__ == "__main__":
+    main()

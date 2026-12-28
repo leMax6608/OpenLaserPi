@@ -1,0 +1,25 @@
+# Third-party notices and scope of the MIT license
+
+The [MIT license](LICENSE) applies to original OpenLaserPi code, documentation and artwork. Third-party components retain their existing copyright and terms. Packages include their own notices. Dependency and tool versions are recorded in [uv.lock](uv.lock), [deployment/requirements.txt](deployment/requirements.txt) and [frontend/pnpm-lock.yaml](frontend/pnpm-lock.yaml).
+
+## Web and server distribution
+
+- Inter font software (the browser variable font and the Studio outline font) is supplied under the SIL Open Font License 1.1. See [the full notice](backend/openlaserpi/projects/fonts/OFL.txt).
+- React, React DOM and Scheduler are MIT licensed. Lucide icons are distributed under their ISC and MIT notices. The static server serves [these notices](frontend/public/third-party.txt) at /third-party.txt.
+- Server wheels are installed with the native installer or inside the container. Their license files remain in the distribution metadata. Runtime review for the initial alpha follows.
+
+| Terms used or declared | Dependencies |
+| --- | --- |
+| MIT and MIT-0 | annotated-doc, annotated-types, anyio, cffi, FastAPI, fontTools, h11, pydantic, pydantic-core, typing-inspection |
+| BSD variants | click, idna, psutil, pycparser, pyserial, Starlette, Uvicorn, websockets |
+| Apache 2.0 | opentelemetry-api, python-multipart |
+| Apache 2.0 or BSD-3-Clause | cryptography |
+| EPL 2.0 or BSD-3-Clause | paho-mqtt |
+| Python Software Foundation licenses | defusedxml, typing-extensions |
+| MIT-CMU | Pillow |
+
+The application uses no LightBurn binaries, project formats, assets or implementation code. GRBL is an external protocol target. The server distributes no controller firmware.
+
+## Desktop distribution
+
+The setup utility includes Python and shared libraries with separate notices and corresponding source instructions. See [desktop licensing](installer/licenses/README.md). Development and CI tools are independently licensed and do not change the license of the original project. This inventory documents the reviewed versions. Recheck terms before redistributing a changed build.

@@ -894,6 +894,7 @@ setup = [
     { name = "paramiko" },
     { name = "pyinstaller" },
     { name = "pyside6-essentials" },
+    { name = "types-paramiko" },
     { name = "zeroconf" },
 ]
 
@@ -925,9 +926,10 @@ dev = [
     { name = "types-pyserial" },
 ]
 setup = [
-    { name = "paramiko", specifier = ">=4,<6" },
+    { name = "paramiko", specifier = ">=5,<6" },
     { name = "pyinstaller", specifier = ">=6.16" },
     { name = "pyside6-essentials", specifier = ">=6.9,<7" },
+    { name = "types-paramiko", specifier = ">=4" },
     { name = "zeroconf", specifier = ">=0.146" },
 ]
 
@@ -1525,6 +1527,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f7/70/dea86568d791e79932e42799539a154dfc8863b186c9d76146c5943696a8/types_defusedxml-0.7.0.20261226.tar.gz", hash = "sha256:c383af62864f9d1e54855cf7ed6257df639d756e00e3732202ea492e505cec5a", size = 11006, upload-time = "2026-12-26T07:56:23.468Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b2/63/a3c3533f664aa1440a6a68fa844b8026948f4719ee395476dd040db2cf39/types_defusedxml-0.7.0.20261226-py3-none-any.whl", hash = "sha256:c08b7a1da8ba7ad404b78dfbd70a13cf110d8a28341f03423573d61d238bff43", size = 13583, upload-time = "2026-12-26T07:56:22.743Z" },
+]
+
+[[package]]
+name = "types-paramiko"
+version = "5.1.0.20261226"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/13/20/c438e81667a625c728ac255d89959057742340030e50ef56daf8372861da/types_paramiko-5.1.0.20261226.tar.gz", hash = "sha256:21d71f77f9e111b46642ad9627536338f2e4e685410481458eba1843a8f0187c", size = 29163, upload-time = "2026-12-26T07:56:55.096Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b4/64/777a4b30f2c32e3c662b50e3f6ff2a60d90ad7785e22ffb3522d87d705be/types_paramiko-5.1.0.20261226-py3-none-any.whl", hash = "sha256:5db567fe604ada39c6e3a21421b4a5fd7d452973743de9f00c0af70ce352b855", size = 37866, upload-time = "2026-12-26T07:56:54.398Z" },
 ]
 
 [[package]]

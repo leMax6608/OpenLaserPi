@@ -1,5 +1,5 @@
 SHELL := /bin/sh
-.PHONY: setup dev build test check format audit e2e demo
+.PHONY: setup dev build test check format audit e2e demo desktop desktop-check desktop-package
 
 setup:
 	uv sync --locked
@@ -19,15 +19,15 @@ test:
 	pnpm --dir frontend test
 
 check:
-	uv run --locked ruff check backend tests scripts $(wildcard installer)
-	uv run --locked ruff format --check backend tests scripts $(wildcard installer)
+	uv run --locked ruff check backend tests scripts installer deployment/raspberry-pi
+	uv run --locked ruff format --check backend tests scripts installer deployment/raspberry-pi
 	uv run --locked mypy backend
 	pnpm --dir frontend format:check
 	pnpm --dir frontend lint
 	pnpm --dir frontend check
 
 format:
-	uv run --locked ruff format backend tests scripts $(wildcard installer)
+	uv run --locked ruff format backend tests scripts installer deployment/raspberry-pi
 	pnpm --dir frontend format
 
 audit:
@@ -36,3 +36,13 @@ audit:
 
 e2e: build
 	uv run --locked pnpm --dir frontend e2e
+
+desktop: build
+	uv run --locked --group setup python scripts/launch_setup.py
+
+desktop-check:
+	uv run --locked --group setup mypy installer/desktop
+	uv run --locked --group setup pytest installer/tests
+
+desktop-package: build
+	uv run --locked --group setup python scripts/package_setup.py

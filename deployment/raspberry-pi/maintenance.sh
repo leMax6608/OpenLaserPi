@@ -35,13 +35,12 @@ health() {
     curl -fsS --noproxy '*' --max-time 3 "http://127.0.0.1:$port/api/health"
 }
 
-enter_maintenance() {
+guard_maintenance() {
     install -m 0600 /dev/null "$guard"
     trap 'rm -f -- "$guard"' EXIT
     if systemctl is-active --quiet openlaserpi; then
         health | python3 -I -c 'import json,sys; data=json.load(sys.stdin);sys.exit(0 if data.get("maintenance") and data.get("safe") else 1)' ||
           fail "Server busy or machine state unknown. Resolve this locally first."
-        systemctl stop openlaserpi
     elif [[ -e $data/state.sqlite ]]; then
         runuser -u openlaserpi -- python3 -I - "$data/state.sqlite" <<'PYTHON' || fail "An idle simulator is required. Resolve interrupted work and isolate physical equipment first."
 import json,sqlite3,sys
@@ -54,6 +53,13 @@ key=json.loads(row[0]) if row else "simulator"
 profile=db.execute("SELECT data FROM records WHERE kind='profiles' AND id=?", (key,)).fetchone()
 sys.exit(0 if profile and json.loads(profile[0])["protocol"]=="simulator" else 1)
 PYTHON
+    fi
+}
+
+enter_maintenance() {
+    guard_maintenance
+    if systemctl is-active --quiet openlaserpi; then
+        systemctl stop openlaserpi
     fi
 }
 
