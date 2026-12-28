@@ -22,6 +22,7 @@
 | macOS 27 arm64 | 221 Python tests including Setup, ownership under cancellation, expiring device review and USB identity checks. 10 Vitest cases, six Chromium journeys including optional setup and a scripted USB snapshot | Local run, 2026-12-28 |
 | Ubuntu 24.04 hosted runner | Six browser workflows, simulator, serial permission regression tests and quality checks | [Quality 52275334460](https://github.com/leMax6608/OpenLaserPi/actions/runs/52275334460) |
 | macOS 27 arm64 | 227 Python tests including desktop tests, role changes, session revocation and approval binding. Seven disposable Chromium environments including account management | Local run, 2026-12-28 |
+| macOS 26 arm64 hosted runner | Not run. GitHub could not allocate a machine after repeated attempts. Retrying with a macOS 15 arm64 image and an explicit architecture check. | [Queue cancellation](https://github.com/leMax6608/OpenLaserPi/actions/runs/52273664821/job/161656816323) |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

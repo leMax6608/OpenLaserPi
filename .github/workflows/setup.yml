@@ -52,9 +52,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-26-intel, windows-2025, windows-11-arm, ubuntu-24.04]
+        os: [macos-15, macos-26-intel, windows-2025, windows-11-arm, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -67,6 +67,14 @@ jobs:
         with:
           version: "0.14.0"
           python-version: "3.12"
+      - name: Verify native macOS architecture
+        if: runner.os == 'macOS'
+        run: |
+          case "${{ matrix.os }}" in
+            macos-15) test "$(uname -m)" = arm64 ;;
+            macos-26-intel) test "$(uname -m)" = x86_64 ;;
+            *) exit 1 ;;
+          esac
       - name: Install Linux GUI dependencies
         if: runner.os == 'Linux'
         run: |
