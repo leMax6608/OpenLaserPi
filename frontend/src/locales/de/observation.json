@@ -1,0 +1,18 @@
+{
+  "error.reportIncomplete": "Für die GRBL-Beobachtung sind eine stabile Position, Vorschub und Spindelwert null, Einheiten, M5 und M9 erforderlich. Prüfe den Bericht vor Ort.",
+  "error.inspectionEnded": "Die Diagnose wurde beendet. Prüfe die USB-Verbindung vor einem neuen Versuch.",
+  "error.positionChange": "Während der Diagnose hat sich die gemeldete Position oder der Versatz geändert. Die Abfragen wurden beendet. Prüfe die Maschine vor Ort.",
+  "watchOption": "GRBL-Status bis zu 30 Sekunden beobachten",
+  "watchHint": "Nach der Erkennung werden Position und Ruhezustand einmal pro Sekunde gelesen. Trenne die Energieversorgung von Motoren und Laser während der gesamten Prüfung. Unerwartete Aktivität beendet die Abfragen. Die Bewegungssteuerung bleibt gesperrt.",
+  "watchActive": "Zeitlich begrenzte USB-Beobachtung",
+  "watchPending": "Warten auf einen vollständigen Statusbericht…",
+  "watchStale": "Kein aktueller Bericht. Prüfe die Hardware vor Ort.",
+  "watchStop": "Beobachtung beenden",
+  "watchAction": "Beobachtung starten",
+  "watchCount": "Statusberichte",
+  "watchAge": "Alter des letzten Berichts",
+  "watchClosing": "USB-Verbindung wird geschlossen…",
+  "watchState": "Gemeldeter Zustand",
+  "watchEnd": "Beobachtung auf Anforderung beendet.",
+  "watchShort": "Statusabfrage"
+}

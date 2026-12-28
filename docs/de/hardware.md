@@ -10,3 +10,7 @@
 6. Reale Fahrten und Laserbetrieb bleiben gesperrt. Eine spätere Bewegungsprüfung bei unabhängig deaktiviertem Strahl braucht eine eigene geprüfte Steuerung, ein freigegebenes Verfahren und persönliche Aufsicht. Vorher ist keine Aussage über reale Kompatibilität möglich.
 
 Dokumentiere Ergebnisse und offene Punkte im [englischen Prüfprotokoll](../hardware/validation.md). Entferne vor einer Veröffentlichung Seriennummern, Adressen, Zugangsdaten, persönliche Angaben und vertrauliche Bilder.
+
+## Zeitlich begrenzte Beobachtung
+
+Nur ein ausdrücklich freigegebener, von Motor- und Laserenergie unabhängig getrennter GRBL-1.1-Aufbau kommt für diese Diagnose infrage. Die normale Abfrage liefert einen einzelnen Bericht. Bei ausgewählter Beobachtung folgen nach der Erkennung höchstens 30 Sekunden lang Statusabfragen mit maximal einer Abfrage pro Sekunde. Das Verlassen der Diagnose, ein abgemeldetes Konto, unerwartete Aktivität und ein geänderter Positionswert beenden die Abfrage. Über **Beobachtung beenden** kann ein Administrator den Anschluss schließen lassen. Aufträge bleiben gesperrt. Prüfe jede Unsicherheit vor Ort anhand des unabhängigen Schutzkonzepts. Der gemeldete Zustand kann die tatsächliche Abschaltung der Laserquelle nicht nachweisen. Die Funktion wurde ausschließlich mit Softwaregegenstellen und virtuellen Anschlüssen getestet.

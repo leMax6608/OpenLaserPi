@@ -60,7 +60,7 @@ export default function Control() {
   return (
     <>
       <Header title={t('machine')} subtitle={m.profile.name}>
-        <MachineState />
+        {m.simulation && <MachineState />}
         {admin && <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>}
       </Header>
       {!m.simulation ? (

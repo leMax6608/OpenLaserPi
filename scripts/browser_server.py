@@ -3,6 +3,7 @@
 import socket
 import sys
 import threading
+from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -24,13 +25,17 @@ class BrowserServer(uvicorn.Server):
         self.should_exit = True
 
 
-with TemporaryDirectory(prefix="olp-browser-") as data:
+with_serial = sys.argv[1:] == ["--serial-fixture"]
+if with_serial:
+    from browser_serial import peer
+
+with TemporaryDirectory(prefix="olp-browser-") as data, peer() if with_serial else nullcontext():
     web = Path(__file__).resolve().parents[1] / "frontend/dist"
     if not (web / "index.html").exists():
         raise SystemExit("Build the SPA before browser tests")
     server = BrowserServer(
         uvicorn.Config(
-            create_app(Config(Path(data), web, simulation_rate=8)),
+            create_app(Config(Path(data), web, simulation_rate=8, serial_enabled=with_serial)),
             host="127.0.0.1",
             port=0,
             proxy_headers=False,

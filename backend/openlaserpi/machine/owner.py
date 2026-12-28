@@ -167,6 +167,9 @@ class Machine:
             "simulation": self.profile.simulated,
             "epoch": self.epoch,
             "inspection": self.diagnostics.busy,
+            "observation": self.diagnostics.observation.snapshot()
+            if self.diagnostics.busy and self.diagnostics.observation
+            else None,
             "fault": self.fault,
             "connected": bool(live),
             "position": live.position if live else None,

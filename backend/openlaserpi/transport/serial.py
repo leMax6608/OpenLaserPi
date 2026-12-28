@@ -1,7 +1,7 @@
 """Opt-in diagnostics. Discovery only enumerates devices, never opens them."""
 
+import re
 import time
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +13,7 @@ from openlaserpi.controllers.fluidnc import FluidNC
 from openlaserpi.controllers.grbl import MAX_FRAME, STATUS, Grbl, Transport
 from openlaserpi.controllers.grblhal import GrblHAL
 from openlaserpi.core import Problem, check
+from openlaserpi.transport.observation import Observation, idle, public_status, unchanged
 
 ADAPTERS = {"grbl": Grbl, "grblhal": GrblHAL, "fluidnc": FluidNC}
 SAFE_SETTINGS = {
@@ -70,33 +71,58 @@ def ports() -> list[dict[str, str]]:
     ]
 
 
-def inspect(port: Transport, adapter: Grbl, timeout: float = 5) -> dict[str, Any]:
+def identifiers(lines: list[str], adapter: Grbl) -> list[str]:
+    # The free-form build suffix and extensions can carry device-specific data.
+    safe = [adapter.family]
+    for line in lines:
+        if version := re.match(
+            r"^\[VER:([0-9]{1,4}(?:\.[0-9]{1,8}){1,3}[a-z]?(?:\.[0-9]{1,8})?)(?=[:\]])", line
+        ):
+            safe.append("[VER:" + version[1] + "]")
+        elif re.fullmatch(r"\[OPT:[A-Za-z0-9+*.-]{0,40},[0-9]{1,6},[0-9]{1,6}\]", line):
+            safe.append(line)
+        elif re.fullmatch(r"\[GC:(?:[GMFST][+-]?[0-9]+(?:\.[0-9]+)? ?){1,30}\]", line):
+            safe.append(line)
+    return safe
+
+
+def inspect(
+    port: Transport, adapter: Grbl, timeout: float = 5, *, observe: Observation | None = None
+) -> dict[str, Any]:
     """Bounded send-response, no wake, unlock, reset or motion commands."""
-    deadline = time.monotonic() + timeout
+    started = time.monotonic()
+    deadline = started + timeout
+    if observe:
+        check(adapter.family == "grbl", "capability")
     metadata: list[str] = []
     settings: dict[int, float] = {}
     status = None
+    taken = started
+    captured = int(time.time())
     for cmd in (STATUS, *adapter.queries):
+        check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
+        check(time.monotonic() < deadline, "timeout")
         check(cmd in (STATUS, b"$I\n", b"$G\n", b"$$\n"), "forbidden", 403)
         check(port.write(cmd) == len(cmd), "linkLost")
         for _ in range(160):
             check(time.monotonic() < deadline, "timeout")
+            check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
             raw = port.readline(MAX_FRAME + 1)
+            check(time.monotonic() < deadline, "timeout")
             if not raw or raw in (b"\r\n", b"\n"):
                 continue
             check(raw.endswith(b"\n"), "badFrame")
             event = adapter.parse(raw)
             if event.kind == "status":
-                status = event.value
-                check(
-                    status.state == "Idle"
-                    and status.substate is None
-                    and not status.pins
-                    and not status.accessories
-                    and status.feed in (None, 0)
-                    and status.spindle in (None, 0),
-                    "unsafeState",
-                )
+                current = event.value
+                idle(current)
+                if observe:
+                    check(current.feed == 0 and current.spindle == 0, "reportIncomplete")
+                    if status is not None:
+                        unchanged(current, status)
+                status = current
+                taken = time.monotonic()
+                captured = int(time.time())
                 if cmd == STATUS:
                     break
             elif event.kind == "ack":
@@ -104,11 +130,22 @@ def inspect(port: Transport, adapter: Grbl, timeout: float = 5) -> dict[str, Any
                 break
             elif event.kind == "setting":
                 key, value = event.value
+                check(cmd == b"$$\n", "badFrame")
                 if key in SAFE_SETTINGS:
+                    check(key not in settings, "badFrame")
                     settings[key] = value
             elif event.kind == "message":
                 if event.value.startswith(("[VER:", "[OPT:", "[FIRMWARE:", "[GC:")):
-                    metadata.append(event.value[:160])
+                    check(len(metadata) < 16, "badFrame")
+                    label = event.value.split(":", 1)[0]
+                    check(not any(item.startswith(label + ":") for item in metadata), "badFrame")
+                    check(
+                        (cmd == b"$I\n" and label != "[GC") or (cmd == b"$G\n" and label == "[GC"),
+                        "badFrame",
+                    )
+                    metadata.append(event.value)
+                elif observe:
+                    raise Problem("badFrame")
             else:
                 raise Problem(
                     {"reset": "reset", "alarm": "alarm"}.get(event.kind, "controllerError")
@@ -116,20 +153,40 @@ def inspect(port: Transport, adapter: Grbl, timeout: float = 5) -> dict[str, Any
         else:
             raise Problem("timeout")
         if cmd == b"$I\n":
-            check(adapter.identify(metadata), "firmware")
-    check(status is not None, "timeout")
-    return {
+            families = [a for a in ADAPTERS.values() if a().identify(metadata)]
+            check(len(families) == 1 and adapter.identify(metadata), "firmware")
+    if status is None:
+        raise Problem("timeout")
+    report: dict[str, Any] = {
         "protocol": adapter.family,
-        "identity": metadata,
+        "identity": identifiers(metadata, adapter),
         "settings": settings,
-        "status": asdict(status) if status else None,
-        "captured": int(time.time()),
+        "status": public_status(status),
+        "captured": captured,
         "units": "mm" if settings.get(13) == 0 else "in" if settings.get(13) == 1 else None,
     }
+    if observe:
+        modes: list[str] = next(
+            (line[4:-1].split() for line in report["identity"] if line.startswith("[GC:")), []
+        )
+        check(
+            "M5" in modes
+            and "M9" in modes
+            and not set(modes).intersection({"M3", "M4", "M7", "M8"}),
+            "reportIncomplete",
+        )
+        observe.sample(status, report["units"], taken)
+        observe.follow(port, adapter, report, started)
+    return report
 
 
-def probe(profile: Profile, expected: dict[str, str]) -> dict[str, Any]:
+def probe(
+    profile: Profile, expected: dict[str, str], observe: Observation | None = None
+) -> dict[str, Any]:
     check(profile.protocol in ADAPTERS, "profileMismatch")
+    if observe:
+        check(profile.protocol == "grbl", "capability")
+        check(not observe.stop.is_set(), "inspectionEnded", 409)
     check(
         expected in ports() and profile.port in (expected["path"], expected["device"]),
         "serialReview",
@@ -142,8 +199,9 @@ def probe(profile: Profile, expected: dict[str, str]) -> dict[str, Any]:
         link.dtr = False
         link.rts = False
         link.port = profile.port
+        check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
         link.open()
-        return inspect(link, ADAPTERS[profile.protocol]())
+        return inspect(link, ADAPTERS[profile.protocol](), observe=observe)
     except (OSError, ValueError, serial.SerialException) as exc:
         raise Problem("linkLost", 503) from exc
     finally:

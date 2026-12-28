@@ -70,6 +70,10 @@ A message is a complete JSON snapshot. Expect roughly one per second when idle a
 
 The browser marks a stream stale after 4.5 seconds without a fresh frame, on network loss or on socket closure. It reopens a read-only stream. Reconnect never starts or resumes work. A lost link cannot establish that equipment has stopped. Use the independent local safety procedure.
 
+### Temporary diagnostics
+
+A reviewed `POST /api/machine/inspect` may include an explicit boolean `watch` with `isolated` and the one-use `ticket`. See [the GRBL observation procedure](../hardware/controllers.md#observe-an-isolated-grbl-11-controller). The request remains pending during observation. The protected status and event streams publish a separate `machine.observation` with an ID, elapsed sample age in seconds, sample count, reporting units, stopping flag and a limited status object. A null status means no current value. The ordinary connection flag stays false. Administrators may send `DELETE /api/machine/observation/{id}` for that active observation. Wait for inspection to end before changing the profile. A cancelled request does not release a pending I/O task early.
+
 ## Control requests
 
 Send `POST /api/machine/control` with an enumerated action. Include the current snapshot's `instance` and `machine.epoch` as top-level `instance` and `epoch` in the request. A mismatch fails with `409 changedState` or the more specific current-state denial. Review the new state before acting again. A new WebSocket or repeated HTTP call cannot grant control. A pause or abort request does not require the two fields, so a client can still attempt a stop after losing live data. The server still checks authorization and state. If history or audit storage fails during control, the simulation stops. Resolve storage errors, restart and inspect the history. An interrupted attempt is never resumed.

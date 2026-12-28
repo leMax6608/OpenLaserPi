@@ -14,7 +14,7 @@ export function MachineState() {
   return (
     <span className={'state ' + state}>
       <i />
-      {t(state)}
+      {t(online && m.observation ? 'watchShort' : state)}
     </span>
   )
 }

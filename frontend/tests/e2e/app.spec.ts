@@ -894,3 +894,68 @@ test('File library pages, Unicode search, selected links and atomic folder renam
   expect(requests.length).toBeGreaterThan(0)
   expect(requests.every((item) => item === '25')).toBe(true)
 })
+
+test.describe('USB observation', () => {
+  test.skip(
+    process.platform === 'win32',
+    'The isolated serial peer requires POSIX pseudo-terminals',
+  )
+  test.use({ serialRig: true })
+  test('GRBL stays read-only across explicit close and leaving the page', async ({ page }) => {
+    await signed(page)
+    const headers = { 'X-OpenLaserPi': '1' }
+    const profiles = await (await page.request.get('/api/profiles')).json()
+    const base = profiles.find((item: { id: string }) => item.id === 'grbl').data
+    const { ports } = await (await page.request.get('/api/machine/ports')).json()
+    expect(ports).toHaveLength(1)
+    expect(ports[0].serial).toBe('PTY specimen')
+    const copy = await page.request.post('/api/profiles', {
+      headers,
+      data: { ...base, port: ports[0].path, name: 'GRBL · test port' },
+    })
+    expect(copy.ok()).toBe(true)
+    const key = (await copy.json()).id
+    expect((await page.request.post('/api/profiles/' + key + '/select', { headers })).ok()).toBe(
+      true,
+    )
+    const status = async () => (await (await page.request.get('/api/status')).json()).machine
+    await page.goto('/#/machine')
+    await expect(page.getByText('PTY specimen')).toBeVisible()
+    const observe = page.getByLabel(/Observe GRBL status/)
+    const isolated = page.getByLabel(/I have isolated/)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await isolated.check()
+    await observe.check()
+    await expect(isolated).not.toBeChecked()
+    await expect(button('Start observation')).toBeDisabled()
+    expect((await status()).inspection).toBe(false)
+    await isolated.check()
+    await button('Start observation').click()
+    await expect(button('End observation')).toBeVisible()
+    await expect(page.getByText('40 · 15 · 0')).toBeVisible()
+    await expect.poll(async () => (await status()).observation?.samples ?? 0).toBeGreaterThan(1)
+    const now = await status()
+    expect(now.state).toBe('disconnected')
+    expect(now.connected).toBe(false)
+    expect(now.position).toBeNull()
+    await shot(page, 'observation')
+    await scan(page)
+    await page.setViewportSize({ width: 360, height: 800 })
+    await shot(page, 'observation-mobile')
+    await scan(page)
+    await button('End observation').click()
+    await expect(page.getByText('Read-only snapshot')).toBeVisible()
+    await expect(page.getByText(/Observation ended on request/)).toBeVisible()
+    await expect(page.getByText(/hidden-test-identifier/)).toHaveCount(0)
+    await expect((await status()).observation).toBeNull()
+    await button('Search for USB ports').click()
+    await observe.check()
+    await isolated.check()
+    await button('Start observation').click()
+    await expect(page.getByText('40 · 15 · 0')).toBeVisible()
+    await page.goto('/#/dashboard')
+    await expect.poll(async () => (await status()).inspection).toBe(false)
+    expect((await status()).observation).toBeNull()
+    expect((await page.request.post('/api/profiles/simulator/select', { headers })).ok()).toBe(true)
+  })
+})

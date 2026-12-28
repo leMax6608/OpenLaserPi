@@ -3,13 +3,16 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 
-export const test = base.extend({
-  // Playwright requires an object-destructured fixture signature.
-  // eslint-disable-next-line no-empty-pattern
-  baseURL: async ({}, provide) => {
-    const server = spawn('python', ['../scripts/browser_server.py'], {
-      stdio: ['pipe', 'pipe', 'inherit'],
-    })
+export const test = base.extend<{ serialRig: boolean }>({
+  serialRig: [false, { option: true }],
+  baseURL: async ({ serialRig }, provide) => {
+    const server = spawn(
+      'python',
+      ['../scripts/browser_server.py', ...(serialRig ? ['--serial-fixture'] : [])],
+      {
+        stdio: ['pipe', 'pipe', 'inherit'],
+      },
+    )
     const output = createInterface({ input: server.stdout })
     const exited = once(server, 'exit')
     try {

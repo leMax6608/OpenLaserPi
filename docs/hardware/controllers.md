@@ -3,7 +3,7 @@
 | Target | Implemented | Evidence |
 | --- | --- | --- |
 | OpenLaserPi Virtual 400 | Simulated XY, configurable supplemental Z or A jogging, feed, commanded PWM, air, alarms, jobs | Python and Chromium |
-| GRBL 1.1 | Diagnostic serial subset, status, build, whitelisted settings, modal report | Software tests with a real PySerial port on a PTY |
+| GRBL 1.1 | Diagnostic serial subset, status snapshot and temporary read-only observation, build, selected settings, modal report | Software tests with a real PySerial port on a PTY |
 | grblHAL | Experimental extended-axis status and family identification | Parser fixtures only |
 | FluidNC | Experimental family identification and compatible status subset, no network configuration dump | Parser fixtures only |
 | Marlin | Offline build report only. No transport or control support. | Synthetic M115 fixtures |
@@ -30,6 +30,16 @@ An administrator session can request `GET /api/machine/ports?epoch=<selection ep
 The UI sends the ticket and the isolation acknowledgement to `POST /api/machine/inspect`. No client-provided path or raw query is accepted. Re-selection, a new session, expiry, a changed USB descriptor or another inspection invalidates the review. The pending I/O task retains ownership even if the request disappears. The adapter stops querying after a fault, unexpected reset, active pins, nonzero reported feed or spindle speed, or reported accessory activity. A response timeout is an unknown condition. A successful response is a historical snapshot. Verify the values against the actual installation. It never writes a setting or promotes a profile to verified.
 
 Only a qualified, physically present operator can determine that the equipment is isolated. If there is any uncertainty, leave the port closed and use the simulator.
+
+### Observe an isolated GRBL 1.1 controller
+
+The default is a single snapshot. Only after explicit local isolation and the same administrator review can a GRBL 1.1 user select **Observe GRBL status for up to 30 seconds**. Changing the option clears the acknowledgement. Other controller families have no repeated polling mode. No operation changes the physical control lock.
+
+1. The initial exchange sends the [documented GRBL queries](https://github.com/gnea/grbl/wiki/Grbl-v1.1-Commands) for status, identity, numeric settings and parser state. A complete observation needs idle state, explicit zero feed and spindle, known reporting units and unambiguous disabled output and coolant modes. A missing value ends the transaction. Free-form build suffixes and unknown status fields are excluded from the returned report.
+2. The same open port receives at most one new status query per second with one outstanding request. The client can read the sample count, age and available machine and work coordinates in the diagnostic panel. The rest of the machine state stays disconnected. These samples do not authorize any commands. A sample older than two seconds is unavailable.
+3. **End observation** requests port closure. Losing the HTTP request, session expiry, a revoked user, shutdown or the time bound also ends observation. An in-flight query cannot be recalled. No automatic reconnect is attempted. A changed position or offset, invalid framing, active pins, reset, controller activity, timeout or alarm stops further polling. Treat uncertainty as a reason to perform the independent local safety procedure.
+
+Only the single-snapshot or time-limited observation is supported. A USB descriptor, even a unique one, is insufficient to identify a trusted machine. A stationary report or a zero spindle value does not prove that emission is off. The software peer tests cover PySerial over a pseudo-terminal, synthetic startup, delayed status, loss of a session, alarm and disconnect. They cannot establish actual behavior on opening or closing a USB port.
 
 ## Review a saved firmware response
 

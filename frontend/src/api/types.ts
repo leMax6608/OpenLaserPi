@@ -65,6 +65,21 @@ export interface Run {
   draining: boolean
   eta: number
 }
+export interface Observation {
+  id: string
+  age: number | null
+  samples: number
+  stopping: boolean
+  units: 'mm' | 'in' | null
+  status: {
+    state: 'Idle'
+    machine: number[] | null
+    work: number[] | null
+    offset: number[] | null
+    feed: number
+    spindle: number
+  } | null
+}
 export interface Machine {
   state: string
   profile: Profile
@@ -73,6 +88,7 @@ export interface Machine {
   simulation: boolean
   epoch: number
   inspection: boolean
+  observation: Observation | null
   fault: string | null
   connected: boolean
   position: number[] | null

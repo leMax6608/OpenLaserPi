@@ -1,0 +1,18 @@
+{
+  "error.reportIncomplete": "GRBL observation requires stationary position, zero feed and spindle, units, M5 and M9. Check the report locally.",
+  "error.inspectionEnded": "The inspection ended. Review the USB connection again before retrying.",
+  "error.positionChange": "The reported position or offset changed during inspection. Traffic stopped. Verify the equipment locally.",
+  "watchOption": "Observe GRBL status for up to 30 seconds",
+  "watchHint": "After identification, read position and idle state once per second. Keep motor and laser power isolated for the entire check. Any unexpected activity ends polling. No motion controls are enabled.",
+  "watchActive": "Temporary USB observation",
+  "watchPending": "Waiting for a complete status report…",
+  "watchStale": "No fresh report. Check the hardware locally.",
+  "watchStop": "End observation",
+  "watchAction": "Start observation",
+  "watchCount": "Status reports",
+  "watchAge": "Age of last report",
+  "watchClosing": "Closing the USB connection…",
+  "watchState": "Reported state",
+  "watchEnd": "Observation ended on request.",
+  "watchShort": "Reading status"
+}

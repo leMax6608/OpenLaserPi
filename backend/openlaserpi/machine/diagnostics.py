@@ -8,6 +8,7 @@ from typing import Any
 
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import Problem, check, uid
+from openlaserpi.transport.observation import Observation
 from openlaserpi.transport.serial import probe
 
 
@@ -22,6 +23,7 @@ class Review:
 class Diagnostics:
     def __init__(self) -> None:
         self.reviews: OrderedDict[str, Review] = OrderedDict()
+        self.observation: Observation | None = None
         self.pending: asyncio.Task[dict[str, Any]] | None = None
 
     @property
@@ -36,7 +38,7 @@ class Diagnostics:
         return key
 
     def begin(
-        self, ticket: str, session: str, epoch: int, profile: Profile
+        self, ticket: str, session: str, epoch: int, profile: Profile, watch: bool = False
     ) -> asyncio.Task[dict[str, Any]]:
         check(not self.busy, "unsafeState", 409)
         review = self.reviews.pop(ticket, None)
@@ -49,7 +51,14 @@ class Diagnostics:
             raise Problem("serialReview", 409)
         self.reviews.clear()
         # The owning task must survive a disconnected HTTP client until the port closes.
-        task = asyncio.create_task(asyncio.to_thread(probe, profile, review.device))
+        if watch:
+            check(profile.protocol == "grbl", "capability")
+            self.observation = Observation()
+            work = asyncio.to_thread(probe, profile, review.device, self.observation)
+        else:
+            self.observation = None
+            work = asyncio.to_thread(probe, profile, review.device)
+        task = asyncio.create_task(work)
         self.pending = task
         task.add_done_callback(self._finished)
         return task
@@ -59,8 +68,17 @@ class Diagnostics:
             task.exception()
         if self.pending is task:
             self.pending = None
+            self.observation = None
+
+    def cancel(self, key: str) -> None:
+        current = self.observation
+        if not current or current.key != key or not self.busy:
+            raise Problem("inspectionEnded", 409)
+        current.stop.set()
 
     async def close(self) -> None:
+        if self.observation:
+            self.observation.stop.set()
         if self.pending:
             await asyncio.gather(self.pending, return_exceptions=True)
         self.reviews.clear()

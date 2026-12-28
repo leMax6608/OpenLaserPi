@@ -831,3 +831,10 @@ dialog > .surface-status {
     gap: 18px;
   }
 }
+
+.usb-sampling {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 24px;
+  align-items: start;
+}

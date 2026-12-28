@@ -48,6 +48,7 @@ class Query(Model):
 
 
 class Inspection(Model):
+    watch: StrictBool = False
     isolated: StrictBool
     ticket: str = Field(default="", max_length=32, repr=False)
 
@@ -147,12 +148,35 @@ async def inspect(data: Inspection, who: Administrator, request: Request):
             403,
         )
         check(not machine.busy and machine.state == State.DISCONNECTED, "unsafeState", 409)
-        svc.db.audit(who.id, "serial.inspect", machine.key)
-        task = machine.diagnostics.begin(data.ticket, who.key, machine.epoch, machine.profile)
-        return await asyncio.shield(task)
+        svc.db.audit(who.id, "serial.observe" if data.watch else "serial.inspect", machine.key)
+        task = machine.diagnostics.begin(
+            data.ticket, who.key, machine.epoch, machine.profile, data.watch
+        )
+        observation = machine.diagnostics.observation
+        try:
+            if observation:
+                while not task.done():
+                    await asyncio.wait({task}, timeout=0.25)
+                    who.recheck(svc.db)
+                    check(not await request.is_disconnected(), "inspectionEnded", 409)
+                    check(not svc.maintenance, "maintenance", 503)
+            result = await asyncio.shield(task)
+            who.recheck(svc.db)
+            return result
+        finally:
+            if observation:
+                observation.stop.set()
     except Problem as exc:
         svc.db.audit(who.id, "serial.denied", machine.key, exc.code)
         raise
+
+
+@router.delete("/machine/observation/{key}")
+async def cancel_inspection(key: str, request: Request, who: Administrator):
+    service = request.app.state.service
+    service.machine.diagnostics.cancel(key)
+    service.db.audit(who.id, "serial.close", service.machine.key)
+    return {"ok": True}
 
 
 @router.get("/profiles")
