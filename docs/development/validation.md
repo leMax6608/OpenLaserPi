@@ -48,6 +48,7 @@
 | Ubuntu 24.04 hosted runner | 13 Chromium workflows, library paging and dependency gates | [Quality 52286523302](https://github.com/leMax6608/OpenLaserPi/actions/runs/52286523302) |
 | Ubuntu 24.04 hosted runner | Pre-body authorization, bounded transfers and control under contention | [Quality 52287104935](https://github.com/leMax6608/OpenLaserPi/actions/runs/52287104935) |
 | macOS 27 arm64 | 129 focused checks, four PySerial PTY sessions with user stop, alarm, session revocation and link loss. Chromium with a private PTY plus a separate scripted USB setup. Software-only duration test produced 29 samples in 29.25 seconds. | Local runs, 2026-12-28 |
+| macOS 27 arm64 | Checked 36 documentation files and reviewed the rendered repository graphic in Chromium | Local run, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

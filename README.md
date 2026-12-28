@@ -1,16 +1,46 @@
 # OpenLaserPi
 
-**Open-source laser control. Built for everyone.**
+![Open-source laser control. Built for everyone.](assets/branding/header.svg)
 
-A local-first Raspberry Pi server and browser workspace. OpenLaserPi is an early development alpha with virtual motion, GRBL diagnostics and a bilingual web interface.
+**Design a part in your browser, inspect the toolpaths and run the entire job on a virtual laser.** A single local server stores projects, presets, files and job history. Open it from a computer, tablet or phone. Choose English or German during setup and switch at any time. No external account or Internet connection is required for daily use.
 
-> **Physical control is locked.** No machine or Raspberry Pi model has been physically validated. A software stop is not an emergency stop. Never run a laser unattended. Follow the manufacturer's manual and use independent protective measures.
+[Deutsch](docs/de/schnellstart.md) · [Install on a Pi](docs/installation/linux.md) · [Desktop Setup](docs/installation/setup.md) · [Studio tutorial](docs/getting-started/studio.md) · [Test evidence](docs/development/validation.md)
 
-![OpenLaserPi setup running in Chromium](docs/screenshots/welcome.png)
+> [!WARNING]
+> **Alpha · Physical motion and laser output are locked.** Real USB support is limited to supervised, read-only diagnostics. Even opening a port can reset a controller. Isolate laser and motor power independently. No Raspberry Pi or laser model has been physically qualified. A software stop, preview or camera cannot serve as a safety device. Follow the [hardware validation plan](docs/hardware/validation.md) and the manufacturer's instructions.
+
+![OpenLaserPi running a virtual compass job. The overview shows the path and separate sent, accepted and executed block counts.](docs/screenshots/overview.png)
+
+## Try a project
+
+1. [Start a server](#run-from-source), open the local address and create your administrator account. Select **Simulation** and keep the virtual profile.
+2. In **Projects**, import [Compass rose](examples/compass.openlaserpi.json). Alternatively, follow the [Summit coaster tutorial](docs/getting-started/studio.md) to create the two layers shown below.
+3. In **Studio**, select an object or layer. Choose **Cut** or **Engrave** and set speed, power and passes independently. Preset values are copied into the project. All examples are illustrative and unverified on real material.
+4. Save the design. Choose **Generate G-code** to check the paths, travel, dimensions, effective settings and estimated duration. Save a separate machine file and add it to the queue.
+5. In **Jobs**, open the preflight, inspect the profile and position, and authorize one simulation. Try pausing and resuming it. Review its final state in history. Nothing starts the next job for you.
+
+![Studio editing the Summit coaster. A line engraving and circular cut use separate settings.](docs/screenshots/studio.png)
+
+### Working with an existing file
+
+Upload a compatible ASCII `.gcode`, `.nc` or `.gc` under **Files**. [Try this zero-power outline](examples/outline.gcode). A compiled file stays separate from editable designs. Review the [supported G-code](docs/configuration/gcode.md) and the [LightBurn file exchange guide](docs/integrations/lightburn.md) before importing. Direct LightBurn control is unsupported.
+
+Studio accepts a documented subset of SVG and DXF, single-frame PNG, JPEG and BMP, and experimental local rendering of a selected PDF page. It supports text outlines, path editing, transforms, layers, fill, grayscale and dithering. [Material presets and test patterns](docs/getting-started/studio.md#material-workflow) use the same validation path as other projects. PWM is a controller setpoint. Optical power is unknown.
+
+## Install
+
+| Environment | Start here | Evidence |
+| --- | --- | --- |
+| Development computer | [Run from source](#run-from-source) | Local macOS arm64 and hosted Ubuntu tests |
+| Headless Linux | [Native systemd install](docs/installation/linux.md) or [Docker Compose](docs/installation/linux.md#optional-docker) | Hosted Ubuntu 24.04 amd64 and arm64 |
+| Windows x64 or ARM64, Mac Intel or Apple silicon, Linux x64 | [OpenLaserPi Setup](docs/installation/setup.md) installs the server on a separate Linux host over SSH | Native CI builds and package checks. **Unsigned** |
+| Raspberry Pi OS Lite 64-bit | [Imager and host preparation](docs/installation/linux.md) · [Deutsch](docs/de/setup.md) | Target only. No board tested. 32-bit images unsupported |
+
+The server package includes the web application. A Pi needs neither a desktop nor Node.js. The first install downloads dependencies unless they have been prepared separately. Keep the service on loopback and use the SSH tunnel. Protect accounts, designs and camera streams. Do not forward the service to the Internet.
 
 ## Run from source
 
-Use Python 3.12, uv 0.14.0, Node 24 and pnpm 11.25.0. Start with a clean terminal in the project directory.
+Use Git, Make, Python 3.12, uv 0.14.0, Node 24.24.0 and pnpm 11.25.0 in a POSIX shell.
 
 ```sh
 git clone https://github.com/leMax6608/OpenLaserPi.git
@@ -19,7 +49,27 @@ make setup
 make demo
 ```
 
-Open [the local server](http://127.0.0.1:8787). Choose English or German, create an administrator and select **Simulation**. The demo persists in `.local/demo`. No serial port is opened.
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787). Demo data persists in `.local/demo`. There is no default password. Stop the development server with Ctrl+C. For the desktop setup wizard use `make desktop`.
+
+## How it works
+
+The prebuilt React client talks to a single FastAPI service over same-origin HTTP and authenticated WebSockets. SQLite holds versioned records. The server stores file contents by hash. A machine owner arbitrates commands, and a background scheduler runs jobs independently of the browser. Approvals expire, belong to one credential and are invalidated by relevant changes. An interrupted job stays interrupted.
+
+| Component | Available in this alpha | Boundary |
+| --- | --- | --- |
+| Control | Jog, home, set origin, frame with output disabled, pause, abort and recover in simulation | Physical commands blocked. No raw serial tunnel or automatic resume |
+| [Controllers](docs/hardware/controllers.md) | GRBL 1.1 diagnostic transactions and short status observations tested over software serial ports | grblHAL and FluidNC parser fixtures. Marlin offline reports only. S30 profile requires identification |
+| [Camera](docs/integrations/cameras.md) | Authenticated previews, stills, calibration, overlays and interval capture | Tested with synthetic images and local streams. No optical qualification |
+| [Home Assistant and MQTT](docs/integrations/mqtt.md) | Discovery, availability, job events, workshop telemetry | Read-only publication. No start, resume or G-code topics |
+| [Extensions](plugins/README.md) | Versioned, digest-reviewed declarative packages and example extensions | Local installation. No executable plugins |
+| [System](docs/installation/recovery.md) | Diagnostics, encrypted backups, restore, release checks and staging | Explicit local privileged apply. No firmware updates |
+
+### Documentation
+
+- **Operate** · [Accounts and roles](docs/configuration/accounts.md) · [Troubleshooting](docs/troubleshooting/README.md) · [Backups in German](docs/de/sicherung.md)
+- **Understand** · [Architecture](docs/architecture/0001-boundaries.md) · [Threat and hazard model](docs/architecture/threat-and-hazard-model.md) · [Measurements](docs/development/performance.md)
+- **Integrate** · [HTTP and events](docs/api/http.md) · [Machine profiles](docs/api/profiles.md) · [Studio formats](docs/api/studio.md) · [Read-only example](examples/monitor.py)
+- **Participate** · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) · [Private security reporting](SECURITY.md)
 
 ## Development
 
@@ -27,6 +77,10 @@ Open [the local server](http://127.0.0.1:8787). Choose English or German, create
 make check test audit
 pnpm --dir frontend exec playwright install chromium --only-shell
 make e2e
+make desktop-check
+make benchmark
 ```
 
-The [architecture decision](docs/architecture/0001-boundaries.md), [delivery checklist](ROADMAP.md) and [security notes](SECURITY.md) describe scope and limitations. Original code is under the [MIT license](LICENSE).
+For a separate development directory and configurable limits see the [sample environment](.env.example). The browser suite uses isolated servers and private data directories. Never point automated tests at real equipment. Review the [quality gates and remaining work](ROADMAP.md), [changes](CHANGELOG.md) and [dependency advisory](SECURITY.md#dependency-review).
+
+Original code is available under the [MIT license](LICENSE). See [third-party notices](NOTICE.md) for bundled components and redistribution requirements.

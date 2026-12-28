@@ -1,0 +1,29 @@
+# Changelog
+
+Changes follow semantic versioning. The 0.x series is experimental. Store an independent copy of your data and recovery key before changing releases.
+
+## 0.1.0-alpha.1 · initial prerelease
+
+### Control
+
+- Local service with a bilingual web app, administrator setup, operator and monitor roles, expiring sessions and scoped API tokens.
+- Virtual motion, origin, frame trace, air, alarms, pause, abort, explicit recovery and optional Z or rotary jogging in compatible simulator profiles.
+- File folders, strict XY program parsing, sampled previews, single-use approvals, server-owned jobs and immutable job history with sent, acknowledged and executed counts.
+- Machine profile editor, SCULPFUN S30 identification template, GRBL USB inspection, bounded status observation and offline firmware reports.
+
+### Studio
+
+- Shape, path, text, layer and object editing. Numeric and direct manipulation, snapping, undo, grouping, alignment and transformations.
+- Vector and raster imports, experimental PDF page conversion, grayscale and dithering, reproducible toolpath generation and process previews.
+- Separate cut and engraving settings, reusable material collections, object overrides, speed and power grids and cutting pass patterns.
+
+### Workshop and deployment
+
+- Authenticated camera views, calibration, snapshots and interval capture. Read-only MQTT and Home Assistant discovery. Versioned declarative extensions.
+- Storage monitoring, diagnostics, encrypted backup, restore review, GitHub release discovery and locally applied upgrades.
+- Headless systemd and Docker deployment, plus a desktop SSH setup wizard for Windows, macOS and Linux. Platform builds are unsigned.
+- English documentation with German setup, hardware and recovery guides. Automated server, browser, packaging and simulated deployment tests.
+
+### Boundaries
+
+Physical motion, emission, firmware changes, untrusted executable extensions, direct LightBurn control and automatic job restart are unavailable. Real controllers, cameras, material settings and Raspberry Pi boards require independent hardware qualification. Consult the [test matrix](docs/development/validation.md), [known security advisory](SECURITY.md#dependency-review) and [remaining work](ROADMAP.md).

@@ -2,6 +2,7 @@
 
 - Start with the [installation guide](docs/installation/linux.md), [desktop Setup](docs/installation/setup.md) or [German quick start](docs/de/schnellstart.md).
 - For job behavior see [Studio](docs/getting-started/studio.md), [supported G-code](docs/configuration/gcode.md) and [the controller boundary](docs/hardware/controllers.md).
+- Look up common symptoms in [Troubleshooting](docs/troubleshooting/README.md).
 - Check the [validation matrix](docs/development/validation.md). A passing software test does not qualify a machine for operation.
 - Search [existing issues](https://github.com/leMax6608/OpenLaserPi/issues) before opening a [new report](https://github.com/leMax6608/OpenLaserPi/issues/new/choose). Include version, environment, exact symptoms and a minimal safe simulator example. English is preferred. German reports are welcome.
 

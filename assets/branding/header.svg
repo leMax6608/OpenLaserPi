@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1200" height="232" viewBox="0 0 1200 232" role="img" aria-labelledby="name description">
+  <title id="name">OpenLaserPi</title>
+  <desc id="description">Open-source laser control. Built for everyone. Contour paths on the work grid.</desc>
+  <defs>
+    <clipPath id="frame"><rect width="1200" height="232" rx="14"/></clipPath>
+    <pattern id="grid" width="36" height="36" x="15" y="7" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#356263" stroke-width="1"/>
+    </pattern>
+    <path id="ring" d="M-145 0C-145-32-109-35-96-55S-87-98-44-103 6-84 37-84 84-87 94-55 145-24 145 6 120 31 96 53 89 99 40 95 3 107-38 103-68 75-92 59-145 32-145 0Z" vector-effect="non-scaling-stroke"/>
+  </defs>
+  <rect width="1200" height="232" rx="14" fill="#103538"/>
+  <g transform="translate(39 52) scale(2)" fill="none" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round">
+    <path stroke="#effefa" d="M12 17 32 7 52 17V32M12 17V39L32 51 52 40M12 17 32 28 52 17"/>
+    <path stroke="#4fe2bd" d="M32 28V40M23 45 14 51M41 45 50 51M32 51V57"/>
+    <circle cx="32" cy="45" r="3" fill="#4fe2bd"/>
+  </g>
+  <g font-family="Inter, Helvetica, Arial, sans-serif">
+    <text x="179" y="124" fill="#fff" font-weight="700" font-size="76" letter-spacing="-3.8">OpenLaserPi</text>
+    <text x="183" y="170" fill="#c6e8df" font-size="25" letter-spacing=".1">Open-source laser control. Built for everyone.</text>
+  </g>
+  <g clip-path="url(#frame)">
+  <rect x="771" width="429" height="232" fill="url(#grid)"/>
+  <g transform="translate(983 119) rotate(-23)" stroke="#4fe2bd" fill="none" stroke-width="1.5">
+    <use xlink:href="#ring" transform="rotate(-15) scale(1.7)" opacity=".22"/>
+    <use xlink:href="#ring" transform="rotate(-12) scale(1.53)" opacity=".32"/>
+    <use xlink:href="#ring" transform="rotate(-9) scale(1.36)" opacity=".42"/>
+    <use xlink:href="#ring" transform="rotate(-6) scale(1.19)" opacity=".52"/>
+    <use xlink:href="#ring" transform="rotate(-3) scale(1.02)" opacity=".62"/>
+    <use xlink:href="#ring" transform="scale(.85)" opacity=".72"/>
+    <use xlink:href="#ring" transform="rotate(3) scale(.68)" opacity=".82"/>
+    <use xlink:href="#ring" transform="rotate(6) scale(.51)" opacity=".92"/>
+    <use xlink:href="#ring" transform="rotate(9) scale(.34)"/>
+    <use xlink:href="#ring" transform="rotate(12) scale(.17)"/>
+  </g>
+  <g stroke="#effefa" fill="none" stroke-width="1.5">
+    <path d="M1059 0V232M771 79H1200" stroke-dasharray="4 7" opacity=".53"/>
+    <circle cx="1059" cy="79" r="11"/>
+    <path d="M1041 79H1077M1059 61V97"/>
+  </g>
+  </g>
+</svg>
