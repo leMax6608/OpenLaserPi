@@ -9,6 +9,7 @@
 !profiles/**
 !scripts/
 !scripts/check_workshop.py
+!scripts/ha_fixture.py
 !frontend/
 !frontend/dist/**
 **/__pycache__/**

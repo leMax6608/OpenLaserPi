@@ -10,7 +10,7 @@ RUN python3 -m venv /work/app && \
     /work/app/bin/python -I -m pip --isolated --disable-pip-version-check install \
       --only-binary=:all: --require-hashes --no-cache-dir -r deployment/requirements.txt
 COPY deployment/nginx/openlaserpi.conf deployment/nginx/
-COPY scripts/check_workshop.py scripts/
+COPY scripts/check_workshop.py scripts/ha_fixture.py scripts/
 COPY backend/ backend/
 COPY profiles/ profiles/
 COPY frontend/dist/ frontend/dist/

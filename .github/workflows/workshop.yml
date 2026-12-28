@@ -7,6 +7,9 @@ on:
       - 'deployment/nginx/**'
       - 'deployment/workshop/**'
       - 'scripts/check_workshop.py'
+      - 'scripts/check_home_assistant.py'
+      - 'scripts/ha_fixture.py'
+      - 'scripts/check_ha.sh'
       - 'backend/openlaserpi/integrations/**'
       - 'backend/openlaserpi/api/integrations.py'
       - 'backend/openlaserpi/authentication/http.py'
@@ -31,4 +34,8 @@ jobs:
           pnpm --dir frontend install --frozen-lockfile
           make build
       - name: Exercise local HTTPS, WSS and authenticated MQTT with networking disabled
-        run: docker build --progress plain -f deployment/workshop/Dockerfile .
+        run: docker build -t olp-workshop --progress plain -f deployment/workshop/Dockerfile .
+      - name: Verify actual sensor discovery and loss of availability in Home Assistant Core
+        run: bash scripts/check_ha.sh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
