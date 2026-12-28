@@ -161,3 +161,87 @@ def test_local_source_requires_digest_and_consent(wizard, app, peer, package):
     shot(app, wizard, "review-small")
     wizard.sha.setText("a" * 64)
     assert not wizard.next_btn.isEnabled()
+
+
+def test_matching_offline_pack_with_retry_and_change_of_consent(
+    wizard, app, peer, package, pack, monkeypatch
+):
+    monkeypatch.setattr(deploy.Package, "bundled", lambda: package)
+    session = deploy.Session.sign_in(peer.fingerprint(), peer.login, True)
+    wheels = pack()
+    wizard.resize(790, 630)
+    wizard.language = "de"
+    wizard.authorized(session)
+    wizard.trust.click()
+    assert wizard.next_btn.isEnabled()
+    wizard.dependencies.setCurrentIndex(wizard.modes.index("packLocal"))
+    assert not wizard.trust.isChecked() and not wizard.next_btn.isEnabled()
+    assert wizard.zip_pick.isVisible()
+    assert wizard.offline_name.toPlainText() == wheels.name
+    wizard.zip_path.setText(str(wheels.file))
+    wizard.zip_sha.setText("0" * 64)
+    wizard.zip_verify.click()
+    wait(app, wizard)
+    assert wizard.error.text() == catalog("de")["error.packChecksum"]
+    wizard.trust.click()
+    assert not wizard.next_btn.isEnabled()
+    wizard.zip_sha.setText(wheels.digest)
+    wizard.zip_verify.click()
+    wait(app, wizard)
+    assert not wizard.trust.isChecked() and wizard.pack == wheels
+    assert wheels.digest in wizard.pack_info.toPlainText()
+    shot(app, wizard, "offline-review")
+    wizard.trust.click()
+    assert wizard.next_btn.isEnabled()
+    wizard.zip_sha.setText("f" * 64)
+    assert not wizard.trust.isChecked() and not wizard.next_btn.isEnabled()
+    wizard.zip_sha.setText(wheels.digest)
+    wizard.zip_verify.click()
+    wait(app, wizard)
+    wizard.trust.click()
+    advance(app, wizard)
+    assert wizard.installed and peer.received == [wheels.digest]
+    assert catalog("de")["stage.verifyPack"] in wizard.log.toPlainText()
+    assert catalog("de")["stage.packages"] not in wizard.log.toPlainText()
+
+
+def test_armhf_review_never_downgrades_to_online(wizard, app, peer, package, pack, monkeypatch):
+    monkeypatch.setattr(deploy.Package, "bundled", lambda: package)
+    peer.spec["arch"] = "armhf"
+    wheels = pack("armhf")
+    session = deploy.Session.sign_in(peer.fingerprint(), peer.login, True)
+    calls = []
+
+    def find(server, platform):
+        calls.append((server, platform))
+        return wheels
+
+    monkeypatch.setattr(deploy.Pack, "official", find)
+    wizard.authorized(session)
+    wizard.trust.click()
+    assert not calls and not wizard.next_btn.isEnabled()
+    assert "packOnPi" not in wizard.modes
+    wizard.locate_pack.click()
+    wait(app, wizard)
+    assert calls == [(package.release, wheels.target)]
+    assert not wizard.trust.isChecked()
+    wizard.trust.click()
+    assert wizard.next_btn.isEnabled()
+    wizard.source.setCurrentIndex(3)
+    assert wizard.pack is None and not wizard.next_btn.isEnabled()
+    assert not wizard.locate_pack.isVisible()
+
+
+def test_missing_offline_prerequisites_are_explained(wizard, app, peer, package, monkeypatch):
+    monkeypatch.setattr(deploy.Package, "bundled", lambda: package)
+    peer.spec["runtime"] = False
+    session = deploy.Session.sign_in(peer.fingerprint(), peer.login, True)
+    wizard.authorized(session)
+    wizard.dependencies.setCurrentIndex(wizard.modes.index("packLocal"))
+    assert wizard.pack_help.text() == catalog("en")["error.prerequisites"]
+    assert not wizard.zip_pick.isVisible()
+    wizard.trust.click()
+    assert not wizard.next_btn.isEnabled()
+    wizard.dependencies.setCurrentIndex(wizard.modes.index("packOnPi"))
+    wizard.trust.click()
+    assert wizard.next_btn.isEnabled()

@@ -73,7 +73,7 @@ def test_rejected_credentials_and_key_login(peer, tmp_path):
 @pytest.mark.parametrize(
     "field,value,error",
     [
-        ("arch", "armhf", "architecture"),
+        ("arch", "armel", "architecture"),
         ("free", 1024, "storage"),
         ("python", "3.9.9", "python"),
         ("os", "bad@remote", "protocol"),

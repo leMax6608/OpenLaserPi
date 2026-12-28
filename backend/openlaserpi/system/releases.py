@@ -234,23 +234,30 @@ def validate_archive(path: Path, release: Release, destination: Path | None = No
         raise InvalidRelease from exc
 
 
+def receive(url: str, size: int, file: Path) -> None:
+    """Retrieve a bounded asset into fresh private storage. Verify its digest before use."""
+    require(type(size) is int and 0 < size <= 96 * 1024**2)
+    try:
+        deadline = time.monotonic() + 120
+        with fetch(url) as src, file.open("xb") as out:
+            while block := src.read(BLOCK):
+                require(out.tell() + len(block) <= size)
+                if time.monotonic() > deadline:
+                    raise Unavailable
+                out.write(block)
+            out.flush()
+            os.fsync(out.fileno())
+    except (OSError, http.client.HTTPException) as exc:
+        raise Unavailable from exc
+    require(file.stat().st_size == size)
+
+
 def download(release: Release, folder: Path) -> Path:
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = folder / release.filename
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         file = Path(temp) / "download"
-        try:
-            deadline = time.monotonic() + 120
-            with fetch(release.url) as src, file.open("xb") as out:
-                while block := src.read(BLOCK):
-                    require(out.tell() + len(block) <= release.size)
-                    if time.monotonic() > deadline:
-                        raise Unavailable
-                    out.write(block)
-                out.flush()
-                os.fsync(out.fileno())
-        except (OSError, http.client.HTTPException) as exc:
-            raise Unavailable from exc
+        receive(release.url, release.size, file)
         validate_archive(file, release)
         os.replace(file, target)
     return target

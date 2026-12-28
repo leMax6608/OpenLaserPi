@@ -71,6 +71,8 @@ trap 'rm -rf -- "$local_pack"' EXIT
 "$local_pack/builder/bin/python" "$checkout/scripts/build_wheels.py" "$local_pack" --out "$local_pack"
 bundle=("$local_pack"/*.zip)
 digest=$(cut -c1-64 "$local_pack"/*.sha256)
+# Pass only the checked wheel pack to the subsequent private OpenSSH fixture.
+cp "${bundle[0]}" "${bundle[0]}.sha256" "$RUNNER_TEMP/"
 if sudo bash install.sh --offline="${bundle[0]}" --sha256="$(printf '%064d' 0)"; then exit 1; fi
 test "$before" = "$(systemctl show -p MainPID --value openlaserpi)"
 test ! -e /run/openlaserpi.maintenance

@@ -1,0 +1,22 @@
+{
+  "dependencies": "Python dependencies",
+  "packOnPi": "Download on the Pi",
+  "packRelease": "Send from GitHub via this computer",
+  "packLocal": "Send a local offline ZIP",
+  "packOnline": "The Pi will download OS packages and Python dependencies. This requires internet access on the Pi.",
+  "packOffline": "The Pi will use local packages only. Verify the SHA-256 digest independently before trusting the file.",
+  "packHosted": "This computer downloads the matching dependency pack after approval. The Pi needs no internet connection.",
+  "packArm32": "Experimental ARMv7 setup requires a matching offline pack.",
+  "packLookup": "Check GitHub for this version",
+  "packPick": "Choose offline ZIP",
+  "packVerify": "Verify offline ZIP",
+  "packName": "Matching offline pack",
+  "packFilename": "Local offline ZIP",
+  "packDigest": "Trusted SHA-256 of the ZIP",
+  "stage.verifyPack": "Verifying the dependency pack against the server",
+  "error.packRequired": "Choose and verify an offline pack for this Pi first.",
+  "error.packPlatform": "This pack must match the server version, operating system, architecture and Python version. Check the offline guide.",
+  "error.packChecksum": "The ZIP or its SHA-256 digest changed or failed verification. Obtain a fresh trusted copy.",
+  "error.packRelease": "No matching GitHub pack for this exact server build. Check the release or select a verified local ZIP.",
+  "error.prerequisites": "Offline setup needs curl, CPython and python3-venv on the Pi. Install them before reconnecting."
+}

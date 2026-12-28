@@ -59,7 +59,7 @@
   "checkBuild": "Paket prüfen",
   "lan": "Direkten Zugriff auf allen IPv4-Schnittstellen aktivieren",
   "lanHelp": "Für lokalen Zugriff über SSH deaktiviert lassen. Direktes HTTP überträgt Passwörter unverschlüsselt. Beschränke den Netzwerkzugriff im LAN und richte HTTPS ein.",
-  "trust": "Ich vertraue diesem Paket und erlaube die Installation mit sudo. Der Pi lädt System- und Python-Abhängigkeiten herunter. Das Gerät ist isoliert und kein Auftrag läuft.",
+  "trust": "Ich vertraue den ausgewählten Paketen und erlaube die Installation mit sudo. Die Maschine ist getrennt und kein Auftrag läuft.",
   "install": "Auf dem Pi installieren",
   "installing": "Lass den Pi am Strom und mit dem Netzwerk verbunden. Die Installation kann mehrere Minuten dauern.",
   "log": "Installationsprotokoll",

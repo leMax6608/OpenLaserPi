@@ -2,6 +2,7 @@
 
 import hashlib
 import http.client
+import importlib.util
 import json
 import os
 import platform
@@ -30,6 +31,15 @@ def stop(code: str) -> NoReturn:
     raise SystemExit(30)
 
 
+def offline_ready() -> bool:
+    return bool(
+        shutil.which("curl")
+        and importlib.util.find_spec("venv")
+        and importlib.util.find_spec("ensurepip")
+        and sys.implementation.name == "cpython"
+    )
+
+
 def probe():
     if not (
         sys.platform == "linux"
@@ -39,6 +49,8 @@ def probe():
         stop("platform")
     info = platform.freedesktop_os_release()
     arch = subprocess.check_output(["dpkg", "--print-architecture"], timeout=5, text=True).strip()
+    if arch == "armhf" and platform.machine() not in ("armv7l", "armv8l", "aarch64"):
+        stop("platform")
     if not shutil.which("sudo"):
         stop("sudo")
     ready = (
@@ -65,6 +77,8 @@ def probe():
         os=info.get("ID", "linux"),
         release=info.get("VERSION_ID", ""),
         arch=arch,
+        codename=info.get("VERSION_CODENAME", ""),
+        runtime=offline_ready(),
         python=platform.python_version(),
         sudo=ready,
         free=shutil.disk_usage("/var").free,
@@ -105,12 +119,15 @@ def check_copy(upload: str, sha: str, archive: Path):
         "[a-f0-9]{64}", sha
     ):
         stop("transfer")
+    if archive.name not in ("server.tar.gz", "wheels.zip"):
+        stop("transfer")
+    limit = MAX_PACKAGE if archive.name == "server.tar.gz" else 96 * 1024**2
     directory = os.open(upload, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
     try:
-        fd = os.open("server.tar.gz", os.O_NONBLOCK | os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+        fd = os.open(archive.name, os.O_NONBLOCK | os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
         with os.fdopen(fd, "rb") as src, archive.open("xb") as dest:
             info = os.fstat(src.fileno())
-            if not stat.S_ISREG(info.st_mode) or not 1 <= info.st_size <= MAX_PACKAGE:
+            if not stat.S_ISREG(info.st_mode) or not 1 <= info.st_size <= limit:
                 stop("transfer")
             left = info.st_size
             while left:
@@ -156,7 +173,7 @@ def extract(archive: Path, folder: Path, version: str):
                 shutil.copyfileobj(data, out)
 
 
-def install(upload: str, sha: str, version: str, mode: str):
+def install(upload: str, sha: str, version: str, mode: str, pack_sha: str | None = None):
     if (
         os.geteuid() != 0
         or mode not in ("lan", "local")
@@ -169,7 +186,15 @@ def install(upload: str, sha: str, version: str, mode: str):
         archive = folder / "server.tar.gz"
         check_copy(upload, sha, archive)
         extract(archive, folder, version)
-        args = ["/bin/bash", str(folder / "install.sh"), "--install-deps"]
+        args = ["/bin/bash", str(folder / "install.sh")]
+        if pack_sha is None:
+            args.append("--install-deps")
+        else:
+            if not offline_ready():
+                stop("prerequisites")
+            pack = folder / "wheels.zip"
+            check_copy(upload, pack_sha, pack)
+            args.extend(["--offline=" + str(pack), "--sha256=" + pack_sha])
         if mode == "lan":
             args.append("--lan")
         failed = "installation"
@@ -196,6 +221,8 @@ def install(upload: str, sha: str, version: str, mode: str):
                     failed = "unmanaged"
                 elif "No space left" in value or "free space required" in value:
                     failed = "storage"
+                elif "Cannot use offline dependencies:" in value:
+                    failed = "packPlatform"
                 elif "Health verification failed" in value:
                     failed = "health"
             if process.wait():
@@ -209,7 +236,7 @@ def main(args: list[str]):
         probe()
     elif args == ["stage"]:
         emit(folder=tempfile.mkdtemp(dir="/tmp", prefix="openlaserpi-setup-"))
-    elif args[:1] == ["install"] and len(args) == 5:
+    elif args[:1] == ["install"] and len(args) in (5, 6):
         install(*args[1:])
     else:
         stop("protocol")

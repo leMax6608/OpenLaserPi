@@ -59,7 +59,7 @@
   "checkBuild": "Verify package",
   "lan": "Enable direct access on all IPv4 interfaces",
   "lanHelp": "Leave unchecked for local access over SSH. Direct HTTP sends passwords without encryption. For LAN access, restrict the network and add HTTPS.",
-  "trust": "I trust this build and authorize installation with sudo. The Pi will download OS and Python dependencies. Equipment is isolated and there is no active job.",
+  "trust": "I trust the selected packages and authorize installation with sudo. Equipment is isolated and there is no active job.",
   "install": "Install on the Pi",
   "installing": "Leave the Pi connected to power and the network. The installation can take several minutes.",
   "log": "Installation log",

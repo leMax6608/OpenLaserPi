@@ -20,7 +20,17 @@ Verwende nur ein geprüftes Paket aus einer Veröffentlichung oder einem erfolgr
 3. Führe den angezeigten Befehl für den SSH-Fingerabdruck direkt an einer vertrauenswürdigen Konsole des Pi aus. Vergleiche ihn vollständig. Bei einer Abweichung brich ab. Der Assistent kontrolliert bekannte Schlüssel und prüft den bestätigten Schlüssel vor der Anmeldung erneut.
 4. Nutze einen privaten Schlüssel mit optionaler Passphrase oder dein SSH-Passwort. Setup prüft Linux, systemd, Architektur, Python 3.11–3.14, mindestens 512 MiB freien Speicher, vorhandene Installationen und sudo. Zugangsdaten gehören ausschließlich in die passenden lokalen Eingabefelder. Nur die Sprachauswahl bleibt dauerhaft gespeichert.
 5. Prüfe die mitgelieferte Version oder rufe auf Wunsch GitHub-Veröffentlichungen ab. Für ein eigenes Serverpaket benötigst du die SHA-256-Prüfsumme einer vertrauenswürdigen Quelle. Der Installer verwendet sudo. Lass die direkte LAN-Freigabe deaktiviert, wenn du den SSH-Tunnel verwendest. Bestehende Einstellungen bleiben erhalten.
-6. Bestätige die Installation. Das Paket wird per SFTP übertragen und auf dem Pi erneut geprüft. Für die Abhängigkeiten braucht der Pi bei der Installation Internet. Warte auf die Prüfung des Dienstes und der API.
+6. Bestätige die Installation. Das Paket wird per SFTP übertragen und auf dem Pi erneut geprüft. Im Standardmodus lädt der Pi Abhängigkeiten aus dem Internet. Für ein abgeschottetes Netz wähle vor der Bestätigung [die Offline-Übertragung](#pi-ohne-internetzugang). Warte auf die Prüfung des Dienstes und der API.
 7. Öffne die Weboberfläche und lass Setup für den SSH-Tunnel geöffnet. Erstelle dein Administratorkonto mit der Simulation. Der letzte Schritt zeigt auch den SSH-Befehl für spätere Verbindungen.
 
 Bei einem Abbruch kontrollierst du auf dem Pi mit `sudo systemctl status openlaserpi` den tatsächlichen Zustand. Eine Installation kann weiterlaufen, wenn SSH getrennt wird. Erst nach Klärung erneut versuchen. Siehe [Sicherung und Wiederherstellung](sicherung.md) sowie [Installation und Rollback](../installation/linux.md). Die normale Deinstallation des Servers mit `sudo bash /opt/openlaserpi/current/uninstall.sh` erhält die Daten.
+
+## Pi ohne Internetzugang
+
+Installiere die [Systemvoraussetzungen](schnellstart.md#ohne-internetverbindung-installieren) im Voraus. Die lokale SSH-Verbindung muss während der Einrichtung funktionieren. Unter **Python-Abhängigkeiten** stehen je nach Betriebssystem folgende Wege zur Wahl.
+
+- **Auf dem Pi herunterladen** setzt den Internetzugang des Pi voraus.
+- **Über diesen Rechner von GitHub übertragen** funktioniert, wenn dein Computer Zugang zum Internet hat. Klicke auf **Diese Version auf GitHub prüfen**. Vergleiche die Prüfsummen der beiden Pakete. Nach der Freigabe lädt der Rechner das zum veröffentlichten Server passende ZIP und überträgt es zum Pi.
+- **Lokales Offline-ZIP übertragen** lässt sich auch ohne Internet am Computer verwenden. Nutze das in Setup enthaltene Serverpaket oder ein geprüftes lokales Archiv. Wähle die angezeigte ZIP-Datei, gib ihren SHA-256-Wert aus einer unabhängigen vertrauenswürdigen Quelle ein und wähle **Offline-ZIP prüfen**.
+
+Für Debian 13 mit 64-Bit-ARM und Python 3.13 endet der Dateiname auf `trixie-arm64-cp313.zip`. Die Versionsnummer muss zum Server passen. Eine Änderung der Auswahl erfordert eine neue Freigabe. Setup wechselt nach einem Fehler nicht selbstständig zum Online-Download. Der experimentelle Weg für ARMv7 mit 32-Bit-Betriebssystem setzt ein passendes Offline-Paket voraus. Tests auf einem physischen Pi stehen noch aus.

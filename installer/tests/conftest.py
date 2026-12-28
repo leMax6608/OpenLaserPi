@@ -9,6 +9,7 @@ import shlex
 import socket
 import tarfile
 import threading
+import zipfile
 from contextlib import suppress
 
 import pytest
@@ -21,6 +22,8 @@ except ImportError:
     paramiko = None
 
 MOCK_DIR = "/tmp/openlaserpi-setup-ABCDEFGH"
+MOCK_PACK = MOCK_DIR + "/wheels.zip"
+PINS = b"test-lock"
 MOCK_UPLOAD = MOCK_DIR + "/server.tar.gz"
 
 
@@ -32,6 +35,7 @@ def package(tmp_path):
     path = tmp_path / f"openlaserpi-{VERSION}-server.tar.gz"
     bodies = {
         "install.sh": b"exit 1",
+        "deployment/requirements.txt": PINS,
         "uninstall.sh": b"exit 1",
         "frontend/dist/index.html": b"test",
         "backend/openlaserpi/__init__.py": f'VERSION = "{VERSION}"\n'.encode(),
@@ -49,6 +53,31 @@ def package(tmp_path):
 
 
 @pytest.fixture
+def pack(tmp_path, package):
+    from desktop.packs import Pack, Platform
+
+    def build(arch="arm64", header=None, compression=zipfile.ZIP_STORED):
+        platform = Platform("trixie", arch, "cp313")
+        out = tmp_path / platform.filename(package.release.version)
+        info = {
+            "version": package.release.version,
+            "release": "trixie",
+            "arch": arch,
+            "python": "cp313",
+            "lock": hashlib.sha256(PINS).hexdigest(),
+            **(header or {}),
+        }
+        with zipfile.ZipFile(out, "w", compression=compression) as z:
+            z.writestr("openlaserpi.json", json.dumps(info))
+            z.writestr("test-1-py3-none-any.whl", b"fixture bytes")
+        return Pack.local(
+            package.release, platform, out, hashlib.sha256(out.read_bytes()).hexdigest()
+        )
+
+    return build
+
+
+@pytest.fixture
 def peer(tmp_path):
     if not paramiko:
         pytest.skip("Install the setup dependency group")
@@ -57,20 +86,22 @@ def peer(tmp_path):
 
     class Files(paramiko.SFTPServerInterface):
         def open(self, path, flags, attr):
-            if path != MOCK_UPLOAD:
+            if path == MOCK_PACK and fake.drop_pack:
+                return paramiko.SFTP_FAILURE
+            if path not in (MOCK_UPLOAD, MOCK_PACK):
                 return paramiko.SFTP_PERMISSION_DENIED
             handle = paramiko.SFTPHandle(flags)
-            handle.writefile = fake.upload.open("wb")
+            handle.writefile = fake.files[path].open("wb")
             return handle
 
         def stat(self, path):
-            if path == MOCK_UPLOAD and fake.upload.is_file():
-                return paramiko.SFTPAttributes.from_stat(fake.upload.stat())
+            if path in fake.files and fake.files[path].is_file():
+                return paramiko.SFTPAttributes.from_stat(fake.files[path].stat())
             return paramiko.SFTP_NO_SUCH_FILE
 
         def remove(self, path):
-            if path == MOCK_UPLOAD:
-                fake.upload.unlink(missing_ok=True)
+            if path in fake.files:
+                fake.files[path].unlink(missing_ok=True)
                 return paramiko.SFTP_OK
             return paramiko.SFTP_PERMISSION_DENIED
 
@@ -84,6 +115,10 @@ def peer(tmp_path):
             self.key = paramiko.RSAKey.generate(2048)
             self.user_key = paramiko.RSAKey.generate(2048)
             self.upload = tmp_path / "incoming"
+            self.pack = tmp_path / "offline-pack"
+            self.files = {MOCK_UPLOAD: self.upload, MOCK_PACK: self.pack}
+            self.drop_pack = False
+            self.received = []
             self.destinations = []
             self.channels = []
             self.links = []
@@ -95,6 +130,8 @@ def peer(tmp_path):
                 os="debian",
                 release="13",
                 arch="arm64",
+                codename="trixie",
+                runtime=True,
                 python="3.13.5",
                 sudo=True,
                 free=800 * 1024**2,
@@ -202,7 +239,13 @@ def peer(tmp_path):
                         and action[2] == hashlib.sha256(self.upload.read_bytes()).hexdigest()
                     )
                     emit({"stage": "verifyRemote"})
-                    emit({"stage": "packages"})
+                    if len(action) == 6:
+                        assert action[5] == hashlib.sha256(self.pack.read_bytes()).hexdigest()
+                        self.received.append(action[5])
+                        emit({"stage": "runtime"})
+                    else:
+                        assert len(action) == 5 and not self.pack.exists()
+                        emit({"stage": "packages"})
                     if self.failure:
                         emit({"error": self.failure})
                     else:

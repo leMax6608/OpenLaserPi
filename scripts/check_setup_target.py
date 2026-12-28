@@ -15,7 +15,7 @@ from pathlib import Path
 from package_server import ROOT, version
 
 sys.path.insert(0, str(ROOT / "installer"))
-from desktop.deploy import Package, Session  # noqa: E402
+from desktop.deploy import Pack, Package, Session  # noqa: E402
 from desktop.network import Login, identify  # noqa: E402
 from desktop.tunnel import Tunnel  # noqa: E402
 
@@ -109,7 +109,16 @@ Subsystem sftp internal-sftp
             def event(stage: str, progress: int):
                 print(f"{progress}% {stage}", flush=True)
 
-            server = session.install(build, "", False, True, event)
+            platform = session.host.platform()
+            file = Path(os.environ["RUNNER_TEMP"]) / platform.filename(version())
+            pack = Pack.local(
+                build.release,
+                platform,
+                file,
+                file.with_suffix(".zip.sha256").read_text().split()[0],
+            )
+            print(f"Verify an offline install over SFTP with {pack.name}", flush=True)
+            server = session.install(build, "", False, True, event, pack=pack)
             assert not server.lan and server.version == version()
             with contextlib.closing(Tunnel(session.link, server.port)) as tunnel:
                 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -117,6 +126,10 @@ Subsystem sftp internal-sftp
                     assert json.load(response)["version"] == version()
             before = subprocess.check_output(
                 ["systemctl", "show", "-p", "MainPID", "--value", "openlaserpi"]
+            )
+            assert session.install(build, "", False, True, event, pack=pack) == server
+            print(
+                "Verified offline first install and repeat. Rechecking online workflow.", flush=True
             )
             assert session.install(build, "", False, True, event) == server
             assert before == subprocess.check_output(

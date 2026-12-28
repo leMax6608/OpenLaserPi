@@ -1,0 +1,22 @@
+{
+  "dependencies": "Python-Abhängigkeiten",
+  "packOnPi": "Auf dem Pi herunterladen",
+  "packRelease": "Über diesen Rechner von GitHub übertragen",
+  "packLocal": "Lokales Offline-ZIP übertragen",
+  "packOnline": "Der Pi lädt Systempakete und Python-Abhängigkeiten herunter. Dafür braucht er Internetzugang.",
+  "packOffline": "Der Pi verwendet ausschließlich lokale Pakete. Prüfe den SHA-256-Wert unabhängig, bevor du der Datei vertraust.",
+  "packHosted": "Dieser Rechner lädt das passende Paket nach der Freigabe. Der Pi braucht keinen Internetzugang.",
+  "packArm32": "Die experimentelle ARMv7-Installation erfordert ein passendes Offline-Paket.",
+  "packLookup": "Diese Version auf GitHub prüfen",
+  "packPick": "Offline-ZIP wählen",
+  "packVerify": "Offline-ZIP prüfen",
+  "packName": "Passendes Offline-Paket",
+  "packFilename": "Lokales Offline-ZIP",
+  "packDigest": "Vertrauenswürdiger SHA-256-Wert des ZIP",
+  "stage.verifyPack": "Abhängigkeiten mit dem Serverpaket abgleichen",
+  "error.packRequired": "Wähle und prüfe zuerst ein Offline-Paket für diesen Pi.",
+  "error.packPlatform": "Paket und Serverversion, Betriebssystem, Architektur und Python-Version müssen übereinstimmen. Prüfe die Offline-Anleitung.",
+  "error.packChecksum": "Das ZIP oder sein SHA-256-Wert hat sich geändert oder ist ungültig. Besorge eine neue vertrauenswürdige Kopie.",
+  "error.packRelease": "Für diesen Serverbuild ist kein passendes Paket auf GitHub verfügbar. Prüfe die Version oder wähle ein vertrauenswürdiges lokales ZIP.",
+  "error.prerequisites": "Die Offline-Einrichtung benötigt curl, CPython und python3-venv auf dem Pi. Installiere diese vor der erneuten Verbindung."
+}

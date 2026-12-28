@@ -1,6 +1,6 @@
 # Offline server dependencies
 
-Use the [native guide](linux.md) with the server archive and a matching wheel pack. This path prepares **Python dependencies** offline. It assumes that the host operating system, system packages and a systemd service manager are already available. Prepare those first. The desktop SSH utility currently handles the ordinary 64-bit online install. Daily use is local in either case.
+Use the [native guide](linux.md) with the server archive and a matching wheel pack. This path prepares **Python dependencies** offline. It assumes that the host operating system, system packages and a systemd service manager are already available. Prepare those first. The [desktop SSH utility](setup.md#install-without-internet-on-the-pi) can send the same server archive and pack over SFTP. Daily use is local in either case.
 
 ## Choose a pack
 

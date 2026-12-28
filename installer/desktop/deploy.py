@@ -16,6 +16,7 @@ from openlaserpi import VERSION
 from openlaserpi.system import releases
 
 from .network import Failure, Identity, Login, authenticate, session_data
+from .packs import Pack, Platform
 
 Progress = Callable[[str, int], None]
 STAGES = {
@@ -28,6 +29,8 @@ STAGES = {
 }
 ERRORS = {
     "platform",
+    "packPlatform",
+    "prerequisites",
     "sudo",
     "storage",
     "unmanaged",
@@ -57,6 +60,14 @@ class Host:
     free: int
     installed: str
     managed: bool
+    codename: str
+    runtime: bool
+
+    def platform(self) -> Platform:
+        if not self.runtime:
+            raise Failure("prerequisites")
+        major, minor = self.python.split(".")[:2]
+        return Platform(self.codename, self.arch, f"cp{major}{minor}")
 
     @classmethod
     def read(cls, record: dict[str, Any]) -> "Host":
@@ -66,6 +77,8 @@ class Host:
                 not re.fullmatch(r"[a-z0-9._-]{1,48}", host.os)
                 or not re.fullmatch(r"[\w.-]{0,40}", host.release, re.ASCII)
                 or not re.fullmatch(r"\d+\.\d+\.\d+", host.python)
+                or not re.fullmatch(r"[a-z0-9._-]{0,40}", host.codename)
+                or type(host.runtime) is not bool
                 or type(host.free) is not int
                 or type(host.sudo) is not bool
                 or type(host.managed) is not bool
@@ -73,12 +86,14 @@ class Host:
                 raise Failure("protocol")
             if host.installed:
                 releases.version_key(host.installed)
-            if host.arch not in ("arm64", "amd64"):
+            if host.arch not in ("arm64", "amd64", "armhf"):
                 raise Failure("architecture")
             if not (3, 11) <= tuple(map(int, host.python.split(".")[:2])) <= (3, 14):
                 raise Failure("python")
             if host.free < 512 * 1024**2:
                 raise Failure("storage")
+            if host.arch == "armhf":
+                host.platform()
             return host
         except (TypeError, AttributeError, ValueError, releases.InvalidRelease) as exc:
             raise Failure("protocol") from exc
@@ -227,6 +242,8 @@ class Session:
         lan: bool,
         approved: bool,
         progress: Progress = ignore,
+        *,
+        pack: Pack | None = None,
     ) -> Installed:
         host = self.host
         if not approved or host is None:
@@ -238,9 +255,17 @@ class Session:
             host.installed
         ):
             raise Failure("downgrade")
+        if host.arch == "armhf" and pack is None:
+            raise Failure("packRequired")
+        if pack and (pack.server != release or host.platform() != pack.target):
+            raise Failure("packPlatform")
         progress("verifyLocal", 8)
         with tempfile.TemporaryDirectory() as temp:
             path = package.verify(Path(temp))
+            items = [(path, "server.tar.gz", release.size)]
+            if pack:
+                progress("verifyPack", 12)
+                items.append((pack.verify(Path(temp), path), "wheels.zip", pack.size))
             try:
                 sftp = paramiko.SFTPClient.from_transport(self.link)
                 if sftp is None:
@@ -255,24 +280,27 @@ class Session:
                         r"/tmp/openlaserpi-setup-[a-zA-Z0-9_-]{8}", folder
                     ):
                         raise Failure("protocol")
-                    remote = folder + "/server.tar.gz"
                     try:
                         last = 0
+                        offset = 0
+                        size = sum(item[2] for item in items)
 
                         def sent(n: int, total: int):
                             nonlocal last
-                            value = 15 + int(n * 25 / max(total, 1))
+                            value = 15 + int(min(offset + n, size) * 25 / size)
                             if value > last:
                                 progress("transfer", value)
                                 last = value
 
                         progress("transfer", 15)
-                        with path.open("rb") as file:
-                            result = sftp.putfo(
-                                file, remote, release.size, callback=sent, confirm=True
-                            )
-                        if result.st_size != release.size:
-                            raise Failure("transfer")
+                        for item, name, length in items:
+                            with item.open("rb") as file:
+                                result = sftp.putfo(
+                                    file, folder + "/" + name, length, callback=sent, confirm=True
+                                )
+                            if result.st_size != length:
+                                raise Failure("transfer")
+                            offset += length
                         response = self.request(
                             [
                                 "install",
@@ -280,6 +308,7 @@ class Session:
                                 release.sha256,
                                 release.version,
                                 "lan" if lan and not host.managed else "local",
+                                *([pack.digest] if pack else []),
                             ],
                             progress,
                             True,
@@ -289,8 +318,9 @@ class Session:
                         progress("done", 100)
                         return installed
                     finally:
-                        with contextlib.suppress(OSError, EOFError, paramiko.SSHException):
-                            sftp.remove(remote)
+                        for _, name, _ in items:
+                            with contextlib.suppress(OSError, EOFError, paramiko.SSHException):
+                                sftp.remove(folder + "/" + name)
                         with contextlib.suppress(OSError, EOFError, paramiko.SSHException):
                             sftp.rmdir(folder)
             except (OSError, EOFError, paramiko.SSHException) as exc:

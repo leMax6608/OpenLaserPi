@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from openlaserpi import VERSION
-from PySide6.QtCore import QSettings, Qt, QUrl, Slot
+from PySide6.QtCore import QSettings, Qt, QTimer, QUrl, Slot
 from PySide6.QtGui import QCloseEvent, QDesktopServices, QMouseEvent
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from . import deploy, network
 from .deploy import Installed, Package, Session
 from .network import Failure, Found, Identity, Login
+from .packs import Pack
 from .tunnel import Tunnel
 from .widgets import Worker, button, catalog, choice, edit, field, icon, label, notice, row
 
@@ -486,6 +487,33 @@ class Wizard(QWidget):
         self.verify_button = button(self.t("checkBuild"), "verifyBuild", self.check_build)
         self.form.addWidget(self.verify_button)
         self.build_info = notice(self.form, "", "code")
+        self.pack: Pack | None = None
+        self.modes = [] if host.arch == "armhf" else ["packOnPi"]
+        if host.arch == "armhf":
+            self.form.addWidget(label(self.t("packArm32")))
+        if host.codename in ("bookworm", "trixie"):
+            self.modes.append("packRelease")
+        self.modes.append("packLocal")
+        self.dependencies = choice("dependencies", [self.t(k) for k in self.modes])
+        field(self.form, self.t("dependencies"), self.dependencies)
+        self.pack_help = label("")
+        self.form.addWidget(self.pack_help)
+        self.offline_name = notice(self.form, "", "code")
+        self.offline_name.setAccessibleName(self.t("packName"))
+        self.locate_pack = button(self.t("packLookup"), "lookupPack", self.check_pack)
+        self.form.addWidget(self.locate_pack)
+        self.zip_path = edit("zip")
+        self.zip_path.setReadOnly(True)
+        self.zip_path.setAccessibleName(self.t("packFilename"))
+        self.zip_pick = button(self.t("packPick"), "pickPack", self.pick_pack)
+        self.form.addWidget(self.zip_path)
+        self.form.addWidget(self.zip_pick)
+        self.zip_sha = edit("zipDigest")
+        self.zip_sha.setMaxLength(64)
+        self.zip_label = field(self.form, self.t("packDigest"), self.zip_sha)
+        self.zip_verify = button(self.t("packVerify"), "checkPack", self.check_pack)
+        self.form.addWidget(self.zip_verify)
+        self.pack_info = notice(self.form, "", "code")
         self.sudo = edit("sudo", secret=True)
         self.sudo_label = field(self.form, self.t("sudo"), self.sudo)
         self.sudo_label.setVisible(not host.sudo)
@@ -502,6 +530,9 @@ class Wizard(QWidget):
         self.lan.toggled.connect(self.reset_consent)
         self.sha.textChanged.connect(self.invalidate)
         self.archive.textChanged.connect(self.invalidate)
+        self.dependencies.currentIndexChanged.connect(self.runtime_changed)
+        self.zip_sha.textChanged.connect(self.invalidate_pack)
+        self.zip_path.textChanged.connect(self.invalidate_pack)
         self.source.currentIndexChanged.connect(self.source_changed)
         self.source_changed(0)
 
@@ -530,14 +561,87 @@ class Wizard(QWidget):
     def invalidate(self):
         self.package = None
         self.build_info.hide()
-        self.reset_consent()
+        self.runtime_changed()
 
     def reset_consent(self):
         self.trust.setChecked(False)
         self.can_install()
 
     def can_install(self):
-        self.next_btn.setEnabled(bool(self.package and self.trust.isChecked()))
+        ready = self.mode() == "packOnPi" or self.pack is not None
+        self.next_btn.setEnabled(bool(self.package and ready and self.trust.isChecked()))
+
+    def mode(self) -> str:
+        return self.modes[self.dependencies.currentIndex()]
+
+    def invalidate_pack(self):
+        self.pack = None
+        self.pack_info.hide()
+        self.reset_consent()
+
+    def runtime_changed(self):
+        self.invalidate_pack()
+        self.error.hide()
+        self.zip_sha.clear()
+        self.zip_path.clear()
+        mode = self.mode()
+        package = self.package
+        self.dependencies.setEnabled(bool(package))
+        available = False
+        self.offline_name.hide()
+        self.pack_help.setText(self.t("packOnline"))
+        self.pack_help.setVisible(bool(package))
+        if mode != "packOnPi" and package:
+            assert self.session and self.session.host
+            try:
+                platform = self.session.host.platform()
+                self.pack_help.setText(
+                    self.t("packHosted" if mode == "packRelease" else "packOffline")
+                )
+                self.offline_name.setPlainText(platform.filename(package.release.version))
+                self.offline_name.show()
+                available = True
+            except Failure as exc:
+                self.pack_help.setText(self.t("error." + exc.code))
+        self.locate_pack.setVisible(available and mode == "packRelease")
+        for widget in (self.zip_path, self.zip_pick, self.zip_sha, self.zip_label, self.zip_verify):
+            widget.setVisible(available and mode == "packLocal")
+
+    def pick_pack(self):
+        selected, _ = QFileDialog.getOpenFileName(
+            self, self.t("packPick"), str(self.directory), "OpenLaserPi (*.zip)"
+        )
+        if selected:
+            self.directory = Path(selected).parent
+            self.zip_path.setText(selected)
+            self.zip_sha.clear()
+
+    def check_pack(self):
+        assert self.session and self.session.host
+        package = self.package
+        if not package or self.mode() == "packOnPi":
+            return
+        platform = self.session.host.platform()
+        self.invalidate_pack()
+        if self.mode() == "packRelease":
+            self.run(lambda _: Pack.official(package.release, platform), self.selected_pack)
+        else:
+            file = Path(self.zip_path.text())
+            sha = self.zip_sha.text()
+            self.run(lambda _: Pack.local(package.release, platform, file, sha), self.selected_pack)
+
+    def selected_pack(self, pack: Pack):
+        self.pack = pack
+        self.reset_consent()
+        self.error.hide()
+        self.pack_info.setPlainText(f"{pack.size / 1024**2:.2f} MiB   ·   SHA-256\n{pack.digest}")
+        self.pack_info.show()
+        # Wait for the text block to wrap at this window width before scrolling.
+        QTimer.singleShot(0, self.show_verification)
+
+    def show_verification(self):
+        if self.step == 4 and self.pack:
+            self.viewport_area.ensureWidgetVisible(self.pack_info, 12, 72)
 
     def selected(self, package: Package):
         self.package = package
@@ -548,6 +652,7 @@ class Wizard(QWidget):
             f"{entry.version}   ·   {entry.size / 1024:.1f} KiB\nSHA-256   {entry.sha256}"
         )
         self.build_info.show()
+        self.runtime_changed()
 
     def find_releases(self):
         preview = self.source.currentIndex() == 2
@@ -591,6 +696,10 @@ class Wizard(QWidget):
         if not package or not approved:
             self.warn("error.consent")
             return
+        pack = self.pack if self.mode() != "packOnPi" else None
+        if self.mode() != "packOnPi" and not pack:
+            self.warn("error.packRequired")
+            return
         if not session.host.sudo and not self.sudo.text():
             self.warn("error.sudo")
             return
@@ -600,7 +709,8 @@ class Wizard(QWidget):
         self.completed_steps = []
         self.goto(5)
         self.run(
-            lambda progress: session.install(package, secret, lan, approved, progress), self.success
+            lambda progress: session.install(package, secret, lan, approved, progress, pack=pack),
+            self.success,
         )
 
     def result(self):
