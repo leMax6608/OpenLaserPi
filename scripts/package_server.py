@@ -20,7 +20,7 @@ INCLUDE = re.compile(
     r"backend/openlaserpi/(?:[a-z][a-z0-9_]*/)*[a-z_][a-z0-9_]*\.py|"
     r"backend/openlaserpi/projects/fonts/(?:outline\.ttf|OFL\.txt)|"
     r"backend/migrations/\d{3}-[a-z-]+\.sql|"
-    r"profiles/(?:machines|materials|plugins)/[a-z0-9_-]+\.json|"
+    r"profiles/(?:machines|materials|plugins|references)/[a-z0-9_-]+\.json|"
     r"docs/[a-zA-Z0-9./_-]+\.(?:md|schema\.json|png)|"
     r"examples/(?:compass\.openlaserpi\.json|monitor\.py|outline\.gcode|polyline\.csv|summit\.svg)|"
     r"frontend/public/[a-zA-Z0-9_-]+\.(?:webmanifest|png|svg|html|js|txt)"

@@ -37,6 +37,7 @@ backend/openlaserpi/cameras/schema.py
 backend/openlaserpi/configuration/__init__.py
 backend/openlaserpi/configuration/history.py
 backend/openlaserpi/configuration/profiles.py
+backend/openlaserpi/configuration/simulations.py
 backend/openlaserpi/controllers/__init__.py
 backend/openlaserpi/controllers/dialogue.py
 backend/openlaserpi/controllers/fluidnc.py
@@ -100,6 +101,7 @@ docs/api/schemas/machine-v1.schema.json
 docs/api/schemas/materials-v1.schema.json
 docs/api/schemas/pattern-v1.schema.json
 docs/api/schemas/project-v1.schema.json
+docs/api/schemas/reference-v1.schema.json
 docs/api/studio.md
 docs/architecture/0001-boundaries.md
 docs/architecture/0002-desktop.md
@@ -133,6 +135,7 @@ docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png
 docs/screenshots/materials-de.png
 docs/screenshots/overview.png
+docs/screenshots/s30-simulation-de.png
 docs/screenshots/setup-de.png
 docs/screenshots/setup.png
 docs/screenshots/studio.png
@@ -159,6 +162,7 @@ profiles/machines/simulator.json
 profiles/materials/examples.json
 profiles/plugins/coordinates.json
 profiles/plugins/workshop.json
+profiles/references/sculpfun-s30.json
 scripts/package_server.py
 scripts/server-files.txt
 uninstall.sh

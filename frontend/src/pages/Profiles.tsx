@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Copy, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { Copy, Download, Pencil, Plus, Trash2, Upload, Monitor } from 'lucide-react'
 import { api, post, loadJson } from '../api/http'
 import type { Entry, Profile, Port } from '../api/types'
 import { useApp } from '../components/context'
 import { useLang } from '../locales'
 import { ProfileHistory, ExportProfile, VersionsButton } from '../features/ProfileVersions'
 import { FirmwareReport } from '../features/FirmwareReport'
+import { SimulationCopy } from '../features/SimulationCopy'
 import {
   Button,
   Field,
@@ -194,6 +195,7 @@ export default function Profiles() {
     action,
   } = useApp()
   const [versions, compare] = useState<string>()
+  const [simulation, plan] = useState<Entry<Profile>>()
   const [exporting, share] = useState<Profile>()
   const [list, setList] = useState<Entry<Profile>[]>([])
   const [draft, edit] = useState<{ row?: Entry<Profile>; data: Profile }>()
@@ -274,6 +276,14 @@ export default function Profiles() {
               </IconButton>
               {admin && (
                 <>
+                  {row.data.protocol !== 'simulator' && (
+                    <IconButton
+                      label={t('simCopyButton') + ' · ' + row.name}
+                      onClick={() => plan(row)}
+                    >
+                      <Monitor />
+                    </IconButton>
+                  )}
                   {!row.builtin && <VersionsButton row={row} open={compare} />}
                   <IconButton
                     label={t('duplicate') + ' · ' + row.name}
@@ -323,6 +333,14 @@ export default function Profiles() {
         ))}
         <Notice>{t('diagnosticsOnly')}</Notice>
       </Panel>
+      {simulation && (
+        <SimulationCopy
+          row={simulation}
+          revision={list.find((row) => row.id === simulation.id)?.revision}
+          close={() => plan(undefined)}
+          refresh={refresh}
+        />
+      )}
       {versions && (
         <ProfileHistory
           id={versions}

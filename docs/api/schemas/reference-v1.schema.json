@@ -1,0 +1,100 @@
+{
+  "$defs": {
+    "Frame": {
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "exclusiveMinimum": 0,
+          "maximum": 5000,
+          "title": "Height",
+          "type": "number"
+        },
+        "id": {
+          "pattern": "^[a-z0-9-]{1,60}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 400,
+          "title": "Url",
+          "type": "string"
+        },
+        "watts": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "title": "Watts",
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 5000,
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "watts",
+        "width",
+        "height",
+        "url"
+      ],
+      "title": "Frame",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/leMax6608/OpenLaserPi/main/docs/api/schemas/reference-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "manufacturer": {
+      "maxLength": 96,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+      "title": "Manufacturer",
+      "type": "string"
+    },
+    "models": {
+      "items": {
+        "maxLength": 96,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x1f/\\\\]+$",
+        "type": "string"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Models",
+      "type": "array"
+    },
+    "standardFrames": {
+      "items": {
+        "$ref": "#/$defs/Frame"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Standardframes",
+      "type": "array"
+    },
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "manufacturer",
+    "models",
+    "standardFrames"
+  ],
+  "title": "Reference",
+  "type": "object"
+}

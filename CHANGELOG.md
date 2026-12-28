@@ -4,6 +4,8 @@ Changes follow semantic versioning. The 0.x series is experimental. Store an ind
 
 ## Unreleased
 
+- Rehearse a measured or documented work area without connecting to equipment. Copy selected material entries into a private, untested simulation library with conflict checks.
+
 - Time native packaging phases separately and verify the original server digest again within each packaged Setup utility. Check the exact native distribution before running installation tests.
 - Prepare alpha.2 builds under a distinct version. Keep and validate encrypted full-state checkpoints across native upgrades and rollback. Restore missing referenced assets, invalidate sessions and tokens, select simulation and disable external integrations. Keep one newer-state rescue copy.
 - Bind equipment-specific process settings to the reviewed profile version and reject old generated artifacts after changing it. Downgrade imported test claims to untested. Preview PWM while typing with the compiler's decimal half-up rounding.

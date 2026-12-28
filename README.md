@@ -21,6 +21,8 @@
 
 ![Studio editing the Summit coaster. A line engraving and circular cut use separate settings.](docs/screenshots/studio.png)
 
+**Planning for an S30?** The development version can [create a separate simulation](docs/api/profiles.md#rehearsing-a-physical-profile-after-alpha1) using your measured work area or a documented frame size. Copy selected presets such as a personal 4 mm wood cut. Try the design without touching USB. The original settings remain unchanged. A simulation cannot establish suitable material parameters.
+
 ### Working with an existing file
 
 Upload a compatible ASCII `.gcode`, `.nc` or `.gc` under **Files**. [Try this zero-power outline](examples/outline.gcode). A compiled file stays separate from editable designs. Review the [supported G-code](docs/configuration/gcode.md) and the [LightBurn file exchange guide](docs/integrations/lightburn.md) before importing. Direct LightBurn control is unsupported.

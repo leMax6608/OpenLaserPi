@@ -114,6 +114,10 @@ function Shell({
   const admin = user.role === 'admin',
     canOperate = user.role !== 'monitor'
   const notify = useCallback((text: string, error = false) => setNotice({ text, error }), [])
+  const dismissSuccess = useCallback(
+    () => setNotice((current) => (current?.error ? current : undefined)),
+    [],
+  )
   const action = useCallback(
     async (work: () => Promise<unknown>, message?: string) => {
       try {
@@ -212,6 +216,7 @@ function Shell({
         action,
         control,
         notify,
+        dismissSuccess,
         navigate,
         refresh,
         logout,

@@ -7,6 +7,7 @@ from pydantic import Field, StrictBool, StrictInt
 
 from openlaserpi.authentication.service import Administrator, Operator, Reader
 from openlaserpi.configuration import history as versions
+from openlaserpi.configuration import simulations
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.controllers.reports import review
 from openlaserpi.controllers.simulator import Failure
@@ -196,6 +197,23 @@ async def create_profile(profile: Profile, who: Administrator, request: Request)
     row = versions.save_new(svc.db, profile, who.id)
     svc.profiles_revision += 1
     return row
+
+
+@router.get("/profiles/{key}/simulation")
+async def simulation_options(key: str, who: Administrator, request: Request):
+    return simulations.options(request.app.state.service.db, key)
+
+
+@router.post("/profiles/{key}/simulation")
+async def simulation_copy(
+    key: str, data: simulations.Simulation, who: Administrator, request: Request
+):
+    svc = request.app.state.service
+    result = simulations.derive(svc.db, who.id, key, data)
+    svc.profiles_revision += 1
+    if result["presets"]:
+        svc.materials_revision += 1
+    return result
 
 
 class RestoreProfile(Model):

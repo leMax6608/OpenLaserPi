@@ -14,6 +14,7 @@ export interface AppContextValue {
   action: (work: () => Promise<unknown>, message?: string) => Promise<boolean>
   control: (action: string, extra?: Record<string, unknown>) => void
   notify: (text: string, error?: boolean) => void
+  dismissSuccess?: () => void
   navigate: (to: string) => void
 }
 export const AppContext = createContext<AppContextValue | null>(null)

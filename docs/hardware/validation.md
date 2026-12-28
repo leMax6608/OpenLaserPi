@@ -10,7 +10,7 @@
 | [SCULPFUN S30 Pro 10 W](https://eu.sculpfun.com/en-at/products/sculpfun-s30-pro-laser-engraving-machine-10w) | Approximately 380 × 385 mm | Unknown |
 | [SCULPFUN S30 Pro Max 20 W](https://www.sculpfun.com/collections/standard-frame/products/sculpfun-s30-pro-max-laser-engraver-machine) | 370 × 360 mm | Unknown |
 
-These are reference values for identification. The actual frame, extensions, lens assembly, workholding and reachable coordinates can differ. The starting profile deliberately leaves the variant, dimensions, rating, feed, reporting conventions, controller range and safety inputs unverified. A PWM setpoint does not measure optical output.
+These are reference values for identification. For an offline rehearsal, use a [separate simulation profile](../api/profiles.md#rehearsing-a-physical-profile-after-alpha1). The reference catalogue only supplies a rectangle and a source link. The actual frame, extensions, lens assembly, workholding and reachable coordinates can differ. The starting profile deliberately leaves the variant, dimensions, rating, feed, reporting conventions, controller range and safety inputs unverified. A PWM setpoint does not measure optical output.
 
 - [ ] Record model labels, module, board version, installed extensions and origin conventions. Record only non-sensitive information in public reports.
 - [ ] Obtain the exact manuals for the installed board, module, frame and safety equipment. Check their revisions and any startup behavior, including the effect of USB power, opening the port and resetting the host.

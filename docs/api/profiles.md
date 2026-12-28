@@ -1,10 +1,11 @@
 # Machine and process exchange
 
-All six schema documents are generated from the same Python models used for server input. Run `make schemas` to regenerate the checked-in JSON Schema 2020-12 files. `make check` detects drift. They work locally without a schema registry. Human procedures, available capabilities, cross-field checks, aggregate budgets, live state and permission rules are still enforced separately.
+The exchange schemas are generated from the Python models used by the server. Run `make schemas` to regenerate the checked-in JSON Schema 2020-12 files. `make check` detects drift. They work locally without a schema registry. Human procedures, available capabilities, cross-field checks, aggregate budgets, live state and permission rules are still enforced separately.
 
 | Record | Reference | Example |
 | --- | --- | --- |
 | Machine profile | [Schema](schemas/machine-v1.schema.json) | [SCULPFUN S30](../../profiles/machines/sculpfun-s30.json), [GRBL](../../profiles/machines/grbl.json), [simulation](../../profiles/machines/simulator.json) |
+| Simulation reference | [Schema](schemas/reference-v1.schema.json) | [S30 frame references](../../profiles/references/sculpfun-s30.json) |
 | Material collection | [Schema](schemas/materials-v1.schema.json) | [Illustrative virtual stock](../../profiles/materials/examples.json) |
 | Project | [Schema](schemas/project-v1.schema.json) | [Studio v1](studio.md) |
 | Material pattern | [Schema](schemas/pattern-v1.schema.json) | [Studio guide](../getting-started/studio.md) |
@@ -29,6 +30,35 @@ Administrators can open **Profile history** on a custom profile and compare earl
 - Migration 007 adds the history table and leaves existing profiles intact. Take a backup before upgrade. Rollback requires the matching old database as described in the [recovery guide](../installation/recovery.md).
 
 Profile exports now omit the port and notes by default. Include them only for a private copy. Downloads from history intentionally include local details. Read every field before sharing. Names, device identifiers or notes can disclose private information.
+
+### Rehearsing a physical profile after alpha.1
+
+Open **Create simulation profile** on an equipment profile. Choose a frame, enter measured XY dimensions in millimetres or use the saved dimensions. The local [reference catalogue](../../profiles/references/sculpfun-s30.json) links to the sources of the standard frame sizes. The server matches manufacturer and model names, ignoring case. Adding a reviewed JSON file under `profiles/references` extends the list. Every frame ID must be unique and each manufacturer/model pair must occur in only one file. Use a public HTTPS source with no credentials, query, or fragment. The application opens that page only on request.
+
+The new profile always uses the simulator's XY axes with a lower-left origin. Simulation starts with its own offset. There is no serial access. No hardware connection, rating, pin, firmware, module, calibration, or profile note carries over. Feed and S scale can come from the original profile when known, the virtual defaults or manual input. An S value specifies a controller command. A preview cannot predict power delivered to the workpiece or cut quality.
+
+Administrator sessions can request `GET /api/profiles/{id}/simulation` for `revision`, `frames` and `virtual` limits. For example, on a fresh instance with the S30 template at revision 1 send `POST /api/profiles/sculpfun-s30/simulation` with a reviewed selection.
+
+```json
+{
+  "name": "S30 planning",
+  "revision": 1,
+  "area": "reference",
+  "reference": "s30-5",
+  "width": 380,
+  "height": 385,
+  "limits": "virtual",
+  "maxFeed": 6000,
+  "maxPower": 1000,
+  "air": false,
+  "presets": [],
+  "confirm": true
+}
+```
+
+- `area` can be `profile`, `reference` or `custom`. Supply a frame ID only for `reference`. Width and height must each be 0.001 to 5000 mm. For `limits` use `virtual`, `profile` or `custom`. Non-custom values must exactly match the reviewed source. The feed is in mm/min.
+- To include material entries, send up to 50 distinct `{"id":"…","revision":1}` records from the signed-in user's visible library, bound to this exact profile revision. A stale record, wrong module, unavailable air request or excessive feed rolls back the entire operation. Generic entries remain available separately. No scripts or conversion of existing machine files are involved.
+- The response includes the `profile` record and the new `presets` IDs. Original entries stay unchanged. Copies are private to the author, unstarred and untested. Selecting the simulator is an explicit separate action. A simulated job still requires validation and operator confirmation.
 
 ## Process presets
 
