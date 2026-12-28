@@ -5,7 +5,7 @@ import io
 import json
 import secrets
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -49,6 +49,20 @@ class Scheduler:
         self.worker = worker
         self.approvals: dict[str, Approval] = {}
         machine.finished = self.finish
+        self.observers: list[Callable[[dict[str, Any]], None]] = []
+
+    def event(self, key: str, state: str, error: str | None = None) -> None:
+        for callback in self.observers:
+            asyncio.get_running_loop().call_soon(
+                callback,
+                {
+                    "id": key,
+                    "time": now(),
+                    "simulation": self.machine.profile.simulated,
+                    "state": state,
+                    "fault": error,
+                },
+            )
 
     def job(self, key: str) -> dict[str, Any]:
         row = self.db.get("SELECT * FROM jobs WHERE id=?", key)
@@ -204,6 +218,7 @@ class Scheduler:
             self.db.audit(actor, "job.start", key)
         self.machine.start(run, interpret(content, approval.ctx))
         self.approvals.clear()
+        self.event(key, "running")
 
     def checkpoint(self) -> None:
         if (run := self.machine.run) and run.kind == "job":
@@ -233,3 +248,4 @@ class Scheduler:
                 run.id,
             )
             self.db.audit("scheduler", "job." + state, run.id, error or "ok")
+        self.event(run.id, state, error)

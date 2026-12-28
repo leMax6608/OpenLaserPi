@@ -1,0 +1,13 @@
+# Exchanging files with LightBurn
+
+OpenLaserPi runs independently of LightBurn. Only use exported files that you are authorized to process. The supported workflow is an explicit handoff through Files. There is no dependency on a proprietary project format.
+
+1. In LightBurn, use a GRBL device that corresponds to the target of your export. Check the origin, job units and the documented [S-value Max device setting](https://docs.lightburnsoftware.com/latest/Reference/DeviceSettings/BasicSettings/#s-value-max). Match the selected simulated profile for tests. A mismatch changes the meaning of the power commands. Never change real firmware just to match a file.
+2. Use planar XY geometry, G54, an explicit initial distance mode and units. Avoid clustering, macros, Z operations, controller setup commands, coordinate writes and custom device extensions. Follow the [supported modal subset](../configuration/gcode.md). Review start and end commands.
+3. Choose [Save GCode in the Laser window](https://docs.lightburnsoftware.com/2.2/Reference/LaserWindow/). Use an ASCII `.gc`, `.nc` or `.gcode` file. Stop here in LightBurn. Keep it disconnected from the controller while OpenLaserPi is its owner.
+4. In OpenLaserPi, upload the unchanged file. Inspect the preview, programmed speeds, PWM, direction, expected bounds and origin. Reject unexpected results. If validation fails, re-export from the original project with supported settings. Do not remove safety commands to make validation pass.
+5. For a compatible export, queue it, run preflight and authorize a simulator job. The original bytes and SHA-256 remain attached to its history. To redesign a file, export plain SVG or supported 2D DXF and edit a separate project in Studio.
+
+[LightBurn documents GRBL network connections](https://docs.lightburnsoftware.com/2.2/Guides/GRBLNetworkConnection/). Its [device list](https://docs.lightburnsoftware.com/latest/Reference/DeviceTypes/) identifies LightBurn Bridge with Ruida. A transparent serial tunnel could create a second writer, bypass ownership and lose the relationship between approval and streamed commands. OpenLaserPi provides neither a raw tunnel nor a direct LightBurn adapter.
+
+The test suite uses original GRBL fixtures. No licensed LightBurn application, user export, network bridge or controller was available for end-to-end interoperability testing. Compatibility depends on the actual emitted program. Marlin has its own [firmware identification command](https://marlinfw.org/docs/gcode/M115.html) and build-dependent features. Without a verified laser-specific configuration the GRBL diagnostic adapter must not be used for it.

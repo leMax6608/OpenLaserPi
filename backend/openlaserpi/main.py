@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from openlaserpi import VERSION
-from openlaserpi.api import accounts, jobs, machine, studio
+from openlaserpi.api import accounts, integrations, jobs, machine, studio
 from openlaserpi.authentication.http import Guard, origin_ok
 from openlaserpi.authentication.service import COOKIE, Reader
 from openlaserpi.core import Config, Problem
@@ -40,6 +40,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.service = Service(cfg)
+        await app.state.service.mqtt.start()
         try:
             yield
         finally:
@@ -58,6 +59,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     app.include_router(machine.router)
     app.include_router(jobs.router)
     app.include_router(studio.router)
+    app.include_router(integrations.router)
 
     @app.exception_handler(Problem)
     async def problem(request: Request, exc: Problem):

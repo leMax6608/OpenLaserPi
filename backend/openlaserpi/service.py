@@ -6,6 +6,7 @@ from openlaserpi.authentication.service import Auth
 from openlaserpi.configuration.profiles import builtin_profiles, seed_profiles
 from openlaserpi.core import Config
 from openlaserpi.database.store import Store, now
+from openlaserpi.integrations.mqtt import Publisher
 from openlaserpi.jobs.library import Library
 from openlaserpi.jobs.scheduler import Scheduler
 from openlaserpi.machine.owner import Machine
@@ -30,6 +31,9 @@ class Service:
         self.worker = asyncio.Semaphore(2)
         self.library = Library(self.db, cfg)
         self.jobs = Scheduler(self.db, self.machine, self.library, self.worker)
+        self.mqtt = Publisher(self.db)
+        self.jobs.observers.append(self.mqtt.job)
+        self.publisher = asyncio.create_task(self.external())
         self.poller = asyncio.create_task(self.monitor())
 
     @property
@@ -56,6 +60,12 @@ class Service:
     def snapshot(self) -> dict[str, Any]:
         return {"machine": self.machine.snapshot(), "host": self.host, "time": now()}
 
+    async def external(self) -> None:
+        while True:
+            await asyncio.sleep(1)
+            if self.mqtt.connection:
+                self.mqtt.report(self.snapshot())
+
     async def monitor(self) -> None:
         while True:
             await asyncio.sleep(4)
@@ -67,6 +77,8 @@ class Service:
 
     async def close(self) -> None:
         self.poller.cancel()
-        await asyncio.gather(self.poller, return_exceptions=True)
+        self.publisher.cancel()
+        await asyncio.gather(self.poller, self.publisher, return_exceptions=True)
         await self.machine.shutdown()
+        await self.mqtt.close()
         self.db.close()

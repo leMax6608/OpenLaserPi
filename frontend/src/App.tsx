@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } fro
 import {
   Box,
   FolderOpen,
+  Radio,
   PenTool,
   Layers,
   FolderKanban,
@@ -34,6 +35,7 @@ const Profiles = lazy(() => import('./pages/Profiles'))
 
 const pages: Record<string, React.ComponentType> = {
   dashboard: Dashboard,
+  integrations: lazy(() => import('./pages/Integrations')),
   workspace: lazy(() => import('./pages/Studio')),
   materials: lazy(() => import('./pages/Materials')),
   projects: lazy(() => import('./pages/Projects')),
@@ -66,6 +68,7 @@ const groups: [string, [string, LucideIcon][]][] = [
     'manage',
     [
       ['profiles', Box],
+      ['integrations', Radio],
       ['settings', Settings2],
       ['help', CircleHelp],
     ],
