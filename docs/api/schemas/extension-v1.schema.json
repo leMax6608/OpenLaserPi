@@ -105,6 +105,32 @@
           ],
           "title": "Corners",
           "type": "array"
+        },
+        "inputSize": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 4096,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "maximum": 4096,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inputsize"
         }
       },
       "required": [

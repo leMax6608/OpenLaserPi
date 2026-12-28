@@ -118,6 +118,7 @@ export interface Snapshot {
   catalogRevision: number
   materialsRevision?: number
   profilesRevision?: number
+  camerasRevision?: number
   degraded?: Array<'plugins' | 'camera' | 'mqtt'>
   tools?: Array<{
     id: string

@@ -4,8 +4,8 @@ import { useApp } from '../../components/context'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { Decimal } from '../../components/Decimal'
 import { useLang } from '../../locales'
-import { cameraConfig, useFrame } from './model'
-import type { Camera, CameraConfig, Corner, Kind } from './model'
+import { cameraConfig } from './model'
+import type { Camera, CameraConfig, Kind } from './model'
 type Props = { cam?: Camera; close: () => void; done: (row: Camera) => Promise<void> }
 
 export function Configure({ cam, close, done }: Props) {
@@ -186,111 +186,6 @@ export function Configure({ cam, close, done }: Props) {
           </Button>
         </div>
       </form>
-    </Modal>
-  )
-}
-
-export function Calibrate({ cam, close, done }: Props & { cam: Camera }) {
-  const { t } = useLang()
-  const { action } = useApp()
-  const { picture, error } = useFrame(cam)
-  const [corners, set] = useState<Corner[]>(
-    cam.config?.calibration?.corners ?? [
-      [0.1, 0.1],
-      [0.9, 0.1],
-      [0.9, 0.9],
-      [0.1, 0.9],
-    ],
-  )
-  const [index, choose] = useState(0)
-  const labels = ['top-left', 'top-right', 'bottom-right', 'bottom-left']
-  const update = (x: number, y: number) =>
-    set(
-      corners.map((pt, i) =>
-        i === index ? [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))] : pt,
-      ),
-    )
-  const point = corners[index]
-  const save = () =>
-    void action(async () => {
-      const entry = await api<Camera>('/cameras/' + cam.id + '?revision=' + cam.revision, 'PUT', {
-        ...cam.config,
-        calibration: { corners },
-      })
-      await done(entry)
-      close()
-    }, t('saved'))
-  return (
-    <Modal title={t('cameraCalibrate') + ' · ' + cam.name} close={close} wide>
-      <p>{t('cameraClick')}</p>
-      {error && <Notice tone="error">{t('error.' + error)}</Notice>}
-      {picture ? (
-        <div
-          className="calibration"
-          onPointerDown={(e) => {
-            const box = e.currentTarget.getBoundingClientRect()
-            update((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height)
-            choose((index + 1) % 4)
-          }}
-        >
-          <img alt={cam.name} src={picture.src} draggable={false} />
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <polygon
-              points={corners.map(([x, y]) => [x * 100, y * 100].join(',')).join(' ')}
-              stroke="var(--focus)"
-              vectorEffect="non-scaling-stroke"
-              strokeWidth="2"
-              fill="none"
-            />
-            {corners.map(([x, y], i) => (
-              <circle
-                key={i}
-                cx={100 * x}
-                cy={100 * y}
-                r={i === index ? 1.5 : 1}
-                fill={i === index ? '#d14528' : '#006e60'}
-                stroke="#fff"
-                vectorEffect="non-scaling-stroke"
-                strokeWidth="2"
-              />
-            ))}
-          </svg>
-        </div>
-      ) : (
-        <p>{t('cameraWait')}</p>
-      )}
-      <div className="calibration-inputs">
-        <Field label={t('cameraCorner')}>
-          <select value={index} onChange={(e) => choose(+e.target.value)}>
-            {labels.map((v, i) => (
-              <option key={v} value={i}>
-                {i + 1} · {t(v)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Decimal
-          label="X (%)"
-          value={point[0] * 100}
-          min={0}
-          max={100}
-          change={(v) => update(v / 100, point[1])}
-        />
-        <Decimal
-          label="Y (%)"
-          value={point[1] * 100}
-          min={0}
-          max={100}
-          change={(v) => update(point[0], v / 100)}
-        />
-      </div>
-      <small>{t('cameraCheck')}</small>
-      <div className="row end">
-        <Button onClick={close}>{t('cancel')}</Button>
-        <Button variant="primary" disabled={!picture} onClick={save}>
-          {t('save')}
-        </Button>
-      </div>
     </Modal>
   )
 }

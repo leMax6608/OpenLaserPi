@@ -119,6 +119,7 @@ class Service:
             "instance": self.instance,
             "sequence": self.sequence,
             "catalogRevision": self.catalog_revision,
+            "camerasRevision": self.cameras.generation,
             "materialsRevision": self.materials_revision,
             "profilesRevision": self.profiles_revision,
             "machine": self.machine.snapshot(),

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Camera as CameraIcon,
   Download,
   PenLine,
   Plus,
   RefreshCw,
+  Crosshair,
   Scan,
   Trash2,
 } from 'lucide-react'
@@ -13,7 +14,8 @@ import { useApp } from '../components/context'
 import { Button, Header, IconButton, Modal, Notice, Panel } from '../components/ui'
 import { useLang } from '../locales'
 import { stamp } from '../utils/format'
-import { Calibrate, Configure } from '../features/cameras/Configure'
+import { Review, type Selection } from '../features/cameras/Review'
+import { Configure } from '../features/cameras/Configure'
 import { Preview } from '../features/cameras/Preview'
 import type { Camera, Capture } from '../features/cameras/model'
 
@@ -23,13 +25,14 @@ export default function Cameras() {
     action,
     admin,
     canOperate,
-    status: { machine: m },
+    status: { machine: m, instance, camerasRevision },
     online,
   } = useApp()
   const [items, set] = useState<Camera[]>([])
   const [pictures, show] = useState<Capture[]>([])
   const [edit, form] = useState<{ camera?: Camera }>()
-  const [corners, align] = useState<Camera>()
+  const [review, align] = useState<Selection>()
+  const pending = useRef(0)
   const [view, open] = useState<Capture>()
   const [key, select] = useState('')
   const [limit, more] = useState(12)
@@ -38,22 +41,25 @@ export default function Cameras() {
   const [loaded, ready] = useState(false)
   const cam = items.find((c) => c.id === key) ?? items[0]
   const reload = useCallback(async () => {
+    const request = ++pending.current
     const [rows, images] = await Promise.all([
       api<Camera[]>('/cameras'),
       api<Capture[]>('/captures'),
     ])
+    if (pending.current !== request) return
     set(rows)
     show(images)
     ready(true)
   }, [])
   useEffect(() => {
-    void action(reload)
-  }, [action, reload, m.job?.id])
+    if (online) void action(reload)
+  }, [action, reload, m.job?.id, online, camerasRevision, instance])
   const done = async (row: Camera) => {
     select(row.id)
     rotate(false)
     await reload()
   }
+  const known = !!(m.profile.width && m.profile.height)
   const overlay =
     cam?.calibrated && cam.profile === m.profileId && cam.profileRevision === m.revision
   return (
@@ -92,7 +98,7 @@ export default function Cameras() {
               )
             }
           >
-            {cam.enabled && watch ? (
+            {cam.enabled && watch && !review ? (
               <Preview key={cam.id} cam={cam} aligned={aligned && overlay} />
             ) : (
               <div className="blank">
@@ -114,7 +120,7 @@ export default function Cameras() {
                 <Button
                   onClick={() =>
                     void action(async () => {
-                      await post('/cameras/' + cam.id + '/snapshot')
+                      await post('/cameras/' + cam.id + '/snapshot?revision=' + cam.revision)
                       await reload()
                     }, t('saved'))
                   }
@@ -135,6 +141,7 @@ export default function Cameras() {
                 {t('cameraAlign')}
               </label>
             )}
+            {cam.sizeMismatch && <Notice>{t('error.cameraSize')}</Notice>}
             {cam.calibrated && !overlay && <Notice>{t('error.calibration')}</Notice>}
           </Panel>
           <Panel title={t('cameraChoose')}>
@@ -178,10 +185,27 @@ export default function Cameras() {
               </div>
             ))}
             {admin && cam.enabled && (
-              <Button onClick={() => align(cam)}>
-                <Scan />
-                {t('cameraCalibrate')}
-              </Button>
+              <>
+                <div className="row wrap">
+                  <Button
+                    disabled={!online || !known}
+                    onClick={() => align({ cam, purpose: 'corners' })}
+                  >
+                    <Scan />
+                    {t('cameraCalibrate')}
+                  </Button>
+                  {overlay && (
+                    <Button
+                      disabled={!online || !known}
+                      onClick={() => align({ cam, purpose: 'alignment' })}
+                    >
+                      <Crosshair />
+                      {t('cameraCompare')}
+                    </Button>
+                  )}
+                </div>
+                {!known && <Notice>{t('cameraBedSize')}</Notice>}
+              </>
             )}
             <p>{t('cameraCheck')}</p>
             <small>{t('cameraLimits')}</small>
@@ -256,7 +280,14 @@ export default function Cameras() {
         </Panel>
       )}
       {edit && <Configure cam={edit.camera} close={() => form(undefined)} done={done} />}
-      {corners && <Calibrate cam={corners} close={() => align(undefined)} done={done} />}
+      {review && (
+        <Review
+          {...review}
+          current={items.some((c) => c.id === review.cam.id && c.revision === review.cam.revision)}
+          close={() => align(undefined)}
+          done={done}
+        />
+      )}
       {view && (
         <Modal
           wide

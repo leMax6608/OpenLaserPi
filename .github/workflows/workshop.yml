@@ -7,12 +7,22 @@ on:
       - 'deployment/nginx/**'
       - 'deployment/workshop/**'
       - 'scripts/check_workshop.py'
+      - 'scripts/check_camera.py'
+      - 'backend/openlaserpi/cameras/**'
+      - 'backend/openlaserpi/api/cameras.py'
       - 'scripts/check_home_assistant.py'
       - 'scripts/ha_fixture.py'
       - 'scripts/check_ha.sh'
       - 'backend/openlaserpi/integrations/**'
       - 'backend/openlaserpi/api/integrations.py'
       - 'backend/openlaserpi/authentication/http.py'
+  pull_request:
+    paths:
+      - '.github/workflows/workshop.yml'
+      - 'deployment/workshop/**'
+      - 'scripts/check_camera.py'
+      - 'backend/openlaserpi/cameras/**'
+      - 'backend/openlaserpi/api/cameras.py'
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -33,7 +43,7 @@ jobs:
           npm install -g pnpm@11.25.0
           pnpm --dir frontend install --frozen-lockfile
           make build
-      - name: Exercise local HTTPS, WSS and authenticated MQTT with networking disabled
+      - name: Exercise synthetic FFmpeg video, HTTPS, WSS and authenticated MQTT offline
         run: docker build -t olp-workshop --progress plain -f deployment/workshop/Dockerfile .
       - name: Verify actual sensor discovery and loss of availability in Home Assistant Core
         run: bash scripts/check_ha.sh
