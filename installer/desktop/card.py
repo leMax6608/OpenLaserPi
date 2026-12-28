@@ -11,7 +11,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QProgressBar
 
 from .image_input import ImageInput
-from .images.prepare import ICON_NAME, IMAGE_NAME, MANIFEST_NAME, ImageError, Kit, prepare
+from .images.prepare import ICON_NAME, MANIFEST_NAME, ImageError, Kit, image_name, prepare
 from .network import Failure
 from .widgets import button, choice, edit, field, label, notice, row
 
@@ -210,7 +210,11 @@ class CardPage:
                 repo.name != MANIFEST_NAME
                 or any(
                     p.is_symlink() or not p.is_file()
-                    for p in (repo, repo.parent / IMAGE_NAME, repo.parent / ICON_NAME)
+                    for p in (
+                        repo,
+                        repo.parent / image_name(self.kit.base.arch),
+                        repo.parent / ICON_NAME,
+                    )
                 )
                 or repo.stat().st_size > 64 * 1024
                 or hashlib.sha256(repo.read_bytes()).hexdigest() != sha

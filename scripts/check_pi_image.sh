@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# Examine a private regular partition file in an ephemeral ARM64 hosted VM.
+# Examine a private, regular partition file in a disposable hosted VM.
 set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
-test "$(uname -m)" = aarch64
+arch=${2:?}
+case "$arch:$(uname -m)" in
+    arm64:aarch64) platform=linux/arm64 ;;
+    armhf:x86_64) platform=linux/arm/v7 ;;
+    *) echo "Unexpected architecture or host" >&2; exit 1 ;;
+esac
 test "$(id -u)" != 0
 source_dir=$(pwd -P)
 cd "$1"
@@ -23,11 +28,12 @@ test -f userspace/var/lib/dpkg/status
 test -f userspace/usr/local/share/openlaserpi-seed/wheels.zip
 systemd-analyze verify userspace/etc/systemd/system/openlaserpi-firstboot.{service,timer}
 test -L userspace/etc/systemd/system/timers.target.wants/openlaserpi-firstboot.timer
-image=$(tar -C userspace --owner=0 --group=0 -cf - . | docker image import -)
+image=$(tar -C userspace --owner=0 --group=0 -cf - . | docker image import --platform "$platform" -)
 trap 'docker image rm "$image" >/dev/null' EXIT
-docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+docker run --rm --platform "$platform" --env "OLP_TEST_ARCH=$arch" --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
   --tmpfs /tmp:rw,exec,nosuid,size=900m \
   -v "$source_dir/scripts/check_wheels.py:/check.py:ro" "$image" /bin/bash -euo pipefail -c '
+    test "$(dpkg --print-architecture)" = "$OLP_TEST_ARCH"
     cd /usr/local/share/openlaserpi-seed
     sha256sum --check SHA256SUMS
     tar -xzf server.tar.gz -C /tmp
@@ -42,4 +48,4 @@ docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-
     cd /tmp
     PYTHONPATH="${release[0]}/backend" /tmp/app/bin/python /check.py
 '
-bash "$source_dir/scripts/vm/boot.sh"
+bash "$source_dir/scripts/vm/boot.sh" "$arch"

@@ -34,6 +34,12 @@ Du brauchst einen Linux-Rechner mit Python ab 3.11, e2fsprogs, xz-utils und mind
 
 Das Skript prüft den Originaldownload von Raspberry Pi OS Lite 64 Bit vom 24.12.2026 und die entpackte Datei. Mit `--base /pfad/zur/originaldatei.img.xz` anstelle von `--download-base` kannst du offline arbeiten. Verwende nur die im [Bauhandbuch](../installation/image.md) aufgeführte Originalversion. Das Skript arbeitet ausschließlich mit Dateien.
 
+### Optionales 32-Bit-Abbild unter Linux
+
+Die Desktop-App bereitet das 64-Bit-System vor. Der Linux-Bau im Entwicklungsstand nach Alpha 1 kann zusätzlich [Raspberry Pi OS Lite vom 25.12.2026 mit 32 Bit](https://downloads.raspberrypi.com/raspios_lite_armhf/images/raspios_lite_armhf-2026-12-25/2026-12-25-raspios-trixie-armhf-lite.img.xz.sha256) verwenden. Wähle dafür `--arch armhf --download-base`, das Paket `openlaserpi-0.1.0-alpha.2-wheels-trixie-armhf-cp313.zip` mit dessen eigener `--wheels-sha256`, das Serverarchiv mit Prüfsumme aus demselben Bau und einen eigenen leeren Zielordner. Die Ausgabedatei heißt `openlaserpi-0.1.0-alpha.2-trixie-armhf.img.xz`.
+
+Die Abhängigkeiten erfordern ARMv7 oder neuer. Der erste Pi Zero, Zero W und Pi 1 sind ausgeschlossen. Die Geräteauswahl im Imager ist ein Filter für das Abbild. Ein Test auf einem echten Pi steht aus.
+
 ## Einrichtung
 
 1. Öffne `OpenLaserPi.rpi-imager-manifest` mit dem [offiziellen Raspberry Pi Imager](https://www.raspberrypi.com/software/). Lass Abbild und Manifest am ursprünglichen Speicherort. Das Manifest enthält einen absoluten Pfad. Falls nötig, wähle es in den App-Optionen als benutzerdefinierte Quelle und starte Imager neu.

@@ -1,9 +1,22 @@
 #!/usr/bin/env bash
-# Run only in GitHub's disposable ARM64 job. Inputs are private, verified regular files.
+# Run only in GitHub's disposable hosted job. Inputs are private, verified regular files.
 set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
-test "$(uname -m)" = aarch64
+arch=${1:?}
+case "$arch:$(uname -m)" in
+    arm64:aarch64)
+        platform=linux/arm64
+        emulator=qemu-system-aarch64
+        cpu=cortex-a72
+        ram=1536 ;;
+    armhf:x86_64)
+        platform=linux/arm/v7
+        emulator=qemu-system-arm
+        cpu=cortex-a15
+        ram=1024 ;;
+    *) echo "Unexpected architecture or host" >&2; exit 1 ;;
+esac
 test "$(id -u)" != 0
 test -f root && test ! -L root
 test -f boot && test ! -L boot
@@ -12,7 +25,7 @@ mkdir guest
 cp --reflink=auto root guest/root
 cd guest
 cp "$scripts"/{user-data,meta-data,seed.cfg,guest.sh,firstboot-check.service} .
-docker build --platform linux/arm64 --progress plain -f "$scripts/Dockerfile" \
+docker build --platform "$platform" --progress plain -f "$scripts/Dockerfile" \
     -o type=local,dest=linux "$scripts"
 file linux/kernel linux/initrd
 # A private new file, mounted read-only in the guest by its own initramfs.
@@ -47,11 +60,11 @@ done
 for phase in first second; do
     echo "Booting offline guest ($phase)."
     rc=0
-    timeout --kill-after=20s 1140s qemu-system-aarch64 \
-        -machine virt,accel=tcg -cpu cortex-a72 -m 1536 -smp 2 \
+    timeout --kill-after=20s 1440s "$emulator" \
+        -machine virt,accel=tcg -cpu "$cpu" -m "$ram" -smp 2 \
         -no-reboot -nodefaults -display none -nic none -monitor none -serial stdio \
         -kernel linux/kernel -initrd linux/initrd \
-        -append "console=ttyAMA0 root=PARTUUID=$partuuid rw rootwait panic=10 ds=nocloud openlaserpi.ci=guest systemd.getty_auto=no systemd.show_status=yes systemd.log_color=no systemd.unit=multi-user.target" \
+        -append "console=ttyAMA0 root=PARTUUID=$partuuid rw rootwait panic=10 ds=nocloud openlaserpi.ci=guest openlaserpi.arch=$arch systemd.getty_auto=no systemd.show_status=yes systemd.log_color=no systemd.unit=multi-user.target" \
         -drive file=disk.raw,format=raw,if=none,id=os -device virtio-blk-device,drive=os \
         -drive file=modules.ext4,format=raw,if=none,id=modules,readonly=on -device virtio-blk-device,drive=modules \
         -device virtio-rng-device > "$phase.log" 2>&1 || rc=$?

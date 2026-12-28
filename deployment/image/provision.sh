@@ -3,7 +3,12 @@
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 seed=/usr/local/share/openlaserpi-seed
-[[ $EUID -eq 0 && $(pwd -P) == "$seed" && $(dpkg --print-architecture) == arm64 ]]
+[[ $EUID -eq 0 && $(pwd -P) == "$seed" ]]
+case "$(dpkg --print-architecture)" in
+    arm64) ;;
+    armhf) [[ $(uname -m) =~ ^(armv7l|armv8l|aarch64)$ ]] ;;
+    *) exit 1 ;;
+esac
 [[ ! -e /opt/openlaserpi && ! -e /var/lib/openlaserpi && ! -e /etc/openlaserpi ]]
 ( set -o noclobber; echo "Automatic provisioning attempted" > attempted )
 sha256sum --check --quiet SHA256SUMS

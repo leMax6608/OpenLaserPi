@@ -21,10 +21,20 @@ from openlaserpi import VERSION
 
 from .recipe import BLOCK, MAX_RECIPE, Base, Build, ImageError, Progress, Reader, decode, require
 
-IMAGE_NAME = f"openlaserpi-{VERSION}-trixie-arm64.img.xz"
+
+def image_name(arch: str) -> str:
+    require(arch in ("arm64", "armhf"))
+    return f"openlaserpi-{VERSION}-trixie-{arch}.img.xz"
+
+
+def recipe_name(arch: str) -> str:
+    return image_name(arch).removesuffix(".img.xz") + ".olpi"
+
+
+IMAGE_NAME = image_name("arm64")
 MANIFEST_NAME = "OpenLaserPi.rpi-imager-manifest"
 ICON_NAME = "OpenLaserPi.png"
-RECIPE_NAME = f"openlaserpi-{VERSION}-trixie-arm64.olpi"
+RECIPE_NAME = recipe_name("arm64")
 MAX_COMPRESSED = 1400 * BLOCK
 
 
@@ -39,15 +49,17 @@ def manifest(
 ) -> dict[str, Any]:
     german = language == "de"
     status = "experimentell" if german else "experimental"
-    description = "64 Bit · Nur Simulation" if german else "64-bit · Simulation only"
+    description = (
+        f"{base.bits} Bit · Nur Simulation" if german else f"{base.bits}-bit · Simulation only"
+    )
     devices = [
         {"name": device, "description": description, "tags": [tag], "matching_type": "inclusive"}
         for device, tag in base.devices.items()
     ]
     text = (
-        "Raspberry Pi OS Lite (64 Bit). Richtet den lokalen Simulator beim ersten Start ein."
+        f"Raspberry Pi OS Lite ({base.bits} Bit). Richtet den lokalen Simulator beim ersten Start ein."
         if german
-        else "Raspberry Pi OS Lite 64-bit. Installs the local simulator on first boot."
+        else f"Raspberry Pi OS Lite {base.bits}-bit. Installs the local simulator on first boot."
     )
     return {
         "imager": {"devices": devices},
@@ -247,7 +259,7 @@ def prepare(
         progress("imageCheckKit", 0)
         with kit.open() as (plan, recipe):
             folder = create_folder(directory)
-            image = folder / IMAGE_NAME
+            image = folder / image_name(plan.system.arch)
             with operating_system(kit.base, source, folder, progress) as raw, new(image) as file:
                 with lzma.open(file, "wb", format=lzma.FORMAT_XZ, preset=1) as output:
 

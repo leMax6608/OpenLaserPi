@@ -19,6 +19,7 @@ def packaging(server: str, expected: str, artifacts: Path, root: Path) -> Kit:
     require(not checks.is_symlink() and checks.is_file() and checks.stat().st_size < 256)
     require(checks.read_text(encoding="ascii") == f"{expected}  {RECIPE_NAME}\n")
     base = Base(**json.loads((root / "deployment/image" / OS_FILE).read_bytes()))
+    require(base.arch == "arm64")
     kit = Kit(base, recipe, expected, server, root / "frontend/public/icon.png")
     with kit.open():
         return kit
@@ -40,6 +41,7 @@ def bundled(server: str) -> Kit:
         directory = ROOT / "bundle"
         info = json.loads((ROOT / "licenses/build.json").read_bytes())
         base = Base(**json.loads((directory / OS_FILE).read_bytes()))
+        require(base.arch == "arm64")
         require(info["serverSha256"] == server and info["osSha256"] == base.sha256)
         return Kit(
             base, directory / RECIPE_NAME, info["imageRecipeSha256"], server, directory / "icon.png"

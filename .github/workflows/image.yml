@@ -1,7 +1,18 @@
 name: Pi image verification
 on:
   workflow_dispatch:
+    inputs:
+      arch:
+        type: choice
+        description: Raspberry Pi OS Lite userspace
+        options: [arm64, armhf]
+        default: arm64
   workflow_call:
+    inputs:
+      arch:
+        type: string
+        default: arm64
+        description: Raspberry Pi OS Lite userspace
     outputs:
       recipe_sha256:
         description: Digest of the verified portable image recipe
@@ -10,8 +21,11 @@ permissions:
   contents: read
 jobs:
   image:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 58
+    runs-on: ${{ inputs.arch == 'armhf' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 90
+    env:
+      OLP_ARCH: ${{ inputs.arch }}
+      PLATFORM: ${{ inputs.arch == 'armhf' && 'linux/arm/v7' || 'linux/arm64' }}
     outputs:
       recipe_sha256: ${{ steps.review.outputs.recipe_sha256 }}
     steps:
@@ -22,13 +36,20 @@ jobs:
         with:
           node-version: "24.24.0"
           package-manager-cache: false
+      - name: Register ARMv7 user emulation for the 32-bit dependencies and test kernel
+        if: inputs.arch == 'armhf'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
+        with:
+          platforms: arm
+          image: tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          cache-image: false
       - name: Assemble the matching server and offline pack
         run: |
           npm install -g pnpm@11.25.0
           pnpm --dir frontend install --frozen-lockfile
           make build
           python3 scripts/package_server.py
-          docker build --platform linux/arm64 --progress plain \
+          docker build --platform "$PLATFORM" --progress plain \
             --build-arg BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 \
             -f deployment/offline/Dockerfile -o type=local,dest=artifacts .
       - name: Prepare the disposable ARM guest
@@ -36,12 +57,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-arm mtools python3-jsonschema
           qemu-system-aarch64 --version
+          qemu-system-arm --version
       - name: Verify the image file, exercise its userspace and boot an offline VM twice
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           test -x /usr/sbin/debugfs
-          python3 scripts/prepare_image.py --download-base \
+          python3 scripts/prepare_image.py --arch "$OLP_ARCH" --download-base \
             --server artifacts/*-server.tar.gz --server-sha256 "$(cut -c1-64 artifacts/*-server.tar.gz.sha256)" \
             --wheels artifacts/*-cp313.zip --wheels-sha256 "$(cut -c1-64 artifacts/*-cp313.zip.sha256)" \
             --output .tmp/image --check-userspace --setup-recipe
@@ -65,6 +87,12 @@ jobs:
           assert os["url"] == next(Path.cwd().glob("*.img.xz")).as_uri()
           assert os["icon"] == (Path.cwd()/"OpenLaserPi.png").as_uri()
           assert os["init_format"] == "cloudinit-rpi"
+          from os import environ
+          arch = environ["OLP_ARCH"]
+          bits = {"arm64":"64bit", "armhf":"32bit"}[arch]
+          assert all(tag.endswith("-" + bits) for tag in os["devices"])
+          assert os["url"].endswith("-" + arch + ".img.xz")
+          assert next(Path.cwd().glob("*.olpi")).name.endswith("-" + arch + ".olpi")
           PYTHON
           printf 'recipe_sha256=%s\n' "$(sha256sum ./*.olpi | cut -c1-64)" >> "$GITHUB_OUTPUT"
       - name: Inspect the full local catalog with the official Raspberry Pi Imager
@@ -74,13 +102,13 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: imager-catalog
+          name: imager-catalog${{ inputs.arch == 'armhf' && '-armhf' || '' }}
           path: .tmp/imager-evidence/
           include-hidden-files: true
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pi-image-kit
+          name: pi-image-kit${{ inputs.arch == 'armhf' && '-armhf' || '' }}
           path: .tmp/image/*.olpi*
           include-hidden-files: true
           if-no-files-found: error

@@ -1,6 +1,6 @@
 # Build a local Raspberry Pi OS Lite image
 
-**Experimental, 64-bit only.** This is an alternative to [installing on an existing system](linux.md). It prepares a private image **file** for the [official Raspberry Pi Imager](https://www.raspberrypi.com/software/). OpenLaserPi never selects a drive or writes a card. See the [validation matrix](../development/validation.md) for what has actually been exercised. No board, removable media or laser has been qualified.
+**Experimental.** This is an alternative to [installing on an existing system](linux.md). It prepares a private image **file** for the [official Raspberry Pi Imager](https://www.raspberrypi.com/software/). OpenLaserPi never selects a drive or writes a card. See the [validation matrix](../development/validation.md) for what has actually been exercised. No board, removable media or laser has been qualified.
 
 The packaged development version after alpha 1 can also [prepare a microSD image in Setup](card.md). The instructions below cover the manual Linux build.
 
@@ -39,6 +39,12 @@ This complete example for the public alpha requires Git and curl in addition to 
 ```
 
 For an offline build, substitute `--base /absolute/path/to/2026-12-24-raspios-trixie-arm64-lite.img.xz` for `--download-base`. Never point this command at a device. The builder requires regular files, checks both OS digests and lengths, validates the archives and partition layout and modifies a temporary copy of the ext4 partition. It checks the filesystem, reads every inserted file back and verifies the recompressed image. Existing outputs are refused. For another build use a new personal directory.
+
+### Optional 32-bit image from source
+
+The development builder after alpha 1 also accepts `--arch armhf --download-base`. Use the same steps on a matching source build with `openlaserpi-0.1.0-alpha.2-wheels-trixie-armhf-cp313.zip` and its own `--wheels-sha256`, the matching server and its digest, and a separate empty output directory. The resulting image is `openlaserpi-0.1.0-alpha.2-trixie-armhf.img.xz`. The 64-bit pack cannot be reused.
+
+The [32-bit metadata](https://github.com/leMax6608/OpenLaserPi/blob/main/deployment/image/raspios-lite-armhf.json) pins Raspberry Pi OS Lite from 2026-12-25 by [download digest](https://downloads.raspberrypi.com/raspios_lite_armhf/images/raspios_lite_armhf-2026-12-25/2026-12-25-raspios-trixie-armhf-lite.img.xz.sha256) and expanded digest from the OS index. The wheel pack needs ARMv7 or newer. The first Pi Zero, Zero W and Pi 1 are excluded. The device list filters the local catalog and does not indicate hardware verification. Desktop Setup uses 64-bit Lite.
 
 ## Write with Imager
 
