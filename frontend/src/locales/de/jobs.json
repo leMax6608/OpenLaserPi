@@ -8,6 +8,7 @@
   "error.unsafeDesign": "Ungültiger Entwurf, unsicherer Inhalt oder nicht unterstützter Verweis.",
   "error.compiled": "Erzeuge aus dem Entwurf zuerst G-Code im Studio.",
   "error.expired": "Die Freigabe ist abgelaufen oder die Maschine hat sich geändert. Prüfe den Auftrag erneut.",
+  "error.arcEndpoint": "Gib für den Bogen einen Endpunkt mit X oder Y an, auch bei einem Vollkreis.",
   "error.arc": "Ungültiger Bogenradius oder Mittelpunkt.",
   "error.syntax": "Ungültige G-Code-Syntax oder Zeichenkodierung.",
   "error.unsupported": "Nicht unterstützter Befehl, Achse oder Koordinatensystem.",

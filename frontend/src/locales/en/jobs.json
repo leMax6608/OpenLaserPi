@@ -8,6 +8,7 @@
   "error.unsafeDesign": "Invalid design, unsafe content or unsupported reference.",
   "error.compiled": "Generate G-code from the design in Studio first.",
   "error.expired": "The approval expired or the machine changed. Run preflight again.",
+  "error.arcEndpoint": "Specify an X or Y endpoint for the arc, even for a full circle.",
   "error.arc": "Invalid arc radius or centre.",
   "error.syntax": "Invalid G-code syntax or encoding.",
   "error.unsupported": "Unsupported command, axis or coordinate system.",

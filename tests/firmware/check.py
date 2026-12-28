@@ -289,3 +289,38 @@ def test_one_synthetic_timer_edge_then_firmware_driven_hold_and_drain(board):
         accepted(link, dialogue, b"G1 X10 F150\n")
         assert adapter.parse(status(link)).value.state == "Run"
         abort(link, adapter, dialogue)
+
+
+@contextmanager
+def firmware_parser(board, scenario):
+    """Only on the private AVR. Never add mode changes to USB identification."""
+    with pair(board, scenario) as (link, adapter):
+        assert link.write(b"$C\n") == 3
+        assert link.readline() == b"[MSG:Enabled]\r\n"
+        assert link.readline() == b"ok\r\n"
+        before = adapter.parse(status(link)).value
+        assert before.state == "Check" and before.machine == (0, 0, 0)
+        yield link, Dialogue(adapter)
+        after = adapter.parse(status(link)).value
+        assert after.state == "Check" and after.machine == before.machine
+        assert after.feed == after.spindle == 0 and not after.accessories
+
+
+def test_studio_cut_and_engrave_in_firmware_parser(board):
+    from openlaserpi.gcode.model import Context
+    from openlaserpi.gcode.parser import parse
+
+    source = (HERE.parent / "fixtures" / "mixed.gcode").read_text(encoding="ascii")
+    program = list(parse(io.StringIO(source), Context()))
+    assert len(program) == 16 and program[-1].program_end
+    with firmware_parser(board, "syntax") as (link, dialogue):
+        for block in program:
+            accepted(link, dialogue, block.code.encode("ascii") + b"\n")
+
+
+def test_full_circle_requires_an_explicit_endpoint(board):
+    with firmware_parser(board, "circle") as (link, dialogue):
+        accepted(link, dialogue, b"G21G90G0X40Y20\n")
+        assert link.write(b"G3I-10J0F600\n") == 13
+        assert link.readline() == b"error:26\r\n"
+        accepted(link, dialogue, b"G3X40Y20I-10J0F600\n")

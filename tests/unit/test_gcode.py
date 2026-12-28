@@ -67,8 +67,14 @@ def test_air_requires_capability():
         run("G90 G21 G0 X2\nM8\nM9", Context(air=False))
 
 
+@pytest.mark.parametrize("line", ["G2", "G3 I-10 J0", "G2 J5", "G3 R10", "G2 X40 I-10\nI-10 J0"])
+def test_arc_requires_an_explicit_endpoint_like_grbl_11h(line):
+    with pytest.raises(Problem, match="arcEndpoint"):
+        run("G21 G90 G0 X40 Y20 F600\n" + line)
+
+
 def test_arc_extrema_full_circle_and_length():
-    p = preview(io.StringIO("G21 G90 G0 X40 Y20\nM4 S200\nG3 I-10 J0 F600\nM5"), Context())
+    p = preview(io.StringIO("G21 G90 G0 X40 Y20\nM4 S200\nG3 X40 Y20 I-10 J0 F600\nM5"), Context())
     assert p["markBounds"] == pytest.approx([20, 10, 40, 30])
     assert p["burn"] == pytest.approx(math.tau * 10, abs=0.001)
     assert p["segments"][-1][2:4] == [40, 20]
@@ -120,7 +126,7 @@ def test_explicit_rapid_off_dynamic_mode_and_powered_motion():
     assert [b.pwm for b in blocks] == [0, 0, 50, 0, 0, 200, 0]
     dynamic = run("G21 G90 G1 M4 S20 F500\nX5\nX5\nS300\nX6\nM5")
     assert [b.pwm for b in dynamic] == [0, 20, 0, 0, 300, 0]
-    circle = run("G21 G90 G0 X50 Y50\nM3 S20\nG2 I5 J0 F120\nM5")
+    circle = run("G21 G90 G0 X50 Y50\nM3 S20\nG2 X50 I5 J0 F120\nM5")
     assert circle[2].pwm == 20 and circle[2].length == pytest.approx(math.tau * 5)
 
 

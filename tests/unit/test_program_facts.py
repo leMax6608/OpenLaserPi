@@ -93,7 +93,7 @@ def test_program_observations_do_not_sample_or_miscount_unpowered_travel():
         ("G90 G1 X2 Y2", True),
         ("G91 G0 X2\nG1 X1 Y2", True),
         ("G90 G0 X0 Y0\nG1 X2 Y2", False),
-        ("G90 G0 X2 Y2\nG3 I1", False),
+        ("G90 G0 X2 Y2\nG3 X2 I1", False),
     ],
 )
 def test_unresolved_start_axes_are_conservative(code, dependent):
