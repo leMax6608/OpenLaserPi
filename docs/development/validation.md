@@ -126,6 +126,7 @@
 | macOS 27 arm64 | Desktop drop and browse paths, German and English, 740 × 550 and 900 × 724. Rejected remote URLs, ambiguous lists and move-only sources. Verified no writes or upload during selection and intact original bytes after preparation. 99 installer tests passed with deprecations treated as errors. | Local runs, 2026-12-28 |
 | Raspberry Pi OS Lite 32-bit on macOS 27 arm64 | Verified compressed 562,463,932 bytes and expanded 2,818,572,288 bytes against the [2026-12-25 digest](https://downloads.raspberrypi.com/raspios_lite_armhf/images/raspios_lite_armhf-2026-12-25/2026-12-25-raspios-trixie-armhf-lite.img.xz.sha256) and official OS index. No drive opened. | Local, 2026-12-28 |
 | Imager 2.1.0 on Linux arm64 | The complete prepared 64-bit catalog displayed the application icon, version and simulator notice. The test stopped at the operating system list. | [Catalog and screenshots](https://github.com/leMax6608/OpenLaserPi/actions/runs/52361750689) |
+| macOS 27 arm64 | Two fresh simulator preflights of 60,002 and 240,002 blocks, 7,500 preview segments each. Reused the workload for the offline image guest. Unrelated hosts and non-isolated invocations refused. | [Measurements](performance.md#alpha-2-workload), 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

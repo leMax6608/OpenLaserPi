@@ -70,6 +70,12 @@ jobs:
           cd .tmp/image
           sha256sum --check *.sha256
           test -f OpenLaserPi.rpi-imager-manifest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: guest-memory-${{ inputs.arch }}
+          path: reports/guest-${{ inputs.arch }}.json
+          if-no-files-found: error
+          retention-days: 7
       - id: review
         name: Check both Imager metadata and the portable recipe
         run: |

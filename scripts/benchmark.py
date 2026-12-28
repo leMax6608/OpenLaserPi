@@ -66,7 +66,15 @@ def measure(proc: subprocess.Popen, start: float, idle: float, moves: int) -> di
     server = Loopback(proc.stdout.readline().strip())
     version = server.api("health")["version"]
     startup = clock() - start
-    process = psutil.Process(proc.pid)
+    sample = measure_preflight(server, psutil.Process(proc.pid), idle, moves, ROOT)
+    sample.update(version=version, startupToHealthMs=round(startup * 1000))
+    return sample
+
+
+def measure_preflight(
+    server: Loopback, process: psutil.Process, idle: float, moves: int, root: Path
+) -> dict:
+    """Run on a disposable empty simulator after its separate startup checks."""
     process.cpu_percent()
     time.sleep(idle)
     cpu = process.cpu_percent()
@@ -113,8 +121,6 @@ def measure(proc: subprocess.Popen, start: float, idle: float, moves: int) -> di
         "arch": platform.machine(),
         "python": platform.python_version(),
         "logicalCpus": psutil.cpu_count(),
-        "version": version,
-        "startupToHealthMs": round(startup * 1000),
         "idleSeconds": idle,
         "idleCpuPercent": cpu,
         "idleRssMiB": round(resident / MIB, 1),
@@ -129,7 +135,7 @@ def measure(proc: subprocess.Popen, start: float, idle: float, moves: int) -> di
         "jsGzipKiB": round(
             sum(
                 len(gzip.compress(p.read_bytes(), compresslevel=6))
-                for p in (ROOT / "frontend/dist/assets").glob("*.js")
+                for p in (root / "frontend/dist/assets").glob("*.js")
             )
             / 1024,
             1,

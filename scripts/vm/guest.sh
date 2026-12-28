@@ -86,6 +86,12 @@ PY
 if [[ -f /var/lib/olp-ci-boot1 ]]; then
     test "$(systemctl show "$first" -p ExecMainStartTimestampMonotonic --value)" -eq 0
     test "$(stat -c '%i %Y' "$seed/attempted" "$seed/completed" /etc/openlaserpi/server.env)" = "$(cat /var/lib/olp-ci-boot1)"
+    # Only the disposable guest gets an application account, after both clean startup checks.
+    pid=$(systemctl show -p MainPID --value openlaserpi)
+    test "$pid" -gt 1
+    runuser -u openlaserpi -- /opt/openlaserpi/current/venv/bin/python -I /var/lib/olp-ci-memory.py "$pid"
+    test "$(systemctl show -p MainPID --value openlaserpi)" = "$pid"
+    test "$(systemctl show -p NRestarts --value openlaserpi)" -eq 0
     echo "OLP_CI second boot passed"
 else
     test "$(systemctl show "$first" -p ExecMainStartTimestampMonotonic --value)" -gt 0

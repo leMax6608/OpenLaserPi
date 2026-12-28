@@ -49,3 +49,5 @@ docker run --rm --platform "$platform" --env "OLP_TEST_ARCH=$arch" --network non
     PYTHONPATH="${release[0]}/backend" /tmp/app/bin/python /check.py
 '
 bash "$source_dir/scripts/vm/boot.sh" "$arch"
+mkdir -p "$source_dir/reports"
+cp guest-memory.json "$source_dir/reports/guest-$arch.json"
