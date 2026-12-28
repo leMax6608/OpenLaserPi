@@ -84,6 +84,10 @@ backend/openlaserpi/projects/paths.py
 backend/openlaserpi/projects/schema.py
 backend/openlaserpi/projects/vector.py
 backend/openlaserpi/safety/__init__.py
+backend/openlaserpi/safety/commission.py
+backend/openlaserpi/safety/gate.py
+backend/openlaserpi/safety/inputs.py
+backend/openlaserpi/safety/local_key.py
 backend/openlaserpi/safety/policy.py
 backend/openlaserpi/service.py
 backend/openlaserpi/system/__init__.py
@@ -118,6 +122,7 @@ docs/api/studio.md
 docs/architecture/0001-boundaries.md
 docs/architecture/0002-desktop.md
 docs/architecture/0003-image-preparation.md
+docs/architecture/0004-local-enable.md
 docs/architecture/threat-and-hazard-model.md
 docs/configuration/accounts.md
 docs/configuration/gcode.md
