@@ -1289,15 +1289,18 @@ test('Material grid refuses a stale origin and lets an operator recheck it', asy
 
 test('PDF reader initiates one private channel from an opaque document', async ({ page }) => {
   await signed(page)
-  await page.goto('/#/workspace')
+  // Some engines report that frame-ancestors supersedes X-Frame-Options.
+  // Collect actual policy violations in both the parent and the child.
   const policy: string[] = []
-  page.on('console', (m) => {
-    const message = m.text()
-    const directives = message.match(
-      /(?:script-src|frame-src|frame-ancestors|worker-src|default-src|X-Frame-Options|Cross-Origin|Content-Security-Policy)[^\s:]*/gi,
-    )
-    if (directives) policy.push(...directives)
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      console.debug('olp-test-csp:' + event.effectiveDirective)
+    })
   })
+  page.on('console', (m) => {
+    if (m.text().startsWith('olp-test-csp:')) policy.push(m.text())
+  })
+  await page.goto('/#/workspace')
   const observed = await page.evaluate(async () => {
     const frame = document.createElement('iframe')
     frame.sandbox.add('allow-scripts')
@@ -1338,5 +1341,47 @@ test('PDF reader initiates one private channel from an opaque document', async (
   expect({ observed, policy }).toEqual({
     observed: ['ready', 'null', '1', 'reader', 'invalid'],
     policy: [],
+  })
+})
+
+test('PDF sandbox enforces its storage and connection boundary', async ({ page }) => {
+  await signed(page)
+  await page.goto('/#/workspace')
+  const seen: string[] = []
+  await page.route('**/api/health?probe=pdf', async (route) => {
+    seen.push('unexpected request')
+    await route.abort()
+  })
+  const attached = page.waitForEvent('framenavigated', {
+    predicate: (f) => f.url().endsWith('/pdf-frame.html'),
+  })
+  await page.evaluate(() => {
+    const f = document.createElement('iframe')
+    f.src = '/pdf-frame.html'
+    document.body.append(f)
+  })
+  const frame = await attached
+  const result = await frame.evaluate(async () => {
+    let storage = false
+    try {
+      storage = !!localStorage
+    } catch {
+      /* An opaque origin must not have local storage. */
+    }
+    const blocked = new Promise<string>((resolve) => {
+      document.addEventListener('securitypolicyviolation', (e) => resolve(e.effectiveDirective), {
+        once: true,
+      })
+      setTimeout(() => resolve('missing'), 3000)
+    })
+    const connected = await fetch('/api/health?probe=pdf').then(
+      () => true,
+      () => false,
+    )
+    return { origin: window.origin, storage, connected, directive: await blocked }
+  })
+  expect({ result, seen }).toEqual({
+    result: { origin: 'null', storage: false, connected: false, directive: 'connect-src' },
+    seen: [],
   })
 })
