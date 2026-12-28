@@ -24,7 +24,7 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | `/status`, `/events` | Authenticated current snapshot and server-to-client WebSocket snapshots |
 | `/profiles` | List or create profiles, update a named revision or explicitly select one. See [machine schema](profiles.md). |
 | `/machine/control`, `/machine/console`, `/machine/log` | Simulator control requests, enumerated read-only simulator queries and their recent responses. No general serial proxy. |
-| `/machine/ports`, `/machine/inspect` | Administrator-only [USB review and read-only snapshot](../hardware/controllers.md#diagnostic-transaction). No discovery writes. |
+| `/machine/ports`, `/machine/inspect` | Administrator-only [USB review and read-only snapshot](../hardware/controllers.md#diagnostic-transaction). The optional review ticket includes a server-defined `queries` list for display. Discovery opens no device. |
 | `/machine/reports` | Administrator-only POST with `text`. [Parse a saved response](../hardware/controllers.md#review-a-saved-firmware-response) without opening a device. |
 | `/files`, `/folders` | Upload one multipart file under the field `file` with optional `folder`. List metadata, use a record ID for download, preview, move, duplicate or removal. Use `?limit=4` for recent entries. |
 | `/projects`, `/materials`, `/materials/import` | Shared projects, personal or workshop presets and collection import. See [recipe review and stars](studio.md#recipes). Updates carry `?revision=N`. A stale revision conflicts. |

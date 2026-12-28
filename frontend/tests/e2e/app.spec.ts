@@ -440,6 +440,7 @@ test('USB setup uses enumeration only, and snapshots stay separate from live sta
         enabled: true,
         ports: [device],
         ticket: 'fixture',
+        queries: ['?', '$I', '$$', '$G'],
       },
     }),
   )
@@ -945,11 +946,14 @@ test.describe('USB observation', () => {
     const status = async () => (await (await page.request.get('/api/status')).json()).machine
     await page.goto('/#/machine')
     await expect(page.getByText('PTY specimen')).toBeVisible()
+    await expect(page.getByText('? → $I → $$ → $G', { exact: true })).toBeVisible()
     const observe = page.getByLabel(/Observe GRBL status/)
     const isolated = page.getByLabel(/I have isolated/)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await isolated.check()
     await observe.check()
+    await expect(page.getByText('During observation only the status query repeats.')).toBeVisible()
+    await shot(page, 'observation-queries')
     await expect(isolated).not.toBeChecked()
     await expect(button('Start observation')).toBeDisabled()
     expect((await status()).inspection).toBe(false)

@@ -1,11 +1,11 @@
 """A bounded virtual GRBL board. One in-flight planner entry, no wall-clock I/O."""
 
 import asyncio
-import math
 from collections import deque
 from typing import Literal
 
-from openlaserpi.controllers.grbl import DRAIN, HOLD, RESET, RESUME, STATUS, Grbl
+from openlaserpi.controllers.dialogue import MAX_REPLIES, Dialogue
+from openlaserpi.controllers.grbl import DRAIN, HOLD, MAX_FRAME, RESET, RESUME, STATUS, Grbl
 from openlaserpi.core import Problem, check
 from openlaserpi.gcode.model import Block, Point
 
@@ -17,7 +17,7 @@ Failure = Literal[
 class VirtualSerial:
     def __init__(self):
         self.open = True
-        self.frames: deque[bytes] = deque(maxlen=32)
+        self.frames: deque[bytes] = deque(maxlen=MAX_REPLIES)
         self.tx: deque[bytes] = deque(maxlen=64)
         self.reply: bytes = b"ok\r\n"
         self.delay = 0.0
@@ -30,6 +30,17 @@ class VirtualSerial:
         self.active: Block | None = None
         self.elapsed = 0.0
         self.adapter = Grbl()
+        self.dialogue = Dialogue(self.adapter)
+
+    def push(self, frame: bytes) -> None:
+        check(0 < len(frame) <= MAX_FRAME, "badFrame")
+        check(len(self.frames) < MAX_REPLIES, "plannerBusy")
+        self.frames.append(frame)
+
+    def poll(self) -> None:
+        check(self.open, "linkLost")
+        while self.frames:
+            self.dialogue.unsolicited(self.frames.popleft(), self.hold)
 
     def write(self, payload: bytes) -> int:
         check(self.open, "linkLost")
@@ -50,14 +61,14 @@ class VirtualSerial:
         elif payload == STATUS:
             state = "Hold:0" if self.hold else "Run" if self.active else "Idle"
             xyz = ",".join(f"{n:.4f}" for n in self.position)
-            self.frames.append(
-                f"<{state}|MPos:{xyz}|FS:{self.feed:.1f},{self.pwm:.1f}>\r\n".encode()
-            )
+            self.push(f"<{state}|MPos:{xyz}|FS:{self.feed:.1f},{self.pwm:.1f}>\r\n".encode())
         elif payload == DRAIN and self.active:
             raise Problem("plannerBusy")
         else:
             check(len(self.frames) < 30, "plannerBusy")
-            self.frames.append(self.reply)
+            check(len(self.reply) <= MAX_FRAME * MAX_REPLIES, "plannerBusy")
+            for frame in self.reply.splitlines(keepends=True):
+                self.push(frame)
         return len(payload)
 
     def readline(self, size: int) -> bytes:
@@ -70,16 +81,19 @@ class VirtualSerial:
     async def accept(self, block: Block | None) -> None:
         check(self.active is None, "plannerBusy")
         code = block.code.encode("ascii") + b"\n" if block else DRAIN
-        self.write(code)
+        self.poll()
+        check(self.write(code) == len(code), "linkLost")
         if self.delay:
+            # Until the simulated reply time, only unsolicited frames are visible.
+            pending = tuple(self.frames)
+            self.frames.clear()
             await asyncio.sleep(self.delay)
-        msg = self.adapter.parse(self.readline(512))
-        if msg.kind != "ack":
-            raise Problem(
-                {"alarm": "alarm", "reset": "reset", "error": "controllerError"}.get(
-                    msg.kind, "badFrame"
-                )
-            )
+            self.poll()
+            self.frames.extend(pending)
+        self.dialogue.acknowledge(
+            self.readline, held=self.hold, program_end=bool(block and block.program_end)
+        )
+        self.poll()
         if block:
             self.elapsed = 0.0
             self.air = block.air
@@ -102,17 +116,6 @@ class VirtualSerial:
 
     async def drain(self) -> None:
         await self.accept(None)
-        self.write(STATUS)
-        event = self.adapter.parse(self.readline(512))
-        check(
-            event.kind == "status"
-            and event.value.state == "Idle"
-            and event.value.substate is None
-            and event.value.spindle == 0
-            and event.value.feed == 0
-            and not event.value.pins
-            and not event.value.accessories
-            and event.value.machine is not None
-            and math.dist(self.position, event.value.machine) <= 0.0001,
-            "uncertain",
-        )
+        check(self.write(STATUS) == len(STATUS), "linkLost")
+        self.dialogue.final_status(self.readline(MAX_FRAME + 1), self.position)
+        self.poll()

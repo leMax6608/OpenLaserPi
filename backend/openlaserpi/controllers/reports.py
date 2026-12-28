@@ -65,9 +65,8 @@ def review(text: str) -> dict[str, Any]:
             )
             seen.add(label)
             if label == "[VER":
-                match = VERSION.match(line[5:])
-                if match:
-                    version = match.group()
+                version = adapter.build(line)
+                check(version, "reportFormat")
         elif record.kind == "setting":
             k, value = record.value
             check(adapter.family == "grbl" and k not in settings, "reportFormat")

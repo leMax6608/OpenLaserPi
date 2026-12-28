@@ -75,15 +75,18 @@ def identifiers(lines: list[str], adapter: Grbl) -> list[str]:
     # The free-form build suffix and extensions can carry device-specific data.
     safe = [adapter.family]
     for line in lines:
-        if version := re.match(
-            r"^\[VER:([0-9]{1,4}(?:\.[0-9]{1,8}){1,3}[a-z]?(?:\.[0-9]{1,8})?)(?=[:\]])", line
-        ):
-            safe.append("[VER:" + version[1] + "]")
+        if version := adapter.build(line):
+            safe.append("[VER:" + version + "]")
         elif re.fullmatch(r"\[OPT:[A-Za-z0-9+*.-]{0,40},[0-9]{1,6},[0-9]{1,6}\]", line):
             safe.append(line)
         elif re.fullmatch(r"\[GC:(?:[GMFST][+-]?[0-9]+(?:\.[0-9]+)? ?){1,30}\]", line):
             safe.append(line)
     return safe
+
+
+def planned_queries(family: str) -> list[str]:
+    adapter = ADAPTERS.get(family)
+    return [c.decode("ascii").strip() for c in (STATUS, *adapter.queries)] if adapter else []
 
 
 def inspect(
@@ -99,10 +102,15 @@ def inspect(
     status = None
     taken = started
     captured = int(time.time())
+    allowed: tuple[bytes, ...] = (STATUS, b"$I\n", b"$G\n")
+    if type(adapter) is GrblHAL:
+        allowed = (STATUS, b"$I+\n", b"$G\n")
+    elif type(adapter) is Grbl:
+        allowed = (*allowed, b"$$\n")
     for cmd in (STATUS, *adapter.queries):
         check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
         check(time.monotonic() < deadline, "timeout")
-        check(cmd in (STATUS, b"$I\n", b"$G\n", b"$$\n"), "forbidden", 403)
+        check(cmd in allowed, "forbidden", 403)
         check(port.write(cmd) == len(cmd), "linkLost")
         for _ in range(160):
             check(time.monotonic() < deadline, "timeout")
@@ -135,12 +143,17 @@ def inspect(
                     check(key not in settings, "badFrame")
                     settings[key] = value
             elif event.kind == "message":
-                if event.value.startswith(("[VER:", "[OPT:", "[FIRMWARE:", "[GC:")):
+                if event.value == "[MSG:Check Door]":
+                    raise Problem("door")
+                if event.value.startswith(
+                    ("[VER:", "[OPT:", "[FIRMWARE:", "[GC:", "[AXS:", "[NEWOPT:")
+                ):
                     check(len(metadata) < 16, "badFrame")
                     label = event.value.split(":", 1)[0]
                     check(not any(item.startswith(label + ":") for item in metadata), "badFrame")
                     check(
-                        (cmd == b"$I\n" and label != "[GC") or (cmd == b"$G\n" and label == "[GC"),
+                        (cmd in (b"$I\n", b"$I+\n") and label != "[GC")
+                        or (cmd == b"$G\n" and label == "[GC"),
                         "badFrame",
                     )
                     metadata.append(event.value)
@@ -152,7 +165,7 @@ def inspect(
                 )
         else:
             raise Problem("timeout")
-        if cmd == b"$I\n":
+        if cmd in (b"$I\n", b"$I+\n"):
             families = [a for a in ADAPTERS.values() if a().identify(metadata)]
             check(len(families) == 1 and adapter.identify(metadata), "firmware")
     if status is None:

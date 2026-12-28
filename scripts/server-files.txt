@@ -36,6 +36,7 @@ backend/openlaserpi/cameras/schema.py
 backend/openlaserpi/configuration/__init__.py
 backend/openlaserpi/configuration/profiles.py
 backend/openlaserpi/controllers/__init__.py
+backend/openlaserpi/controllers/dialogue.py
 backend/openlaserpi/controllers/fluidnc.py
 backend/openlaserpi/controllers/grbl.py
 backend/openlaserpi/controllers/grblhal.py

@@ -1,0 +1,5 @@
+{
+  "diagnosticRequestPlan": "Vorgesehene Leseabfragen",
+  "diagnosticWatchPlan": "Während der Beobachtung wiederholt sich nur die Statusabfrage.",
+  "diagnosticReviewNew": "Die Liste der Abfragen fehlt. Aktualisiere vor der Prüfung die Geräteliste."
+}

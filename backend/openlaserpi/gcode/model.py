@@ -34,6 +34,7 @@ class Block:
     arc: Arc | None = None
     dwell: float = 0
     layer: str = ""
+    program_end: bool = False
 
     @property
     def length(self) -> float:

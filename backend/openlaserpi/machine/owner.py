@@ -112,6 +112,12 @@ class Machine:
 
     def allow(self, action: str) -> None:
         check(self.fault != "historyUnavailable", "historyUnavailable", 503)
+        if self.wire and not self.fault and action not in ("abort", "disconnect", "recover"):
+            try:
+                self.wire.poll()
+            except Problem as exc:
+                self.stop("failed", exc.code)
+                raise
         Policy.authorize(
             self.profile,
             self.state,
@@ -204,6 +210,19 @@ class Machine:
         self.log_line(query, results[query])
         return results[query]
 
+    @staticmethod
+    def _signal(wire: VirtualSerial, signal: bytes) -> bool:
+        """A missing or partial write does not prove a change of state."""
+        try:
+            return wire.open and wire.write(signal) == len(signal)
+        except (OSError, Problem):
+            return False
+
+    def _realtime(self, wire: VirtualSerial, signal: bytes) -> None:
+        if not self._signal(wire, signal):
+            self.stop("failed", "uncertain")
+            raise Problem("uncertain", 503)
+
     def control(
         self,
         action: str,
@@ -240,20 +259,20 @@ class Machine:
             self.state = State.DISCONNECTED
         elif action == "pause" and self.run:
             check(not self.run.draining, "unsafeState", 409)
-            wire.write(HOLD)
+            self._realtime(wire, HOLD)
             self.run.paused_at = time.monotonic()
             self.resume_event.clear()
             self.normal_pause = True
             self.state = State.PAUSED
         elif action == "resume" and self.run:
-            wire.write(RESUME)
+            self._realtime(wire, RESUME)
             self.resume_event.set()
             self.run.paused += time.monotonic() - self.run.paused_at
             self.run.paused_at = 0
             self.normal_pause = False
             self.state = State.RUNNING
         elif action == "abort":
-            self.stop("aborted")
+            check(self.stop("aborted"), "uncertain", 503)
         elif action == "origin":
             self.offset = wire.position
         elif action == "air":
@@ -317,6 +336,16 @@ class Machine:
         self.epoch += 1
         self.task = asyncio.create_task(self._stream(blocks, run))
 
+    async def _wait_for_resume(self, wire: VirtualSerial) -> None:
+        # Even a pause between two zero-length blocks must observe queued faults.
+        while not self.resume_event.is_set():
+            wire.poll()
+            try:
+                async with asyncio.timeout(0.1):
+                    await self.resume_event.wait()
+            except TimeoutError:
+                continue
+
     async def _stream(self, blocks: Iterable[Block], run: Run) -> None:
         wire = self.wire
         assert wire
@@ -325,7 +354,7 @@ class Machine:
         credit = 0.0
         try:
             async for block in read_blocks(blocks, run.kind == "job"):
-                await self.resume_event.wait()
+                await self._wait_for_resume(wire)
                 check(self.state in (State.RUNNING, State.HOMING) and wire.open, "linkLost")
                 check(dist(wire.position, block.start) < 1e-5, "uncertain")
                 run.sent += 1
@@ -347,6 +376,8 @@ class Machine:
                     tick = time.monotonic()
                     elapsed = tick - last
                     last = tick
+                    # An alarm, reset or lost link still matters during a normal hold.
+                    wire.poll()
                     if self.state == State.PAUSED:
                         continue
                     if wire.blocked:
@@ -357,7 +388,7 @@ class Machine:
                 run.executed += 1
                 if run.executed % 32 == 0:
                     await asyncio.sleep(0)
-            await self.resume_event.wait()
+            await self._wait_for_resume(wire)
             check(run.executed == run.total, "uncertain")
             run.draining = True
             async with asyncio.timeout(1.5):
@@ -410,15 +441,37 @@ class Machine:
         self.state = State.FAULT
         self.epoch += 1
 
-    def stop(self, outcome: str, error: str | None = None) -> None:
+    def stop(self, outcome: str, error: str | None = None) -> bool:
         self.state = State.ABORTING
         if self.task and self.task != asyncio.current_task():
             self.task.cancel()
-        if self.wire and self.wire.open:
-            self.wire.write(HOLD)
-            self.wire.write(RESET)
-            self.wire.frames.clear()
+        wire = self.wire
+        stopped = False
+        if wire and wire.open:
+            # Try reset independently even when the previous hold failed.
+            held = self._signal(wire, HOLD)
+            reset = self._signal(wire, RESET)
+            # Only the in-memory simulator can directly confirm this state.
+            stopped = (
+                held
+                and reset
+                and wire.open
+                and wire.active is None
+                and not wire.feed
+                and not wire.pwm
+                and not wire.air
+            )
+            wire.frames.clear()
+        if wire and (not stopped or error in ("uncertain", "linkLost", "timeout")):
+            # Even a successful fallback reset does not rehabilitate this link.
+            wire.close()
+        if not stopped:
+            if error not in ("historyUnavailable", "linkLost"):
+                error = "uncertain"
+            if outcome == "aborted":
+                outcome = "failed"
         self._end(outcome, error)
+        return stopped
 
     def inject(self, kind: Failure) -> None:
         check(

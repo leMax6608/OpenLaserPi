@@ -11,7 +11,7 @@ from openlaserpi.controllers.reports import review
 from openlaserpi.controllers.simulator import Failure
 from openlaserpi.core import Model, Problem, check, uid
 from openlaserpi.machine.owner import State
-from openlaserpi.transport.serial import ports
+from openlaserpi.transport.serial import planned_queries, ports
 
 router = APIRouter(prefix="/api", tags=["machine"])
 
@@ -133,7 +133,12 @@ async def devices(who: Administrator, request: Request, epoch: int | None = None
         and len(selected) == 1
     ):
         ticket = machine.diagnostics.review(who.key, machine.epoch, selected[0])
-    return {"ports": found, "enabled": svc.cfg.serial_enabled, "ticket": ticket}
+    return {
+        "ports": found,
+        "enabled": svc.cfg.serial_enabled,
+        "ticket": ticket,
+        "queries": planned_queries(machine.profile.protocol) if ticket else [],
+    }
 
 
 @router.post("/machine/inspect")
