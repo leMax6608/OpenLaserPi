@@ -1,31 +1,5 @@
 name: Setup packages
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/setup.yml'
-      - 'installer/**'
-      - '.github/workflows/image.yml'
-      - 'deployment/image/**'
-      - 'scripts/prepare_image.py'
-      - 'scripts/check_pi_image.sh'
-      - 'scripts/vm/**'
-      - 'scripts/package_setup.py'
-      - 'scripts/check_installed_setup.py'
-      - 'scripts/setup_sources.py'
-      - 'backend/openlaserpi/system/releases.py'
-  pull_request:
-    paths:
-      - 'installer/**'
-      - '.github/workflows/image.yml'
-      - 'deployment/image/**'
-      - 'scripts/prepare_image.py'
-      - 'scripts/check_pi_image.sh'
-      - 'scripts/vm/**'
-      - 'scripts/package_setup.py'
-      - 'scripts/setup_sources.py'
-      - 'scripts/check_installed_setup.py'
-      - '.github/workflows/setup.yml'
   workflow_dispatch:
   workflow_call:
     inputs:

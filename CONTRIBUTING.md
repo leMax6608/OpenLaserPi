@@ -35,3 +35,9 @@ Submit a focused data file with a simulator fixture, source and version. Keep un
 Use semantic versions and mark all unqualified builds as prereleases. The Python distribution version uses the corresponding PEP 440 spelling. Record changes in the changelog and preserve interoperability. Verify cold installation, browser tests, hashes, third-party notices and recovery before publishing. Release preparation never authorizes firmware changes or a physical test.
 
 Follow the [prerelease procedure](docs/development/release.md) for a build rehearsal, publication checks and failure recovery.
+
+## Continuous integration
+
+Run the checks for your change locally before opening a pull request against `main`. The **Quality** run groups the core checks, all three browsers and the Linux Setup tests into one result. A push to `main` still checks the integrated tree with Chromium. Release notes trigger the complete release gate. Path-specific Linux and integration checks remain independent.
+
+Use **Actions → Setup packages → Run workflow** to rehearse all five desktop packages on native hosts, including the full Raspberry Pi OS download. This matrix is mandatory during prerelease publication. A normal pull request or merge never starts that distribution build. Failures remain visible in Actions. Check the failed step and runner availability before submitting another build.

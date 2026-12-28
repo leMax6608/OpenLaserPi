@@ -3,7 +3,6 @@
 # OpenLaserPi
 
 [![Quality](https://github.com/leMax6608/OpenLaserPi/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/leMax6608/OpenLaserPi/actions/workflows/quality.yml)
-[![Browser compatibility](https://github.com/leMax6608/OpenLaserPi/actions/workflows/browsers.yml/badge.svg?branch=main)](https://github.com/leMax6608/OpenLaserPi/actions/workflows/browsers.yml)
 
 **OpenLaserPi** is a self-hosted web app for laser cutting and engraving. Draw in your browser, save your own material presets and simulate a job on a Raspberry Pi or a computer. Projects stay on your machine and work offline.
 
