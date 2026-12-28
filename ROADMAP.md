@@ -18,8 +18,8 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Browser workflow through simulated completion
 
 ### D · Ecosystem
-- [ ] Protected camera, MQTT Discovery, interoperability, trusted extensions
-- [ ] Backups, restore, diagnostics and update management
+- [x] Protected camera, MQTT Discovery, interoperability, trusted extensions
+- [x] Backups, restore, diagnostics, GitHub discovery and authenticated staging with local privileged apply
 
 ### E · Distribution
 - [ ] Desktop setup, build automation, platform checks and artifacts

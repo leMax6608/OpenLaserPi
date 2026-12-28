@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { KeyRound, Plus, UserRound } from 'lucide-react'
-import { api, post } from '../api/http'
+import { api, post, ApiError, jsonFile, loadJson } from '../api/http'
 import { useLang } from '../locales'
 import { useApp } from '../components/context'
 import {
   Button,
   Field,
+  FileButton,
   Header,
   LanguageSelect,
   Modal,
@@ -13,11 +14,11 @@ import {
   Panel,
   ThemeSelect,
 } from '../components/ui'
-import type { Token, User } from '../api/types'
+import type { Token, User, Language, Theme } from '../api/types'
 import { stamp } from '../utils/format'
 
 export default function Settings() {
-  const { t, language, theme } = useLang()
+  const { t, language, theme, setLanguage, setTheme } = useLang()
   const { user, setUser, action, admin, canOperate, logout, navigate } = useApp()
   const [users, listUsers] = useState<(User & { disabled: boolean })[]>([])
   const [tokens, listTokens] = useState<Token[]>([])
@@ -80,6 +81,42 @@ export default function Settings() {
               </Button>
               {admin && <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>}
             </div>
+            <details>
+              <summary>
+                {t('import')} / {t('export')}
+              </summary>
+              <p>{t('sysPrefsHelp')}</p>
+              <div className="row">
+                <Button
+                  onClick={() =>
+                    jsonFile({ version: 1, language, theme }, 'OpenLaserPi-preferences')
+                  }
+                >
+                  {t('sysPreferences')}
+                </Button>
+                <FileButton
+                  label={t('sysLoadPrefs')}
+                  accept=".json"
+                  choose={([file]) =>
+                    void action(async () => {
+                      const data = await loadJson<{
+                        version: number
+                        language: Language
+                        theme: Theme
+                      }>(file)
+                      if (
+                        data?.version !== 1 ||
+                        !['en', 'de'].includes(data.language) ||
+                        !['dark', 'light', 'system'].includes(data.theme)
+                      )
+                        throw new ApiError('invalid')
+                      setLanguage(data.language)
+                      setTheme(data.theme)
+                    })
+                  }
+                />
+              </div>
+            </details>
           </Panel>
           {admin && (
             <Panel

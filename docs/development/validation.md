@@ -9,6 +9,9 @@
 | Ubuntu 24.04 arm64 and amd64 hosted runners | Native systemd, setup, repeat install with PID check, upgrade, DB rollback, uninstall/reinstall, purge, Docker Compose health | [Linux packages 52259656098](https://github.com/leMax6608/OpenLaserPi/actions/runs/52259656098) |
 | Ubuntu 24.04 hosted runner | 122 Python tests including Studio compilation, Quality | [Quality 52261128860](https://github.com/leMax6608/OpenLaserPi/actions/runs/52261128860) |
 | macOS 27 arm64 | Studio and materials, 10 Vitest cases, 2 Chromium journeys including review, simulation and accessibility checks | Local run, 2026-12-28 |
+| Ubuntu 24.04 hosted runner | Studio including generated program approval in Chromium | [Quality 52263962098](https://github.com/leMax6608/OpenLaserPi/actions/runs/52263962098) |
+| Ubuntu 24.04 hosted runner | Paho against isolated MQTT wire peer, local image provider and data plugins | [Quality 52267406699](https://github.com/leMax6608/OpenLaserPi/actions/runs/52267406699) |
+| macOS 27 arm64 | 188 Python tests including authenticated backups and update fixtures, 10 Vitest cases, 5 Chromium journeys including restore, verification, forced login and axe scans | Local run, 2026-12-28 |
 | SCULPFUN S30, Raspberry Pi, physical USB, enclosure/interlock and optical output | Not run | Independent local review required |
 
 Counts apply to the revision tested. The controller PTY is software. The browser test uses a disposable data directory and a faster virtual clock. No tests should target a live server or machine.

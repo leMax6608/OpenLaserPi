@@ -28,14 +28,14 @@ if (( deps )); then
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 python3-venv ca-certificates curl
 fi
-python3 -c 'import sys,venv;sys.exit(not ((3,11)<=sys.version_info[:2]<=(3,14)))' || fail "Install Python 3.11–3.14 and python3-venv."
+python3 -I -c 'import sys,venv;sys.exit(not ((3,11)<=sys.version_info[:2]<=(3,14)))' || fail "Install Python 3.11–3.14 and python3-venv."
 command -v curl >/dev/null || fail "Install curl or use --install-deps."
 if (( rollback )); then
     [[ -L $base/previous && -f $base/previous.sqlite ]] || fail "No rollback snapshot."
     previous=$(readlink -f "$base/previous")
     [[ -d $previous && $previous == "$base"/releases/* ]] || fail "Missing previous build."
     enter_maintenance
-    cp -p "$data/state.sqlite" "$base/replaced-$(date +%s).sqlite"
+    snapshot_db "$base/replaced-$(date +%s).sqlite"
     rm -f -- "$data/state.sqlite-shm" "$data/state.sqlite-wal"
     install -o openlaserpi -g openlaserpi -m 0600 "$base/previous.sqlite" "$data/state.sqlite"
     point_to "$previous"
@@ -82,12 +82,12 @@ if [[ ! -f $dest/ready ]]; then
         install -D -m 0644 "$file" "$dest/$file"
     done < "$dest/SHA256SUMS"
     (cd "$dest" && sha256sum --check --quiet SHA256SUMS)
-    python3 -m venv "$dest/venv"
+    python3 -I -m venv "$dest/venv"
     args=(--isolated --disable-pip-version-check install --only-binary=:all: --require-hashes --no-cache-dir)
     if [[ -n $wheels ]]; then args+=(--no-index "--find-links=$wheels"); fi
-    "$dest/venv/bin/python" -m pip "${args[@]}" -r "$dest/deployment/requirements.txt"
-    "$dest/venv/bin/python" -m pip check
-    PYTHONPATH="$dest/backend" "$dest/venv/bin/python" -c 'from openlaserpi.main import app; from openlaserpi.configuration.profiles import builtin_profiles; assert builtin_profiles()'
+    "$dest/venv/bin/python" -I -m pip "${args[@]}" -r "$dest/deployment/requirements.txt"
+    "$dest/venv/bin/python" -I -m pip check
+    "$dest/venv/bin/python" -I -c 'import sys; sys.path.insert(0,sys.argv[1]); from openlaserpi.main import app; from openlaserpi.configuration.profiles import builtin_profiles; assert builtin_profiles()' "$dest/backend"
     touch "$dest/ready"
 fi
 current=$(readlink -f "$base/current" || true)
@@ -97,14 +97,7 @@ if [[ $current == "$dest" ]] && systemctl is-active --quiet openlaserpi && healt
 fi
 enter_maintenance
 if [[ -d "$current" && $current != "$dest" && -e $data/state.sqlite ]]; then
-    python3 - "$data/state.sqlite" "$base/previous.tmp" <<'PY'
-import os,sqlite3,sys
-os.umask(0o077)
-with sqlite3.connect(sys.argv[1]) as source, sqlite3.connect(sys.argv[2]) as target:
-    source.backup(target)
-    assert target.execute("PRAGMA integrity_check").fetchone()==("ok",)
-PY
-    mv -f "$base/previous.tmp" "$base/previous.sqlite"
+    snapshot_db "$base/previous.sqlite"
     ln -sfn "$current" "$base/previous"
 fi
 point_to "$dest"

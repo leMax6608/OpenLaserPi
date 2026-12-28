@@ -14,12 +14,12 @@ export async function request(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<Response> {
-  const upload = body instanceof FormData
+  const upload = body instanceof FormData || body instanceof Blob
   let response: Response
   try {
     response = await fetch('/api' + url, {
       method,
-      signal: signal ?? AbortSignal.timeout(60000),
+      signal: signal ?? AbortSignal.timeout(url.startsWith('/system/') ? 660000 : 60000),
       credentials: 'same-origin',
       headers: {
         'X-OpenLaserPi': '1',

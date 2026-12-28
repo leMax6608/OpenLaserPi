@@ -865,6 +865,7 @@ name = "openlaserpi"
 version = "0.1.0a1"
 source = { editable = "." }
 dependencies = [
+    { name = "cryptography" },
     { name = "defusedxml" },
     { name = "fastapi" },
     { name = "fonttools" },
@@ -898,6 +899,7 @@ setup = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = ">=46,<52" },
     { name = "defusedxml", specifier = "==0.7.1" },
     { name = "fastapi", specifier = ">=0.120,<1" },
     { name = "fonttools", specifier = ">=4.58,<5" },

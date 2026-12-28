@@ -47,6 +47,9 @@ class Guard:
             else 5 * 1024**2
         )
 
+        if url == "/api/system/backups/import":
+            cap = self.cfg.quota + 512 * 1024**2
+
         async def limited() -> Message:
             nonlocal size
             message = await receive()
@@ -91,14 +94,21 @@ class Guard:
                 )
             svc = scope["app"].state.service
             write = method not in ("GET", "HEAD")
+            read = not write and url.startswith("/api/") and url != "/api/health"
+            if (read and svc.restoring) or (write and svc.locked):
+                raise Problem("maintenance", 503)
             if write and svc.maintenance and url != "/api/machine/control":
                 raise Problem("maintenance", 503)
             if write:
                 svc.writers += 1
+            if read:
+                svc.readers += 1
             try:
                 await self.app(scope, limited, secure)
             finally:
                 if write:
                     svc.writers -= 1
+                if read:
+                    svc.readers -= 1
         except Problem as exc:
             await JSONResponse({"code": exc.code}, status_code=exc.status)(scope, receive, secure)

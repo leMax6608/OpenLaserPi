@@ -11,6 +11,7 @@ Group=openlaserpi
 WorkingDirectory=/opt/openlaserpi/current
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONPATH=/opt/openlaserpi/current/backend
+Environment=OLP_MANAGED=1
 Environment=OLP_DATA=/var/lib/openlaserpi
 Environment=OLP_WEB=/opt/openlaserpi/current/frontend/dist
 Environment=OLP_MAINTENANCE=/run/openlaserpi.maintenance

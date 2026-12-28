@@ -14,6 +14,7 @@ from openlaserpi.machine.owner import Machine
 from openlaserpi.materials.schema import seed_recipes
 from openlaserpi.plugins.catalog import Catalog
 from openlaserpi.system.health import health
+from openlaserpi.system.vault import Vault
 
 logger = logging.getLogger(__name__)
 
@@ -26,12 +27,22 @@ class Service:
         seed_recipes(self.db)
         self.builtins = set(builtin_profiles())
         self.auth = Auth(self.db, cfg)
-        self.machine = Machine(self.db, cfg)
         self.host = health(cfg.root)
         self.clients = 0
         self.writers = 0
+        self.readers = 0
+        self.locked = False
+        self.restoring = False
+        self.stopping = False
         self.worker = asyncio.Semaphore(2)
+        self.vault = Vault(cfg)
         self.library = Library(self.db, cfg)
+        self.attach()
+        self.publisher = asyncio.create_task(self.external())
+        self.poller = asyncio.create_task(self.monitor())
+
+    def attach(self) -> None:
+        self.machine = Machine(self.db, self.cfg)
         self.jobs = Scheduler(self.db, self.machine, self.library, self.worker)
         self.cameras = Cameras(self.db)
         self.jobs.observers.append(self.cameras.job)
@@ -40,18 +51,31 @@ class Service:
         self.jobs.observers.append(self.plugin_event)
         self.mqtt = Publisher(self.db)
         self.jobs.observers.append(self.mqtt.job)
-        self.publisher = asyncio.create_task(self.external())
-        self.poller = asyncio.create_task(self.monitor())
+
+    async def detach(self) -> None:
+        await self.machine.shutdown()
+        await self.cameras.close()
+        await self.mqtt.close()
 
     @property
     def maintenance(self) -> bool:
-        return bool(self.cfg.maintenance and self.cfg.maintenance.exists())
+        return (
+            self.stopping
+            or self.locked
+            or bool(self.cfg.maintenance and self.cfg.maintenance.exists())
+        )
 
     @property
     def safe(self) -> bool:
+        return self.quiet and not self.writers and not self.locked
+
+    @property
+    def quiet(self) -> bool:
         return (
-            not self.writers
-            and not self.machine.busy
+            not self.machine.busy
+            and not self.cameras.pending
+            and not self.cameras.recorders
+            and not self.cameras.rendering
             and self.machine.profile.simulated
             and self.machine.state in ("idle", "disconnected")
             and self.machine.fault is None
@@ -85,7 +109,7 @@ class Service:
     async def external(self) -> None:
         while True:
             await asyncio.sleep(1)
-            if self.mqtt.connection:
+            if not self.restoring and self.mqtt.connection:
                 self.mqtt.report(self.snapshot())
 
     async def monitor(self) -> None:
@@ -101,7 +125,5 @@ class Service:
         self.poller.cancel()
         self.publisher.cancel()
         await asyncio.gather(self.poller, self.publisher, return_exceptions=True)
-        await self.machine.shutdown()
-        await self.cameras.close()
-        await self.mqtt.close()
+        await self.detach()
         self.db.close()

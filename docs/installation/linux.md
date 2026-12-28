@@ -43,6 +43,8 @@ The script preserves existing /etc/openlaserpi/server.env. Subsequent invocation
 
 ## Administration and rollback
 
+See [backup, update and disaster recovery](recovery.md) for the encrypted archive, independent key and manual GitHub release checks.
+
 - The unprivileged user openlaserpi owns /var/lib/openlaserpi. Application code and the virtual environment live in /opt/openlaserpi/releases with a current symlink. The unit is /etc/systemd/system/openlaserpi.service. Inspect `sudo journalctl -u openlaserpi -n 80 --no-pager` for rate-limited service output.
 - After confirming the simulator is idle and the physical machine is isolated, use `sudo systemctl stop openlaserpi`, `sudo systemctl start openlaserpi` or `sudo systemctl restart openlaserpi`. A forced stop while a job is active interrupts it. Never assume a disconnected physical controller has stopped.
 - For a full recovery copy, stop the idle service and copy /var/lib/openlaserpi and /etc/openlaserpi with ownership and permissions preserved to private encrypted storage. The database and keys are sensitive. Restart afterwards. Test recovery on an isolated host with the same build.

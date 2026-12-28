@@ -1,0 +1,41 @@
+# Backup, update and disaster recovery
+
+Use a local administrator session. Resolve alarms and interrupted work, isolate physical equipment and select an idle simulator before maintenance. Check available disk space. Keep a second, offline copy of every important archive. Never attach backups, credentials, recovery keys or camera files to issues.
+
+## Protect your data
+
+In **System → Create backup**, wait for completion. Use **Verify & review** to check the tag, database, migrations, contents and hashes. Download the .olpb archive to a trusted location. Compare its SHA-256 using `sha256sum FILE.olpb` on Linux, `shasum -a 256 FILE.olpb` on macOS, or `Get-FileHash FILE.olpb` in PowerShell.
+
+The first backup creates a random recovery key. Copy **private/recovery.key** from the data directory separately over a verified secure channel into encrypted offline storage. On a native installation it is /var/lib/openlaserpi/private/recovery.key, owned by openlaserpi with mode 0600. A local administrator can copy it straight to a mounted encrypted drive with `sudo install -m 0600 /var/lib/openlaserpi/private/recovery.key /media/SECURE/recovery.key`. Replace the mount path, verify the copy and unmount the drive. The key is never sent through the web interface. Losing the key loses access to the archives. An attacker with both can read and replace their contents.
+
+Each archive contains the committed database including password hashes, profile and project revisions, processing settings, job records, referenced file contents and camera stills. Session and API credentials are removed. Machine-specific environment settings, the MQTT password file, SSH keys, recovery key and archives themselves are excluded. Copy /etc/openlaserpi separately if needed. Store full host backups under access control. For data outside the application limit use the [stopped-service backup procedure](linux.md#administration-and-rollback).
+
+There are eight ordinary slots and a ninth emergency slot. Creation, upload, verification and restore check available space. Allow at least three times the archive size plus room for a backup of the current data. The embedded database has a 384 MiB limit. The combined archive limit is the configured content quota plus 512 MiB. Keep file size and quota settings large enough for older data.
+
+## Restore
+
+1. On a replacement host install the same release or a compatible later one. Start in simulation and complete the initial administrator setup. Keep it isolated from other devices.
+2. Before importing, stop the idle service. Preserve the target key and all data if it has been used. With the encrypted drive mounted, restore the original 32-byte key using `sudo install -o openlaserpi -g openlaserpi -m 0600 /media/SECURE/recovery.key /var/lib/openlaserpi/private/recovery.key`. Restart the service. This step is unnecessary on the original instance with its intact key.
+3. In **System → Import backup** select the archive. Invalid tags, paths, schema versions, missing references and mismatched hashes fail verification. Review the report and compare the checksum. Make sure you know the original administrator credentials.
+4. Type **RESTORE** and enter the current administrator password. A recovery snapshot of the current state is created before replacement. The service restores the database using SQLite's [backup interface](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection.backup). Content files are placed before the database switch. A crash can leave unused content on disk. Keep the offline copy until recovery has been checked.
+5. Sign in with an account from the restored state. Sessions, API tokens and job approvals are invalidated. Review accounts and privileges because older passwords and account roles are restored. Confirm projects, files, presets and history. The instance keeps its device ID. It starts with the simulator, disabled cameras, extensions and MQTT. Re-enter or remove any local broker credentials before explicitly re-enabling integrations. Interrupted work stays interrupted. To undo, repeat with the recovery point.
+
+The service uses the [cryptography library](https://cryptography.io/en/latest/hazmat/primitives/symmetric-encryption/) for authenticated encryption. Format 1 consists of the ASCII identifier OLP-BACKUP, byte 1, a 12-byte random nonce, AES-256-GCM ciphertext of an uncompressed restricted USTAR archive, and a 16-byte tag. The header through the nonce is authenticated. Decryption goes to private scratch space. No archive member is read before verification. The format does not protect a compromised server that holds the key.
+
+## Updates
+
+**System → Check GitHub** makes an explicit HTTPS request. Stable excludes previews. The preview channel also lists alpha, beta and RC releases. Results are limited to the newest 50 published records returned by GitHub. Versions with missing or malformed server assets are ignored. Review the release page, its author, notes and compatibility before approval. A digest from the [GitHub assets API](https://docs.github.com/en/rest/releases/assets) verifies artifact integrity relative to that account. It does not provide independent publisher authentication or code signing.
+
+On a native managed installation, entering **UPDATE** with your password stages the selected newer release after rechecking the tag, SHA-256, expansion limit, archive entries and internal manifest. It also creates a recovery point. The web service has no sudo privileges. Copy the displayed command into a trusted local shell on the Pi. It follows this structure.
+
+```sh
+sudo python3 -I /opt/openlaserpi/current/deployment/raspberry-pi/apply_update.py VERSION SHA256
+```
+
+The root-owned helper fetches the digest again, copies the fixed staged file into root-owned temporary storage, rechecks all bytes and runs the native installer. The installation guard checks machine state again before stopping the service. The installer preserves user data and never flashes controllers. Keep the previous archive, key and a full offline copy. Follow the [rollback instructions](linux.md#administration-and-rollback) on failure.
+
+The native **Restart service** and **Stop service** actions affect only this service. Each requires your password and typed confirmation. Restart is performed by systemd. To recover after a stop use `sudo systemctl start openlaserpi` on the host. Docker and development installations handle service lifecycle and updates externally.
+
+## Diagnostics
+
+Use **Export diagnostics** to download an allowlisted snapshot including runtime versions, health, storage, machine state and the last 100 event codes. The database audit is bounded to approximately 2,000 events. The service limits journal output and disables request access logs. Inspect any report before sharing. User preferences can be exported under **Settings**. Machine profiles, projects and materials have separate, versioned exports.

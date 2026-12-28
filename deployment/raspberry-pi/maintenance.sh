@@ -39,16 +39,21 @@ enter_maintenance() {
     install -m 0600 /dev/null "$guard"
     trap 'rm -f -- "$guard"' EXIT
     if systemctl is-active --quiet openlaserpi; then
-        health | python3 -c 'import json,sys; data=json.load(sys.stdin);sys.exit(0 if data.get("maintenance") and data.get("safe") else 1)' ||
+        health | python3 -I -c 'import json,sys; data=json.load(sys.stdin);sys.exit(0 if data.get("maintenance") and data.get("safe") else 1)' ||
           fail "Server busy or machine state unknown. Resolve this locally first."
         systemctl stop openlaserpi
     elif [[ -e $data/state.sqlite ]]; then
-        python3 - "$data/state.sqlite" <<'PY' || fail "Resolve interrupted work before changing the installation."
-import sqlite3,sys
+        runuser -u openlaserpi -- python3 -I - "$data/state.sqlite" <<'PYTHON' || fail "An idle simulator is required. Resolve interrupted work and isolate physical equipment first."
+import json,sqlite3,sys
 db=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True)
+db.execute("PRAGMA trusted_schema=OFF")
 if db.execute("SELECT 1 FROM jobs WHERE state IN ('running','paused','aborting') LIMIT 1").fetchone():
     sys.exit(1)
-PY
+row=db.execute("SELECT value FROM config WHERE key='profile'").fetchone()
+key=json.loads(row[0]) if row else "simulator"
+profile=db.execute("SELECT data FROM records WHERE kind='profiles' AND id=?", (key,)).fetchone()
+sys.exit(0 if profile and json.loads(profile[0])["protocol"]=="simulator" else 1)
+PYTHON
     fi
 }
 
@@ -67,4 +72,34 @@ point_to() {
     mv -Tf "$base/next" "$base/current"
     install -m 0644 "$target/deployment/systemd/openlaserpi.service" "$unit"
     systemctl daemon-reload
+}
+
+
+# Read service-owned state as the service account, never through privileged SQLite.
+snapshot_db() {
+    local output=$1
+    [[ -f $data/state.sqlite && ! -L $data/state.sqlite ]] || fail "Invalid database path."
+    (
+        umask 077
+        runuser -u openlaserpi -- python3 -I - "$data/state.sqlite" <<'PYTHON' > "$output.tmp"
+import os,shutil,sqlite3,sys,tempfile
+os.umask(0o077)
+with tempfile.TemporaryDirectory(dir=os.path.dirname(sys.argv[1])) as temp:
+    file=os.path.join(temp,"snapshot.sqlite")
+    source=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True)
+    source.execute("PRAGMA trusted_schema=OFF")
+    target=sqlite3.connect(file)
+    source.backup(target)
+    target.execute("PRAGMA trusted_schema=OFF")
+    target.execute("PRAGMA journal_mode=DELETE")
+    target.execute("DELETE FROM credentials")
+    target.commit()
+    assert target.execute("PRAGMA integrity_check").fetchone()==("ok",)
+    target.close()
+    with open(file,"rb") as f:
+        shutil.copyfileobj(f, sys.stdout.buffer)
+PYTHON
+    )
+    test -s "$output.tmp" || fail "Database snapshot missing."
+    mv -f "$output.tmp" "$output"
 }

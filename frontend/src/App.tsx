@@ -19,6 +19,7 @@ import {
   LogOut,
   Menu,
   Settings2,
+  HardDrive,
   SlidersHorizontal,
   Usb,
   X,
@@ -47,6 +48,7 @@ const pages: Record<string, React.ComponentType> = {
   files: lazy(() => import('./pages/Files')),
   jobs: lazy(() => import('./pages/Jobs')),
   machine: Control,
+  system: lazy(() => import('./pages/System')),
   settings: Settings,
   profiles: Profiles,
   help: Help,
@@ -77,6 +79,7 @@ const groups: [string, [string, LucideIcon][]][] = [
       ['integrations', Radio],
       ['plugins', Puzzle],
       ['settings', Settings2],
+      ['system', HardDrive],
       ['help', CircleHelp],
     ],
   ],
@@ -278,19 +281,21 @@ function Shell({
             {groups.map(([group, items]) => (
               <div key={group}>
                 <span className="section-label">{t(group)}</span>
-                {items.map(([id, Icon]) => (
-                  <a
-                    href={'#/' + id}
-                    key={id}
-                    title={t(id)}
-                    aria-label={t(id)}
-                    onClick={() => toggle(false)}
-                    aria-current={page === id ? 'page' : undefined}
-                  >
-                    <Icon />
-                    {t(id)}
-                  </a>
-                ))}
+                {items
+                  .filter(([id]) => id !== 'system' || admin)
+                  .map(([id, Icon]) => (
+                    <a
+                      href={'#/' + id}
+                      key={id}
+                      title={t(id)}
+                      aria-label={t(id)}
+                      onClick={() => toggle(false)}
+                      aria-current={page === id ? 'page' : undefined}
+                    >
+                      <Icon />
+                      {t(id)}
+                    </a>
+                  ))}
               </div>
             ))}
           </nav>

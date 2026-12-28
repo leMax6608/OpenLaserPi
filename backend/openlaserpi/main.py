@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from openlaserpi import VERSION
-from openlaserpi.api import accounts, cameras, integrations, jobs, machine, plugins, studio
+from openlaserpi.api import accounts, cameras, integrations, jobs, machine, plugins, studio, system
 from openlaserpi.authentication.http import Guard, origin_ok
 from openlaserpi.authentication.service import COOKIE, Reader
 from openlaserpi.core import Config, Problem
@@ -62,6 +62,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     app.include_router(integrations.router)
     app.include_router(cameras.router)
     app.include_router(plugins.router)
+    app.include_router(system.router)
 
     @app.exception_handler(Problem)
     async def problem(request: Request, exc: Problem):
@@ -106,7 +107,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     async def events(ws: WebSocket):
         svc: Service = ws.app.state.service
         header = ws.headers.get("authorization", "")
-        if not origin_ok(ws.headers, cfg, not header) or svc.clients >= 24:
+        if svc.restoring or not origin_ok(ws.headers, cfg, not header) or svc.clients >= 24:
             await ws.close(code=1008)
             return
         raw = header.removeprefix("Bearer ") if header else ws.cookies.get(COOKIE)
@@ -119,6 +120,9 @@ def create_app(config: Config | None = None) -> FastAPI:
         try:
             await ws.accept()
             while True:
+                if svc.restoring:
+                    await ws.close(code=1012)
+                    return
                 svc.auth.authenticate(raw, bool(header))
                 async with asyncio.timeout(2):
                     await ws.send_json(svc.snapshot())
@@ -150,7 +154,7 @@ def run() -> None:
     handler = logging.StreamHandler()
     handler.setFormatter(JsonLog())
     logging.basicConfig(level=logging.INFO, handlers=[handler])
-    uvicorn.run(
+    cfg = uvicorn.Config(
         app,
         host=os.getenv("OLP_HOST", "127.0.0.1"),
         port=int(os.getenv("OLP_PORT", "8787")),
@@ -161,6 +165,20 @@ def run() -> None:
         access_log=False,
         log_config=None,
     )
+    server = uvicorn.Server(cfg)
+    restart = False
+
+    def request_exit(relaunch: bool) -> None:
+        nonlocal restart
+        restart = relaunch
+        server.should_exit = True
+
+    if os.getenv("OLP_MANAGED") == "1":
+        app.state.request_exit = request_exit
+    server.run()
+    if restart:
+        # EX_TEMPFAIL requests a fresh process via the native systemd service.
+        raise SystemExit(75)
 
 
 if __name__ == "__main__":

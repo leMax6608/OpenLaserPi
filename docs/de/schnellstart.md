@@ -47,3 +47,5 @@ curl -fsS http://127.0.0.1:8787/api/health
 Der Dienst läuft unter openlaserpi. Prüfe ihn mit `systemctl status openlaserpi`. Vor Updates den Simulator in Bereitschaft bringen und die Daten unter /var/lib/openlaserpi sowie die Konfiguration unter /etc/openlaserpi bei gestopptem Dienst sichern. Erneutes Installieren erhält die Einstellungen. Mit `sudo bash uninstall.sh` entfernst du den Dienst unter Erhalt der Daten. Die [englische Anleitung](../installation/linux.md) erklärt Wiederherstellung und Docker.
 
 Eine erfolgreiche Installation auf einem Linux-Runner belegt keine Prüfung auf einem Raspberry Pi oder SCULPFUN S30. Die 32-Bit-Variante wird derzeit nicht angeboten.
+
+Für Sicherungen, Wiederherstellung und Updates siehe [Betrieb und Sicherung](sicherung.md).
