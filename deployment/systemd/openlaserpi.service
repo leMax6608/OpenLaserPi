@@ -1,0 +1,41 @@
+[Unit]
+Description=OpenLaserPi local server
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=openlaserpi
+Group=openlaserpi
+WorkingDirectory=/opt/openlaserpi/current
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONPATH=/opt/openlaserpi/current/backend
+Environment=OLP_DATA=/var/lib/openlaserpi
+Environment=OLP_WEB=/opt/openlaserpi/current/frontend/dist
+Environment=OLP_MAINTENANCE=/run/openlaserpi.maintenance
+EnvironmentFile=/etc/openlaserpi/server.env
+ExecStart=/opt/openlaserpi/current/venv/bin/python -m openlaserpi.main
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+StateDirectory=openlaserpi
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LogRateLimitIntervalSec=60s
+LogRateLimitBurst=100
+TasksMax=96
+
+[Install]
+WantedBy=multi-user.target

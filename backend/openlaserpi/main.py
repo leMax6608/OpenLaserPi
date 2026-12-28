@@ -85,7 +85,13 @@ def create_app(config: Config | None = None) -> FastAPI:
 
     @app.get("/api/health")
     async def health():
-        return {"ok": True, "version": VERSION}
+        svc: Service = app.state.service
+        return {
+            "ok": True,
+            "version": VERSION,
+            "maintenance": svc.maintenance,
+            "safe": svc.safe if svc.maintenance else False,
+        }
 
     @app.get("/api/openapi.json", include_in_schema=False)
     async def schema(who: Reader):

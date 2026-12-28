@@ -89,6 +89,16 @@ class Guard:
                 scope["app"].state.service.auth.limits.charge(
                     "http:" + (client[0] if client else "?"), 600
                 )
-            await self.app(scope, limited, secure)
+            svc = scope["app"].state.service
+            write = method not in ("GET", "HEAD")
+            if write and svc.maintenance and url != "/api/machine/control":
+                raise Problem("maintenance", 503)
+            if write:
+                svc.writers += 1
+            try:
+                await self.app(scope, limited, secure)
+            finally:
+                if write:
+                    svc.writers -= 1
         except Problem as exc:
             await JSONResponse({"code": exc.code}, status_code=exc.status)(scope, receive, secure)

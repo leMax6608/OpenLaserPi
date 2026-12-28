@@ -1,0 +1,53 @@
+name: Linux packages
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/linux.yml'
+      - 'deployment/**'
+      - 'scripts/package_server.py'
+      - 'scripts/test_linux.sh'
+      - 'install.sh'
+      - 'uninstall.sh'
+      - 'docker-compose.yml'
+      - '.dockerignore'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24.24.0"
+          package-manager-cache: false
+      - run: |
+          npm install -g pnpm@11.25.0
+          pnpm --dir frontend install --frozen-lockfile
+          make build
+          python3 scripts/package_server.py
+      - run: bash scripts/test_linux.sh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+      - if: failure()
+        run: sudo journalctl -u openlaserpi -n 40 --no-pager
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: server-${{ matrix.os }}
+          path: artifacts/*.tar.gz*
+          if-no-files-found: error
+      - name: Test container on the runner architecture
+        run: |
+          docker compose -f docker-compose.yml build
+          docker compose -f docker-compose.yml up -d --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8787/api/health
+          docker compose -f docker-compose.yml down -v

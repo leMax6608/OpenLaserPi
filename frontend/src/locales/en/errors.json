@@ -41,5 +41,6 @@
   "error.axis": "Axis or movement increment is not supported.",
   "error.query": "Only approved read-only queries are allowed.",
   "error.builtin": "Built-in profiles are read-only.",
-  "error.inUse": "Switch to another profile first."
+  "error.inUse": "Switch to another profile first.",
+  "error.maintenance": "Maintenance in progress. Try again shortly."
 }

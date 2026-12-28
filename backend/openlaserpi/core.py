@@ -51,6 +51,7 @@ class Config:
     lifetime: int = 8 * 3600
     simulation_rate: float = 2.0
     serial_enabled: bool = False
+    maintenance: Path | None = None
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -63,5 +64,8 @@ class Config:
             public_origin=os.getenv("OLP_ORIGIN", "").rstrip("/"),
             max_file=min(32, max(1, int(os.getenv("OLP_MAX_FILE_MB", "8")))) * 1024**2,
             quota=max(32, int(os.getenv("OLP_STORAGE_MB", "512"))) * 1024**2,
+            maintenance=Path(os.environ["OLP_MAINTENANCE"])
+            if os.getenv("OLP_MAINTENANCE")
+            else None,
             serial_enabled=os.getenv("OLP_SERIAL_DIAGNOSTICS") == "1",
         )

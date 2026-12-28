@@ -54,6 +54,7 @@ async def status(who: Reader, request: Request):
 @router.post("/machine/control")
 async def control(data: Command, who: Operator, request: Request):
     svc = request.app.state.service
+    check(not svc.maintenance or data.action in ("abort", "pause"), "maintenance", 503)
     try:
         svc.machine.control(actor=who.id, **data.model_dump())
         if data.action in ("pause", "resume"):

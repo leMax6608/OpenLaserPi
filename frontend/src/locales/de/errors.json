@@ -41,5 +41,6 @@
   "error.axis": "Achse oder Schrittweite wird nicht unterstützt.",
   "error.query": "Nur freigegebene Leseabfragen sind zulässig.",
   "error.builtin": "Mitgelieferte Profile sind schreibgeschützt.",
-  "error.inUse": "Wechsle zuerst zu einem anderen Profil."
+  "error.inUse": "Wechsle zuerst zu einem anderen Profil.",
+  "error.maintenance": "Wartung läuft. Versuche es gleich erneut."
 }

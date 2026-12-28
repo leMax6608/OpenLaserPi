@@ -24,10 +24,25 @@ class Service:
         self.machine = Machine(self.db, cfg)
         self.host = health(cfg.root)
         self.clients = 0
+        self.writers = 0
         self.worker = asyncio.Semaphore(2)
         self.library = Library(self.db, cfg)
         self.jobs = Scheduler(self.db, self.machine, self.library, self.worker)
         self.poller = asyncio.create_task(self.monitor())
+
+    @property
+    def maintenance(self) -> bool:
+        return bool(self.cfg.maintenance and self.cfg.maintenance.exists())
+
+    @property
+    def safe(self) -> bool:
+        return (
+            not self.writers
+            and not self.machine.busy
+            and self.machine.profile.simulated
+            and self.machine.state in ("idle", "disconnected")
+            and self.machine.fault is None
+        )
 
     def profiles(self) -> list[dict[str, Any]]:
         rows = self.db.all("SELECT id FROM records WHERE kind='profiles' ORDER BY name")

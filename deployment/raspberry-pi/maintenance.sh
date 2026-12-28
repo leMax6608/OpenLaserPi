@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Shared by the privileged installer and uninstaller.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+base=/opt/openlaserpi
+data=/var/lib/openlaserpi
+config=/etc/openlaserpi
+unit=/etc/systemd/system/openlaserpi.service
+guard=/run/openlaserpi.maintenance
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+require_system() {
+    [[ $EUID -eq 0 ]] || fail "Run with sudo on the target Linux host."
+    [[ $(uname -s) == Linux && -d /run/systemd/system ]] || fail "A systemd Linux host is required."
+    [[ -f /etc/debian_version ]] || fail "Only Debian family systems are covered."
+    case "$(dpkg --print-architecture)" in
+        amd64|arm64) ;;
+        *) fail "This package needs amd64 or arm64. No verified armhf wheel set is available." ;;
+    esac
+    exec 9>/run/openlaserpi-installer.lock
+    flock -n 9 || fail "Another installation is active."
+    [[ ! -L $base && ! -L $config && ! -L $data ]] || fail "Unexpected symlink in installation paths."
+    if [[ -e $unit && ! -f $base/managed ]]; then
+        fail "Existing unmanaged service detected. Review the manual migration guide."
+    fi
+}
+
+health() {
+    local port=8787
+    if [[ -f $config/server.env ]]; then
+        port=$(sed -n 's/^OLP_PORT=\([0-9]*\)$/\1/p' "$config/server.env")
+        port=${port:-8787}
+    fi
+    [[ "$port" =~ ^[0-9]+$ ]] || return 1
+    curl -fsS --noproxy '*' --max-time 3 "http://127.0.0.1:$port/api/health"
+}
+
+enter_maintenance() {
+    install -m 0600 /dev/null "$guard"
+    trap 'rm -f -- "$guard"' EXIT
+    if systemctl is-active --quiet openlaserpi; then
+        health | python3 -c 'import json,sys; data=json.load(sys.stdin);sys.exit(0 if data.get("maintenance") and data.get("safe") else 1)' ||
+          fail "Server busy or machine state unknown. Resolve this locally first."
+        systemctl stop openlaserpi
+    elif [[ -e $data/state.sqlite ]]; then
+        python3 - "$data/state.sqlite" <<'PY' || fail "Resolve interrupted work before changing the installation."
+import sqlite3,sys
+db=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True)
+if db.execute("SELECT 1 FROM jobs WHERE state IN ('running','paused','aborting') LIMIT 1").fetchone():
+    sys.exit(1)
+PY
+    fi
+}
+
+wait_healthy() {
+    for attempt in $(seq 1 25); do
+        if health 2>/dev/null | grep -q '"ok":true'; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+
+point_to() {
+    local target=$1
+    [[ $target == "$base"/releases/* && -f $target/deployment/systemd/openlaserpi.service ]] || fail "Invalid release path."
+    ln -sfn "$target" "$base/next"
+    mv -Tf "$base/next" "$base/current"
+    install -m 0644 "$target/deployment/systemd/openlaserpi.service" "$unit"
+    systemctl daemon-reload
+}
