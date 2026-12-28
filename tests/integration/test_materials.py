@@ -97,6 +97,10 @@ def test_save_pair_delete_and_replay_saved_snapshot(client):
         meta = client.get("/api/jobs/" + job["id"]).json()["metadata"]
         assert meta["material"] == "Wood · 4 mm"
         assert meta["source"]["design"]["layers"][0][process]["stock"]["revision"] == 1
+        summary = client.get("/api/jobs/" + job["id"] + "/processes").json()
+        (item,) = summary["items"]
+        assert item["settings"] == meta["source"]["design"]["layers"][0][process]
+        assert item["settings"]["power"] == item["pwm"] == 0
 
 
 def test_incomplete_profile_accepts_untested_notes_only_and_never_activates(client):

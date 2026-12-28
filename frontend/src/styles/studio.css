@@ -486,3 +486,23 @@ i.engrave {
   background: #fff;
   border: 1px solid var(--border);
 }
+
+.job-process {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.job-process .row > div {
+  flex: 1;
+  min-width: 0;
+}
+.job-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}

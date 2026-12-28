@@ -12,6 +12,7 @@ from openlaserpi.core import Model, check
 from openlaserpi.database.store import now
 from openlaserpi.gcode.model import Context
 from openlaserpi.jobs.library import VISIBLE, safe_name
+from openlaserpi.jobs.processes import settings_page
 from openlaserpi.jobs.scheduler import COLUMNS, evaluate
 
 router = APIRouter(prefix="/api", tags=["library"])
@@ -257,6 +258,23 @@ async def original_design(request: Request, who: Reader, key: str):
             "Content-Disposition": f'attachment; filename="design-{design[:12]}.openlaserpi.json"'
         },
     )
+
+
+@router.get("/jobs/{key}/processes")
+async def job_processes(
+    request: Request,
+    who: Reader,
+    key: str,
+    offset: int = Query(0, ge=0, le=1000),
+    limit: int = Query(6, ge=1, le=20),
+):
+    svc = request.app.state.service
+    record = svc.jobs.job(key)
+    design = record["design_hash"]
+    check(design, "notFound", 404)
+    async with svc.worker:
+        body = svc.library.design(design)
+        return await asyncio.to_thread(settings_page, body, record["profile"], offset, limit)
 
 
 @router.get("/jobs/{key}/download")

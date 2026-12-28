@@ -1,0 +1,19 @@
+{
+  "jobProcessTitle": "Studio-Werte für diesen Auftrag",
+  "jobProcessHint": "Diese Werte stammen aus dem gespeicherten Entwurf. Sie berücksichtigen lokale Änderungen und bleiben von der aktuellen Bibliothek unabhängig.",
+  "jobProcessOne": "{layer} · 1 Objekt",
+  "jobProcessMany": "{layer} · {count} Objekte",
+  "jobProcessOverride": "{layer} · {name} · Eigene Objektwerte",
+  "jobProcessPower": "PWM-Sollwert",
+  "jobProcessPasses": "{count} Durchgänge",
+  "jobProcessSingle": "1 Durchgang",
+  "jobProcessBack": "Vorherige Werte",
+  "jobProcessNext": "Weitere Werte",
+  "jobProcessPage": "{start}–{end} von {total}",
+  "jobProcessOrigin": "Auftrag {hash}",
+  "jobProcessCopy": "Als neue Vorlage speichern",
+  "jobProcessRev": "Quellversion {number}",
+  "jobProcessTime": "Laufzeit · {rate}× Simulation",
+  "jobProgramTime": "Geschätzte Programmzeit",
+  "jobProgramFeed": "Höchster Vorschub inkl. Leerfahrt"
+}

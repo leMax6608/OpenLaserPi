@@ -15,10 +15,10 @@ export function PreviewSummary({ report, profile }: { report: Preview; profile: 
       <KeyValue
         items={[
           [t('bounds'), number(b[2] - b[0]) + ' × ' + number(b[3] - b[1]) + ' mm'],
-          [t('estimated'), duration(report.seconds)],
+          [t('jobProgramTime'), duration(report.seconds)],
           [t('travel'), number(report.travel, ' mm')],
           [t('mark'), number(report.burn, ' mm')],
-          [t('maxFeed'), number(report.maxFeed, ' mm/min', 0)],
+          [t('jobProgramFeed'), number(report.maxFeed, ' mm/min', 0)],
           [t('pwm'), number((100 * report.maxPower) / (profile.maxPower || 1), ' %')],
         ]}
       />

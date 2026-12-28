@@ -52,6 +52,7 @@ backend/openlaserpi/gcode/preview.py
 backend/openlaserpi/integrations/mqtt.py
 backend/openlaserpi/jobs/__init__.py
 backend/openlaserpi/jobs/library.py
+backend/openlaserpi/jobs/processes.py
 backend/openlaserpi/jobs/scheduler.py
 backend/openlaserpi/machine/__init__.py
 backend/openlaserpi/machine/diagnostics.py
@@ -124,6 +125,7 @@ docs/integrations/cameras.md
 docs/integrations/lightburn.md
 docs/integrations/mqtt.md
 docs/screenshots/controls.png
+docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png
 docs/screenshots/materials-de.png
 docs/screenshots/overview.png

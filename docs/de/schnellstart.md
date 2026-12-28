@@ -33,6 +33,14 @@ make demo
 
 Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Reale Ausführung ist in dieser Alpha gesperrt.
 
+### Eigene Vorlage aus dem Verlauf anlegen
+
+Im Entwicklungsstand nach der ersten Alpha findest du in **Aufträge** bei jedem Studio-Auftrag unter der Vorschau die tatsächlich gewählten Werte. Markiert ist auch, wenn ein Objekt eigene Einstellungen hat. Öffne das Lesezeichensymbol **Als neue Vorlage speichern**, gib deiner Variante einen Namen und prüfe Material, Stärke, Maschine und Verfahren. Die Kopie ist zunächst persönlich und ungeprüft. Der bisherige Eintrag und das frühere Programm bleiben unverändert.
+
+![Verlauf eines simulierten Probeschnitts mit gespeicherten Werten](../screenshots/job-presets-de.png)
+
+Die Beispielwerte sind frei gewählte Testdaten für den Simulator. Die Laufzeit hängt hier vom Simulationstempo ab. Der Vorschub für den Schnitt kann deutlich unter dem höchsten Vorschub für die Leerfahrten liegen. Bei Rastergravuren zeigt der PWM-Wert die Obergrenze für die Bildverarbeitung. Der Verlauf enthält keine Messung der optischen Leistung.
+
 ### Werte aus einem Prüfraster übernehmen
 
 1. Wähle im Simulator das Kolbensymbol neben einer passenden Schnitt-, Linien- oder Flächenvorlage. Damit übernimmst du deren Materialangaben, Einheit und Startwerte für den **Materialtest**.

@@ -110,7 +110,11 @@ class Scheduler:
         row = self.job(job)
         check(row["state"] not in ("queued", "running", "paused", "aborting"), "unsafeState", 409)
         # Retain the immutable design and material, never a previous starting pose.
-        meta = {k: v for k, v in row["metadata"].items() if k not in ("position", "offset")}
+        meta = {
+            k: v
+            for k, v in row["metadata"].items()
+            if k not in ("position", "offset", "simulationRate")
+        }
         return self._insert(
             row["name"],
             row["file_id"],
@@ -255,11 +259,12 @@ class Scheduler:
         self.machine.allow("start")
         with self.db.atomic():
             changed = self.db.execute(
-                "UPDATE jobs SET state='running',started=?,owner=?,metadata=json_set(metadata,'$.position',json(?),'$.offset',json(?)) WHERE id=? AND state='queued'",
+                "UPDATE jobs SET state='running',started=?,owner=?,metadata=json_set(metadata,'$.position',json(?),'$.offset',json(?),'$.simulationRate',?) WHERE id=? AND state='queued'",
                 now(),
                 actor,
                 json.dumps(approval.ctx.position),
                 json.dumps(approval.ctx.offset),
+                self.machine.cfg.simulation_rate,
                 key,
             )
             check(changed.rowcount == 1, "unsafeState", 409)

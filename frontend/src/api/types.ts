@@ -204,7 +204,13 @@ export interface Job {
 export interface JobDetails extends Job {
   design_hash: string | null
   profile: { id: string; revision: number; data: Profile }
-  metadata: { material: string; project: string; size: number; source: Record<string, unknown> }
+  metadata: {
+    material: string
+    project: string
+    size: number
+    simulationRate?: number
+    source: Record<string, unknown>
+  }
 }
 export interface JobsList {
   items: Job[]

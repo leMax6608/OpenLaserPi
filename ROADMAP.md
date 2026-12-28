@@ -17,6 +17,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Material library, per-layer settings, raster and vector generation, test patterns
 - [x] Personal presets, workshop copies, individual favorites and import review
 - [x] Browser workflow through simulated completion
+- [x] Review saved job settings and reuse a layer or object as a separate preset after alpha.1
 
 ### D · Ecosystem
 - [x] Protected camera, MQTT Discovery, interoperability, trusted extensions

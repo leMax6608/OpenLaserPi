@@ -33,6 +33,7 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | `/studio/preview`, `/studio/generate` | Validate a project or write a new compiled artifact with its source snapshot. See [Studio](studio.md). |
 | `/jobs` | Queue an artifact by file ID. List jobs with `view=all`, `view=queue` or `view=history`, limit 1–500 and zero-based offset. Statistics cover the whole table. |
 | `/jobs/{id}` | Record, approved workflow, preview, download or explicit repeat. Use `?includeDesign=false` for compact metadata. Removing a queued job cannot delete completed history. |
+| `/jobs/{id}/processes` | Read [process settings](studio.md#archived-designs) by layer and object. Available after alpha.1. |
 | `/jobs/{id}/design` | Download the verified [original Studio project](studio.md#archived-designs). Returns 404 for an imported machine program. |
 | `/cameras`, `/captures` | Protected frames, optional snapshots, archives and calibration. See [camera API](../integrations/cameras.md). |
 | `/integrations/mqtt`, `/plugins` | [Telemetry](../integrations/mqtt.md) and [versioned extension management](../../plugins/README.md) |

@@ -178,7 +178,51 @@ def test_corrupt_storage_is_excluded_from_backups(client, tmp_path, query):
         db.execute(query)
     db.close()
     if "designs" in query:
-        response = client.get("/api/jobs/" + job["id"] + "/design")
-        assert response.status_code == 400 and response.json()["code"] == "integrity"
+        for suffix in ("/design", "/processes"):
+            response = client.get("/api/jobs/" + job["id"] + suffix)
+            assert response.status_code == 400 and response.json()["code"] == "integrity"
     assert client.post("/api/system/backups").status_code == 400
     assert client.get("/api/system/backups").json() == []
+
+
+def test_process_pages_reflect_visible_layers_and_object_settings(client):
+    project = design()
+    dial, edge = project["layers"]
+    edge["visible"] = False
+    dial["engrave"].update({"unit": "mm/s", "speed": 32.5, "passes": 2, "power": 3.45})
+    project["objects"][0]["override"] = {**dial["cut"], "speed": 1892, "power": 6.25, "air": True}
+    source = generate(client, project)
+    job = client.post("/api/jobs", json={"file": source["id"]}).json()
+    route = "/api/jobs/" + job["id"]
+    assert client.delete("/api/files/" + source["id"]).status_code == 200
+    pages = route + "/processes"
+    first = client.get(pages, params={"limit": 1}).json()
+    assert first["ceiling"] == 1000 and first["total"] == 2 and first["offset"] == 0
+    (main,) = first["items"]
+    assert main["layer"] == dial["name"] and main["object"] is None and main["count"] == 6
+    assert main["settings"]["passes"] == 2 and main["pwm"] == 35
+    assert main["settings"]["speed"] == 32.5 and main["settings"]["unit"] == "mm/s"
+    nxt = client.get(pages + "?offset=1&limit=1").json()
+    assert nxt["offset"] == 1 and nxt["limit"] == 1 and nxt["total"] == 2
+    (entry,) = nxt["items"]
+    assert entry["object"] == "Hub" and entry["count"] == 1
+    assert entry["settings"]["air"] and entry["settings"]["speed"] == 1892 and entry["pwm"] == 63
+    assert client.get(pages + "?offset=2").json()["items"] == []
+    for query in ("?offset=-1", "?limit=0", "?limit=21", "?offset=1001"):
+        assert client.get(pages + query).status_code in (400, 422)
+    result = client.get(pages)
+    assert result.json()["items"] == [main, entry]
+    assert "paths" not in result.text and "artwork" not in result.text and "Disc" not in result.text
+    output = client.get(route + "/download").text
+    assert "F1950 S35" in output and "F1892 S63" in output
+
+
+def test_compiled_upload_has_no_editable_processes_even_with_material_label(client):
+    f = client.post(
+        "/api/files", files={"file": ("saved.nc", b"G21 G90\nM5\nG0 X3 Y3\nM5\n")}
+    ).json()
+    row = client.post("/api/jobs", json={"file": f["id"], "material": "Wood 4 mm"}).json()
+    route = "/api/jobs/" + row["id"]
+    assert client.get(route + "/processes").status_code == 404
+    assert client.get(route + "/design").status_code == 404
+    assert client.get(route + "/download").content == b"G21 G90\nM5\nG0 X3 Y3\nM5\n"
