@@ -1,0 +1,5 @@
+{
+  "error.changedState": "Der Maschinenzustand hat sich geändert. Prüfe den aktuellen Zustand vor einem neuen Versuch.",
+  "error.historyUnavailable": "Der Auftrag konnte nicht protokolliert werden. Halte an, prüfe den Speicher und starte den Dienst vor dem Fortfahren neu.",
+  "draining": "Stillstand wird geprüft"
+}

@@ -59,10 +59,10 @@ class Store:
         self.db.execute("BEGIN IMMEDIATE")
         try:
             yield
+            self.db.commit()
         except BaseException:
             self.db.rollback()
             raise
-        self.db.commit()
 
     def execute(self, query: str, *args: Any) -> sqlite3.Cursor:
         return self.db.execute(query, args)

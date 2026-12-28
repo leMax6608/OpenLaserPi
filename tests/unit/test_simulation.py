@@ -63,3 +63,137 @@ async def test_fault_attempts_stop(tmp_path, reply, code):
     assert list(m.wire.tx)[-2:] == [HOLD, RESET]
     assert m.fault == code and m.run is None
     db.close()
+
+
+@pytest.mark.parametrize("fail", [False, True])
+async def test_last_ack_is_not_a_completion_or_a_new_pause(tmp_path, fail):
+    db = Store(tmp_path)
+    seed_profiles(db)
+    m = Machine(db, Config(tmp_path, tmp_path))
+    outcomes = []
+    m.finished = lambda run, result, error: outcomes.append((result, error))
+    started = asyncio.Event()
+    release = asyncio.Event()
+    drain = m.wire.drain
+
+    async def delayed():
+        started.set()
+        await release.wait()
+        if fail:
+            raise TimeoutError
+        await drain()
+
+    m.wire.drain = delayed
+    run = Run("job", "sample", "fence", 1, 0, time.monotonic())
+    m.start(run, [Block(1, "M5", (0, 0, 0), (0, 0, 0))])
+    task = m.task
+    await asyncio.wait_for(started.wait(), 2)
+    try:
+        job = m.snapshot()["job"]
+        assert job["accepted"] == job["executed"] == 1
+        assert job["draining"] and job["progress"] < 100 and not outcomes
+        with pytest.raises(Problem, match="unsafeState"):
+            m.control("pause", "test")
+    finally:
+        release.set()
+        await task
+        db.close()
+    assert outcomes == ([("failed", "timeout")] if fail else [("completed", None)])
+
+
+def test_progress_does_not_round_to_completion():
+    run = Run("job", "sample", "long", 250_000, 900, time.monotonic(), executed=249_999)
+    assert run.public(1)["progress"] == 99.99
+
+
+async def test_job_parser_runs_off_the_command_loop_and_cancels(tmp_path):
+    import threading
+
+    db = Store(tmp_path)
+    seed_profiles(db)
+    m = Machine(db, Config(tmp_path, tmp_path))
+    started = threading.Event()
+    finished = threading.Event()
+    release = threading.Event()
+    loop_thread = threading.get_ident()
+
+    def slow():
+        assert threading.get_ident() != loop_thread
+        started.set()
+        release.wait(5)
+        finished.set()
+        yield Block(1, "G0 X20", (0, 0, 0), (20, 0, 0), 600)
+
+    try:
+        m.start(Run("job", "sample", "test", 1, 2, time.monotonic()), slow())
+        task = m.task
+        assert await asyncio.to_thread(started.wait, 2)
+        m.control("abort", "test")
+        assert m.state == "idle" and not finished.is_set()
+        release.set()
+        await asyncio.gather(task, return_exceptions=True)
+        assert await asyncio.to_thread(finished.wait, 2)
+        assert m.wire.position == (0, 0, 0)
+        assert list(m.wire.tx) == [HOLD, RESET]
+    finally:
+        release.set()
+        db.close()
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        b"<Idle|MPos:0,0,0>",
+        b"<Idle|MPos:2,2,2|FS:0,0>",
+        b"<Idle|MPos:0,0,0|FS:0,4>",
+        b"<Idle|MPos:0,0,0|FS:5,0>",
+        b"<Idle|MPos:0,0,0|FS:0,0|Pn:D>",
+        b"<Idle|MPos:0,0,0|FS:0,0|A:S>",
+        b"<Hold:0|MPos:0,0,0|FS:0,0>",
+    ],
+)
+async def test_drain_requires_consistent_explicit_final_status(frame):
+    class Wire(VirtualSerial):
+        def write(self, payload):
+            if payload == STATUS:
+                self.frames.append(frame)
+                return len(payload)
+            return super().write(payload)
+
+    with pytest.raises(Problem, match="uncertain"):
+        await Wire().drain()
+
+
+async def test_periodic_checkpoint_is_bounded_and_excludes_pauses(tmp_path):
+    from openlaserpi.service import Service
+
+    svc = Service(Config(tmp_path, tmp_path))
+    try:
+        job = svc.library.add("test.nc", "", "gcode", b"G21 G90 G0 X5", "test")
+        key = svc.jobs.queue(job["id"], "test")["id"]
+        run = Run("job", key, "test", 2, 60, time.monotonic())
+        pause = asyncio.Event()
+
+        async def hold():
+            pause.set()
+            await asyncio.sleep(10)
+
+        svc.machine.wire.drain = hold
+        svc.machine.start(
+            run, [Block(1, "G0 X0", (0, 0, 0), (0, 0, 0)), Block(2, "M5", (0, 0, 0), (0, 0, 0))]
+        )
+        await asyncio.wait_for(pause.wait(), 1)
+        svc.jobs.save_progress()
+        assert svc.jobs.job(key)["executed"] == 0
+        run.started -= 32
+        run.paused_at = time.monotonic()
+        svc.jobs.save_progress()
+        assert svc.jobs.job(key)["executed"] == 0
+        run.paused_at = 0
+        svc.jobs.save_progress()
+        assert svc.jobs.job(key)["executed"] == 2
+        last = svc.jobs.last_checkpoint
+        svc.jobs.save_progress()
+        assert last and last == svc.jobs.last_checkpoint
+    finally:
+        await svc.close()

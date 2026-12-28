@@ -1,8 +1,9 @@
 import asyncio
+import sqlite3
 from typing import Literal
 
 from fastapi import APIRouter, Request
-from pydantic import Field, StrictBool
+from pydantic import Field, StrictBool, StrictInt
 
 from openlaserpi.authentication.service import Administrator, Operator, Reader
 from openlaserpi.configuration.profiles import Profile, builtin_profiles
@@ -31,7 +32,9 @@ class Command(Model):
     axis: Literal["X", "Y", "Z", "A"] = "X"
     delta: float = 0
     speed: float = 600
-    enabled: bool = False
+    enabled: StrictBool = False
+    instance: str | None = Field(default=None, max_length=32)
+    epoch: StrictInt | None = Field(default=None, ge=0)
 
 
 class Inject(Model):
@@ -57,9 +60,21 @@ async def control(data: Command, who: Operator, request: Request):
     svc = request.app.state.service
     check(not svc.maintenance or data.action in ("abort", "pause"), "maintenance", 503)
     try:
-        svc.machine.control(actor=who.id, **data.model_dump())
+        # A stale browser must not release a later hold or move a different selection.
+        # A stop attempt remains available even when telemetry has been lost.
+        if data.action not in ("pause", "abort"):
+            svc.machine.allow(data.action)
+            check(
+                data.instance == svc.instance and data.epoch == svc.machine.epoch,
+                "changedState",
+                409,
+            )
+        svc.machine.control(actor=who.id, **data.model_dump(exclude={"epoch", "instance"}))
         if data.action in ("pause", "resume"):
             svc.jobs.checkpoint()
+    except sqlite3.Error as exc:
+        svc.machine.storage_fault()
+        raise Problem("historyUnavailable", 503) from exc
     except Problem as exc:
         svc.db.audit(who.id, "control." + data.action, svc.machine.key, exc.code)
         raise

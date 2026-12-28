@@ -202,9 +202,16 @@ function Shell({
   }, [])
   const control = useCallback(
     (cmd: string, extra?: Record<string, unknown>) => {
-      void action(() => post('/machine/control', { action: cmd, ...extra }))
+      void action(() =>
+        post('/machine/control', {
+          ...extra,
+          action: cmd,
+          instance: status?.instance,
+          epoch: status?.machine.epoch,
+        }),
+      )
     },
-    [action],
+    [action, status?.instance, status?.machine.epoch],
   )
   const Page = pages[page] ?? Dashboard
   if (!status)
@@ -326,7 +333,8 @@ function Shell({
               <div className="spacer" />
               {m.job && online && (
                 <span className="top-job">
-                  <span>{m.job.name || t(m.job.kind)}</span> <b>{m.job.progress.toFixed(0)}%</b>
+                  <span>{m.job.name || t(m.job.kind)}</span>{' '}
+                  <b>{m.job.draining ? t('draining') : Math.floor(m.job.progress) + '%'}</b>
                 </span>
               )}
               <JobControls />
@@ -339,7 +347,9 @@ function Shell({
             {online && m.fault && (
               <Notice tone="error" alert>
                 {t('error.' + m.fault)}{' '}
-                {canOperate && <Button onClick={() => control('recover')}>{t('recover')}</Button>}
+                {canOperate && m.fault !== 'historyUnavailable' && (
+                  <Button onClick={() => control('recover')}>{t('recover')}</Button>
+                )}
               </Notice>
             )}
           </div>

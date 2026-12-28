@@ -34,8 +34,8 @@ export function JobControls() {
       {(paused || m.state === 'running') && (
         <Button
           onClick={() => control(paused ? 'resume' : 'pause')}
-          disabled={!online}
-          title={t(paused ? 'resume' : 'pause')}
+          disabled={!online || m.job.draining}
+          title={t(m.job.draining ? 'draining' : paused ? 'resume' : 'pause')}
         >
           {paused ? <Play /> : <Pause />}
           <span>{t(paused ? 'resume' : 'pause')}</span>
@@ -93,7 +93,9 @@ export function JobReadout() {
     <div className="stack small-gap">
       <div className="row between">
         <b>{job.name || t(job.kind)}</b>
-        <strong>{job.progress.toFixed(1)}%</strong>
+        <strong>
+          {job.draining ? t('draining') : (Math.floor(job.progress * 10) / 10).toFixed(1) + '%'}
+        </strong>
       </div>
       <progress aria-label={t('progress')} max={100} value={job.progress} />
       <KeyValue

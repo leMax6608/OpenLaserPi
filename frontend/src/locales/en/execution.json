@@ -1,0 +1,5 @@
+{
+  "error.changedState": "Machine state changed. Review the current state and try again.",
+  "error.historyUnavailable": "Job history could not be saved. Stop, check storage and restart the service before continuing.",
+  "draining": "Confirming stop"
+}

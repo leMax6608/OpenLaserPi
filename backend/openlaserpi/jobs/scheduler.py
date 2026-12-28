@@ -4,6 +4,7 @@ import asyncio
 import io
 import json
 import secrets
+import sqlite3
 import time
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
@@ -49,6 +50,7 @@ class Scheduler:
         self.machine = machine
         self.library = library
         self.worker = worker
+        self.last_checkpoint = 0.0
         self.approvals: dict[str, Approval] = {}
         machine.finished = self.finish
         self.before_start: Callable[[str], Awaitable[None]] | None = None
@@ -88,8 +90,10 @@ class Scheduler:
     def repeat(self, job: str, actor: str) -> dict[str, Any]:
         row = self.job(job)
         check(row["state"] not in ("queued", "running", "paused", "aborting"), "unsafeState", 409)
+        # Retain the immutable design and material, never a previous starting pose.
+        meta = {k: v for k, v in row["metadata"].items() if k not in ("position", "offset")}
         return self._insert(
-            row["name"], row["file_id"], row["hash"], {**row["metadata"], "repeat": job}, actor
+            row["name"], row["file_id"], row["hash"], {**meta, "repeat": job}, actor
         )
 
     def _insert(
@@ -231,6 +235,20 @@ class Scheduler:
         self.approvals.clear()
         self.event(key, "running")
 
+    def save_progress(self) -> None:
+        """Bound writes and preserve coarse counters for crash diagnostics."""
+        run = self.machine.run
+        if (
+            run
+            and run.kind == "job"
+            and not run.paused_at
+            and time.monotonic() - max(run.started, self.last_checkpoint) >= 30
+        ):
+            try:
+                self.checkpoint()
+            except sqlite3.Error:
+                self.machine.storage_fault()
+
     def checkpoint(self) -> None:
         if (run := self.machine.run) and run.kind == "job":
             elapsed = run.public(self.machine.cfg.simulation_rate)["elapsed"]
@@ -243,6 +261,7 @@ class Scheduler:
                 elapsed,
                 run.id,
             )
+            self.last_checkpoint = time.monotonic()
 
     def finish(self, run: Run, state: str, error: str | None) -> None:
         duration = run.public(self.machine.cfg.simulation_rate)["elapsed"]

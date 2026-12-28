@@ -48,11 +48,15 @@ A message is a complete JSON snapshot. Expect roughly one per second when idle a
 | `instance`, `sequence` | The runtime instance and its increasing packet number. Discard duplicates and older packets from that instance. Gaps are normal. A different instance needs a fresh live subscription and a new review. |
 | `time`, `catalogRevision` | Server Unix seconds and in-memory revision for file and job list refresh. Time is informational, not the ordering mechanism. |
 | `machine` | Simulation flag, profile data and revision, state generation (`epoch`), connection, inspection activity, fault, machine and work positions, offset, commanded feed and PWM, air and current job. A null value means unavailable. |
-| `machine.job` | Job or manual action, sent, accepted and executed block counts, elapsed seconds, estimated time left and progress by executed block count. An acknowledgement is not proof of motion. |
+| `machine.job` | Job or manual action, sent, accepted and executed block counts, elapsed seconds, estimated time left and progress by executed block count. An acknowledgement is not proof of motion. Active progress stays below 100%. When `draining` is true the simulator is verifying the final stationary position. Read the terminal job record to determine the outcome. |
 | `host`, `camera` | Host telemetry and camera availability. CPU is sampled off the machine loop. Missing values must not be interpreted as zero. |
 | `tools`, `notices` | Enabled declarative dashboard and analysis metadata and extension notices |
 
 The browser marks a stream stale after 4.5 seconds without a fresh frame, on network loss or on socket closure. It reopens a read-only stream. Reconnect never starts or resumes work. A lost link cannot establish that equipment has stopped. Use the independent local safety procedure.
+
+## Control requests
+
+Send `POST /api/machine/control` with an enumerated action. Include the current snapshot's `instance` and `machine.epoch` as top-level `instance` and `epoch` in the request. A mismatch fails with `409 changedState` or the more specific current-state denial. Review the new state before acting again. A new WebSocket or repeated HTTP call cannot grant control. A pause or abort request does not require the two fields, so a client can still attempt a stop after losing live data. The server still checks authorization and state. If history or audit storage fails during control, the simulation stops. Resolve storage errors, restart and inspect the history. An interrupted attempt is never resumed.
 
 ## Simulated job ownership
 

@@ -9,7 +9,7 @@ from openlaserpi.main import create_app
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_maintenance_guard(tmp_path, setup_data):
+def test_maintenance_guard(tmp_path, setup_data, observed):
     guard = tmp_path / "maintenance"
     app = create_app(Config(tmp_path, tmp_path / "web", maintenance=guard))
     with TestClient(app, headers={"x-openlaserpi": "1"}) as c:
@@ -20,9 +20,7 @@ def test_maintenance_guard(tmp_path, setup_data):
         assert c.post("/api/machine/control", json={"action": "home"}).status_code == 503
         guard.unlink()
         assert (
-            c.post(
-                "/api/machine/control", json={"action": "jog", "delta": 50, "speed": 5}
-            ).status_code
+            c.post("/api/machine/control", json=observed(c, "jog", delta=50, speed=5)).status_code
             == 200
         )
         guard.touch()

@@ -2,10 +2,12 @@
 
 import asyncio
 import logging
+import sqlite3
 import time
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass
+from itertools import islice
 from math import dist
 from typing import Any
 
@@ -36,6 +38,7 @@ class Run:
     simulated: float = 0
     paused: float = 0
     paused_at: float = 0
+    draining: bool = False
 
     def public(self, rate: float) -> dict[str, Any]:
         elapsed = (self.paused_at or time.monotonic()) - self.started - self.paused
@@ -48,9 +51,22 @@ class Run:
             "accepted": self.accepted,
             "executed": self.executed,
             "elapsed": round(elapsed, 2),
-            "progress": round(100 * self.executed / max(1, self.total), 2),
+            "progress": min(9999, 10000 * self.executed // max(1, self.total)) / 100,
+            "draining": self.draining,
             "eta": round(max(0, self.estimate - self.simulated) / rate, 1),
         }
+
+
+async def read_blocks(blocks: Iterable[Block], job: bool) -> AsyncIterator[Block]:
+    """Run the second parser pass off the control loop in bounded batches."""
+    if not job:
+        for block in blocks:
+            yield block
+        return
+    iterator = iter(blocks)
+    while batch := await asyncio.to_thread(tuple, islice(iterator, 256)):
+        for block in batch:
+            yield block
 
 
 class Machine:
@@ -95,6 +111,7 @@ class Machine:
             self.connect()
 
     def allow(self, action: str) -> None:
+        check(self.fault != "historyUnavailable", "historyUnavailable", 503)
         Policy.authorize(
             self.profile,
             self.state,
@@ -189,7 +206,9 @@ class Machine:
         bounds: list[float] | None = None,
     ) -> None:
         self.allow(action)
-        self.db.audit(actor, "control." + action, self.key)
+        # Attempt a hold or stop before any storage work, even on a full disk.
+        if action not in ("abort", "pause"):
+            self.db.audit(actor, "control." + action, self.key)
         wire = self.wire
         if action == "connect":
             self.connect()
@@ -209,6 +228,7 @@ class Machine:
             self.wire = None
             self.state = State.DISCONNECTED
         elif action == "pause" and self.run:
+            check(not self.run.draining, "unsafeState", 409)
             wire.write(HOLD)
             self.run.paused_at = time.monotonic()
             self.resume_event.clear()
@@ -266,6 +286,8 @@ class Machine:
             )
             self.start(run, blocks)
         self.epoch += 1
+        if action in ("abort", "pause"):
+            self.db.audit(actor, "control." + action, self.key)
 
     def start(self, run: Run, blocks: Iterable[Block]) -> None:
         self.allow("start")
@@ -282,7 +304,7 @@ class Machine:
         # A dense raster must not pay one complete sleep per pixel.
         credit = 0.0
         try:
-            for block in blocks:
+            async for block in read_blocks(blocks, run.kind == "job"):
                 await self.resume_event.wait()
                 check(self.state in (State.RUNNING, State.HOMING) and wire.open, "linkLost")
                 check(dist(wire.position, block.start) < 1e-5, "uncertain")
@@ -297,6 +319,7 @@ class Machine:
                     if credit > 0 and not wire.hold and not wire.blocked:
                         used = min(credit, block.duration - wire.elapsed)
                         wire.advance(used)
+                        run.simulated += used
                         credit = max(0.0, credit - used)
                         if not wire.active:
                             break
@@ -312,11 +335,11 @@ class Machine:
                     else:
                         credit = min(0.1, elapsed) * self.cfg.simulation_rate
                 run.executed += 1
-                run.simulated += block.duration
                 if run.executed % 32 == 0:
                     await asyncio.sleep(0)
             await self.resume_event.wait()
             check(run.executed == run.total, "uncertain")
+            run.draining = True
             async with asyncio.timeout(1.5):
                 await wire.drain()
             check(self.state != State.PAUSED and wire.open, "uncertain")
@@ -352,7 +375,20 @@ class Machine:
             self.wire.feed = self.wire.pwm = 0
         self.epoch += 1
         if run and self.finished and run.kind == "job":
-            self.finished(run, state, error)
+            try:
+                self.finished(run, state, error)
+            except sqlite3.Error:
+                self.storage_fault()
+
+    def storage_fault(self) -> None:
+        """Keep failed persistence visible. Uncommitted jobs reconcile on restart."""
+        logger.error("Job history or audit write failed")
+        if self.run:
+            self.stop("failed", "historyUnavailable")
+            return
+        self.fault = "historyUnavailable"
+        self.state = State.FAULT
+        self.epoch += 1
 
     def stop(self, outcome: str, error: str | None = None) -> None:
         self.state = State.ABORTING

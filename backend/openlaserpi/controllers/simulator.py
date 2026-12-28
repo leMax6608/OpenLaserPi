@@ -1,6 +1,7 @@
 """A bounded virtual GRBL board. One in-flight planner entry, no wall-clock I/O."""
 
 import asyncio
+import math
 from collections import deque
 from typing import Literal
 
@@ -104,6 +105,14 @@ class VirtualSerial:
         self.write(STATUS)
         event = self.adapter.parse(self.readline(512))
         check(
-            event.kind == "status" and event.value.state == "Idle" and not event.value.spindle,
+            event.kind == "status"
+            and event.value.state == "Idle"
+            and event.value.substate is None
+            and event.value.spindle == 0
+            and event.value.feed == 0
+            and not event.value.pins
+            and not event.value.accessories
+            and event.value.machine is not None
+            and math.dist(self.position, event.value.machine) <= 0.0001,
             "uncertain",
         )

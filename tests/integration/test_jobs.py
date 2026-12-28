@@ -60,7 +60,7 @@ def test_lifecycle_and_immutable_history(client):
     assert client.delete(second).status_code == 200
 
 
-def test_pausing_blocks_other_clients_and_requires_resume(client):
+def test_pausing_blocks_other_clients_and_requires_resume(client, observed):
     job = queue(client, upload(client, SLOW))
     first = check_job(client, job)
     second = check_job(client, job)
@@ -74,19 +74,19 @@ def test_pausing_blocks_other_clients_and_requires_resume(client):
     assert client.post(route, json={"action": "pause"}).status_code == 200
     assert client.get(job).json()["state"] == "paused"
     assert client.post(route, json={"action": "jog", "delta": 3}).status_code == 409
-    assert client.post(route, json={"action": "resume"}).status_code == 200
+    assert client.post(route, json=observed(client, "resume")).status_code == 200
     assert client.get(job).json()["state"] == "running"
     assert client.post(route, json={"action": "abort"}).status_code == 200
     assert client.get(job).json()["state"] == "aborted"
     assert client.post(route, json={"action": "resume"}).status_code == 409
 
 
-def test_invalidate_after_origin_profile_rename_and_tamper(client, tmp_path):
+def test_invalidate_after_origin_profile_rename_and_tamper(client, tmp_path, observed):
     file = upload(client)
     job = queue(client, file)
     route = "/api/files/" + file["id"]
     proof = check_job(client, job)
-    assert client.post("/api/machine/control", json={"action": "origin"}).status_code == 200
+    assert client.post("/api/machine/control", json=observed(client, "origin")).status_code == 200
     assert client.post(job + "/start", json=proof).json()["code"] == "expired"
     proof = check_job(client, job)
     assert client.put(route, json={"name": "new.gcode"}).status_code == 200
@@ -252,3 +252,60 @@ def test_explicit_presence_is_boolean(client):
     proof = check_job(client, job)
     assert client.post(job + "/start", json={**proof, "present": "yes"}).status_code == 422
     assert client.get(job).json()["state"] == "queued"
+
+
+def test_stale_resume_can_never_resume_a_new_hold(client, observed):
+    route = "/api/machine/control"
+    job = queue(client, upload(client, SLOW))
+    assert client.post(job + "/start", json=check_job(client, job)).is_success
+    assert client.post(route, json={"action": "pause"}).is_success
+    resume = observed(client, "resume")
+    assert client.post(route, json={"action": "resume"}).json()["code"] == "changedState"
+    assert client.post(route, json={**resume, "instance": "previous"}).status_code == 409
+    assert client.post(route, json=resume).is_success
+    assert client.post(route, json={"action": "pause"}).is_success
+    assert client.post(route, json=resume).json()["code"] == "changedState"
+    assert client.get(job).json()["state"] == "paused"
+    assert client.post(route, json={**resume, "action": "abort"}).is_success
+    assert client.get(job).json()["state"] == "aborted"
+
+
+def test_repeat_preview_uses_new_pose(client, observed):
+    job = queue(client, upload(client))
+    assert client.post(job + "/start", json=check_job(client, job)).is_success
+    original = wait_for(client, job, "completed")
+    assert original["metadata"]["position"] == [0, 0, 0]
+    assert client.post("/api/machine/control", json=observed(client, "origin")).is_success
+    second = "/api/jobs/" + client.post(job + "/repeat").json()["id"]
+    metadata = client.get(second).json()["metadata"]
+    assert "offset" not in metadata and "position" not in metadata
+    assert metadata["repeat"] == original["id"]
+    assert client.get(second + "/preview").json()["markBounds"] == [14, 4, 24, 4]
+    assert client.get(job + "/preview").json()["markBounds"] == [2, 2, 12, 2]
+
+
+@pytest.mark.parametrize("command", ["pause", "abort"])
+def test_audit_failure_cannot_prevent_software_stop(client, monkeypatch, command):
+    import sqlite3
+
+    from openlaserpi.controllers.grbl import HOLD, RESET
+
+    job = queue(client, upload(client, SLOW))
+    assert client.post(job + "/start", json=check_job(client, job)).is_success
+    svc = client.app.state.service
+    wire = svc.machine.wire
+
+    def audit(actor, action, *args):
+        if action.startswith("control."):
+            assert HOLD in wire.tx
+        raise sqlite3.OperationalError("Write failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(svc.db, "audit", audit)
+        r = client.post("/api/machine/control", json={"action": command})
+        assert r.status_code == 503 and r.json()["code"] == "historyUnavailable"
+    assert wire.active is None and wire.pwm == 0 and list(wire.tx)[-2:] == [HOLD, RESET]
+    assert svc.machine.fault == "historyUnavailable"
+    assert svc.machine.run is None
+    assert client.post("/api/machine/control", json={"action": "recover"}).status_code == 503
+    assert client.get(job).json()["state"] != "completed"

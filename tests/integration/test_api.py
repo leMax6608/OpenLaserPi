@@ -89,11 +89,11 @@ def test_user_roles_and_tokens(client):
     assert client.post("/api/tokens", json={"name": "admin", "scope": "operate"}).status_code == 403
 
 
-def test_concurrent_commands_and_abort(client):
+def test_concurrent_commands_and_abort(client, observed):
+    command = observed(client, "jog", delta=90, speed=30)
+
     def jog(_):
-        return client.post(
-            "/api/machine/control", json={"action": "jog", "delta": 90, "speed": 30}
-        ).status_code
+        return client.post("/api/machine/control", json=command).status_code
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(jog, range(2))) == [200, 409]
@@ -128,7 +128,7 @@ def test_profiles_and_diagnostics_boundary(client):
 @pytest.mark.parametrize(
     "event", ["alarm", "reset", "door", "linkLost", "timeout", "badFrame", "controllerError"]
 )
-def test_operator_recovery_required(client, event):
+def test_operator_recovery_required(client, event, observed):
     route = "/api/machine/control"
     assert (
         client.post("/api/machine/inject", json={"kind": event}).json()["machine"]["fault"] == event
@@ -136,6 +136,7 @@ def test_operator_recovery_required(client, event):
     for action in ("connect", "resume", "jog", "home"):
         assert client.post(route, json={"action": action}).status_code == 409
     assert (
-        client.post(route, json={"action": "recover"}).json()["machine"]["state"] == "disconnected"
+        client.post(route, json=observed(client, "recover")).json()["machine"]["state"]
+        == "disconnected"
     )
-    assert client.post(route, json={"action": "connect"}).json()["machine"]["job"] is None
+    assert client.post(route, json=observed(client, "connect")).json()["machine"]["job"] is None

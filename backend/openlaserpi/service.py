@@ -116,6 +116,8 @@ class Service:
     async def external(self) -> None:
         while True:
             await asyncio.sleep(1)
+            if not self.restoring:
+                self.jobs.save_progress()
             if not self.restoring and self.mqtt.connection:
                 self.mqtt.report(self.snapshot())
 

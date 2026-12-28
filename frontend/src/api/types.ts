@@ -62,6 +62,7 @@ export interface Run {
   executed: number
   elapsed: number
   progress: number
+  draining: boolean
   eta: number
 }
 export interface Machine {

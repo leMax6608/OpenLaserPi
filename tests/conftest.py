@@ -32,3 +32,14 @@ def api(tmp_path: Path):
 def client(api, setup_data):
     assert api.post("/api/setup", json=setup_data).status_code == 200
     return api
+
+
+@pytest.fixture
+def observed():
+    def command(session, action, **kwargs):
+        status = session.get("/api/status").json()
+        return dict(
+            action=action, instance=status["instance"], epoch=status["machine"]["epoch"], **kwargs
+        )
+
+    return command
