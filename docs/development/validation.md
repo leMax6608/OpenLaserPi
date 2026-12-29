@@ -2,6 +2,12 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## WebKit runner dependency download · 2026-12-29
+
+Two WebKit jobs on the same revision timed out while downloading Ubuntu packages from the Azure mirror, before any application tests ran. The WebKit job now uses the main Ubuntu archive on hosted Noble images with a matching deb822 source. It keeps distribution signatures, suite selection and the complete test suite. The source rewrite passed a fixture test including a second application and unrelated repositories. Actionlint and 60 documentation checks passed locally.
+
+For the application tree at 78c2a51, 1,655 backend tests passed on macOS with one Linux-specific skip. All 48 selected journeys passed in WebKit. Chromium and Firefox each passed 47 on the first run during a concurrent asset rebuild. Both remaining cases passed individually and in a repeated group of 15 per engine. A fresh clone produced a byte-identical server archive and passed three Chromium profile journeys. The Raspberry Pi 5 host ran build 55ee56a0a5f88c29 and passed ten browser journeys in isolated temporary simulator instances with serial access disabled. The live sign-in page matched the build at desktop and mobile widths. No physical laser was tested.
+
 ## Edit personal laser profiles from the switcher and Overview · 2026-12-29
 
 The previous build f637013 ran on the Raspberry Pi 5 host with systemd enabled. Six isolated browser journeys passed against its installed runtime, covering English and German setup, name-only sign-in and existing browser pairing. No laser was connected by the tests.
