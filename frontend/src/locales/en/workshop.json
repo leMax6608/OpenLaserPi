@@ -193,5 +193,6 @@
   "profileOpenMachine": "View machine",
   "reviewStorage": "Review files",
   "draftAtRisk": "Save before reloading",
-  "draftOffline": "Local edits are open. The server version will be checked when saving."
+  "draftOffline": "Local edits are open. The server version will be checked when saving.",
+  "loginWithDraft": "Your drawing is only in this tab. Sign back in with the same account. Reloading or switching accounts will discard it."
 }

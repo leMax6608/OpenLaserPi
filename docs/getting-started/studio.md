@@ -22,6 +22,8 @@ Use **Ctrl+S** or **⌘S** even while editing the title, size or processing valu
 
 A **Save before reloading** label on the overview or in **Projects** means the latest drawing may exist only in memory. Open it in the same tab. If a temporary connection error prevents an already open drawing from refreshing, Studio can still use the unsaved work from this session. Saving still requires a server connection and a matching revision and content digest.
 
+If your session expires while the only current copy is in memory, sign back into the same operator or administrator account in this tab. The sign-in page shows a reminder without identifying the project. Changing accounts, reloading or closing the tab discards that memory-only copy. Undo history, clipboard and machine approvals do not transfer.
+
 If temporary storage fails, use **Save project** or **Download project** before leaving. The downloaded `.openlaserpi.json` opens through **Import**. If Studio cannot read a damaged tab draft, download its raw backup before discarding it. A raw backup can require manual repair.
 
 For a local copy of an unsaved design, choose **Open project → Download project**. On a phone, use **More → Download project**. Finish an open path first. A local download does not mark the server copy as saved.

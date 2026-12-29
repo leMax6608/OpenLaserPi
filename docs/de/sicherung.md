@@ -30,6 +30,8 @@ Pro Verzeichnis steht ein Sicherungsstand zur Verfügung. Beim nächsten Update 
 
 ## Projekte und Entwürfe
 
+Läuft deine Anmeldung ab, während der aktuelle Entwurf nur im Arbeitsspeicher liegt, melde dich im selben Tab mit demselben Bediener- oder Administratorkonto wieder an. Speichere das Projekt anschließend. Beim Kontowechsel, Neuladen oder Schließen des Tabs geht diese Kopie verloren. Zwischenablage, Rückgängig-Verlauf und Maschinenfreigaben werden nicht übernommen.
+
 Unter **System** zeigt der Server getrennt an, wie viel Platz Dateien und Auftragsdaten, bearbeitbare Projekte und archivierte Entwürfe belegen. Das gemeinsame Limit `OLP_STORAGE_MB` beträgt anfangs 512 MiB. Sicherungen und Kameraaufnahmen brauchen zusätzlichen Platz. Prüfe deshalb auch den freien Speicher auf dem Datenträger.
 
 Studio archiviert beim Erzeugen des G-Codes den Entwurf mit allen Ebenen und Einstellungen. Mehrere Aufträge können sich denselben unveränderten Entwurf teilen. Im Auftragsverlauf lädt **Originalentwurf** die JSON-Datei herunter. Mit **Kopie bearbeiten** entsteht ein eigenes Projekt. Der frühere Auftrag bleibt unverändert. Importierter Maschinencode hat keinen bearbeitbaren Originalentwurf.

@@ -129,6 +129,23 @@ function draftPath(suffix: string) {
     return 'workspace/' + suffix.replace('.', '/')
 }
 
+// A session can expire while the browser is unable to write a tab backup.
+// Keep the minimum needed to recover an edit, without selection, clipboard,
+// undo history, pending imports or session-specific approvals.
+export function parkDrawing(
+  last: StudioMemory['last']['current'],
+): StudioMemory['last']['current'] {
+  if (!last || !needsSave(last)) return null
+  const { stored, instance, project, row, pen, outdated } = last
+  return { stored, instance, project, row, pen, outdated, dirty: true, volatile: true }
+}
+
+export function recoveryPath(user: string, last: StudioMemory['last']['current']) {
+  const start = prefix(user)
+  if (last?.dirty && last.stored.startsWith(start))
+    return draftPath(last.stored.slice(start.length))
+}
+
 // Tab storage can be unavailable or evicted. Store data only, never executable
 // markup. A local recovery goes through all normal Studio validations.
 export function readDraft(storage: Storage, key: string): Draft | undefined {
@@ -223,25 +240,22 @@ export function draftShelf(user: string, last: StudioMemory['last']['current']) 
   } catch {
     blocked = true
   }
-  const start = prefix(user)
-  if (last?.dirty && last.stored.startsWith(start)) {
-    const path = draftPath(last.stored.slice(start.length))
-    if (path) {
-      const match = items.find((item) => item.stored === last.stored)
-      const volatile = !!last.volatile || !match
-      items = [
-        {
-          name: last.project.name,
-          path,
-          stored: last.stored,
-          count: last.project.objects.length,
-          penPoints: last.pen?.points.length,
-          updated: volatile ? undefined : match?.updated,
-          volatile,
-        },
-        ...items.filter((item) => item.stored !== last.stored),
-      ]
-    }
+  const path = recoveryPath(user, last)
+  if (last && path) {
+    const match = items.find((item) => item.stored === last.stored)
+    const volatile = !!last.volatile || !match
+    items = [
+      {
+        name: last.project.name,
+        path,
+        stored: last.stored,
+        count: last.project.objects.length,
+        penPoints: last.pen?.points.length,
+        updated: volatile ? undefined : match?.updated,
+        volatile,
+      },
+      ...items.filter((item) => item.stored !== last.stored),
+    ]
   }
   return { items, blocked }
 }

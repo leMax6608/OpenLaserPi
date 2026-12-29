@@ -1,5 +1,5 @@
 import { test, expect } from './isolated'
-import { signed, scan, shot } from './helpers'
+import { password, signed, scan, shot } from './helpers'
 
 const headers = { 'X-OpenLaserPi': '1' }
 test('Leave a job for the same unsaved drawing without carrying forward a preflight or creating an extra job', async ({
@@ -350,3 +350,57 @@ test('Retry opening a project and draw without reviving a hidden cut', async ({ 
   expect(data.layers[1]).toEqual(original.data.layers[0])
   expect(data.objects.at(-1).layer).toBe(data.layers[0].id)
 })
+
+for (const account of ['Operator', 'Another']) {
+  test(
+    'A volatile drawing survives expired sign-in only for its owner · ' + account,
+    async ({ page }) => {
+      await signed(page)
+      if (account !== 'Operator')
+        expect(
+          (
+            await page.request.post('/api/users', {
+              headers,
+              data: { name: account, password, role: 'operator' },
+            })
+          ).ok(),
+        ).toBe(true)
+      await page.addInitScript(() => {
+        Object.defineProperty(window, 'sessionStorage', {
+          configurable: true,
+          get() {
+            throw new DOMException('Denied', 'SecurityError')
+          },
+        })
+      })
+      await page.goto('/#/workspace/new')
+      const name = page.getByLabel('Project name')
+      await name.fill('Unpublished')
+      await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
+      await expect(page.locator('.design-shape')).toHaveCount(1)
+      await page.context().clearCookies()
+      const save = page.getByRole('button', { name: 'Save project', exact: true })
+      await save.click()
+      await expect(
+        page.getByText('Your drawing is only in this tab.', { exact: false }),
+      ).toBeVisible()
+      await expect(page.locator('body')).not.toContainText('Unpublished')
+      await page.getByLabel('Username').fill(account)
+      await page.locator('input[type=password]').fill(password)
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      if (account === 'Operator') {
+        await expect(name).toHaveValue('Unpublished')
+        await expect(page.locator('.design-shape')).toHaveCount(1)
+        await save.click()
+        await expect(page).toHaveURL(/workspace\/[a-f0-9]{32}$/)
+      } else {
+        await expect(page.locator('.top .state')).toBeVisible()
+        await expect(page.locator('body')).not.toContainText('Unpublished')
+        await page.getByRole('link', { name: 'Studio', exact: true }).click()
+        await expect(name).toBeVisible()
+        await expect(name).not.toHaveValue('Unpublished')
+        await expect(page.locator('.design-shape')).toHaveCount(0)
+      }
+    },
+  )
+}

@@ -193,5 +193,6 @@
   "profileOpenMachine": "Zur Maschine",
   "reviewStorage": "Dateien ansehen",
   "draftAtRisk": "Vor dem Neuladen speichern",
-  "draftOffline": "Du arbeitest am lokalen Entwurf. Beim Speichern wird die Serverversion geprüft."
+  "draftOffline": "Du arbeitest am lokalen Entwurf. Beim Speichern wird die Serverversion geprüft.",
+  "loginWithDraft": "Dein Entwurf ist nur in diesem Tab. Melde dich mit demselben Konto wieder an. Beim Neuladen oder Kontowechsel geht er verloren."
 }

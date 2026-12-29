@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Protect local work at session expiry · 2026-12-29
+
+On macOS arm64, 308 frontend tests, TypeScript, Vite, targeted ESLint, three Chromium cases and two WebKit cases passed. With tab storage denied and an expired session, the original operator could sign back in and save the drawing. A different operator received an empty editor. Only isolated simulators were used.
+
 ## Recalculate an interrupted Studio preview · 2026-12-29
 
 On macOS arm64, 19 server tests for Studio, six targeted frontend cases and 60 documentation checks passed, along with TypeScript, Vite and changed-file ESLint. The stale preview journey passed in Chromium, Firefox and WebKit. It exercised a transient 503, a work zero change from another client, retained material, preserved files, an empty queue and cleared framing consent. Five additional Chromium journeys covered account edits, framing, Studio through completion, live progress and both phone languages. Reviewed the refreshed desktop, mobile and paused simulator screenshots. No hardware was connected.

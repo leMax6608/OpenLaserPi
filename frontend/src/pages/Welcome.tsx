@@ -10,7 +10,15 @@ import { SetupEquipment, type SetupChoice } from '../features/machine/SetupEquip
 import { namedLaser } from '../features/newLaser'
 import { profileIdentity } from '../features/machine/profileDraft'
 
-export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: User) => void }) {
+export function Welcome({
+  setup,
+  signedIn,
+  pendingDrawing,
+}: {
+  setup: Setup
+  pendingDrawing?: boolean
+  signedIn: (user: User) => void
+}) {
   const { language, theme, t } = useLang()
   const form = useRef<HTMLFormElement>(null)
   const [error, setError] = useState<unknown>()
@@ -119,6 +127,7 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
             <LanguageSelect />
           </div>
           <fieldset className="setup-content" disabled={busy || reading}>
+            {login && pendingDrawing && <Notice alert>{t('loginWithDraft')}</Notice>}
             {!login && <p>{t('welcomeBody')}</p>}
             <div className={login || local ? 'login-fields' : 'login-fields credentials'}>
               <Field label={t('username')}>

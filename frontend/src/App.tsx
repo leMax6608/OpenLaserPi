@@ -1,6 +1,6 @@
 import { preference, remember } from './utils/preferences'
 import { ReloadAction, ViewBoundary } from './components/ViewBoundary'
-import { needsSave, type StudioMemory } from './features/studio/drafts'
+import { needsSave, parkDrawing, recoveryPath, type StudioMemory } from './features/studio/drafts'
 import type { Intake } from './features/studio/intake'
 import type { Preparation } from './features/preparation'
 import { hasFiles } from './features/openFile'
@@ -116,7 +116,11 @@ function Shell({
   user,
   setUser,
   logout,
+  lastStudio,
+  resume,
 }: {
+  lastStudio: StudioMemory['last']
+  resume?: string
   user: User
   setUser: (v: User) => void
   logout: () => void
@@ -134,24 +138,14 @@ function Shell({
   const [jobFilters, setJobFilters] = useState<JobFilters>()
   // Never put preflight receipts in a URL, browser history or storage.
   const [prepared, stage] = useState<Preparation>()
-  const [unsafeDrawing, protectDrawing] = useState(false)
-  const [studioPath, rememberStudio] = useState('workspace')
+  const [unsafeDrawing, protectDrawing] = useState(!!resume)
+  const [studioPath, rememberStudio] = useState(resume ?? 'workspace')
   const entering = useRef<Intake | null>(null)
-  const lastStudio = useRef<StudioMemory['last']['current']>(null)
   const clipboard = useRef<StudioMemory['clipboard']['current']>(null)
   const studio = useMemo(
     () => ({ path: studioPath, remember: rememberStudio, last: lastStudio, entering, clipboard }),
-    [studioPath],
+    [studioPath, lastStudio],
   )
-  useEffect(() => {
-    const guard = (event: BeforeUnloadEvent) => {
-      if (!needsSave(lastStudio.current)) return
-      event.preventDefault()
-      event.returnValue = true
-    }
-    window.addEventListener('beforeunload', guard)
-    return () => window.removeEventListener('beforeunload', guard)
-  }, [])
   const page = path.split('/')[0]
   const [rail, setRail] = useState(() => preference('sidebar'))
   const compact = rail === null ? page === 'workspace' : rail === 'compact'
@@ -629,6 +623,18 @@ export default function App() {
   })
   const [setup, setSetup] = useState<Setup>()
   const [user, setUser] = useState<User>()
+  const [lastStudio, replaceStudio] = useState<StudioMemory['last']>(() => ({ current: null }))
+  const [pendingDrawing, setPendingDrawing] = useState(false)
+  const [resume, setResume] = useState<string>()
+  useEffect(() => {
+    const guard = (event: BeforeUnloadEvent) => {
+      if (!needsSave(lastStudio.current)) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [lastStudio])
   const [error, setError] = useState<unknown>()
   const t = useMemo(() => translator(language), [language])
   useEffect(() => {
@@ -676,17 +682,36 @@ export default function App() {
       }
     }
     void load()
+    return () => {
+      active = false
+    }
+  }, [])
+  useEffect(() => {
     const expired = () => {
       bindAccount()
+      const current = parkDrawing(lastStudio.current)
+      replaceStudio({ current })
+      setPendingDrawing(!!current)
+      setResume(undefined)
       setUser(undefined)
     }
     window.addEventListener('sessionexpired', expired)
-    return () => {
-      active = false
-      window.removeEventListener('sessionexpired', expired)
+    return () => window.removeEventListener('sessionexpired', expired)
+  }, [lastStudio])
+  const returnToApp = (value: User) => {
+    const path = value.role !== 'monitor' ? recoveryPath(value.id, lastStudio.current) : undefined
+    if (!path) {
+      replaceStudio({ current: null })
+      if (pendingDrawing) location.hash = ''
     }
-  }, [])
+    setPendingDrawing(false)
+    setResume(path)
+    signedIn(value)
+  }
   const logout = () => {
+    replaceStudio({ current: null })
+    setResume(undefined)
+    setPendingDrawing(false)
     bindAccount()
     location.hash = ''
     setUser(undefined)
@@ -706,9 +731,16 @@ export default function App() {
           )}
         </main>
       ) : user ? (
-        <Shell key={user.id} user={user} setUser={setUser} logout={logout} />
+        <Shell
+          key={user.id}
+          lastStudio={lastStudio}
+          resume={resume}
+          user={user}
+          setUser={setUser}
+          logout={logout}
+        />
       ) : (
-        <Welcome setup={setup} signedIn={signedIn} />
+        <Welcome setup={setup} signedIn={returnToApp} pendingDrawing={pendingDrawing} />
       )}
     </LocaleContext.Provider>
   )
