@@ -8,6 +8,8 @@ On macOS arm64, 32 Studio, library and editor journeys passed separately in Chro
 
 Tested file selection across pages, simultaneous file rename during conversion, no duplicate upload, explicit image file paste, ignored HTML and G-code, translated search and cancellation, independent layer settings and one-step undo. The browser test supplied a paste event with a generated PNG. It did not use the system clipboard or a real controller.
 
+In the first Ubuntu Firefox run, the paste test counted a debounced pixel preview as an extra upload. The updated assertion waits for both rendered images and checks every other POST for exactly two imports. On macOS arm64 the revised test passed five consecutive runs in Firefox, three in Chromium and three in WebKit. Lint, type checks, formatting and the production build passed.
+
 ## Map colors and layers on import · 2026-12-29
 
 Validated locally on macOS arm64 with 32 Python tests for Studio, intake and API behavior, 234 frontend tests, 13 package tests, formatting, lint, type checks and a production build. All 15 focused browser scenarios passed independently on Chromium, Firefox and WebKit. Checked accessible labels in both themes and inspected German screenshots at 320, 375, 768, 844 and 1440 px plus an English dark-mode DXF preview.

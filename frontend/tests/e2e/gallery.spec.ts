@@ -227,6 +227,10 @@ test('Only explicitly pasted image files enter the drawing, observe the project 
   expect(await paste('image')).toBe(true)
   await expect(shapes(page)).toHaveCount(1)
   await expect(name).toHaveValue('Seal.png')
+  // Pixel previews are debounced and may complete on either side of undo.
+  // Wait for real rendered images and verify the import requests separately.
+  await expect(page.locator('.design-shape image')).toHaveCount(1)
+  expect(posted).toContain('/api/studio/pixels')
   await button(page, 'Undo').click()
   await expect(name).toHaveValue(original)
   await expect(shapes(page)).toHaveCount(0)
@@ -236,7 +240,11 @@ test('Only explicitly pasted image files enter the drawing, observe the project 
   expect(await paste('image')).toBe(true)
   await expect(shapes(page)).toHaveCount(2)
   await expect(name).toHaveValue('Two seals')
-  expect(posted).toEqual(['/api/studio/import', '/api/studio/import'])
+  await expect(page.locator('.design-shape image')).toHaveCount(2)
+  expect(posted.filter((route) => route !== '/api/studio/pixels')).toEqual([
+    '/api/studio/import',
+    '/api/studio/import',
+  ])
   await button(page, 'Save project').click()
   const design = await stored(page)
   expect(design.objects.every((o) => o.width === 60 && o.height === 30)).toBe(true)
