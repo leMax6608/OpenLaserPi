@@ -10,6 +10,8 @@ Tested file selection across pages, simultaneous file rename during conversion, 
 
 In the first Ubuntu Firefox run, the paste test counted a debounced pixel preview as an extra upload. The updated assertion waits for both rendered images and checks every other POST for exactly two imports. On macOS arm64 the revised test passed five consecutive runs in Firefox, three in Chromium and three in WebKit. Lint, type checks, formatting and the production build passed.
 
+A separate failure at the pairing screen in Ubuntu Firefox and WebKit prompted a delayed-response test. Returning an old session list with HTTP 401 after the sign-in change reproduced an incorrect logout in Chromium even though the current session remained valid. After guarding the renewed cookie, all three login journeys passed once in Chromium and five times each in Firefox and WebKit on macOS arm64. The browser test also checks a genuine subsequent logout. All 241 frontend tests, 83 selected Python checks, lint, formatting, type checks and production build passed. The earlier CI logs alone do not identify which request reached the server late.
+
 ## Map colors and layers on import · 2026-12-29
 
 Validated locally on macOS arm64 with 32 Python tests for Studio, intake and API behavior, 234 frontend tests, 13 package tests, formatting, lint, type checks and a production build. All 15 focused browser scenarios passed independently on Chromium, Firefox and WebKit. Checked accessible labels in both themes and inspected German screenshots at 320, 375, 768, 844 and 1440 px plus an English dark-mode DXF preview.

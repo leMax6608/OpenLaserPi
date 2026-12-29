@@ -1,7 +1,7 @@
 import { DeviceChoice, Recovery } from '../components/DeviceLogin'
 import { useState, useEffect, useCallback } from 'react'
 import { KeyRound } from 'lucide-react'
-import { api, post, ApiError } from '../api/http'
+import { api, post, ApiError, changeSignIn } from '../api/http'
 import type { User, Role } from '../api/types'
 import { Button, Field, Panel, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
@@ -53,14 +53,11 @@ function PasswordChange({ close }: { close: () => void }) {
     wait(true)
     const success = await action(async () => {
       if (!device && replacement !== confirmation) throw new ApiError('passwordMismatch')
-      const result = await post<{ ok: boolean } | (User & { recoveryKey: string })>(
-        '/me/password',
-        {
-          password,
-          replacement: device ? '' : replacement,
-          passwordless: device,
-        },
-      )
+      const result = await changeSignIn<{ ok: boolean } | (User & { recoveryKey: string })>({
+        password,
+        replacement: device ? '' : replacement,
+        passwordless: device,
+      })
       if ('recoveryKey' in result) {
         old('')
         update('')

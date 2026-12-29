@@ -46,7 +46,7 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { api, post } from './api/http'
+import { api, post, PreviousSession } from './api/http'
 import type { Language, Theme, User, Setup } from './api/types'
 import { describe, LocaleContext, translator, useLang } from './locales'
 import { AppContext } from './components/context'
@@ -162,7 +162,7 @@ function Shell({
         void refresh().catch(() => {})
         return true
       } catch (e) {
-        notify(describe(e, t), true)
+        if (!(e instanceof PreviousSession)) notify(describe(e, t), true)
         return false
       }
     },
