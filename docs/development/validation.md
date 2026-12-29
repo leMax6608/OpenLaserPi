@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Dashboard health and access to drafts · 2026-12-29
+
+On macOS arm64, 307 frontend tests, TypeScript, Vite, ESLint and five Chromium scenarios passed. The browser exercised disabled storage, failed project and activity reads, local draft recovery, save as copy, a clean retry and monitor permissions. Reviewed the German overview on desktop and at 320 CSS pixels. Host usage in screenshots came from the development machine. Simulation only.
+
 ## GRBL setting conflicts and USB inventory recheck · 2026-12-29
 
 On macOS arm64, 48 selected tests used virtual GRBL and ESP32 responders for setting conflicts, enrollment and the machine owner. A multi-issue failure stopped before motion. Metadata carried register IDs only, stayed private to operator sessions and cleared on recovery. 305 Vitest tests, ESLint, TypeScript, mypy (99 files), Ruff and the production build passed. Chromium and WebKit covered an existing S30 profile with a virtual USB fixture, the phone conflict list, a failed refresh, a retry retaining dimensions and changed inventory before save. Firefox covered the conflicting settings and incomplete status. Inspected the German 360 px dialog. No physical serial port was opened.

@@ -2,6 +2,7 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 import {
   beginDraft,
+  draftShelf,
   localKey,
   localDrafts,
   readDraft,
@@ -13,6 +14,22 @@ import { translator } from '../src/locales'
 const design = newDesign(translator('de'), 'simulator')
 beforeEach(() => sessionStorage.clear())
 describe('Tab drafts', () => {
+  it('prefers the open editor to a stale backup and isolates account keys', () => {
+    const stored = localKey('operator', 'new')
+    const last = {
+      stored,
+      dirty: true,
+      instance: 'live',
+      volatile: true,
+      project: { ...design, name: 'Latest' },
+    }
+    sessionStorage.setItem(stored, JSON.stringify({ project: design }))
+    expect(draftShelf('operator', last).items).toMatchObject([
+      { name: 'Latest', path: 'workspace/new', volatile: true },
+    ])
+    expect(draftShelf('op', last).items).toEqual([])
+    expect(draftShelf('operator', { ...last, dirty: false }).items[0].name).toBe(design.name)
+  })
   it('keeps the existing storage keys and scopes new untitled work to separate routes', () => {
     const asset = 'a'.repeat(32)
     const separate = '1'.repeat(16)

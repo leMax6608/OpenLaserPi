@@ -4,6 +4,8 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Keep unsaved work reachable from the overview and Projects when tab storage or the recent list fails. Show long host uptime in days and distinguish high disk use from low free space.
+
 - Identify GRBL settings that conflict with a profile, show missing status fields and retain measurements when a device list refresh fails.
 - Recheck the USB inventory before saving a survey. Going back preserves an unambiguous stable adapter, never its read permission.
 

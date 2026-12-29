@@ -57,6 +57,7 @@ type Draft = {
   updated?: number
 }
 export type LocalInfo = {
+  volatile?: boolean
   name: string
   path: string
   stored: string
@@ -197,4 +198,37 @@ export function localDrafts(storage: Storage, user: string): LocalInfo[] {
     }
   }
   return result.sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0))
+}
+
+// The open editor can be newer than the tab backup (quota, blocked storage,
+// or eviction). Keep it first and never offer the older copy as another draft.
+export function draftShelf(user: string, last: StudioMemory['last']['current']) {
+  let items: LocalInfo[] = []
+  let blocked = false
+  try {
+    items = localDrafts(sessionStorage, user)
+  } catch {
+    blocked = true
+  }
+  const start = prefix(user)
+  if (last?.dirty && last.stored.startsWith(start)) {
+    const path = draftPath(last.stored.slice(start.length))
+    if (path) {
+      const match = items.find((item) => item.stored === last.stored)
+      const volatile = !!last.volatile || !match
+      items = [
+        {
+          name: last.project.name,
+          path,
+          stored: last.stored,
+          count: last.project.objects.length,
+          penPoints: last.pen?.points.length,
+          updated: volatile ? undefined : match?.updated,
+          volatile,
+        },
+        ...items.filter((item) => item.stored !== last.stored),
+      ]
+    }
+  }
+  return { items, blocked }
 }

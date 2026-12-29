@@ -254,6 +254,14 @@ test('Unavailable storage leaves Studio usable and warns while the latest draft 
   const result = page.waitForEvent('download')
   await fallback.click()
   expect((await result).suggestedFilename()).toBe('Drawing.openlaserpi.json')
+  await page.route('**/api/me/recent', (r) => r.fulfill({ status: 503, json: { code: 'offline' } }))
+  await page.getByRole('link', { name: 'Overview', exact: true }).click()
+  const draft = page.getByRole('button', { name: /Drawing.*Save before reloading/ })
+  await expect(draft).toBeVisible()
+  await page.getByRole('link', { name: 'Projects', exact: true }).click()
+  await expect(page.getByText('Save before reloading', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Drawing', exact: true }).click()
+  await expect(page.getByLabel('Project name')).toHaveValue('Drawing')
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: 'Sign out', exact: true }).last().click()
   await expect(page.getByRole('dialog')).toContainText('Signing out will lose')
@@ -265,6 +273,16 @@ test('Unavailable storage leaves Studio usable and warns while the latest draft 
   await expect(page).toHaveURL(/workspace\/[a-f0-9]{32}$/)
   await expect(fallback).toHaveCount(0)
   await page.getByLabel('Project name').fill('Edited')
+  const projectId = page.url().split('/').pop()
+  await page.route(
+    '**/api/projects/' + projectId,
+    (r) => r.fulfill({ status: 503, json: { code: 'offline' } }),
+    { times: 1 },
+  )
+  await page.getByRole('link', { name: 'Overview', exact: true }).click()
+  await page.getByRole('button', { name: /Edited.*Save before reloading/ }).click()
+  await expect(page.getByLabel('Project name')).toHaveValue('Edited')
+  await expect(page.getByText('Local edits are open.', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Save a copy', exact: true }).click()
   await expect(page.getByLabel('Project name')).toHaveValue('Edited (2)')
   await expect(fallback).toHaveCount(0)

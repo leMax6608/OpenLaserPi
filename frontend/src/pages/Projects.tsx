@@ -19,20 +19,16 @@ import { stamp } from '../utils/format'
 import { ProjectShelf, useProjectList } from '../features/studio/ProjectShelf'
 import { copiedName } from '../features/studio/projectList'
 import { validStockText } from '../features/studio/materials'
-import { localDrafts, localKey, type LocalInfo } from '../features/studio/drafts'
+import { draftShelf, localKey, type LocalInfo } from '../features/studio/drafts'
 import { id } from '../features/studio/model'
 import type { Design, Summary } from '../features/studio/model'
 export default function Projects() {
   const { t, language } = useLang()
   const { action, canOperate, studio, user, notify, navigate } = useApp()
-  const [drafts, setDrafts] = useState<LocalInfo[] | undefined>(() => {
-    if (!canOperate) return []
-    try {
-      return localDrafts(sessionStorage, user.id)
-    } catch {
-      return
-    }
-  })
+  const [shelf] = useState(() =>
+    canOperate ? draftShelf(user.id, studio.last.current) : { items: [], blocked: false },
+  )
+  const [drafts, setDrafts] = useState(shelf.items)
   const [discard, ask] = useState<LocalInfo>()
   function forget(stored: string) {
     if (studio.last.current?.stored === stored) {
@@ -44,7 +40,7 @@ export default function Projects() {
     try {
       sessionStorage.removeItem(item.stored)
       forget(item.stored)
-      setDrafts((previous) => previous?.filter((r) => r !== item))
+      setDrafts((previous) => previous.filter((r) => r !== item))
       ask(undefined)
     } catch {
       notify(t('tabDraftFail'), true)
@@ -118,7 +114,9 @@ export default function Projects() {
           </>
         )}
       </Header>
-      {canOperate && !drafts && <Notice>{t('tabDraftFail')}</Notice>}
+      {shelf.blocked && !drafts.some((item) => item.volatile) && (
+        <Notice>{t('tabDraftFail')}</Notice>
+      )}
       {canOperate && !!drafts?.length && (
         <Panel title={t('tabDrafts')}>
           <small>{t('tabDraftHelp')}</small>
@@ -129,18 +127,23 @@ export default function Projects() {
                   {item.name || t('untitled')}
                 </button>
                 <small>
+                  {item.volatile && (
+                    <strong className="unsaved-draft">{t('draftAtRisk')} · </strong>
+                  )}
                   {item.count === 1 ? t('quickScopeOne') : item.count + ' ' + t('objects')}
                   {item.penPoints && ' · ' + t('penInProgress', { count: item.penPoints })}
                   {item.updated ? ' · ' + stamp(item.updated, language) : ''}
                 </small>
               </div>
               <div className="row">
-                <IconButton
-                  label={t('draftRemove') + ' · ' + (item.name || t('untitled'))}
-                  onClick={() => ask(item)}
-                >
-                  <Trash2 />
-                </IconButton>
+                {!item.volatile && (
+                  <IconButton
+                    label={t('draftRemove') + ' · ' + (item.name || t('untitled'))}
+                    onClick={() => ask(item)}
+                  >
+                    <Trash2 />
+                  </IconButton>
+                )}
                 <Button onClick={() => navigate(item.path)}>
                   <PenTool />
                   {t('draftContinue')}

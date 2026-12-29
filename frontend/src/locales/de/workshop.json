@@ -190,5 +190,8 @@
   "profileReadFailed": "Die Maschinenprofile konnten nicht geladen werden.",
   "profileNoPort": "Ohne Anschluss",
   "profileNoResults": "Keine passende Maschine gefunden.",
-  "profileOpenMachine": "Zur Maschine"
+  "profileOpenMachine": "Zur Maschine",
+  "reviewStorage": "Dateien ansehen",
+  "draftAtRisk": "Vor dem Neuladen speichern",
+  "draftOffline": "Du arbeitest am lokalen Entwurf. Beim Speichern wird die Serverversion geprüft."
 }

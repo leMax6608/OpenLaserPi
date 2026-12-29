@@ -20,6 +20,8 @@ Undo and redo work on the points while you draw. Press Backspace outside a field
 
 Use **Ctrl+S** or **⌘S** even while editing the title, size or processing values. Correct any highlighted number first and finish an open path. **Save a copy** keeps your selection and history in the new project.
 
+A **Save before reloading** label on the overview or in **Projects** means the latest drawing may exist only in memory. Open it in the same tab. If a temporary connection error prevents an already open drawing from refreshing, Studio can still use the unsaved work from this session. Saving still requires a server connection and a matching revision and content digest.
+
 If temporary storage fails, use **Save project** or **Download project** before leaving. The downloaded `.openlaserpi.json` opens through **Import**. If Studio cannot read a damaged tab draft, download its raw backup before discarding it. A raw backup can require manual repair.
 
 For a local copy of an unsaved design, choose **Open project → Download project**. On a phone, use **More → Download project**. Finish an open path first. A local download does not mark the server copy as saved.

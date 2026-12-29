@@ -35,7 +35,7 @@ import { JobReadout, MachineState } from '../components/Status'
 import { Position } from '../components/Position'
 import { Button, FileButton, Header, Panel, KeyValue, Notice } from '../components/ui'
 import { useLang } from '../locales'
-import { duration } from '../utils/format'
+import { formatUptime } from '../utils/format'
 import { Metrics } from '../components/Position'
 
 export function HostHealth() {
@@ -43,7 +43,7 @@ export function HostHealth() {
     status: { host: h },
     online,
   } = useApp()
-  const { t, number, bytes } = useLang()
+  const { t, language, number, bytes } = useLang()
   return (
     <Panel
       title={
@@ -72,7 +72,18 @@ export function HostHealth() {
                   {t(k)}
                 </span>
                 <b>{number(n, ' %')}</b>
-                {n != null && <meter min={0} max={100} value={n} aria-label={t(k)} />}
+                {n != null && (
+                  <meter
+                    min={0}
+                    max={100}
+                    value={n}
+                    aria-label={t(k)}
+                    aria-valuetext={number(n, ' %')}
+                    className={
+                      k === 'disk' ? (h.lowStorage ? 'critical' : n >= 90 ? 'high' : '') : undefined
+                    }
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -90,7 +101,7 @@ export function HostHealth() {
                   <Clock />
                   {t('uptime')}
                 </>,
-                duration(h.uptime),
+                formatUptime(h.uptime, language),
               ],
               [
                 <>
@@ -101,7 +112,7 @@ export function HostHealth() {
               ],
             ]}
           />
-          {h.lowStorage && <Notice>{t('lowStorage')}</Notice>}
+          <StorageWarning />
         </>
       )}
     </Panel>
@@ -309,7 +320,7 @@ export default function Dashboard() {
                   </small>
                 </details>
               </div>
-              {recent.items && <ContinueWork data={recent.items} />}
+              {layout?.recent && <ContinueWork data={recent.items} />}
             </>
           ) : m.job && online ? (
             <JobReadout />
@@ -351,7 +362,15 @@ export default function Dashboard() {
 function StorageWarning() {
   const {
     status: { host },
+    navigate,
   } = useApp()
   const { t } = useLang()
-  return host.lowStorage ? <Notice>{t('lowStorage')}</Notice> : null
+  return host.lowStorage ? (
+    <Notice tone="error">
+      {t('lowStorage')}{' '}
+      <button className="link" onClick={() => navigate('files')}>
+        {t('reviewStorage')}
+      </button>
+    </Notice>
+  ) : null
 }

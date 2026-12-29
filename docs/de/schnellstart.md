@@ -50,6 +50,8 @@ Falls der Server einen einmaligen Einrichtungscode verlangt, lies ihn auf dem Pi
 
 **Neues Projekt** öffnet eine leere Zeichnung. Solange du im Simulator noch keine Projekte oder Entwürfe hast, kannst du auch **Übungsprojekt anlegen** wählen. Das öffnet eine Kompassrose mit 0 % Leistung.
 
+Steht an einer Zeichnung **Vor dem Neuladen speichern**, gibt es für die letzten Änderungen keine verlässliche Kopie im Browser. Öffne den Entwurf unter **Weiterarbeiten** oder **Projekte**. Speichere ihn im Studio oder lade eine Projektdatei herunter, bevor du den Tab schließt oder neu lädst.
+
 Unter **Weiterarbeiten** erscheinen Entwürfe in diesem Tab vor den zuletzt gespeicherten Projekten. Unter **Letzte Dateien** führt der Name direkt ins Studio oder zur Programmvorschau. Mit **Prüfen** öffnest du die Vorprüfung eines vorgemerkten Auftrags.
 
 ![Übersicht mit einem Projekt, zwei Dateien und einem vorgemerkten Auftrag im Simulator](../screenshots/recent-de.png)

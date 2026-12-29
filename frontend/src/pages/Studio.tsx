@@ -196,6 +196,23 @@ export default function Studio() {
           row = await api<Entry<Design>>('/projects/' + key)
           project = row.data
         } catch (e) {
+          // Only a live, account-scoped editor with a server-issued base can
+          // resume after a transient read failure. Saving still requires both
+          // revision and digest on the server. Never suppress auth failures.
+          if (
+            e instanceof ApiError &&
+            [0, 502, 503, 504].includes(e.status) &&
+            cached?.dirty &&
+            cached.instance === instance &&
+            cached.row?.id === key &&
+            cached.row.contentHash
+          ) {
+            if (alive) {
+              notify(t('draftOffline'))
+              show(cached)
+            }
+            return
+          }
           if (!(e instanceof ApiError && e.status === 404 && (cached?.dirty || draft))) throw e
         }
       }
