@@ -179,6 +179,7 @@ docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png
 docs/screenshots/material-versions-de.png
 docs/screenshots/materials-de.png
+docs/screenshots/nodes.png
 docs/screenshots/overview.png
 docs/screenshots/s30-simulation-de.png
 docs/screenshots/setup-card-de.png

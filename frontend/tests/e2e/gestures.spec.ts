@@ -189,3 +189,113 @@ test.describe('Direct touch', () => {
     await expect(page.locator('.design-shape')).toHaveCount(2)
   })
 })
+
+test('Node edits survive mirrored rotation, history and the actual G-code export', async ({
+  page,
+}) => {
+  await signed(page)
+  const { go, field, moveTo, number } = editor(page)
+  await page.goto('/#/workspace/new')
+  await go('Cut')
+  await number('Power (%)', 23)
+  await go('Rectangle')
+  await go('Flip horizontally')
+  await number('Rotation (°)', 90)
+  await go('Convert to path')
+  await expect(field('Point X (mm)')).toHaveValue('225')
+  await expect(field('Point Y (mm)')).toHaveValue('240')
+  await expect(page.locator('[data-vertex]')).toHaveCount(4)
+  await moveTo(225, 240)
+  await page.mouse.down()
+  await moveTo(245, 250, 6)
+  await page.mouse.up()
+  await expect(field('Point X (mm)')).toHaveValue('245')
+  await expect(field('Point Y (mm)')).toHaveValue('250')
+  await go('Next point')
+  await expect(field('Point X (mm)')).toHaveValue('225')
+  await expect(field('Point Y (mm)')).toHaveValue('160')
+  await go('Previous point')
+  await go('Insert midpoint')
+  await expect(field('Point X (mm)')).toHaveValue('235')
+  await expect(field('Point Y (mm)')).toHaveValue('205')
+  await number('Point X (mm)', 220)
+  await go('Delete point')
+  await expect(page.locator('[data-vertex]')).toHaveCount(4)
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('[data-vertex]')).toHaveCount(5)
+  await expect(field('Point X (mm)')).toHaveValue('220')
+  await go('Open contour')
+  await go('Close contour')
+  await go('Reverse contour')
+  await go('Reverse contour')
+  await go('Fit selection')
+  await scan(page)
+  await shot(page, 'nodes')
+  await go('Finish node editing')
+  await go('Generate G-code')
+  const d = page.getByRole('dialog')
+  await expect(d.locator('canvas')).toBeVisible()
+  await go('Save G-code')
+  const href = await d.getByRole('link', { name: 'Download', exact: true }).getAttribute('href')
+  const file = await page.request.get(href!)
+  expect((await file.text()).split('\n').filter((l) => /^G[01] /.test(l))).toEqual([
+    'G0 X245 Y250 S0',
+    'G1 X220 Y205 F600 S230',
+    'G1 X225 Y160 F600 S230',
+    'G1 X175 Y160 F600 S230',
+    'G1 X175 Y240 F600 S230',
+    'G1 X245 Y250 F600 S230',
+  ])
+})
+
+test.describe('Imported contours', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('German touch editing detaches the selected SVG contour and saves it separately', async ({
+    page,
+  }) => {
+    await signed(page, 'de')
+    const { button, field, number } = editor(page)
+    await page.goto('/#/workspace/new')
+    await field('Projektname').fill('Konturtest')
+    const fixture =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="90mm" viewBox="0 0 100 90"><path d="M0 0 L100 0 L100 90 L0 90 Z M25 25 L75 25 L50 65 Z"/></svg>'
+    await page
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'Innen.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(fixture) })
+    await button('Knoten bearbeiten').tap()
+    await number('Kontur', 2)
+    await expect(page.locator('[data-vertex]')).toHaveCount(3)
+    await button('Auswahl einpassen').tap()
+    await page.locator('.design-bed').scrollIntoViewIfNeeded()
+    await page.locator('[data-vertex="2"]').tap()
+    await expect(field('Punkt')).toHaveValue('3')
+    await field('Punkt X (mm)').fill('55,25')
+    await field('Punkt X (mm)').blur()
+    await expect(field('Punkt X (mm)')).toHaveValue('55,25')
+    await button('Hier beginnen').tap()
+    await expect(field('Punkt')).toHaveValue('1')
+    await button('Kontur abtrennen').tap()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText(/Aussparungen/)).toBeVisible()
+    await dialog.getByRole('button', { name: 'Bestätigen' }).tap()
+    await expect(page.locator('[data-object]')).toHaveCount(2)
+    await expect(field('Kontur')).toBeDisabled()
+    await expect(field('Punkt X (mm)')).toHaveValue('55,25')
+    await expect(page.locator('[data-vertex]')).toHaveCount(3)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await scan(page)
+    await shot(page, 'nodes-phone-de')
+    await button('Fertig').tap()
+    await button('Projekt speichern').tap()
+    await expect(page).toHaveURL(/workspace\/[0-9a-f]{10,}/)
+    await page.reload()
+    await expect(page.locator('[data-object]')).toHaveCount(2)
+    const key = page.url().split('/').pop()
+    const entry = await (await page.request.get('/api/projects/' + key)).json()
+    expect(entry.data.objects.map((o: { paths: [number, number][][] }) => o.paths.length)).toEqual([
+      1, 1,
+    ])
+    expect(entry.data.objects[0].paths[0]).toHaveLength(5)
+    expect(entry.data.objects[1].paths[0]).toHaveLength(4)
+  })
+})

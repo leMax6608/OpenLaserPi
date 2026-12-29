@@ -37,6 +37,15 @@ make demo
 
 Du kannst auch [outline.gcode](../../examples/outline.gcode) unter **Dateien** hochladen und in der Vorschau ansehen.
 
+## Konturen bearbeiten
+
+Wähle ein Vektorobjekt und dann **Knoten bearbeiten**. Bei Text und Grundformen erzeugt **In Pfad umwandeln** zuerst eine Kontur aus Geraden. Mit **Rückgängig** bekommst du die ursprüngliche Form zurück.
+
+- Ziehe einen Punkt oder gib die Arbeitskoordinaten ein. Die übrigen Punkte bleiben auch nach Drehen und Spiegeln an ihrem Ort. Mit Alt kannst du ohne Einrasten ziehen.
+- Mit **Mittelpunkt einfügen** setzt du einen Punkt auf die nächste Strecke. **Hier beginnen** legt bei einer geschlossenen Kontur den Startpunkt fest. Prüfe danach die eingestellte Fahrtrichtung.
+- Hat das Objekt mehrere Konturen, kannst du über **Kontur abtrennen** eine davon zum eigenen Objekt machen. So lassen sich etwa Innen- und Außenkontur auf verschiedene Ebenen legen. Achte bei Flächengravuren darauf, dass Aussparungen erhalten bleiben.
+- Tippe auf **Fertig**. Speichere das Projekt und prüfe den neu erzeugten G-Code. Bereits vorgemerkte Aufträge bleiben unverändert.
+
 ## Werkstück ausrichten
 
 Wähle im Simulator **Maschine → Position und Rahmen**. Setze einen Zielpunkt auf der Karte oder gib X und Y direkt ein. So kannst du die Position kontrollieren, bevor du **Bewegung simulieren** wählst. Mit den Pfeiltasten verschiebst du die Auswahl auf der Karte. **Nullpunkt setzen** übernimmt die aktuelle Kopfposition als Werkstücknullpunkt.

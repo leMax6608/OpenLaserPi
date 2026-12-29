@@ -3,6 +3,8 @@ import type { PointerEvent, WheelEvent, RefObject } from 'react'
 import type { Design, Point, Shape } from './model'
 import { snap, toggleGroup } from './model'
 import { add, subtract } from './plane'
+import { nearNode, contour, type Cursor } from './nodes'
+import type { NodeTool } from './useNodes'
 import {
   applyTransform,
   axes,
@@ -30,6 +32,7 @@ type Selection = { ids: Set<string>; frame: Frame; transform?: Transform }
 type Drag = Start &
   (
     | { mode: 'pan' }
+    | { mode: 'vertex'; cursor: Cursor; origin: Point; target?: Point }
     | { mode: 'point' | 'tap' }
     | { mode: 'select'; base: string[]; opposite?: Point }
     | ({ mode: 'handle'; handle: Handle } & Selection)
@@ -38,6 +41,7 @@ type Drag = Start &
 type Pinch = { distance: number; center: Point; view: View; pixel: number; anchor: Point }
 interface Props {
   project: Design
+  nodes: NodeTool
   change: (p: Design) => void
   select: (keys: string[]) => void
   selected: string[]
@@ -72,6 +76,7 @@ function magnified(v: View, factor: number, at: Point, delta: Point = [0, 0]): V
 }
 export function useCanvas({
   project: p,
+  nodes,
   change,
   select,
   selected,
@@ -142,6 +147,17 @@ export function useCanvas({
     const start: Start = { source: p, touch: e.pointerId, at: point(e), view: v, pixel, screen }
     if (pan || e.button === 1) return dragging({ ...start, mode: 'pan' })
     if (path) return dragging({ ...start, mode: 'point' })
+    if (nodes.shape && editable) {
+      const size = e.pointerType === 'touch' ? 18 : 10
+      const marker = (e.target as Element).closest('[data-vertex]')?.getAttribute('data-vertex')
+      const cursor =
+        marker != null
+          ? { path: nodes.cursor.path, index: Number(marker) }
+          : nearNode(nodes.shape, start.at, size * pixel)
+      if (!cursor) return dragging({ ...start, mode: 'pan' })
+      const origin = contour(nodes.shape, cursor).position
+      return dragging({ ...start, mode: 'vertex', cursor, origin })
+    }
     const target = e.target as Element
     const handle = target.closest('[data-grip]')?.getAttribute('data-grip')
     const group = (keys: string[]) => {
@@ -203,7 +219,11 @@ export function useCanvas({
       return
     }
     const moved = Math.hypot(dx, dy) > 2
-    if (drag.mode === 'select') {
+    if (drag.mode === 'vertex') {
+      const target = moved ? snapped(add(drag.origin, subtract(at, drag.at)), e.altKey) : undefined
+      if (target) show(target)
+      dragging({ ...drag, target })
+    } else if (drag.mode === 'select') {
       dragging({ ...drag, opposite: moved ? at : undefined })
     } else if (drag.mode === 'move') {
       const origin: Point = [drag.object.x, drag.object.y]
@@ -242,7 +262,10 @@ export function useCanvas({
     dragging(undefined)
     if (p !== drag.source) return
     if (drag.pending) select(drag.pending)
-    if (drag.mode === 'select') {
+    if (drag.mode === 'vertex' && nodes.shape && editable) {
+      if (drag.target) nodes.move(drag.target, drag.cursor)
+      else nodes.seek(drag.cursor)
+    } else if (drag.mode === 'select') {
       select(drag.opposite ? enclosed(objects, drag.at, drag.opposite, drag.base) : drag.base)
     } else if (drag.mode === 'point' && path && editable && path.length < 5000) {
       draw([...path, snapped(point(e), e.altKey)])

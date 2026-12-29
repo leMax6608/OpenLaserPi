@@ -44,7 +44,9 @@ import {
   round,
   toggleGroup,
 } from './model'
-import type { Design, Layer, Process, Shape, Recipe, Point } from './model'
+import type { Design, Layer, Process, Shape, Recipe } from './model'
+import { NodeEntry, NodeEditor } from './NodeEditor'
+import type { NodeTool } from './useNodes'
 import { BatchTransform } from './BatchTransform'
 import { visibleShapes } from './selection'
 import { MaterialPicker } from './MaterialPicker'
@@ -53,6 +55,7 @@ import { ProcessEditor } from './ProcessEditor'
 
 interface Props {
   invalid: boolean
+  nodes: NodeTool
   project: Design
   change: (p: Design) => void
   selected: string[]
@@ -71,71 +74,8 @@ interface Props {
   tab: string
   show: (tab: string) => void
 }
-function NodeEditor({
-  object: o,
-  update,
-}: {
-  object: Shape
-  update: (patch: Partial<Shape>) => void
-}) {
-  const { t } = useLang()
-  const [index, choose] = useState(0)
-  const [point, set] = useState(0)
-  const path = o.paths[index] ?? o.paths[0]
-  const coords = path[point] ?? path[0]
-  function adjust(x: number, y: number) {
-    const paths = [...o.paths],
-      changed = path.slice()
-    const last = path.length - 1,
-      closed = path[0].every((v, i) => v === path[last][i])
-    const node: Point = [x, y]
-    changed[point] = node
-    if (closed && (point === 0 || point === last)) changed[0] = changed[last] = node
-    paths[index] = changed
-    update({ paths })
-  }
-  return (
-    <details>
-      <summary>{t('nodes')}</summary>
-      <div className="form-grid">
-        <Decimal
-          label={t('pathNumber')}
-          value={index + 1}
-          min={1}
-          max={o.paths.length}
-          step={1}
-          change={(i) => {
-            choose(i - 1)
-            set(0)
-          }}
-        />
-        <Decimal
-          label={t('point')}
-          value={point + 1}
-          min={1}
-          max={path.length}
-          step={1}
-          change={(i) => set(i - 1)}
-        />
-        <Decimal
-          label="X (%)"
-          value={coords[0] * 100}
-          min={0}
-          max={100}
-          change={(v) => adjust(v / 100, coords[1])}
-        />
-        <Decimal
-          label="Y (%)"
-          value={coords[1] * 100}
-          min={0}
-          max={100}
-          change={(v) => adjust(coords[0], v / 100)}
-        />
-      </div>
-    </details>
-  )
-}
 export function Inspector({
+  nodes,
   project: p,
   change,
   selected,
@@ -289,7 +229,13 @@ export function Inspector({
   return (
     <section className="inspector" aria-label={t('settings')}>
       <div className="switch">
-        <button aria-pressed={tab === 'layers'} onClick={() => show('layers')}>
+        <button
+          aria-pressed={tab === 'layers'}
+          onClick={() => {
+            nodes.exit()
+            show('layers')
+          }}
+        >
           <Layers />
           {t('layers')}
         </button>
@@ -423,6 +369,8 @@ export function Inspector({
             )}
           </fieldset>
         </>
+      ) : nodes.shape ? (
+        <NodeEditor project={p} tool={nodes} invalid={invalid} />
       ) : (
         <>
           <div className="row between">
@@ -526,6 +474,7 @@ export function Inspector({
                   <Trash2 />
                 </IconButton>
               </div>
+              {obj && <NodeEntry object={obj} tool={nodes} disabled={invalid} />}
               {frame && (
                 <>
                   {frame.outside && (
@@ -658,7 +607,6 @@ export function Inspector({
                   {obj.kind === 'text' && (
                     <Button onClick={() => editText(obj)}>{t('editText')}</Button>
                   )}
-                  {obj.kind === 'path' && <NodeEditor object={obj} update={update} />}
                   {obj.source && (
                     <small>
                       {t('assetName')} · {obj.source}

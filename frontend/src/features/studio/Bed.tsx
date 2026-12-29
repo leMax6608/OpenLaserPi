@@ -24,6 +24,9 @@ import { request } from '../../api/http'
 import { Button, IconButton } from '../../components/ui'
 import { bounds, effective, round } from './model'
 import { Handles } from './Handles'
+import { NodeOverlay } from './NodeOverlay'
+import { moveNode, contour } from './nodes'
+import type { NodeTool } from './useNodes'
 import { frame, preview, rectangle } from './selection'
 import { useCanvas, type View } from './useCanvas'
 import type { Design, Shape, Process, Point } from './model'
@@ -175,6 +178,7 @@ const ObjectView = memo(function ObjectView({
 })
 interface Props {
   project: Design
+  nodes: NodeTool
   change: (p: Design) => void
   selected: string[]
   locked: boolean
@@ -186,6 +190,7 @@ interface Props {
 }
 export function Bed({
   project: p,
+  nodes,
   change,
   selected,
   select,
@@ -235,6 +240,7 @@ export function Bed({
   const marked = objects.filter((o) => selected.includes(o.id))
   const { pointer, drag, zoom, events } = useCanvas({
     project: p,
+    nodes,
     change,
     select,
     selected,
@@ -253,6 +259,21 @@ export function Bed({
   })
   const gesture = drag?.mode === 'move' || drag?.mode === 'handle' ? drag : undefined
   const transform = gesture?.transform
+  const touch = drag?.mode === 'vertex' && drag.source === p ? drag : undefined
+  const cursor = touch?.cursor ?? nodes.cursor
+  const edited =
+    nodes.shape &&
+    (touch?.target ? moveNode(nodes.shape, cursor, touch.target, true)?.shape : nodes.shape)
+  const focusNode = () => {
+    if (!edited) return
+    const [x, y] = contour(edited, cursor).position
+    const width = Math.max(
+      0.5,
+      Math.min(v.width, Math.max(4, Math.min(50, edited.width, edited.height))),
+    )
+    const height = (width * v.height) / v.width
+    setView({ x: x - width / 2, y: y - height / 2, width, height })
+  }
   const visibleFrame = transform?.to ?? (marked.length ? frame(marked) : undefined)
   const marquee =
     drag?.mode === 'select' && drag.opposite ? rectangle(drag.at, drag.opposite) : undefined
@@ -391,7 +412,7 @@ export function Bed({
                   transform={transform && gesture?.ids.has(o.id) ? preview(transform) : undefined}
                 >
                   <ObjectView
-                    object={o}
+                    object={edited?.id === o.id ? edited : o}
                     selected={selected.includes(o.id)}
                     settings={effective(o, l)}
                   />
@@ -443,7 +464,20 @@ export function Bed({
             <path d="M-10 0H10 M0 -10V10" />
           </g>
         )}
-        {visibleFrame && !pan && !path && canOperate && !marquee && (
+        {edited && !pan && (
+          <NodeOverlay
+            object={edited}
+            cursor={cursor}
+            pixel={pixel}
+            view={{
+              x: v.x - padX,
+              y: v.y - padY,
+              width: v.width + 2 * padX,
+              height: v.height + 2 * padY,
+            }}
+          />
+        )}
+        {!edited && visibleFrame && !pan && !path && canOperate && !marquee && (
           <Handles
             frame={visibleFrame}
             single={marked.length === 1}
@@ -472,10 +506,11 @@ export function Bed({
       <div className="drawing-tools" role="group" aria-label={t('draw')}>
         <IconButton
           label={t('pointer')}
-          aria-pressed={!pan && !path && !multiple}
+          aria-pressed={!pan && !path && !multiple && !edited}
           onClick={() => {
             hand(false)
             extend(false)
+            nodes.exit()
             draw(null)
           }}
         >
@@ -484,9 +519,10 @@ export function Bed({
         <IconButton
           label={t('studioMultiple')}
           title={t('studioSelectMore')}
-          aria-pressed={multiple && !pan && !path}
+          aria-pressed={multiple && !pan && !path && !edited}
           onClick={() => {
-            extend(!multiple || pan || !!path)
+            nodes.exit()
+            extend(!multiple || pan || !!path || !!edited)
             hand(false)
             draw(null)
           }}
@@ -497,7 +533,13 @@ export function Bed({
           <Hand />
         </IconButton>
         {canOperate && (
-          <div className="tool-set" onClick={() => hand(false)}>
+          <div
+            className="tool-set"
+            onClick={() => {
+              hand(false)
+              nodes.exit()
+            }}
+          >
             {children}
           </div>
         )}
@@ -561,6 +603,24 @@ export function Bed({
             <span className="canvas-message">{t('studioHint')}</span>
           )}
         </div>
+        {edited && (
+          <div className="path-menu row node-menu">
+            <span>
+              {t('nodesStatus', {
+                path: cursor.path + 1,
+                paths: edited.paths.length,
+                index: cursor.index + 1,
+                count: contour(edited, cursor).count,
+              })}
+            </span>
+            <IconButton label={t('nodesJump')} onClick={focusNode}>
+              <Focus />
+            </IconButton>
+            <IconButton label={t('nodesEnd')} onClick={nodes.exit}>
+              <Check />
+            </IconButton>
+          </div>
+        )}
         {path && (
           <div className="path-menu row">
             <span>{t('pathHint')}</span>

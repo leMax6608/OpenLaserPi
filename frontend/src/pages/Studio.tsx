@@ -27,6 +27,7 @@ import { visibleShapes } from '../features/studio/selection'
 import { TargetCopy } from '../features/studio/TargetCopy'
 import { fitsMachine, selectedBinding } from '../features/studio/target'
 import { Bed } from '../features/studio/Bed'
+import { useNodes } from '../features/studio/useNodes'
 import { DecimalScope, useDecimalErrors } from '../components/decimalScope'
 import { Inspector } from '../features/studio/Inspector'
 import { usePresets } from '../features/studio/usePresets'
@@ -235,8 +236,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       before(past.slice(0, -1))
       after(snapshot(future, project))
     }
-    set(source[source.length - 1])
-    choose([])
+    const previous = source[source.length - 1]
+    set(previous)
+    if (
+      !nodes.shape ||
+      !previous.objects.some((o) => o.id === nodes.shape?.id && o.kind === 'path')
+    ) {
+      nodes.exit()
+      choose([])
+    }
     draw(null)
   }
   const select = (keys: string[]) => {
@@ -247,6 +255,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       show('objects')
     }
   }
+  const nodes = useNodes(project, objects, change, select, !path && tab === 'objects')
   function addLayer() {
     if (project.layers.length >= 64) {
       notify(t('error.limit'), true)
@@ -421,7 +430,20 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         key = e.key.toLowerCase()
       if (cmd && key === 's') void save()
       else if (cmd && (key === 'z' || key === 'y')) history(e.shiftKey || key === 'y')
-      else if (
+      else if (nodes.active && !cmd) {
+        if (key === 'escape') nodes.exit()
+        else if (errors.invalid) return
+        else if (key === 'delete' || key === 'backspace') nodes.perform('delete')
+        else if (key === 'insert') nodes.perform('insert')
+        else if (key.startsWith('arrow')) {
+          const delta = e.shiftKey ? project.grid : e.altKey ? 0.1 : 1
+          const [x, y] = nodes.active.position
+          nodes.move([
+            x + (key === 'arrowleft' ? -delta : key === 'arrowright' ? delta : 0),
+            y + (key === 'arrowdown' ? -delta : key === 'arrowup' ? delta : 0),
+          ])
+        } else return
+      } else if (
         cmd &&
         (key === 'c' || key === 'x') &&
         objects.length &&
@@ -578,6 +600,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       )}
       <div className="studio-grid" inert={busy}>
         <Bed
+          nodes={nodes}
           locked={locked}
           key={[m.profileId, m.revision, m.offset?.[0], m.offset?.[1]].join('|')}
           project={project}
@@ -615,6 +638,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         </Bed>
         <DecimalScope.Provider value={errors.report}>
           <Inspector
+            nodes={nodes}
             locked={locked}
             lock={lock}
             invalid={errors.invalid}

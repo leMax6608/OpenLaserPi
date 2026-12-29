@@ -24,13 +24,25 @@ Review all layers before saving. The copy keeps the original geometry. A separat
 ## Objects and layers
 
 - Drag an object to move it. Drag a corner to scale proportionally, or drag an edge to change a single dimension when the aspect lock is off. The opposite edge stays fixed. Drag the circular handle to rotate about the center. Hold Shift to step by 15°. The inspector also accepts numeric coordinates, dimensions, angles and mirror operations. The ellipse tool makes a circle at equal width and height.
-- Click to place path nodes and finish or close the path. Adjust imported and drawn nodes as percentages within the local box. Text is outlined using the bundled font. Re-edit text to replace the outlines.
+- Click to place path nodes and finish or close the path. Text is outlined using the bundled font. Re-edit text to replace the outlines, or explicitly convert it to a path to edit individual points.
 - Drag on empty space to enclose objects. Shift-click or enable **Select multiple objects** to add and remove items. Use the object list to select overlapping shapes. The hand tool and the middle mouse button pan. On touchscreens use two fingers to zoom and pan. **Fit selection** brings the handles back into view.
 - A group moves, scales, rotates and mirrors as one unit. Selecting any member selects the visible members. Hidden layers are excluded. For multiple objects X and Y refer to the lower left of the visible selection, the size changes proportionally and the angle is a relative rotation. Use alignment buttons or distribute at least three independent items with equal gaps. Ungroup for individual edits.
 - Layer and object arrows set manual order. Travel optimization may change order within a layer and within contours.
 - Use Ctrl or Command with S, D, G or Z for save, duplicate, group or undo. Shift-G ungroups and Shift-Z redoes with the same modifier. Arrow keys nudge by 1 mm and Shift uses the grid step. Delete removes selection. Use Ctrl or Command with C, X and V to copy, cut and paste in this project. Copies keep their source layers and get new group identifiers. Hold Alt to drag without snapping. Escape cancels a drawn path or active drag. Each completed drag is a single undo step. History stores up to 40 edits in memory.
 - Set units, grid, snap guides and project notes in **View and grid**. Guides take priority near a snap position. Changing the display to inches preserves physical dimensions.
 - The work area uses work coordinates. The final validation adds the current work offset to test the machine envelope. The preview shows machine coordinates. Changing the origin invalidates approvals.
+
+### Edit an outline
+
+Select one vector and choose **Edit nodes**. For a primitive or text choose **Convert to path** first. This freezes the current outline as line segments, using the same ellipse subdivision as the compiler. Undo restores the original shape. Save a copy first if you need to keep editable text.
+
+![Moving a point of a rotated and mirrored cut outline](../screenshots/nodes.png)
+
+- Drag a point, type its work X and Y in the current units or choose **Relative coordinates** for percentages inside the local object box. Moving beyond an edge changes the box while keeping the other points in their original work positions. The square marks the stored start. The highlighted outgoing segment leads to the next point.
+- Use the point arrows or enter a contour and point number. Arrow keys move the selected point, Shift uses the grid spacing and Alt uses 0.1 mm. Hold Alt while dragging to bypass snapping. Use the focus button below the canvas to zoom in. Only a subset of large contours' handles is drawn at once.
+- Insert a midpoint on the outgoing segment, reverse the stored order or make the selected point the start of a closed contour. Delete keeps at least two points for an open path or three for a closed path. Opening a contour removes its final closing segment. Fill engraving requires closed contours.
+- **Separate contour** creates a second object on the same layer and carries over its process settings. Check the fill preview again. A contour that previously defined a hole can now engrave independently. Undo reverses the separation.
+- Choose **Done** to return to regular selection. Review processing direction, path order, material and the generated G-code before enqueuing a new job. These edits never rewrite an existing job.
 
 ### Work zero and bed limits
 

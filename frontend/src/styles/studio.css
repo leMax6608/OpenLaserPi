@@ -606,3 +606,54 @@ i.engrave {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.node-overlay [data-vertex] {
+  fill: var(--surface);
+  stroke: var(--accent-strong);
+  cursor: grab;
+}
+.node-overlay [data-active='true'] {
+  fill: var(--accent-strong);
+  stroke: var(--surface);
+  cursor: move;
+}
+.node-overlay [data-active='true'] circle:first-child {
+  stroke: var(--accent-strong);
+}
+.node-editor .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+.node-editor .row > span[role='status'] {
+  flex: 1;
+  text-align: center;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.node-editor .row {
+  flex-wrap: nowrap;
+}
+.node-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.node-actions .btn {
+  padding: 7px 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 0.9rem;
+  white-space: normal;
+}
+.node-menu span {
+  font-variant-numeric: tabular-nums;
+}
+.node-editor details .form-grid {
+  margin: 8px 0;
+}
+.node-entry .btn {
+  flex-grow: 1;
+}
+.node-editor .btn svg {
+  flex-shrink: 0;
+}

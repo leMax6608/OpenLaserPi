@@ -641,6 +641,10 @@ tr > :last-child {
   background: var(--surface);
   padding: 1rem;
 }
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
 .skip:focus {
   top: 1rem;
 }
