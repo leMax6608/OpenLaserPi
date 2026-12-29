@@ -81,7 +81,7 @@ export function arrangeFiles(
     !Number.isFinite(gap) ||
     gap < 0 ||
     gap > 500 ||
-    sizes.length < 2 ||
+    sizes.length < 1 ||
     sizes.length > maxBatch ||
     sizes.some((s) => !(s.width > 0 && s.height > 0 && Number.isFinite(s.width + s.height))) ||
     ![region, ...occupied].every(

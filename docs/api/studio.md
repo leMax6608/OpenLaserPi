@@ -31,6 +31,12 @@ Local point pairs use the unit square, Y up. Mirror about local axes before scal
 
 GET and POST `/api/projects` list summaries or store a document. GET and PUT `/api/projects/{id}` read an entry or replace its data. PUT and DELETE require the current revision as a query parameter. Delete via `/api/studio/projects/{id}`. The entry wrapper supplies owner, revision and update time outside the portable document. A project can be stored while incompatible with the active machine.
 
+### Lettering for a set of signs
+
+`POST /api/studio/labels` requires an operator session or equivalent scope. Send `{"lines":["Mara","Jörg","Éva","Lina"]}`. The response is an ordered JSON array, one object per name with `paths` in the same normalized local coordinates as a project text object and a positive width-to-height `ratio`. No font files, external references or executable content are accepted. The server uses the same local font as `/studio/text`. There is no project, file or job write.
+
+The batch accepts 1–12 nonblank strings, up to 120 characters each and 480 in total. The complete result has a budget of 80,000 vector points. Unsupported glyphs report `font` with a one-based line number. No partial result is returned. The browser maps each name to an editable text object and groups it with the frame and any circular holes. It places all lettering on a new engraving layer before existing cuts, then appends one cut layer with `insideFirst` enabled. No sign-specific metadata is needed to read the project.
+
 ### Editable contours
 
 A path stores one or more polylines. Each point is a fraction of the unrotated width and height in local XY. A closing point repeats the first pair exactly. The editor displays those two entries as one point and updates them together. For work-plane edits it reverses the rotation and mirror transform, changes the selected point and fits the box to the new local extents. It transforms the new center using the previous transform before normalizing the coordinates of **all** contours. This preserves untouched vertices without storing an additional pivot. A collinear path retains a nonzero frame and its vertices remain collinear. Editing individual points does not change processing settings or the source asset.

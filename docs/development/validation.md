@@ -2,6 +2,12 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Create and correct a set of signs · 2026-12-29
+
+On macOS arm64, all 24 focused journeys passed in each of Chromium, Firefox and WebKit. All 218 frontend tests and 23 focused Studio API and compiler tests passed. Checked type safety, lint, formatting, and the production build. Reviewed English dark mode and German layouts from 320 to 1,440 CSS pixels including landscape, keyboard controls and axe. A first pass found an oversized zoom icon on the phone. The corrected test checks the actual dialog and the scrollable area for overflow.
+
+Four names and personal 4 mm settings produced a two-layer simulator program with engraving before all eight inner cuts, then four outer cuts. The test read the saved design and downloaded program and verified the job stayed queued. Additional tests checked stale presets, interrupted layout, unsupported letters with their line number, missing room and one-step undo. A correction by double-click and another by keyboard preserved the cut transforms and the saved group. No physical stock, optics or machine were tested.
+
 ## Project titles, account changes and import diagnostics · 2026-12-29
 
 On macOS arm64, an input trace exposed WebKit moving the caret to the end of the generated title after a click. Two rapid keyboard journeys failed on each of three repetitions. All six repetitions then passed after handling the first press directly, including save, undo and two distinct unsaved drawings. All 22 focused Firefox journeys passed after the change. The tests check that device sign-in keeps the current document, clears the recovery key from the dialog and pairs a second browser, and that an earlier file-count warning cannot mask an invalid SVG. A low disk space check blocked 24 installer tests during an earlier parallel run. All 125 installer tests passed with sufficient space.

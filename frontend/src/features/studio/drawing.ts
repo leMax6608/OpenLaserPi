@@ -15,7 +15,10 @@ export function localPath(o: Shape) {
       ).join('L') +
       'Z'
     )
-  return o.paths.map((p) => 'M' + p.map((point) => point.join(' ')).join('L')).join(' ')
+  return outlinePath(o.paths)
+}
+export function outlinePath(paths: Shape['paths']) {
+  return paths.map((p) => 'M' + p.map((point) => point.join(' ')).join('L')).join(' ')
 }
 
 export function objectTransform(o: Shape) {

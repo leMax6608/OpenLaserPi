@@ -12,8 +12,8 @@ import {
   fitsArtwork,
   matchesMaterial,
   stockPatch,
-  stockId,
-  stockLabel,
+  stockGroups,
+  type StockGroup,
   stockNumber,
 } from './materials'
 import type { Family, Artwork } from './materials'
@@ -21,7 +21,6 @@ import { MaterialSet } from './MaterialSet'
 import './materials.css'
 
 type Row = Entry<Recipe>
-type StockGroup = { id: string; title: string; supplier: string; favorite: boolean; entries: Row[] }
 function Settings({
   group,
   layer,
@@ -159,29 +158,10 @@ export function MaterialPicker({
     compatible(row.data.settings, activeProfile(m), m.profileId, m.revision),
   )
   const available = suitable.filter((row) => fitsArtwork(kind, row.data.settings.operation))
-  const groups = new Map<string, StockGroup>()
-  for (const row of available) {
-    const d = row.data
-    if (thickness && d.thickness !== Number(thickness)) continue
-    const id = (d.personal ? 'personal' : 'workshop') + stockId(d)
-    const group = groups.get(id) ?? {
-      id,
-      title: stockLabel(d, language),
-      supplier: d.supplier,
-      favorite: false,
-      entries: [],
-    }
-    if (d.favorite) group.favorite = true
-    group.entries.push(row)
-    groups.set(id, group)
-  }
-  const visible = [...groups.values()]
-    .filter((g) => g.entries.some((r) => matchesMaterial(r.data, search, t)))
-    .sort(
-      (a, b) =>
-        Number(b.favorite) - Number(a.favorite) ||
-        a.title.localeCompare(b.title, language, { numeric: true }),
-    )
+  const visible = stockGroups(
+    available.filter(({ data }) => !thickness || data.thickness === Number(thickness)),
+    language,
+  ).filter((g) => g.entries.some((r) => matchesMaterial(r.data, search, t)))
   const current = appliedEntry(available, layer[layer.process])
   const active =
     visible.find((g) => g.id === selection) ??

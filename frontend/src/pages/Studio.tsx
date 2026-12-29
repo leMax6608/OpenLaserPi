@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom'
 import { useReviewWindow } from '../features/useReviewWindow'
 import { batchIssue, readArtwork } from '../features/studio/importSet'
+import { SignDialog } from '../features/studio/SignDialog'
 import { BatchImport } from '../features/studio/BatchImport'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import {
@@ -22,6 +23,7 @@ import {
   Ruler,
   Save,
   Square,
+  Tag,
   Type,
   Undo2,
   Upload,
@@ -59,6 +61,7 @@ import {
   importShape,
   localizePath,
   makeShape,
+  members,
   moveSelection,
   newDesign,
   newLayer,
@@ -69,7 +72,7 @@ import {
 import type { Design, Imported, Kind, Point, Recipe, Shape } from '../features/studio/model'
 
 import { localKey, readDraft, type EditorInitial, type EditStep } from '../features/studio/drafts'
-type TextValue = { object?: Shape }
+type TextValue = { object?: Shape; initial?: string }
 const validName = (s: string) => !!s.trim() && !s.includes('/') && !s.includes('\\')
 const keyValid = (key: string) => /^[a-zA-Z0-9_-]+$/.test(key)
 async function importFile(source: File | string, unit: string) {
@@ -253,9 +256,10 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   )
   const [tab, show] = useState(initial.focus?.tab ?? (initial.imported ? 'objects' : 'layers'))
   const [path, draw] = useState<Point[] | null>(null)
-  const { rows: recipes, reload } = usePresets()
+  const { rows: recipes, reload, current: materialsCurrent } = usePresets()
   const [recipe, savePreset] = useState<Recipe>()
   const [text, write] = useState<TextValue>()
+  const [signs, makeSigns] = useState<string>()
   const [grid, configure] = useState(false)
   const errors = useDecimalErrors()
   const [transfer, adapt] = useState(false)
@@ -666,6 +670,35 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       : errors.invalid
         ? 'studioInputError'
         : null
+  const layoutIssue =
+    placeIssue || (project.sheet && sheetIssue(project.sheet, bed)) || (!online && 'offline')
+  const layoutProps = {
+    area: project.sheet ? sheetArea(project.sheet) : bed,
+    stamp: [instance, m.epoch, m.profileId, m.revision, minX, minY, w, h, known, planning].join(
+      ':',
+    ),
+    available: canOperate && !layoutIssue,
+  }
+  function applyLayout({
+    project: next,
+    selected,
+    active,
+  }: {
+    project: Design
+    selected: string[]
+    active: string
+  }) {
+    if (!change(next)) return
+    setLayer(active)
+    choose(selected)
+    show('objects')
+    draw(null)
+    if (signs !== undefined) {
+      makeSigns(undefined)
+      write(undefined)
+      notify(t('signAssembled'))
+    } else importMany(undefined)
+  }
   const blocked =
     !online ||
     !known ||
@@ -967,6 +1000,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </div>
         )}
         <Bed
+          editText={
+            canOperate && !busy && !errors.invalid ? (object) => write({ object }) : undefined
+          }
           editSheet={
             canOperate && !mismatch && !busy && !path && !errors.invalid
               ? () => place('sheet')
@@ -1006,6 +1042,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </IconButton>
           <IconButton label={t('addText')} onClick={() => write({})}>
             <Type />
+          </IconButton>
+          <IconButton
+            label={t('signEntry')}
+            title={t(layoutIssue || 'signEntry')}
+            disabled={!layoutProps.available || busy || !!path}
+            onClick={() => makeSigns('')}
+          >
+            <Tag />
           </IconButton>
         </Bed>
         <DecimalScope.Provider value={errors.report}>
@@ -1069,42 +1113,38 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           files={batch}
           project={project}
           layer={layer}
-          area={project.sheet ? sheetArea(project.sheet) : bed}
-          stamp={[
-            instance,
-            m.epoch,
-            m.profileId,
-            m.revision,
-            minX,
-            minY,
-            w,
-            h,
-            known,
-            planning,
-          ].join(':')}
-          available={
-            canOperate &&
-            online &&
-            !placeIssue &&
-            !(project.sheet && sheetIssue(project.sheet, bed))
-          }
+          {...layoutProps}
           close={() => importMany(undefined)}
-          apply={({ project: next, selected, active }) => {
-            if (!change(next)) return
-            setLayer(active)
-            choose(selected)
-            show('objects')
-            draw(null)
-            importMany(undefined)
-          }}
+          apply={applyLayout}
         />
       )}
       {pdf && <PdfImport file={pdf} close={() => documentFile(undefined)} add={addShape} />}
       {dxf && <Units close={() => units(undefined)} select={(unit) => void upload(dxf, unit)} />}
-      {text && (
-        <TextTool
+      {signs !== undefined && (
+        <SignDialog
+          {...layoutProps}
           project={project}
-          layer={layer}
+          rows={materialsCurrent ? (recipes ?? []) : []}
+          text={signs}
+          close={() => makeSigns(undefined)}
+          apply={applyLayout}
+        />
+      )}
+      {text && signs === undefined && (
+        <TextTool
+          initial={text.initial}
+          sign={
+            layoutProps.available && !busy && !path
+              ? (value) => {
+                  write({ initial: value })
+                  makeSigns(value)
+                }
+              : undefined
+          }
+          project={project}
+          layer={
+            text.object ? (project.layers.find((l) => l.id === text.object!.layer) ?? layer) : layer
+          }
           editing={text.object}
           blank={!text.object && layer.visible ? labelTarget(objects) : undefined}
           area={project.sheet && !sheetIssue(project.sheet, bed) ? sheetArea(project.sheet) : bed}
@@ -1112,7 +1152,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           apply={({ project: next, object }) => {
             if (!change(next)) return
             setLayer(object.layer)
-            choose([object.id])
+            choose(members(visibleShapes(next), object.id))
             show('objects')
             draw(null)
             write(undefined)

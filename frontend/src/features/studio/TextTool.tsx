@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Tag } from 'lucide-react'
 import { api, ApiError } from '../../api/http'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
@@ -21,6 +22,8 @@ interface Props {
   area: WorkArea
   editing?: Shape
   blank?: Shape
+  initial?: string
+  sign?: (text: string) => void
   close: () => void
   apply: (result: { project: Design; object: Shape }) => void
 }
@@ -79,9 +82,19 @@ function Preview({
 
 type Result = { value: string; data?: Outline; error?: unknown }
 
-export function TextTool({ project, layer, area, editing, blank, apply, close }: Props) {
+export function TextTool({
+  project,
+  layer,
+  area,
+  editing,
+  blank,
+  apply,
+  close,
+  initial,
+  sign,
+}: Props) {
   const { t, language } = useLang()
-  const [value, setValue] = useState(editing?.text ?? '')
+  const [value, setValue] = useState(editing?.text ?? initial ?? '')
   const [family, choose] = useState<Family>('engrave')
   const [fit, center] = useState(Boolean(blank || editing))
   const [result, display] = useState<Result>()
@@ -178,6 +191,12 @@ export function TextTool({ project, layer, area, editing, blank, apply, close }:
             onChange={(e) => setValue(e.target.value)}
           />
         </Field>
+        {sign && !editing && !blank && (
+          <Button onClick={() => sign(value)} disabled={submitting}>
+            <Tag />
+            {t('signEntry')}
+          </Button>
+        )}
         {!editing && (
           <div className="switch laser-mode" role="group" aria-label={t('textOperation')}>
             {(['engrave', 'cut'] as const).map((mode) => (

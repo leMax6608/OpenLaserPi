@@ -80,6 +80,37 @@ export function stockId(data: StockData) {
   ])
 }
 
+export type StockGroup = {
+  id: string
+  title: string
+  supplier: string
+  favorite: boolean
+  entries: Entry<Recipe>[]
+}
+// Personal and workshop presets can share a material name without being paired.
+export function stockGroups(available: Entry<Recipe>[], language: string) {
+  const groups = new Map<string, StockGroup>()
+  for (const row of available) {
+    const d = row.data
+    const id = (d.personal ? 'personal' : 'workshop') + stockId(d)
+    const group = groups.get(id) ?? {
+      id,
+      title: stockLabel(d, language),
+      supplier: d.supplier,
+      favorite: false,
+      entries: [],
+    }
+    if (d.favorite) group.favorite = true
+    group.entries.push(row)
+    groups.set(id, group)
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      Number(b.favorite) - Number(a.favorite) ||
+      a.title.localeCompare(b.title, language, { numeric: true }),
+  )
+}
+
 export function quickRecipe(
   family: Family,
   stock: StockData,

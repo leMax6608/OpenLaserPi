@@ -1,3 +1,4 @@
+import { editableLetter } from './lettering'
 import { drawingArea, ticks } from './workArea'
 import { localPath, objectTransform, sourcePixels } from './drawing'
 import { cameraId, useCameras, useFrame } from '../cameras/model'
@@ -127,7 +128,7 @@ const ObjectView = memo(function ObjectView({
   const path = localPath(o)
   return (
     <g transform={objectTransform(o)} data-object={o.id} className="design-shape">
-      <title>{o.name}</title>
+      <title>{o.kind === 'text' ? o.text : o.name}</title>
       {o.image ? (
         <PixelImage object={o} settings={settings} />
       ) : (
@@ -168,6 +169,7 @@ const ObjectView = memo(function ObjectView({
 interface Props {
   project: Design
   editSheet?: () => void
+  editText?: (object: Shape) => void
   nodes: NodeTool
   change: (p: Design) => void
   selected: string[]
@@ -181,6 +183,7 @@ interface Props {
 export function Bed({
   project: p,
   editSheet,
+  editText,
   nodes,
   change,
   selected,
@@ -302,6 +305,31 @@ export function Bed({
       className={'design-bed ' + (pan ? 'pan' : path ? 'drawing' : '')}
       viewBox={[v.x, -v.y - v.height, v.width, v.height].join(' ')}
       {...events}
+      onDoubleClick={(event) => {
+        if (
+          !editText ||
+          !canOperate ||
+          event.button !== 0 ||
+          pan ||
+          multiple ||
+          path ||
+          nodes.shape ||
+          drag ||
+          event.shiftKey ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey
+        )
+          return
+        // Pointer capture sends the click to the canvas. Hit-test once after
+        // release so a tap on empty space never edits the current selection.
+        const target = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest('[data-object]')
+        if (!target || !event.currentTarget.contains(target)) return
+        const letter = editableLetter(objects, target.getAttribute('data-object') ?? '')
+        if (letter) editText(letter)
+      }}
     >
       <defs>
         <pattern id="grid" width={step} height={step} patternUnits="userSpaceOnUse">
