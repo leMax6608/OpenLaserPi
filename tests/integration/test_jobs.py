@@ -357,3 +357,53 @@ def test_unrepresentable_program_cannot_obtain_authorization(client, code, reaso
         assert result.json() == {"code": reason, "line": 3}
     assert not client.app.state.service.jobs.approvals
     assert not client.app.state.service.machine.wire.tx
+
+
+def _stamp(client):
+    status = client.get("/api/status").json()
+    return {"instance": status["instance"], "epoch": status["machine"]["epoch"]}
+
+
+def test_quick_repeat_checks_current_origin_and_program_without_reusing_approval(client):
+    original = upload(client, b"G21 G91\nM5 S0\nG0 X4 Y1\n")
+    first = queue(client, original)
+    then = _stamp(client)
+    proof = check_job(client, first)
+    assert client.post(first + "/start", json=proof).is_success
+    final = wait_for(client, first, "completed")
+    assert client.delete("/api/files/" + original["id"]).is_success
+    # History may outlive the upload. A second review uses its archived bytes.
+    now = _stamp(client)
+    for wrong in (then, {**now, "instance": "f" * 32}, {**now, "epoch": now["epoch"] + 1}):
+        stale = client.post(first + "/repeat", json=wrong)
+        assert stale.status_code == 409 and stale.json()["code"] == "changedState"
+    for malformed in ({"epoch": 1}, {**now, "epoch": False}, {**now, "present": True}):
+        assert client.post(first + "/repeat", json=malformed).is_error
+    assert client.get("/api/jobs").json()["stats"]["queued"] == 0
+    repeated = client.post(first + "/repeat", json=now).json()
+    second = "/api/jobs/" + repeated["id"]
+    assert repeated["hash"] == final["hash"] and repeated["state"] == "queued"
+    assert client.post(second + "/repeat", json=now).status_code == 409
+    assert client.post(second + "/start", json=proof).status_code == 409
+    assert client.get(second).json()["metadata"]["repeat"] == final["id"]
+    report = client.post(second + "/preflight", json=now).json()
+    assert report["approval"] != proof["approval"]
+    assert report["preview"]["position"][:2] == [4, 1]
+    assert client.get(first + "/preview").json()["position"][:2] == [0, 0]
+    assert client.get("/api/status").json()["machine"]["job"] is None
+    assert client.get("/api/jobs").json()["stats"]["queued"] == 1
+
+
+def test_quick_repeat_refuses_another_profile_or_alarm_before_adding_any_job(client):
+    first = queue(client, upload(client))
+    assert client.post(first + "/start", json=check_job(client, first)).is_success
+    wait_for(client, first, "completed")
+    profile = client.get("/api/status").json()["machine"]["profile"]
+    other = client.post("/api/profiles", json={**profile, "name": "Second simulator"}).json()
+    assert client.post("/api/profiles/" + other["id"] + "/select").is_success
+    mismatch = client.post(first + "/repeat", json=_stamp(client))
+    assert mismatch.is_error and mismatch.json()["code"] == "profileMismatch"
+    assert client.post("/api/profiles/simulator/select").is_success
+    assert client.post("/api/machine/inject", json={"kind": "alarm"}).is_success
+    assert client.post(first + "/repeat", json=_stamp(client)).is_error
+    assert client.get("/api/jobs").json()["stats"]["queued"] == 0

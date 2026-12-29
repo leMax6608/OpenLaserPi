@@ -4,6 +4,12 @@ Use a simulator profile for this walkthrough. USB compilation in the development
 
 ![Simulated coaster with separate line engraving and cut layers](../screenshots/studio.png)
 
+## Start on the overview
+
+With an idle simulator and an empty library, select **Create practice project** for an editable zero-power compass. **New project** opens a separate blank drawing. **Continue editing** puts drafts from this tab above recently saved drawings. The same project appears only once if there are unsaved changes in this tab.
+
+Under **Recent files**, choose a design to edit it or a program to see its preview. Under **Recent jobs**, choose **Review** for a queued program. To hide recent items, open **Customize overview** and clear **Recent projects, jobs and files**.
+
 ## Open a file
 
 In the development build, **Overview → Open a file** saves one file in the library. You can also drop it on the overview when no job is active. Drawings open selected in Studio and compiled G-code opens in preview. Reopening the same upload reuses its file record. Changed content under the same name receives a numbered copy. Use **Files** for batches.
@@ -35,6 +41,12 @@ In the development build the bottom bar stays in reach. Use **Drawing** to retur
 
 Studio keeps a temporary draft per user and project in this tab's session storage. Browser storage may be unavailable, limited or cleared. Use Save for durable server storage. Edits use revision checks. Save a copy if another editor saved first. Use a private browser profile on shared machines and close the tab after signing out.
 
+### Check or repeat a job
+
+In **Jobs**, choose **Review** on a queued item to go straight to its preflight. For a completed item choose **Prepare again**. This creates a separate copy of the archived program and checks it against the current position. It never inherits permission or resumes part of a previous run. A relative program may move to a different location. Inspect the new preview, work offset and travel before authorizing any action. Pinned placements still have to match.
+
+To plan for later, open a finished job and select **Queue again**. A failed preflight leaves one queued copy. Correct the problem and choose **Preflight** on that copy.
+
 ### Inspect individual moves
 
 Choose **Inspect moves** below the preview in Studio, a compiled file or a job review. Use the slider, arrow keys or a tap on a path. The blue circle marks the planned endpoint. Use **Center selected move** to inspect a small detail. Coordinates below the slider are relative to work zero. Axis rulers use bed coordinates. An arc may span several display segments on the same line.
@@ -51,9 +63,27 @@ Use **View G-code** in a file, saved Studio export or archived job. From a selec
 
 ## Position on the bed or on material
 
+**Design only** is available while a custom laser profile with known dimensions is disconnected and the server is online. Studio uses the profile size and assumes a lower-left drawing origin. Place parts, save the sheet and edit layer settings without connecting. The camera overlay, G-code review and framing still require a live reference. Connecting never moves the drawing. Verify the actual work origin and placement before generating any program.
+
+Choose **Material size** before drawing to start with a measured sheet. Studio shows the outer edge and the inner margin. Click the dimensions below the canvas to adjust them, or **Fit material to view** to zoom. New shapes start at the center of the sheet. Save the project to keep the size and margin. Material thickness, feed and power are set separately in the process preset.
+
+If a part extends over the margin, choose **Reposition drawing** to move the visible parts together. You can save the project while working on it. Bring the design inside the material before generating a job. Applying a position on the full machine bed removes the stored outline.
+
 Use **Position** to move the selection or all visible objects as a single unit. Choose the machine bed or enter the material width and height in your project units. For material, the lower-left corner is at work zero. Nine anchors place the design along an edge, at a corner or in the center. Set a minimum margin on all four sides. The material itself must fit on the bed.
 
 **Apply position** is a single undoable design edit. The preview uses the actual transformed contours, with the full image rectangle for a bitmap. It shows the lower-left work coordinates and object dimensions. Verify the generated toolpath before use. Placement does not move the head, account for clamps or compensate for kerf. A change to the work zero while the dialog is open requires a fresh preview.
+
+### Fit a large design
+
+Studio keeps the original size on import. Select an oversized drawing and choose **Shrink to fit material** or **Shrink to fit bed** under Objects. Check the original and new dimensions, preview and scale. Alternatively, open **Position**, enter the material size and margin and turn on **Shrink proportionally**. Apply with **Shrink and place**.
+
+This scales the selection as one unit. Aspect ratios and process settings are preserved. Review the new dimensions of holes, lettering and clearances before use. Raster spacing and cutter compensation do not scale automatically. Fit one piece first, then arrange copies. **Undo** and **Redo** restore the selection, active layer and tool panel for each edit.
+
+### Arrange copies
+
+Use **Arrange copies** beside Duplicate in the object inspector, or choose **Position → Arrange copies**. Set the total number of pieces, including the original, and the gap. Leave **Columns** empty to fit each row automatically. Enter the width, height and margin under **Material** to work on a smaller sheet. **Fill area** chooses the largest supported count for this rectangular layout. A partial row follows the selected edge or center.
+
+The preview uses actual transformed contour bounds, with the full rectangle for raster images. The project size limits also restrict the count. Check cut width, spacing, other visible objects and physical obstacles. The layout does not attempt irregular nesting or identify fixtures. Applying it makes one undoable edit. Each copy keeps the source layers, process overrides and its own group links. Inspect the newly generated path before any job.
 
 ## Frame the workpiece
 
@@ -104,7 +134,7 @@ The Studio editor stores a design in work coordinates. The preview and backend v
 
 ![A shifted work zero with a simulated camera chart behind a centered rectangle](../screenshots/bed-offset.png)
 
-Changing work zero keeps the design coordinates. Review the placement again. **Objects → Center on bed** moves the selected design objects together, without motion commands. Undo reverses this edit. Oversized selection frames cannot be centered. Frame warnings use the enclosing boxes of rotated shapes. The compiler checks the actual transformed paths, including travel. A frame warning alone cannot determine whether a job will pass. Changing the origin after a successful review invalidates it.
+Changing work zero keeps the design coordinates. Review the placement again. **Objects → Center on bed** moves the selected design objects together, without motion commands. Undo reverses this edit. Oversized selections require a resize before centering. The placement aid computes the bounds of the transformed geometry and uses the full image rectangle for a bitmap. The compiler checks the actual transformed paths, including travel. A frame warning alone cannot determine whether a job will pass. Changing the origin after a successful review invalidates it.
 
 ## Material workflow
 

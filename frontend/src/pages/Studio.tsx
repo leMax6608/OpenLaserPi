@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
 import {
   CopyPlus,
   Circle,
@@ -29,7 +29,9 @@ import { useApp } from '../components/context'
 import { Button, Field, FileButton, IconButton, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
 import { PdfImport } from '../features/studio/PdfImport'
-import { initialPosition, workArea } from '../features/studio/workArea'
+import { SheetDialog } from '../features/studio/SheetDialog'
+import { sheetArea, sheetIssue, sheetWarning } from '../features/studio/sheet'
+import { centered, initialPosition, drawingArea } from '../features/studio/workArea'
 import { visibleShapes } from '../features/studio/selection'
 import { TargetCopy } from '../features/studio/TargetCopy'
 import { fitsMachine, selectedBinding } from '../features/studio/target'
@@ -58,7 +60,7 @@ import {
 } from '../features/studio/model'
 import type { Design, Imported, Kind, Point, Recipe, Shape } from '../features/studio/model'
 
-import { localKey, readDraft, type EditorInitial } from '../features/studio/drafts'
+import { localKey, readDraft, type EditorInitial, type EditStep } from '../features/studio/drafts'
 type TextValue = { text: string; object?: Shape }
 const validName = (s: string) => !!s.trim() && !s.includes('/') && !s.includes('\\')
 const keyValid = (key: string) => /^[a-zA-Z0-9_-]+$/.test(key)
@@ -229,8 +231,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [row, record] = useState(initial.row)
   const [saved, mark] = useState(initial.dirty ? initial.focus?.saved : initial.project)
   const dirty = project !== saved
-  const [past, before] = useState<Design[]>(initial.focus?.past ?? [])
-  const [future, after] = useState<Design[]>(initial.focus?.future ?? [])
+  const [past, before] = useState<EditStep[]>(initial.focus?.past ?? [])
+  const [future, after] = useState<EditStep[]>(initial.focus?.future ?? [])
   const clipboard = useRef<{ objects: Shape[]; machine: string; step: number } | undefined>(
     undefined,
   )
@@ -251,7 +253,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [transfer, adapt] = useState(false)
   const [review, preview] = useState<'program' | 'frame' | null>(null)
   const [focusMode, focusCanvas] = useState(false)
-  const [placing, place] = useState(false)
+  const [placing, place] = useState<'single' | 'series' | 'all' | 'sheet' | 'fit'>()
   const [busy, wait] = useState(false)
   const [dxf, units] = useState<File>()
   const [pdf, documentFile] = useState<File>()
@@ -302,13 +304,16 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       notify(t('error.unsaved'), true)
     }
   }, [dirty, project, stored, row, canOperate, notify, t])
+  function step(): EditStep {
+    return { project, selected, active: layer.id, tab }
+  }
   function change(p: Design) {
     if (!canOperate || review) return false
     if (p.objects !== project.objects && !withinProjectLimits(p)) {
       notify(t('studioChangeLimit'), true)
       return false
     }
-    before(snapshot(past, project))
+    before(snapshot(past, step()))
     set(p)
     after([])
     return true
@@ -318,20 +323,23 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     if (!source.length || !canOperate) return
     if (redo) {
       after(future.slice(0, -1))
-      before(snapshot(past, project))
+      before(snapshot(past, step()))
     } else {
       before(past.slice(0, -1))
-      after(snapshot(future, project))
+      after(snapshot(future, step()))
     }
     const previous = source[source.length - 1]
-    set(previous)
+    set(previous.project)
+    choose(previous.selected)
+    setLayer(previous.active)
+    show(previous.tab)
     if (
       !nodes.shape ||
-      !previous.objects.some((o) => o.id === nodes.shape?.id && o.kind === 'path')
-    ) {
+      previous.selected.length !== 1 ||
+      previous.selected[0] !== nodes.shape.id ||
+      !previous.project.objects.some((o) => o.id === nodes.shape?.id && o.kind === 'path')
+    )
       nodes.exit()
-      choose([])
-    }
     draw(null)
   }
   const select = (keys: string[]) => {
@@ -356,9 +364,10 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   }
   function add(kind: Kind, patch: Partial<Shape> = {}) {
     const label = t(kind === 'line' ? 'lineShape' : kind)
-    const area = workArea(m, online)
-    const width = Math.min(80, (m.profile.width ?? 400) * 0.5)
-    const height = Math.min(50, (m.profile.height ?? 400) * 0.5)
+    const bed = drawingArea(m, online)
+    const area = project.sheet && !sheetIssue(project.sheet, bed) ? sheetArea(project.sheet) : bed
+    const width = Math.min(80, (m.profile.width ?? 400) * 0.5, area.w)
+    const height = Math.min(50, (m.profile.height ?? 400) * 0.5, area.h)
     const target =
       layer[layer.process].operation === 'raster'
         ? newLayer(t('layer') + ' ' + (project.layers.length + 1))
@@ -485,7 +494,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       const created = result.project.layers.find((l) => l.id === result.object.layer)!
       created.engrave.interval = interval
     }
-    if (!change(result.project)) return
+    const next =
+      project.sheet && !sheetIssue(project.sheet, drawingArea(m, online))
+        ? centered(result.project, [result.object], sheetArea(project.sheet))
+        : result.project
+    if (!change(next)) return
     choose([result.object.id])
     setLayer(result.object.layer)
     show('objects')
@@ -637,20 +650,25 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     (o) => project.layers.find((l) => l.id === o.layer)?.visible,
   )
   const mismatch = !fitsMachine(project, m)
-  const placeIssue = !available
-    ? 'placeEmpty'
-    : mismatch
-      ? 'transferChange'
-      : !workArea(m, online).known
-        ? 'placeUnknown'
-        : errors.invalid
-          ? 'studioInputError'
-          : null
+  const { minX, minY, maxX, maxY, w, h, known, planning } = drawingArea(m, online)
+  const sheetAlert = useMemo(
+    () => sheetWarning(project, { minX, minY, maxX, maxY, w, h, known, planning }),
+    [project, minX, minY, maxX, maxY, w, h, known, planning],
+  )
+  const placeIssue = mismatch
+    ? 'transferChange'
+    : !known && !planning
+      ? 'placeUnknown'
+      : errors.invalid
+        ? 'studioInputError'
+        : null
   const blocked =
     !online ||
+    !known ||
     busy ||
     (!m.simulation && !readyForWork(m)) ||
     !available ||
+    !!sheetAlert ||
     errors.invalid ||
     mismatch ||
     !validName(project.name)
@@ -725,17 +743,17 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               </IconButton>
             )}
             <Button
-              aria-label={t('placeTitle')}
-              title={t(placeIssue ?? 'placeTitle')}
+              aria-label={t(available ? 'placeTitle' : 'sheetTitle')}
+              title={t(placeIssue ?? (available ? 'placeTitle' : 'sheetTitle'))}
               disabled={!!placeIssue || busy || !!path}
-              onClick={() => place(true)}
+              onClick={() => place(available ? 'single' : 'sheet')}
             >
-              <Move />
-              {t('placeShort')}
+              {available ? <Move /> : <Ruler />}
+              {t(available ? 'placeShort' : 'sheetTitle')}
             </Button>
             <Button
               aria-label={t('frameStudio')}
-              title={t('frameStudio')}
+              title={t(sheetAlert ?? (planning ? 'planningLocked' : 'frameStudio'))}
               disabled={blocked}
               onClick={() => preview('frame')}
             >
@@ -761,11 +779,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                 title={
                   !available
                     ? t('studioHint')
-                    : mismatch
-                      ? t('transferChange')
-                      : !m.simulation && !readyForWork(m)
-                        ? t('usbPrepare')
-                        : t('review')
+                    : sheetAlert
+                      ? t(sheetAlert)
+                      : mismatch
+                        ? t('transferChange')
+                        : planning
+                          ? t('planningLocked')
+                          : !m.simulation && !readyForWork(m)
+                            ? t('usbPrepare')
+                            : t('review')
                 }
                 disabled={blocked}
                 onClick={() => preview('program')}
@@ -793,6 +815,16 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       {outdated && <Notice>{t('draftOutdated')}</Notice>}
       {!canOperate && <Notice tone="info">{t('readOnly')}</Notice>}
       {(!m.profile.width || !m.profile.height) && <Notice>{t('areaUnknown')}</Notice>}
+      {planning && !mismatch && (
+        <div className="studio-planning">
+          <span>
+            <b>{t('planningDesign')}</b> · {t('planningOrigin')}
+          </span>
+          <button type="button" className="link" onClick={() => navigate('machine')}>
+            {t('machine')}
+          </button>
+        </div>
+      )}
       {errors.invalid && (
         <Notice tone="error">
           <button
@@ -808,6 +840,16 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         </Notice>
       )}
       {!validName(project.name) && <Notice tone="error">{t('invalidName')}</Notice>}
+      {sheetAlert && !mismatch && (
+        <Notice tone="error">
+          {t(sheetAlert)}
+          {canOperate && available && !placeIssue && !busy && !path && (
+            <Button onClick={() => place(sheetAlert === 'error.sheetPaths' ? 'all' : 'sheet')}>
+              {t(sheetAlert === 'error.sheetPaths' ? 'sheetFitAll' : 'sheetTitle')}
+            </Button>
+          )}
+        </Notice>
+      )}
       {mismatch && (
         <Notice tone="error">
           {t('transferChange')}{' '}
@@ -831,6 +873,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </div>
         )}
         <Bed
+          editSheet={
+            canOperate && !mismatch && !busy && !path && !errors.invalid
+              ? () => place('sheet')
+              : undefined
+          }
           nodes={nodes}
           locked={locked}
           key={[m.profileId, m.revision, m.offset?.[0], m.offset?.[1]].join('|')}
@@ -882,6 +929,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             addLayer={addLayer}
             editText={(object) => write({ text: object.text, object })}
             duplicate={() => clone()}
+            fitSelection={placeIssue || busy || path ? undefined : () => place('fit')}
+            layoutCopies={placeIssue || busy || path ? undefined : () => place('series')}
             remove={remove}
             group={group}
             recipes={recipes ?? []}
@@ -899,13 +948,20 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           close={() => adapt(false)}
         />
       )}
-      {placing && (
-        <PlaceDialog
-          project={project}
-          selected={selected}
-          change={change}
-          close={() => place(false)}
-        />
+      {placing === 'sheet' ? (
+        <SheetDialog project={project} change={change} close={() => place(undefined)} />
+      ) : (
+        placing && (
+          <PlaceDialog
+            project={project}
+            selected={placing === 'all' ? [] : selected}
+            change={change}
+            initialSeries={placing === 'series'}
+            initialFit={placing === 'fit'}
+            select={select}
+            close={() => place(undefined)}
+          />
+        )
       )}
       {grid && <GridSettings project={project} change={change} close={() => configure(false)} />}
       {recipe && (

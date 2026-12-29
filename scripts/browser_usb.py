@@ -38,9 +38,9 @@ class Fixture:
                 assert profile == PROFILE
             channel = Channel(lab.link, lambda: None, lambda _: None)
             if status_only:
-                state = channel.read_only_status(settle=0)
+                state, shape = channel.read_only_status(settle=0)
                 assert list(lab.peer.events) == ["?"]
-                return {"state": state}
+                return {"state": state, "shape": shape}
             evidence = channel.identify(settle=0)
             assert all(
                 cmd in ("?", "$G", "$I", "$#", "$N", "$$")

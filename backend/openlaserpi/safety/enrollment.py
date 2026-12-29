@@ -88,7 +88,7 @@ def measure(
                 report = wire.readback = Readback(profile.baud)
                 try:
                     if status_only:
-                        status = wire.read_only_status()
+                        status, shape = wire.read_only_status()
                     else:
                         found = wire.identify()
                 except Problem as exc:
@@ -102,7 +102,7 @@ def measure(
     except (OSError, ValueError) as exc:
         raise Problem("linkLost", 503) from exc
     if status_only:
-        return {"state": status}
+        return {"state": status, "shape": shape}
     return {
         "firmware": found.firmware,
         "settings": found.settings,

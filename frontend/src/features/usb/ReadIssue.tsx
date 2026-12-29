@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Download } from 'lucide-react'
 import { ApiError, jsonFile } from '../../api/http'
-import { Button, Notice } from '../../components/ui'
+import { Button, KeyValue, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
 import { readback } from './readback'
 import './usb.css'
@@ -36,10 +36,23 @@ export function ReadIssue({ error }: { error: unknown }) {
             <div className="usb-stage">
               {t('usbQuery.' + summary.stage)} · {summary.baud} {t('usbBaudUnit')}
             </div>
-            <div>{t('usbHint.' + summary.kind)}</div>
+            <div>
+              {t(
+                summary.field
+                  ? 'usbField.' + summary.field
+                  : summary.stage === 'settings' && summary.kind === 'setting'
+                    ? 'usbSettingFormat'
+                    : 'usbHint.' + summary.kind,
+              )}
+            </div>
           </>
         )}
       </Notice>
+      {summary?.answered && (
+        <small className="usb-progress">
+          {t('usbAnswered')} · {summary.answered.map((step) => t('usbQuery.' + step)).join(' → ')}
+        </small>
+      )}
       {summary && (
         <details>
           <summary>{t('usbReportDetails')}</summary>
@@ -68,16 +81,68 @@ const states = new Map([
   ['Sleep', 'usbSleepReply'],
 ])
 
-export function ReadStatus({ state }: { state: string }) {
+export interface StatusReply {
+  state: string
+  shape?: {
+    greeting: 'grbl' | 'esp32' | 'none'
+    rates: 'FS' | 'F' | 'none'
+    position: 'MPos' | 'WPos'
+    offset: boolean
+    inputs: boolean
+    activity: boolean
+    locked: boolean
+  }
+}
+
+export function ReadStatus({ reply }: { reply: StatusReply }) {
   const { t } = useLang()
+  const region = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    region.current?.scrollIntoView({ block: 'nearest' })
+  }, [reply])
+  const { state, shape } = reply
   const label = states.get(state)
-  const idle = state === 'Idle'
   const value = label ? t(label) : t('unknown')
+  const alert = state !== 'Idle' || !!(shape?.activity || shape?.inputs || shape?.locked)
   return (
-    <Notice tone={idle ? 'info' : 'error'} alert={!idle}>
-      {t('usbReply')} · {value}
-      {label && value !== state ? ' (' + state + ')' : ''}
-      {!idle && <div>{t('usbNonIdle')}</div>}
-    </Notice>
+    <div ref={region} className="usb-read-status">
+      <Notice tone={alert ? 'error' : 'info'} alert={alert}>
+        <strong>
+          {t('usbReply')} · {value}
+          {label && value !== state ? ' (' + state + ')' : ''}
+        </strong>
+        <div>{t('usbReplyClosed')}</div>
+        {state !== 'Idle' && <div>{t('usbNonIdle')}</div>}
+        {shape?.activity && <div>{t('usbUnexpectedActivity')}</div>}
+        {shape?.inputs && <div>{t('usbInputReported')}</div>}
+        {shape?.locked && <div>{t('usbReportedLock')}</div>}
+      </Notice>
+      {shape && (
+        <details>
+          <summary>{t('usbReplyFormat')}</summary>
+          <KeyValue
+            items={[
+              [
+                t('usbQuery.greeting'),
+                t(
+                  shape.greeting === 'esp32'
+                    ? 'usbEspPrefix'
+                    : shape.greeting === 'grbl'
+                      ? 'usbGrblPrefix'
+                      : 'usbNoPrefix',
+                ),
+              ],
+              [
+                t('position'),
+                shape.position === 'MPos' ? 'MPos' : shape.position === 'WPos' ? 'WPos' : '—',
+              ],
+              [t('usbReplyFeeds'), shape.rates === 'FS' ? 'FS' : shape.rates === 'F' ? 'F' : '—'],
+              [t('usbOffsetReply'), t(shape.offset ? 'usbFieldSeen' : 'usbFieldMissing')],
+            ]}
+          />
+          <small>{t('usbReplyLimits')}</small>
+        </details>
+      )}
+    </div>
   )
 }

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { Profile } from '../src/api/types'
+import type { Machine, Profile } from '../src/api/types'
 import { makeShape, bounds, newDesign } from '../src/features/studio/model'
 import {
   centered,
   workArea,
+  canPlace,
+  drawingArea,
   initialPosition,
   selectionFrame,
   ticks,
@@ -64,5 +66,59 @@ describe('work-space limits', () => {
     expect(selectionFrame(area, after.objects.slice(0, 2))?.outside).toBe(false)
     expect(centered(project, [{ ...first, width: 900 }], area)).toBe(project)
     expect(centered(project, [], area)).toBe(project)
+  })
+})
+
+describe('drawing with a disconnected profile', () => {
+  const profile = { width: 380, height: 385 } as Profile
+  const disconnected = {
+    ...machine,
+    profile,
+    simulation: false,
+    state: 'disconnected',
+    connected: false,
+    inspection: false,
+    observation: null,
+    job: null,
+    fault: null,
+  }
+  it('can place a design with nominal dimensions without asserting a real origin', () => {
+    const plan = drawingArea(disconnected, true)
+    expect(plan).toMatchObject({
+      known: false,
+      planning: true,
+      minX: 0,
+      minY: 0,
+      maxX: 380,
+      maxY: 385,
+    })
+    expect(canPlace(plan)).toBe(true)
+    expect(canPlace(workArea(disconnected, true))).toBe(false)
+    expect(
+      drawingArea({ ...disconnected, simulation: true, connected: true, state: 'idle' }, true),
+    ).toMatchObject({
+      known: true,
+      planning: false,
+      minX: -55,
+      minY: -87.5,
+    })
+  })
+
+  it('does not silently fall back during faults, stale status, inspection or incomplete profiles', () => {
+    expect(canPlace(drawingArea(disconnected, false))).toBe(false)
+    for (const change of [
+      { state: 'unknown' },
+      { state: 'alarm' },
+      { state: 'idle' },
+      { state: 'running' },
+      { connected: true },
+      { inspection: true },
+      { fault: 'fault' },
+      { usb: { active: false, uncertain: true } as Machine['usb'] },
+      { profile: { ...profile, width: null } },
+      { profile: { ...profile, height: NaN } },
+    ]) {
+      expect(canPlace(drawingArea({ ...disconnected, ...change }, true))).toBe(false)
+    }
   })
 })

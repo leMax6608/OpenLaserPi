@@ -5,9 +5,10 @@ import { DashboardCamera } from '../features/cameras/Preview'
 import { libraryTypes, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
 import { useEffect, useState, useRef } from 'react'
 import { api } from '../api/http'
-import type { JobsList, Library, Preview } from '../api/types'
+import type { Preview } from '../api/types'
 import { Toolpath } from '../components/Toolpath'
-import { stamp } from '../utils/format'
+import { ContinueWork, Recent, useRecent } from '../features/RecentWork'
+import { id } from '../features/studio/model'
 import {
   Activity,
   ArrowUpRight,
@@ -16,6 +17,7 @@ import {
   HardDrive,
   Server,
   SlidersHorizontal,
+  Plus,
   PenTool,
   FileUp,
   Thermometer,
@@ -157,85 +159,6 @@ export function Bed() {
     </div>
   )
 }
-function Recent() {
-  const { t, language, bytes } = useLang()
-  const {
-    navigate,
-    action,
-    online,
-    status: { machine: m, catalogRevision },
-  } = useApp()
-  const [jobs, showJobs] = useState<JobsList>()
-  const [files, showFiles] = useState<Library>()
-  useEffect(() => {
-    if (!online) return
-    let current = true
-    void action(async () => {
-      const [jobs, files] = await Promise.all([
-        api<JobsList>('/jobs?limit=4'),
-        api<Library>('/files?limit=4'),
-      ])
-      if (!current) return
-      showJobs(jobs)
-      showFiles(files)
-    })
-    return () => {
-      current = false
-    }
-  }, [action, m.epoch, catalogRevision, online])
-  if (!online) return null
-  return (
-    <div className="form-grid recent">
-      <Panel
-        title={t('recentJobs')}
-        action={
-          <Button variant="ghost" onClick={() => navigate('jobs')}>
-            {t('jobs')}
-            <ArrowUpRight />
-          </Button>
-        }
-      >
-        {jobs?.items.map((j) => (
-          <div className="list-item" key={j.id}>
-            <div className="grow">
-              <button className="link" onClick={() => navigate('jobs/' + j.id)}>
-                {j.name}
-              </button>
-              <small>{stamp(j.created, language)}</small>
-            </div>
-            <span className={'state ' + j.state}>
-              <i />
-              {t(j.state)}
-            </span>
-          </div>
-        ))}
-        {!jobs?.items.length && <p>{t('empty')}</p>}
-      </Panel>
-      <Panel
-        title={t('recentFiles')}
-        action={
-          <Button variant="ghost" onClick={() => navigate('files')}>
-            {t('files')}
-            <ArrowUpRight />
-          </Button>
-        }
-      >
-        {files?.files.slice(0, 4).map((f) => (
-          <div className="list-item" key={f.id}>
-            <div className="grow">
-              <button className="link" onClick={() => navigate('files/' + f.id)}>
-                {f.name}
-              </button>
-              <small>{stamp(f.created, language)}</small>
-            </div>
-            <small>{bytes(f.size)}</small>
-          </div>
-        ))}
-        {!files?.files.length && <p>{t('empty')}</p>}
-      </Panel>
-    </div>
-  )
-}
 function LiveBed() {
   const {
     status: { machine: m },
@@ -272,6 +195,7 @@ export default function Dashboard() {
   } = useApp()
   const { t } = useLang()
   const [layout, setLayout] = useState<Layout>()
+  const recent = useRecent(!!layout?.recent)
   const [busy, working] = useState(false)
   const mounted = useRef(false)
   useEffect(() => {
@@ -312,9 +236,12 @@ export default function Dashboard() {
         )}
       >
         {canOperate && (
-          <Button variant="primary" onClick={() => navigate(studio.path)}>
-            <PenTool />
-            {t('openStudio')}
+          <Button
+            variant="primary"
+            onClick={() => navigate(accepts ? 'workspace/new/' + id() : studio.path)}
+          >
+            {accepts ? <Plus /> : <PenTool />}
+            {t(accepts ? 'newProject' : 'openStudio')}
           </Button>
         )}
         <Button onClick={() => navigate('machine')}>
@@ -324,27 +251,13 @@ export default function Dashboard() {
         {layout && <Customize current={layout} change={setLayout} />}
       </Header>
       <div className="overview" {...drop.handlers}>
-        <Panel title={m.profile.name} action={<MachineState />} className="main-bed">
-          {online ? <LiveBed key={m.job?.id} /> : <Bed />}
-          <div className="row between">
-            <small>
-              {t('area')} ·{' '}
-              {m.profile.width && m.profile.height
-                ? m.profile.width + ' × ' + m.profile.height + ' mm'
-                : t('unknown')}
-            </small>
-            <Button variant="ghost" onClick={() => navigate('machine')}>
-              {t('control')}
-              <ArrowUpRight />
-            </Button>
-          </div>
-        </Panel>
-        <div className="stack">
-          <Panel
-            title={t(accepts ? 'fileOpenTask' : 'activeJob')}
-            action={accepts ? <small>{t('noJob')}</small> : undefined}
-          >
-            {accepts ? (
+        <Panel
+          className="start-task"
+          title={t(accepts ? 'fileOpenTask' : 'activeJob')}
+          action={accepts ? <small>{t('noJob')}</small> : undefined}
+        >
+          {accepts ? (
+            <>
               <div className={'start-upload' + (drop.over ? ' over' : '')}>
                 <FileButton
                   disabled={busy}
@@ -362,23 +275,39 @@ export default function Dashboard() {
                   {t('fileStartDesign')} · {t('fileStartCode')}
                 </small>
               </div>
-            ) : m.job && online ? (
-              <JobReadout />
-            ) : (
-              <>
-                <h3>{t(online ? 'noJob' : 'unknown')}</h3>
-                <p>{t('jobInfo')}</p>
-              </>
-            )}
-          </Panel>
-          <Panel title={t('position')}>
-            <Position />
-            <Metrics />
-          </Panel>
-        </div>
+              {recent.items && <ContinueWork data={recent.items} />}
+            </>
+          ) : m.job && online ? (
+            <JobReadout />
+          ) : (
+            <>
+              <h3>{t(online ? 'noJob' : 'unknown')}</h3>
+              <p>{t('jobInfo')}</p>
+            </>
+          )}
+        </Panel>
+        <Panel title={m.profile.name} action={<MachineState />} className="main-bed">
+          {online ? <LiveBed key={m.job?.id} /> : <Bed />}
+          <div className="row between">
+            <small>
+              {t('area')} ·{' '}
+              {m.profile.width && m.profile.height
+                ? m.profile.width + ' × ' + m.profile.height + ' mm'
+                : t('unknown')}
+            </small>
+            <Button variant="ghost" onClick={() => navigate('machine')}>
+              {t('control')}
+              <ArrowUpRight />
+            </Button>
+          </div>
+        </Panel>
+        <Panel title={t('position')}>
+          <Position />
+          <Metrics />
+        </Panel>
       </div>
       {layout?.camera && <DashboardCamera />}
-      {layout?.recent && <Recent />}
+      {layout?.recent && <Recent {...recent} />}
       {layout?.tools && <HostExtensions />}
       {layout?.health ? <HostHealth /> : online && <StorageWarning />}
     </>

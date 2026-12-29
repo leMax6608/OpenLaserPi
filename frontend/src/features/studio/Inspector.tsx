@@ -1,4 +1,5 @@
-import { centered, selectionFrame, workArea } from './workArea'
+import { centered, selectionFrame, drawingArea } from './workArea'
+import { sheetArea, sheetIssue } from './sheet'
 import { activeProfile, fitsMachine } from './target'
 import { useState } from 'react'
 import {
@@ -18,6 +19,7 @@ import {
   FlipHorizontal2,
   FlipVertical2,
   Group,
+  Grid2x2Plus,
   Plus,
   Trash2,
   Ungroup,
@@ -73,6 +75,8 @@ interface Props {
   addLayer: () => void
   editText: (o: Shape) => void
   duplicate: () => void
+  layoutCopies?: () => void
+  fitSelection?: () => void
   remove: () => void
   group: (undo: boolean) => void
   recipes: Entry<Recipe>[]
@@ -93,6 +97,8 @@ export function Inspector({
   addLayer,
   editText,
   duplicate,
+  layoutCopies,
+  fitSelection,
   remove,
   group,
   invalid,
@@ -116,7 +122,8 @@ export function Inspector({
   const matched = fitsMachine(p, m)
   const groups = unitsOf(active).length
   const obj = active.length === 1 ? active[0] : undefined
-  const area = workArea(m, online)
+  const bed = drawingArea(m, online)
+  const area = p.sheet && !sheetIssue(p.sheet, bed) ? sheetArea(p.sheet) : bed
   const frame = selectionFrame(area, active)
 
   const idx = p.layers.indexOf(l)
@@ -562,7 +569,7 @@ export function Inspector({
               <div className="row small-gap">
                 {frame && (
                   <IconButton
-                    label={t('studioCenter')}
+                    label={t(area !== bed ? 'sheetCenter' : 'studioCenter')}
                     aria-description={t('studioCenterHelp')}
                     disabled={!frame.fits || invalid || !matched || (!frame.dx && !frame.dy)}
                     onClick={() => change(centered(p, active, area))}
@@ -572,6 +579,13 @@ export function Inspector({
                 )}
                 <IconButton label={t('duplicate')} onClick={duplicate}>
                   <Copy />
+                </IconButton>
+                <IconButton
+                  label={t('placeSeries')}
+                  disabled={!layoutCopies}
+                  onClick={layoutCopies}
+                >
+                  <Grid2x2Plus />
                 </IconButton>
                 <IconButton
                   label={t('group')}
@@ -594,8 +608,19 @@ export function Inspector({
               </div>
               {frame?.outside && (
                 <small className="caution" role="status">
-                  {t(frame.fits ? 'studioOutside' : 'studioOversize')}
+                  {t(
+                    area !== bed
+                      ? frame.fits
+                        ? 'stockOutside'
+                        : 'fitStockNotice'
+                      : frame.fits
+                        ? 'studioOutside'
+                        : 'studioOversize',
+                  )}
                 </small>
+              )}
+              {frame?.outside && !frame.fits && fitSelection && (
+                <Button onClick={fitSelection}>{t(area !== bed ? 'fitStock' : 'shrinkBed')}</Button>
               )}
               {groups > 1 && (
                 <div className="row small-gap">

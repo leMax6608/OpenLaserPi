@@ -301,5 +301,7 @@ def test_minimal_usb_check_sends_one_status_only():
             return raw
 
     link = Device()
-    assert Channel(link, lambda: None, lambda _: None).read_only_status(0) == "Alarm"
+    state, shape = Channel(link, lambda: None, lambda _: None).read_only_status(0)
+    assert state == "Alarm"
+    assert shape.greeting == "none"
     assert link.sent == [b"?"]

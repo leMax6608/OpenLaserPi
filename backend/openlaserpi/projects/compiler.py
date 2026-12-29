@@ -24,6 +24,7 @@ from openlaserpi.projects.schema import (
     Project,
     Raster,
     Shape,
+    Sheet,
 )
 from openlaserpi.safety.commission import identity
 
@@ -91,6 +92,7 @@ class Compiler:
         self.blocks = 0
         self.sequence: list[dict[str, Any]] = []
         self.budget = Budget()
+        self.sheet: Sheet | None = None
 
     def emit(self, code: str) -> None:
         self.count += 1
@@ -101,7 +103,12 @@ class Compiler:
     def move(self, to: Point, settings: Process | None = None, power: int = 0) -> None:
         x, y = to
         check(self.ctx.valid(x + self.ctx.offset[0], y + self.ctx.offset[1]), "bounds")
-        axes = f"X{fmt(x)} Y{fmt(y)}"
+        sx, sy = fmt(x), fmt(y)
+        if self.sheet:
+            # Check both the requested point and the actual decimal coordinates.
+            # The initial approach may start off the sheet, always with output off.
+            check(self.sheet.covers(x, y) and self.sheet.covers(float(sx), float(sy)), "sheetPaths")
+        axes = f"X{sx} Y{sy}"
         if settings:
             self.emit(f"G1 {axes} F{fmt(settings.feed)} S{power}")
             self.segments += 1
@@ -160,6 +167,8 @@ class Compiler:
         if settings.operation == "raster":
             for corner in ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)):
                 x, y = transform(obj, corner)
+                if self.sheet:
+                    check(self.sheet.covers(x, y), "sheetPaths")
                 check(self.ctx.valid(x + self.ctx.offset[0], y + self.ctx.offset[1]), "bounds")
             for _ in range(settings.passes):
                 for start, row in raster_paths(obj, settings, self.ctx.power):
@@ -188,6 +197,9 @@ class Compiler:
                 "projectRecheck",
                 409,
             )
+        self.sheet = project.sheet
+        if self.sheet:
+            check(self.sheet.fits(self.ctx), "sheetBed")
         if self.profile.simulated:
             self.emit("; OpenLaserPi v1 / simulation / GRBL 1.1 laser mode")
         else:

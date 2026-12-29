@@ -138,3 +138,48 @@
     display: none;
   }
 }
+
+.place-preview svg .place-other {
+  opacity: 0.62;
+  stroke-dasharray: 2 3;
+}
+.place-repeat {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.place-repeat .form-grid {
+  align-items: end;
+}
+.place-repeat .btn {
+  padding-inline: 5px;
+  gap: 5px;
+  white-space: normal;
+}
+.place-repeat .btn > svg {
+  flex-shrink: 0;
+}
+.place-repeat .show-place-preview {
+  display: none;
+}
+@media (min-width: 661px) and (min-height: 540px) {
+  .placement > .place-preview {
+    position: sticky;
+    top: 0;
+  }
+}
+@media (max-width: 660px), (max-height: 539px) {
+  .place-repeat .show-place-preview {
+    display: inline-flex;
+  }
+}
+@media (max-width: 400px) {
+  .place-repeat .btn > svg {
+    display: none;
+  }
+  .place-repeat .btn,
+  .place-repeat .field span {
+    font-size: 0.9rem;
+  }
+}

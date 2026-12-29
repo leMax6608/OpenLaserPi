@@ -168,6 +168,25 @@ async def dashboard(who: Reader, request: Request):
     return Dashboard.model_validate(request.app.state.service.db.setting("dashboard/" + who.id, {}))
 
 
+@router.get("/me/recent")
+async def recent(who: Reader, request: Request):
+    """One bounded overview read. Skip geometry, file contents and history aggregates."""
+    check(who.scope == "session", "forbidden", 403)
+    db = request.app.state.service.db
+    return {
+        "projects": db.all(
+            "SELECT id,name,updated FROM records WHERE kind='projects' "
+            "ORDER BY updated DESC,rowid DESC LIMIT 3"
+        ),
+        "files": db.all(
+            "SELECT id,name,kind,created,size FROM files ORDER BY created DESC,rowid DESC LIMIT 4"
+        ),
+        "jobs": db.all(
+            "SELECT id,name,state,created,hash FROM jobs ORDER BY created DESC,rowid DESC LIMIT 4"
+        ),
+    }
+
+
 @router.put("/me/dashboard")
 async def dashboard_preferences(data: Dashboard, who: Reader, request: Request):
     check(who.scope == "session", "forbidden", 403)

@@ -412,9 +412,18 @@
   overflow-wrap: anywhere;
   scroll-margin-block: 100px;
 }
+.usb-read-status,
+.usb-reader h3 {
+  scroll-margin-block: 100px;
+}
 .usb-read-error .usb-stage {
   font-variant-numeric: tabular-nums;
   margin: 3px 0;
+}
+.usb-read-error .usb-progress {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
 }
 .usb-read-error details {
   margin-top: 6px;
@@ -438,4 +447,49 @@
 }
 .usb-reader .usb-read-error {
   margin-top: 12px;
+}
+
+.usb-reader .port-setup {
+  display: grid;
+  gap: 12px;
+  max-width: 720px;
+  min-width: 0;
+  padding: 14px 0 0;
+}
+.port-setup legend {
+  font-weight: 600;
+  color: var(--text);
+  padding: 0;
+}
+.port-setup .form-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(135px, 0.4fr);
+}
+.port-setup select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.port-detail {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.usb-reader .port-setup .btn {
+  white-space: normal;
+}
+@media (max-width: 610px) {
+  .port-setup .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.usb-read-status {
+  min-width: 0;
+  margin-top: 12px;
+}
+.usb-read-status details {
+  margin-top: 6px;
+}
+.usb-read-status .notice div + div {
+  margin-top: 5px;
 }

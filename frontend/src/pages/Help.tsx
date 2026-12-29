@@ -5,6 +5,7 @@ import type { Entry } from '../api/types'
 import { useApp } from '../components/context'
 import { Button, Header, Notice, Panel } from '../components/ui'
 import { localPath, objectTransform } from '../features/studio/drawing'
+import { exampleDesign } from '../features/studio/example'
 import type { Design } from '../features/studio/model'
 import { describe, useLang } from '../locales'
 import '../styles/help.css'
@@ -65,13 +66,7 @@ function Practice() {
       </Notice>
     )
   if (!sample) return <p role="status">{t('loading')}</p>
-  const project = {
-    ...sample,
-    name: t('guideCompass'),
-    notes: t('guideDemoNotes'),
-    objects: sample.objects.map((o) => ({ ...o, name: t('guide.' + o.id) })),
-    layers: sample.layers.map((l) => ({ ...l, name: t('guide.' + l.id) })),
-  }
+  const project = exampleDesign(sample, t)
   async function create() {
     save(true)
     const success = await action(async () => {

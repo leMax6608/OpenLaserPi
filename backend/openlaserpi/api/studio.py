@@ -344,6 +344,8 @@ async def generate(request: Request, who: Operator, data: Build):
         "material": data.material,
         "project": data.project.name,
     }
+    if data.project.sheet:
+        source["sheet"] = data.project.sheet.model_dump()
     filename = data.project.name[:60] + "-" + uid()[:8] + ".gcode"
     async with svc.worker:
         attempt.current(svc)

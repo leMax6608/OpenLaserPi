@@ -16,6 +16,7 @@ from openlaserpi.database.revisions import Restore
 from openlaserpi.machine.owner import State
 from openlaserpi.machine.travel import TravelTarget
 from openlaserpi.service import Service
+from openlaserpi.transport.readback import status_reply
 from openlaserpi.transport.serial import planned_queries, ports
 
 router = APIRouter(prefix="/api", tags=["machine"])
@@ -204,7 +205,7 @@ async def inspect(data: Inspection, who: Administrator, request: Request):
                     check(not svc.maintenance, "maintenance", 503)
             result = await asyncio.shield(task)
             who.recheck(svc.db)
-            return result
+            return status_reply(result) if data.statusOnly else result
         finally:
             if observation:
                 observation.stop.set()

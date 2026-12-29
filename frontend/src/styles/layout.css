@@ -1121,3 +1121,130 @@ dialog > .surface-status {
   width: 30px;
   height: 30px;
 }
+
+@media (min-width: 761px) {
+  .overview .main-bed {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+}
+.start-task {
+  gap: 12px;
+}
+.continue-work,
+.practice-start > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.practice-start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.practice-start .lucide,
+.design-return .lucide,
+.recent .list-item > .lucide {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.continue-work h3,
+.continue-work .link,
+.practice-start .link {
+  font-size: 0.9rem;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.continue-work .link,
+.practice-start .link {
+  color: var(--accent-strong);
+}
+.continue-work .link .lucide {
+  width: 15px;
+}
+.design-return {
+  text-align: left;
+  min-height: 36px;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 1.35;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 0.92rem;
+}
+.design-return span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.design-return small {
+  font-size: 0.77rem;
+  max-width: 39%;
+  text-align: end;
+}
+.design-return:hover span,
+.design-return:focus-visible span {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .design-return {
+    min-height: 44px;
+  }
+  .recent .list-item {
+    gap: 8px;
+  }
+  .recent .list-item > .grow {
+    flex-basis: 0;
+  }
+  .overview .bed {
+    min-height: 205px;
+    max-height: 305px;
+  }
+}
+
+.recent-state {
+  margin-top: 4px;
+  gap: 2px 10px;
+}
+.recent-state small {
+  margin-top: 0;
+}
+.recent-review {
+  max-width: 46%;
+}
+@media (max-width: 540px) {
+  .page-title:has(+ .overview) {
+    position: relative;
+  }
+  .page-title:has(+ .overview) h1 {
+    padding-right: 46px;
+  }
+  .page-title:has(+ .overview) .row > .icon {
+    position: absolute;
+    top: -8px;
+    right: 0;
+  }
+  .page-title:has(+ .overview) > .row {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .page-title:has(+ .overview) .row .btn:not(.icon) {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .recent-review {
+    padding-inline: 8px;
+    font-size: 0.9rem;
+  }
+}
+@media (max-width: 365px) {
+  .page-title:has(+ .overview) .row .btn.secondary > svg,
+  .recent-review svg {
+    display: none;
+  }
+}

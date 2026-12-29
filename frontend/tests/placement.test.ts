@@ -96,3 +96,90 @@ describe('Positioning relative to the machine bed or material at work zero', () 
     }
   })
 })
+
+describe('Opt-in shrink to fit', () => {
+  it.each(anchors)(
+    'shrinks rotated and mirrored groups together at %s without clipping after rounding',
+    (anchor) => {
+      const p = drawing()
+      const l = p.layers[0]
+      p.objects[0] = { ...p.objects[0], width: 395, height: 320, mirrorX: true, group: 'pair' }
+      p.objects.push({
+        ...makeShape('image', 'Bitmap', l.id, -121.4, -12.1),
+        height: 50,
+        rotation: 13.123,
+        image: { cols: 2, rows: 1, pixels: 'AP8=' },
+        group: 'pair',
+        override: { ...l.engrave, power: 12.5 },
+      })
+      p.layers.push({ ...newLayer('hidden'), visible: false })
+      p.objects.push(makeShape('rect', 'hidden', p.layers[1].id, 400, 800))
+      const margin = 1.09996
+      const sheet = { width: 160.00113, height: 145.012293 }
+      const opts = { anchor, sheet, margin }
+      for (let i = 0; i < 360; i += 11) {
+        p.objects[0].rotation = i
+        const part = placementObjects(p, [])
+        const previous = JSON.stringify(p)
+        expect(positionDesign(p, part, area, opts).issue).toBe('placeTooLarge')
+        const next = positionDesign(p, part, area, opts, true)
+        if (next.issue) throw Error(next.issue)
+        expect(next.factor).toBeGreaterThan(0)
+        expect(next.factor).toBeLessThan(1)
+        const [a, b] = next.moved
+        expect(a.width / part[0].width).toBeCloseTo(next.factor, 10)
+        expect(b.height / part[1].height).toBeCloseTo(next.factor, 10)
+        expect(b.x - a.x).toBeCloseTo((part[1].x - part[0].x) * next.factor, 8)
+        expect(b.y - a.y).toBeCloseTo((part[1].y - part[0].y) * next.factor, 8)
+        expect(a).toMatchObject({ rotation: i, mirrorX: true, group: 'pair' })
+        expect(b.override).toBe(p.objects[1].override)
+        expect(b.image).toBe(p.objects[1].image)
+        expect(next.result.layers).toBe(p.layers)
+        expect(next.result.objects[2]).toBe(p.objects[2])
+        const { minX, minY, maxX, maxY } = next.box
+        expect(Math.min(minX, minY)).toBeGreaterThanOrEqual(margin - 1e-8)
+        expect(Math.min(sheet.width - maxX, sheet.height - maxY)).toBeGreaterThanOrEqual(
+          margin - 1e-8,
+        )
+        expect(Number(Math.min(minX, minY).toFixed(4))).toBeGreaterThanOrEqual(margin - 1e-8)
+        expect(sheet.height - Number(maxY.toFixed(4))).toBeGreaterThanOrEqual(margin - 1e-8)
+        expect(sheet.width - Number(maxX.toFixed(4))).toBeGreaterThanOrEqual(margin - 1e-8)
+        expect(JSON.stringify(p)).toBe(previous)
+      }
+    },
+  )
+  it('only shrinks complete, oversized geometry into a usable known area and never enlarges', () => {
+    const p = drawing()
+    const opts = { anchor: 'center' as const, margin: 4 }
+    const same = positionDesign(p, p.objects, area, opts, true)
+    expect(same.factor).toBe(1)
+    expect(same.box).toMatchObject({ width: 80, height: 50 })
+    const small = { ...opts, sheet: { width: 10, height: 20 } }
+    expect(positionDesign(p, p.objects, { ...area, known: false }, small, true).issue).toBe(
+      'placeUnknown',
+    )
+    expect(positionDesign(p, p.objects, area, { ...small, margin: 5 }, true).issue).toBe(
+      'placeTooLarge',
+    )
+    p.objects[0].group = 'both'
+    p.objects.push({ ...p.objects[0], id: 'other' })
+    expect(positionDesign(p, p.objects.slice(0, 1), area, small, true).issue).toBe('placeGroup')
+  })
+  it('fits a horizontal contour with zero visible height at a shifted bed origin', () => {
+    const p = drawing()
+    p.objects[0] = {
+      ...p.objects[0],
+      kind: 'path',
+      paths: [
+        [
+          [0, 0],
+          [1, 0],
+        ],
+      ],
+      width: 800,
+    }
+    const result = positionDesign(p, p.objects, area, { anchor: 'ne', margin: 5 }, true)
+    expect(result.box).toMatchObject({ minX: -75, maxX: 315, minY: 345, maxY: 345 })
+    expect(result.result?.objects[0].paths).toBe(p.objects[0].paths)
+  })
+})

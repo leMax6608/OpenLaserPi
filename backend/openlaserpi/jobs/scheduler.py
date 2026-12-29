@@ -19,7 +19,7 @@ from openlaserpi.gcode.model import Block, Context
 from openlaserpi.gcode.parser import parse
 from openlaserpi.gcode.preview import preview
 from openlaserpi.jobs.library import Library
-from openlaserpi.jobs.review import ExportReview, compare
+from openlaserpi.jobs.review import ExportReview, compare, measured_sheet
 from openlaserpi.machine.operations import Operation, manual
 from openlaserpi.machine.owner import Machine, Run
 
@@ -129,9 +129,13 @@ class Scheduler:
             meta["review"] = review.bind(m.ctx(), m.key, m.revision)
         return self._insert(item["name"], key, item["hash"], meta, actor, design_hash)
 
-    def repeat(self, job: str, actor: str) -> dict[str, Any]:
+    def repeat(self, job: str, actor: str, *, for_review: bool = False) -> dict[str, Any]:
         row = self.job(job)
         check(row["state"] not in ("queued", "running", "paused", "aborting"), "unsafeState", 409)
+        if for_review:
+            # A one-click review must never silently retarget even plain G-code.
+            self.require_profile(row)
+            self.machine.ctx()
         # Never reuse a previous runtime pose. Explicit placement constraints
         # are retained and compared against the new live pose.
         meta = {
@@ -164,6 +168,8 @@ class Scheduler:
         if "review" in meta:
             compare(meta["review"], m.ctx(), m.key, m.revision)
         if source := meta.get("source"):
+            if sheet := measured_sheet(source):
+                check(sheet.fits(m.ctx()), "sheetBed", 409)
             if source.get("profile"):
                 check(source["profile"] == m.profile.model_dump(), "profileMismatch")
                 if "profileRevision" in source:
@@ -197,19 +203,27 @@ class Scheduler:
             self.db.audit(actor, "job.queue", key)
         return self.db.get(f"SELECT {COLUMNS} FROM jobs WHERE id=?", key)
 
-    def current(self, row: dict[str, Any]) -> tuple[Any, ...]:
+    def require_profile(self, row: dict[str, Any]) -> None:
         m = self.machine
-        check(row["state"] == "queued", "unsafeState", 409)
         check(
             row["profile"] == {"id": m.key, "revision": m.revision, "data": m.profile.model_dump()},
             "profileMismatch",
         )
+
+    def current(self, row: dict[str, Any]) -> tuple[Any, ...]:
+        m = self.machine
+        check(row["state"] == "queued", "unsafeState", 409)
+        self.require_profile(row)
+        sheet = measured_sheet(row["metadata"].get("source", {}))
+        if sheet:
+            check(sheet.fits(m.ctx()), "sheetBed", 409)
         if "review" in row["metadata"]:
             compare(row["metadata"]["review"], m.ctx(), m.key, m.revision)
         file = self.db.one("SELECT revision,hash FROM files WHERE id=?", row["file_id"])
         return (
             row["hash"],
             json.dumps(row["metadata"].get("review"), sort_keys=True),
+            (sheet.width, sheet.height, sheet.margin) if sheet else None,
             m.key,
             m.revision,
             file["revision"] if file else None,

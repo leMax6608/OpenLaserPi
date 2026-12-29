@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowDownLeft,
@@ -9,17 +9,21 @@ import {
   ArrowUpLeft,
   ArrowUpRight,
   Focus,
+  Grid2x2Plus,
   Move,
 } from 'lucide-react'
 import { useApp } from '../../components/context'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { useLang } from '../../locales'
 import { readNumber } from '../../utils/numbers'
-import { type Design, round } from './model'
+import { type Design, id, round } from './model'
 import { localPath, objectTransform } from './drawing'
 import { fitsMachine } from './target'
-import { workArea } from './workArea'
-import { positionDesign, anchors, placementObjects, type Region, type Anchor } from './placement'
+import { canPlace, drawingArea } from './workArea'
+import { useSheetFields } from './SheetDialog'
+import { sameSheet, withSheet } from './sheet'
+import { arrange, nearby } from './series'
+import { anchors, placementObjects, positionDesign, type Region, type Anchor } from './placement'
 import './placement.css'
 
 const arrows = {
@@ -43,11 +47,17 @@ const rect = (r: Region) => ({
 export function PlaceDialog({
   project,
   selected,
+  initialSeries = false,
+  initialFit = false,
+  select,
   change,
   close,
 }: {
   project: Design
   selected: string[]
+  initialSeries?: boolean
+  initialFit?: boolean
+  select: (ids: string[]) => void
   change: (next: Design) => boolean
   close: () => void
 }) {
@@ -60,45 +70,80 @@ export function PlaceDialog({
   const [stamp] = useState(() => ({
     instance,
     epoch: machine.epoch,
-    bed: workArea(machine, online),
+    bed: drawingArea(machine, online),
   }))
   const bed = stamp.bed
-  const area = workArea(machine, online)
+  const area = drawingArea(machine, online)
   const [anchor, align] = useState<Anchor>('center')
   const [all, include] = useState(!selected.length)
-  const [marginText, setMargin] = useState('0')
-  const [stock, setStock] = useState(false)
-  const [widthText, setWidth] = useState('')
-  const [heightText, setHeight] = useState('')
+  const { sheet, incomplete, dimensions, inset } = useSheetFields(project)
+  const [stock, setStock] = useState(!!project.sheet)
+  const [series, repeat] = useState(initialSeries)
+  const [shrink, setShrink] = useState(initialFit)
+  const [seed] = useState(id)
+  const [pieceText, setPieces] = useState('2')
+  const [columnsText, setColumns] = useState('')
+  const [gapText, setGap] = useState(() => (project.unit === 'in' ? decimal(0.08) : '2'))
+  const preview = useRef<HTMLDivElement>(null)
+  const quantity = readNumber(pieceText)
+  const columns = columnsText.trim() ? readNumber(columnsText) : undefined
   const scale = project.unit === 'in' ? 25.4 : 1
-  const margin = readNumber(marginText) * scale
-  const width = readNumber(widthText) * scale
-  const height = readNumber(heightText) * scale
+  const gap = readNumber(gapText) * scale
+  const { margin, width, height } = sheet
+  const resultSheet = stock ? sheet : undefined
   const objects = useMemo(
     () => placementObjects(project, all ? [] : selected),
     [project, selected, all],
   )
-  const plan = useMemo(
+  const options = useMemo(
+    () => ({
+      anchor,
+      margin,
+      sheet: stock ? { width, height } : undefined,
+    }),
+    [anchor, margin, stock, width, height],
+  )
+  const original = useMemo(
     () =>
-      positionDesign(project, objects, bed, {
-        anchor,
-        margin,
-        sheet: stock ? { width, height } : undefined,
-      }),
-    [project, objects, bed, anchor, margin, stock, width, height],
+      arrange(
+        project,
+        objects,
+        bed,
+        options,
+        series ? { count: quantity, columns, gap, seed } : undefined,
+      ),
+    [project, objects, bed, options, series, quantity, columns, gap, seed],
+  )
+  const fit = useMemo(() => {
+    if (series || original.issue !== 'placeTooLarge') return
+    const proposal = positionDesign(project, objects, bed, options, true)
+    if (!proposal.issue && proposal.factor < 1)
+      return { ...proposal, capacity: 0, layout: undefined }
+  }, [series, original, project, objects, bed, options])
+  const plan = shrink && fit ? fit : original
+  const { others, overlap } = useMemo(
+    () => nearby(project, objects, plan.issue ? [] : plan.moved),
+    [project, objects, plan],
   )
   const fresh =
     online &&
-    area.known &&
+    canPlace(area) &&
     fitsMachine(project, machine) &&
     stamp.instance === instance &&
     stamp.epoch === machine.epoch &&
+    area.planning === bed.planning &&
     area.minX === bed.minX &&
     area.minY === bed.minY &&
     area.w === bed.w &&
     area.h === bed.h
   const valid = !plan.issue && fresh && canOperate
-  const same = valid && !plan.dx && !plan.dy
+  const same =
+    valid &&
+    plan.factor === 1 &&
+    !series &&
+    !plan.dx &&
+    !plan.dy &&
+    sameSheet(project.sheet, resultSheet)
   const render = (value: number) => decimal(round(value / scale))
   const zoomSheet = stock && valid
   const target = zoomSheet ? plan.target : bed
@@ -115,7 +160,7 @@ export function PlaceDialog({
   return (
     <Modal title={t('placeTitle')} close={close} wide>
       <div className="placement">
-        <div className="place-preview">
+        <div className="place-preview" ref={preview}>
           <svg viewBox={view} role="img" aria-label={t('placeMap')}>
             <g transform="scale(1 -1)">
               {!zoomSheet && <rect className="place-bed" {...rect(bed)} />}
@@ -123,6 +168,14 @@ export function PlaceDialog({
                 <>
                   {stock && <rect className="place-sheet" {...rect(plan.target)} />}
                   {margin > 0 && <rect className="place-inset" {...rect(plan.inside)} />}
+                  {others.map((o) => (
+                    <path
+                      key={o.id}
+                      transform={objectTransform(o)}
+                      className="place-other"
+                      d={o.kind === 'image' ? 'M0 0H1V1H0Z' : localPath(o)}
+                    />
+                  ))}
                   {plan.moved.map((o) => (
                     <path
                       key={o.id}
@@ -141,11 +194,18 @@ export function PlaceDialog({
             </g>
           </svg>
           <div className="place-caption" aria-live="polite">
+            {bed.planning && <span>{t('planningOrigin')}</span>}
             {valid ? (
               <>
                 <b>
-                  {t('placeSize', { count: objects.length })} ·{' '}
-                  {formatDimensions(plan.box.width, plan.box.height)}
+                  {plan.layout
+                    ? t('seriesSummary', {
+                        count: plan.layout.count,
+                        cols: plan.layout.columns,
+                        rows: plan.layout.rows,
+                      })
+                    : t('placeSize', { count: objects.length })}{' '}
+                  · {formatDimensions(plan.box.width, plan.box.height)}
                 </b>
                 <span>
                   {t('placeCorner')} · X {render(plan.box.minX)} · Y {render(plan.box.minY)}{' '}
@@ -162,44 +222,59 @@ export function PlaceDialog({
         <div className="place-controls stack">
           {selected.length > 0 && placementObjects(project, []).length > selected.length && (
             <div className="switch" role="group" aria-label={t('placeScope')}>
-              <button type="button" aria-pressed={!all} onClick={() => include(false)}>
+              <button
+                type="button"
+                aria-pressed={!all}
+                onClick={() => {
+                  setShrink(false)
+                  include(false)
+                }}
+              >
                 {t('selection')} ({selected.length})
               </button>
-              <button type="button" aria-pressed={all} onClick={() => include(true)}>
+              <button
+                type="button"
+                aria-pressed={all}
+                onClick={() => {
+                  setShrink(false)
+                  include(true)
+                }}
+              >
                 {t('placeVisible')}
               </button>
             </div>
           )}
           <div className="switch" role="group" aria-label={t('placeTarget')}>
-            <button type="button" aria-pressed={!stock} onClick={() => setStock(false)}>
+            <button
+              type="button"
+              aria-pressed={!stock}
+              onClick={() => {
+                if (stock) setShrink(false)
+                setStock(false)
+              }}
+            >
               {t('placeBed')}
             </button>
-            <button type="button" aria-pressed={stock} onClick={() => setStock(true)}>
+            <button
+              type="button"
+              aria-pressed={stock}
+              onClick={() => {
+                if (!stock) setShrink(false)
+                setStock(true)
+              }}
+            >
               {t('placeStock')}
             </button>
           </div>
-          {stock && (
+          {stock ? (
             <>
-              <div className="form-grid">
-                <Field label={t('width') + ' (' + project.unit + ')'}>
-                  <input
-                    inputMode="decimal"
-                    maxLength={14}
-                    value={widthText}
-                    onChange={(e) => setWidth(e.target.value)}
-                  />
-                </Field>
-                <Field label={t('height') + ' (' + project.unit + ')'}>
-                  <input
-                    inputMode="decimal"
-                    maxLength={14}
-                    value={heightText}
-                    onChange={(e) => setHeight(e.target.value)}
-                  />
-                </Field>
-              </div>
-              <small>{t('placeZeroHelp')}</small>
+              {dimensions}
+              <small>
+                {t('placeZeroHelp')} {t('sheetRemember')}
+              </small>
             </>
+          ) : (
+            project.sheet && <Notice>{t('sheetRemoved')}</Notice>
           )}
           <div className="place-options">
             <div role="group" aria-label={t('placeAnchor')} className="place-anchors">
@@ -220,18 +295,95 @@ export function PlaceDialog({
               })}
             </div>
             <div className="stack small-gap">
-              <Field label={t('placeMargin') + ' (' + project.unit + ')'}>
-                <input
-                  inputMode="decimal"
-                  maxLength={14}
-                  value={marginText}
-                  aria-invalid={!Number.isFinite(margin)}
-                  onChange={(e) => setMargin(e.target.value)}
-                />
-              </Field>
+              {inset}
               <small>{t('placeAt.' + anchor)}</small>
             </div>
           </div>
+          {fit && fresh && (
+            <div className="stack small-gap">
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={shrink}
+                  onChange={(e) => setShrink(e.target.checked)}
+                />
+                {t('fitShrink')} · {decimal(round(fit.factor * 100))}%
+              </label>
+              <small>
+                {formatDimensions(fit.original.width, fit.original.height)} →{' '}
+                {formatDimensions(fit.box.width, fit.box.height)}
+              </small>
+              {shrink && <small>{t('fitProcess')}</small>}
+            </div>
+          )}
+          <div className="place-repeat">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={series}
+                onChange={(e) => {
+                  setShrink(false)
+                  repeat(e.target.checked)
+                }}
+              />
+              {t('placeSeries')}
+            </label>
+            {series && (
+              <>
+                <div className="form-grid">
+                  <Field label={t('seriesCount')}>
+                    <input
+                      inputMode="numeric"
+                      maxLength={5}
+                      value={pieceText}
+                      aria-invalid={
+                        !!plan.issue &&
+                        ['seriesCountError', 'seriesSpace', 'seriesLimit'].includes(plan.issue)
+                      }
+                      onChange={(e) => setPieces(e.target.value)}
+                    />
+                  </Field>
+                  <Field label={t('seriesGap') + ' (' + project.unit + ')'}>
+                    <input
+                      inputMode="decimal"
+                      maxLength={14}
+                      value={gapText}
+                      aria-invalid={plan.issue === 'seriesGapError'}
+                      onChange={(e) => setGap(e.target.value)}
+                    />
+                  </Field>
+                  <Field label={t('seriesColumns')}>
+                    <input
+                      inputMode="numeric"
+                      maxLength={4}
+                      placeholder={t('seriesAuto')}
+                      value={columnsText}
+                      aria-invalid={plan.issue === 'seriesColumnsError'}
+                      onChange={(e) => setColumns(e.target.value)}
+                    />
+                  </Field>
+                  <Button
+                    disabled={!fresh || plan.capacity < 2 || quantity === plan.capacity}
+                    onClick={() => setPieces(String(plan.capacity))}
+                  >
+                    <Grid2x2Plus />
+                    {t('seriesFit', { max: plan.capacity })}
+                  </Button>
+                </div>
+                <small>{t('seriesHelp')}</small>
+                {valid && (
+                  <Button
+                    className="show-place-preview"
+                    variant="ghost"
+                    onClick={() => preview.current?.scrollIntoView({ block: 'start' })}
+                  >
+                    {t('seriesPreview')}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+          {valid && overlap && <Notice>{t('seriesOverlap')}</Notice>}
           {!fresh && (
             <Notice tone="error" alert>
               {t('error.changedState')}
@@ -239,15 +391,15 @@ export function PlaceDialog({
           )}
           {fresh &&
             plan.issue &&
-            (stock && (!widthText || !heightText) ? (
+            (stock && incomplete ? (
               <small>{t('placeEnterSize')}</small>
             ) : (
               <Notice tone="error" alert>
-                {t(plan.issue)}
+                {t(plan.issue, { max: plan.capacity })}
               </Notice>
             ))}
           {same && <small role="status">{t('placeUnchanged')}</small>}
-          <small>{t('placeHelp')}</small>
+          {!series && !(fit && shrink) && <small>{t('placeHelp')}</small>}
         </div>
       </div>
       <div className="row between place-footer">
@@ -256,11 +408,18 @@ export function PlaceDialog({
           variant="primary"
           disabled={!valid || same}
           onClick={() => {
-            if (valid && !same && change(plan.result)) close()
+            if (valid && !same && change(withSheet(plan.result, resultSheet))) {
+              if (series) select(plan.moved.map((o) => o.id))
+              close()
+            }
           }}
         >
-          <Move />
-          {t('placeApply')}
+          {series ? <Grid2x2Plus /> : <Move />}
+          {series && valid
+            ? t('seriesApply', { count: quantity })
+            : fit && shrink
+              ? t('fitApply')
+              : t('placeApply')}
         </Button>
       </div>
     </Modal>

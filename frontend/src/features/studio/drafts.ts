@@ -2,6 +2,15 @@ import type { RefObject } from 'react'
 import type { Entry } from '../../api/types'
 import type { Design } from './model'
 
+// Shared immutable design references keep the 40-step history bounded.
+// Selection is local UI state and never goes into a project or a job.
+export interface EditStep {
+  project: Design
+  active: string
+  selected: string[]
+  tab: string
+}
+
 export interface EditorInitial {
   project: Design
   row?: Entry<Design>
@@ -13,8 +22,8 @@ export interface EditorInitial {
     active: string
     tab: string
     locked: boolean
-    past: Design[]
-    future: Design[]
+    past: EditStep[]
+    future: EditStep[]
     saved?: Design
   }
 }

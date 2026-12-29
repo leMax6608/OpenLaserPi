@@ -17,6 +17,7 @@ from openlaserpi.machine.travel import TravelTarget
 from openlaserpi.safety import commission, enrollment, local_key
 from openlaserpi.safety.policy import State
 from openlaserpi.service import Service
+from openlaserpi.transport.readback import status_reply
 from openlaserpi.transport.serial import ports
 
 router = APIRouter(prefix="/api/machine/usb", tags=["supervised USB"])
@@ -376,7 +377,7 @@ async def survey(data: Survey, who: Administrator, request: Request):
         raise
     svc.db.audit(who.id, event, target)
     if data.statusOnly:
-        return {"state": found["state"]}
+        return status_reply(found)
     settings = found["settings"]
     named = found.get("named", {})
     issue = None

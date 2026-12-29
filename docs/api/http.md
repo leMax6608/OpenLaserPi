@@ -20,6 +20,7 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | --- | --- |
 | `/health`, `/setup` | Public health and initial setup state. First setup creates a local administrator. Remote first run requires the one-time pairing code. |
 | `/login`, `/logout`, `/me` | Create or revoke a session, read identity or update language and theme. Password-free registration or rotation sets `passwordless` to true and omits the new password. Save the returned `recoveryKey` once. `POST /me/pair` returns a short-lived code for that account. Submit the code as `password` with `pairing: true` and the username in `name` to `POST /login`. See [accounts](../configuration/accounts.md). Session-only account endpoints include `/me/password`, `/me/sessions` and `/me/dashboard`. |
+| `GET /me/recent` | Session-only overview. Up to three projects by modification time, four files and four jobs by creation time. No geometry, program content, approvals or machine authorization. Refresh on `catalogRevision` or a machine state change. |
 | `/users`, `/tokens` | Administrator account management and per-session token management. Credentials are only returned once. |
 | `/status`, `/events` | Authenticated current snapshot and server-to-client WebSocket snapshots |
 | `/profiles/{id}/validation` | Administrator sessions only. [Private observations, host sampling and a shareable report](profiles.md#hardware-log). |
@@ -53,7 +54,7 @@ All routes in this section are relative to `/api/machine/usb`. Requests tied to 
 | Route | Authorization and effect |
 | --- | --- |
 | `GET /configuration` | Operator session. Inspect eligibility, review stage and the selected local input's availability. Only administrators receive the keyboard inventory. The inventory reads metadata without opening input or serial devices. A lost read permission is `keyAccess`. |
-| `GET /inventory`, `POST /survey` | Administrator session. Enumerate unique ports, then use an expiring single-use ticket for one explicit, isolated read. With `statusOnly: true` the server requests only `?` and returns the last GRBL state. Use a fresh ticket for a full survey. The survey stores no profile and does not connect for control. |
+| `GET /inventory`, `POST /survey` | Administrator session. Enumerate unique ports, then use an expiring single-use ticket for one explicit, isolated read. With `statusOnly: true` the server requests only `?` and returns the last GRBL state with field presence and warning flags. Use a fresh ticket for a full survey. The survey stores no profile and does not connect for control. |
 | `POST /enroll` | Administrator session. With a custom profile, issue a separate review using a ticket from `/api/machine/ports`. The local administrator must inspect and authorize the matching fingerprint independently at the Pi. |
 | `POST /open` | Operator session, physically isolated machine and a current local installation record. Begins identification. A successful response does not imply the connection is ready. Await the new state. |
 | `GET /evidence` | Administrator session, fresh connection. Returns firmware, the numeric XY settings used for qualification, selected named settings, reported work offset at check, reviewed bed corner, effective feed limit and Unix check time. Reads immutable evidence without any additional controller queries. No device ID, installation digest or setup ticket is returned. |
@@ -134,7 +135,7 @@ The browser marks a stream stale after 4.5 seconds without a fresh frame, on net
 
 ### Temporary diagnostics
 
-An administrator can pass `{"ticket":"…","isolated":true,"statusOnly":true}` to `POST /api/machine/inspect` on a GRBL profile. This uses the same session-bound review as inspection and cannot be combined with `watch`. Success returns only `{"state":"Idle"}` or another parsed controller state after closing the port.
+An administrator can pass `{"ticket":"…","isolated":true,"statusOnly":true}` to `POST /api/machine/inspect` on a GRBL profile. This uses the same session-bound review as inspection and cannot be combined with `watch`. After the port closes, `state` contains the parsed controller state. An optional `shape` describes the greeting (`none`, `grbl` or `esp32`), position field (`MPos` or `WPos`), rate format (`FS`, `F` or `none`), and whether this frame included a work offset (`offset`). Warnings flag a nonzero feed or spindle field or nonempty accessory report (`activity`), reported triggered inputs (`inputs`) and a startup lock (`locked`). An absent or false flag cannot prove the equipment safe. The result excludes coordinates, rates, input values, device labels, and raw data. This transaction reads no settings and never authorizes control.
 
 Failed reads may include an optional `usb` summary alongside the existing error code, for example `{"stage":"status","kind":"partial","bytes":12,"lines":0,"baud":115200}`. Counts cover only the current startup window or latest query. The [stages and classifications](../../backend/openlaserpi/transport/readback.py) are diagnostic hints. They cannot authorize a controller operation. The browser exports a version 1 JSON document containing only these five values and the version number.
 
@@ -151,6 +152,8 @@ For a simulated jog, `axis` must be supported. Linear `delta` is in millimetres 
 ## Preparing a job after alpha.1
 
 **Prepare job** stores a reviewed program, queues it and requests a fresh check. `POST /api/jobs/{id}/preflight` accepts an optional JSON body with `instance` and `epoch` from the review. A stale pair fails with `409 changedState`. The browser checks that the returned bounds, starting position, offset, maximum power and block count still match. The approval is held in memory for the selected job and never placed in the URL. A failed check leaves the existing queue entry available for inspection and retry. Reloading requires another check. Preparation never starts motion, issues a local USB permit or confirms operator presence.
+
+`POST /api/jobs/{id}/repeat` with the same `{instance, epoch}` shape is the shortcut for checking a past program. It requires an idle machine, the original profile ID, version and content, and the owning session on USB. Any recorded placement constraints still apply. The response is a new queue record, never an approval. Check it with `POST /api/jobs/{newId}/preflight` using the original stamp. If the machine changes between calls, keep the new record and check it again after inspection. A bodyless repeat remains the separate queue-only action. All execution paths require a fresh preflight and authorization.
 
 ## Simulated job ownership
 

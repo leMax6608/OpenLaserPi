@@ -75,5 +75,11 @@
   "material": "Material",
   "lastUpdated": "Aktualisiert",
   "job": "Auftrag",
-  "estimatedSimulation": "Geschätzte Simulationszeit"
+  "estimatedSimulation": "Geschätzte Simulationszeit",
+  "prepareAgain": "Erneut vorbereiten",
+  "prepareAgainHint": "Merkt eine Kopie vor und prüft sie an der aktuellen Position. Prüfe vor dem Start die Vorschau.",
+  "repeatSource": "Vorheriger Auftrag",
+  "repeatStart": "Diese Kopie beginnt von vorn. Prüfe die aktuelle Werkstückposition.",
+  "reviewQueued": "Prüfen",
+  "jobOpenAction": "{name} öffnen"
 }

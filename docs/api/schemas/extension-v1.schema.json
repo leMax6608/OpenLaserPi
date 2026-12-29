@@ -1042,6 +1042,17 @@
           "title": "Objects",
           "type": "array"
         },
+        "sheet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sheet"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "snap": {
           "default": true,
           "title": "Snap",
@@ -1365,6 +1376,37 @@
         "height"
       ],
       "title": "Shape",
+      "type": "object"
+    },
+    "Sheet": {
+      "additionalProperties": false,
+      "description": "Measured rectangle in work coordinates. Independent of a recipe's stock metadata.",
+      "properties": {
+        "height": {
+          "exclusiveMinimum": 0,
+          "maximum": 5000,
+          "title": "Height",
+          "type": "number"
+        },
+        "margin": {
+          "default": 0,
+          "exclusiveMaximum": 2500,
+          "minimum": 0,
+          "title": "Margin",
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 5000,
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "title": "Sheet",
       "type": "object"
     },
     "Stock": {

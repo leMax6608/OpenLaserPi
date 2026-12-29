@@ -13,7 +13,6 @@ import uvicorn
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from openlaserpi import VERSION
@@ -33,6 +32,7 @@ from openlaserpi.authentication.http import Guard, origin_ok
 from openlaserpi.authentication.service import Reader
 from openlaserpi.core import Config, Problem
 from openlaserpi.service import Service
+from openlaserpi.web import WebFiles
 
 
 class JsonLog(logging.Formatter):
@@ -178,7 +178,7 @@ def create_app(config: Config | None = None) -> FastAPI:
             svc.clients -= 1
 
     if (cfg.web / "index.html").is_file():
-        app.mount("/", StaticFiles(directory=cfg.web, html=True), name="web")
+        app.mount("/", WebFiles(cfg.web), name="web")
     return app
 
 

@@ -11,6 +11,8 @@
 
 The status-only check follows the startup and status distinction used by [CNCjs](https://github.com/cncjs/cncjs/blob/master/src/server/controllers/Grbl/GrblController.js#L510-L527). In the two-second opening window, recognized ESP32 ROM lines require a following GRBL greeting. After that window a reset invalidates communication. A board already running can answer without sending a greeting. A status check sends only `?`. It grants no permissions and returns no raw text. Full inspection independently checks identity and settings.
 
+The optional single-status test on the development branch shows the state and a short list of reported fields. The [GRBL 1.1 interface](https://github.com/gnea/grbl/wiki/Grbl-v1.1-Interface) allows some fields to vary between reports. A single `Idle` label cannot establish that the laser is off. Treat reported movement, spindle, accessory, input or lock indications as reasons for a local review. A status test does not grant control or replace the full profile read.
+
 Discovery enumerates USB ports and resolves persistent Linux by-id links. During setup an administrator must choose a physical profile and confirm isolation on a server with diagnostics enabled. Inspection only requests status, build and read-only reports, stops on unexpected state and closes the port. Opening a port can still pulse DTR or RTS and reset a controller. Board startup scripts can be hazardous. Keep emission and motor power independently isolated. Captured position units depend on the reporting configuration. A snapshot is never a live connection.
 
 The published alpha.1 release supports read-only inspection. The development version also has an experimental, separately enabled USB control path. An enrolled installation, independent physical protection, a supervised operator session and [local confirmation](../architecture/0004-local-enable.md) are required. No USB profile, log entry or inspection alone enables this path. There is no remote unlock, settings write or firmware upload.
@@ -45,15 +47,19 @@ The display uses the [GRBL error list](https://github.com/gnea/grbl/blob/master/
 
 ## Diagnostic transaction
 
+In the development build **Machine → USB diagnostics** can save a port and baud rate on a disconnected custom profile. When the port is blank and the inventory contains one device, the browser suggests it. A missing saved port never selects a replacement. Review the device identity, then save explicitly. This creates a new profile revision without sending any serial data. The fields remain editable using **Change USB settings**. Cancelling leaves the previous profile intact and clears the isolation checkbox.
+
 Enabling the host option only makes read-only inspection available. Start with **Settings → Connection setup** or return to **Machine** from an already selected physical profile. A saved profile copy selects its device by the listed by-id path where possible. Manually entered paths must also match a current USB enumeration. An arbitrary path, TCP URL or pipe is never opened.
 
 An administrator session can request `GET /api/machine/ports?epoch=<selection epoch>`. Enumeration does not open a port. A matching, disconnected selection can yield a single-use ticket valid for at most 120 seconds. Check the controller identity, connected cable, firmware family and baud rate locally before confirming independent physical isolation. Treat missing and duplicated USB serial numbers as ambiguous. USB descriptor matching cannot establish a trusted safety boundary.
 
-For a GRBL profile, **Test USB status (?)** can request a single status without proceeding to identification. The port closes before returning the result. The browser refreshes the list of eligible devices after this check. It requires fresh consent before another read. A non-idle reply must be investigated locally.
+For a GRBL profile, **Test USB status (?)** can request a single status without proceeding to identification. The port closes before returning the result. After any inspection the browser refreshes the list of eligible devices once. This enumerates ports without opening one. It requires fresh consent before another read. A non-idle reply must be investigated locally.
 
 **Diagnostic details** describes the query that failed. A comma-separated status can indicate an earlier protocol. Unreadable bytes can occur at an incorrect baud rate. An incomplete frame may indicate a link or termination problem. Check the actual board, its documentation and the cable before retrying. Do not select a different controller profile to bypass a rejection. A missing reply cannot establish that the controller is stopped.
 
-**Save USB report** downloads a summary with the stage, reply classification, baud rate and byte and line counts. It omits untrusted device text, identifiers, positions, paths and credentials. Inspect the JSON before sharing it. No report is sent automatically.
+When a later step fails, **Earlier replies** lists previously received groups from that same attempt. An isolated status reply is distinct from a control qualification. A work position alone or feed without spindle information can be visible in a status test while the strict control survey requires MPos and FS. Field hints distinguish missing or duplicate fields, axis counts, invalid coordinates, offsets, rates and unsupported fields. They never broaden the accepted protocol or trigger another controller request.
+
+**Save USB report** downloads a summary with the stage, reply classification, baud rate and byte and line counts. A v1 report may also include `answered` with earlier query groups and `field` with a fixed error category. It omits untrusted device text, identifiers, positions, paths and credentials. Inspect the JSON before sharing it. No report is sent automatically.
 
 The review displays the exact fixed query sequence from the server. These sequences apply to this revision. A selected profile is a declaration by the operator. Always compare it to the controller manual before review.
 

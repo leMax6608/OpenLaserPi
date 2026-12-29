@@ -2,12 +2,19 @@
   "layoutTitle": "Übersicht anpassen",
   "layoutInfo": "Maschine, aktueller Auftrag, Position und Warnungen bleiben immer sichtbar. Diese Einstellungen werden für dein Konto gespeichert.",
   "layoutCamera": "Konfigurierte Kameravorschau",
-  "layoutRecent": "Letzte Aufträge und Dateien",
+  "layoutRecent": "Letzte Projekte, Aufträge und Dateien",
   "layoutTools": "Erweiterungen der Übersicht",
   "historyPage": "Seite {page} von {total}",
   "nextPage": "Nächste Seite",
   "prevPage": "Vorherige Seite",
   "estimation": "Schätzung",
   "statusPending": "Verbindung zum lokalen Server wird aufgebaut…",
-  "attemptStop": "Stopp versuchen. Bei unterbrochener Verbindung ist keine Bestätigung möglich."
+  "attemptStop": "Stopp versuchen. Bei unterbrochener Verbindung ist keine Bestätigung möglich.",
+  "continueDesign": "Weiterarbeiten",
+  "localWork": "Tab-Entwurf",
+  "tryCompass": "Kompassrose · nur Simulator · 0 % Leistung",
+  "overviewDesign": "Im Studio bearbeiten",
+  "overviewCode": "Programm ansehen",
+  "overviewEmptyJobs": "Hier erscheinen deine vorbereiteten Aufträge.",
+  "overviewEmptyFiles": "Hier erscheinen deine geöffneten und gespeicherten Dateien."
 }

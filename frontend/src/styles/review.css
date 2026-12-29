@@ -121,3 +121,15 @@ dialog.wide:has(> .job-review) {
     flex: 1 0 auto;
   }
 }
+
+@media (max-width: 700px) {
+  .job-row > .row {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .job-row > .row .btn:not(.ghost),
+  .repeat-actions .btn {
+    flex: 1 1 auto;
+  }
+}

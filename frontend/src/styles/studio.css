@@ -83,6 +83,25 @@
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
+.studio-planning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 16px;
+  font-size: 0.85rem;
+  background: var(--surface);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.studio-planning b {
+  color: var(--text);
+}
+.studio-planning button {
+  flex: none;
+  min-height: 32px;
+  white-space: nowrap;
+}
 .studio-actions h1 {
   font-size: 1.13rem;
   margin-right: 8px;
@@ -872,4 +891,37 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
     flex-basis: clamp(24px, calc((100vw - 27px) / 11), 31px);
     padding-inline: 3px;
   }
+}
+
+.design-bed .material-area rect {
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  fill: var(--accent);
+  fill-opacity: 0.075;
+}
+.design-bed .material-area .material-inset {
+  fill: none;
+  stroke-width: 1px;
+  stroke-dasharray: 6 4;
+}
+.sheet-line {
+  flex: 0 0 100%;
+  gap: 2px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-line .btn:not(.icon) {
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  white-space: normal;
+  padding: 3px 6px;
+  justify-content: flex-start;
+  flex: 1;
+  color: var(--accent-strong);
+}
+.review-sheet {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }

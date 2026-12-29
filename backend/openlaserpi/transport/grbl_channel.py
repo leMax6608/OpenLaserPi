@@ -19,7 +19,9 @@ from openlaserpi.controllers.grbl import (
     RESUME,
     STATUS,
     Event,
+    FieldIssue,
     Grbl,
+    ReplyProblem,
     Report,
 )
 from openlaserpi.controllers.qualification import (
@@ -31,7 +33,7 @@ from openlaserpi.controllers.qualification import (
 )
 from openlaserpi.core import Problem, check
 from openlaserpi.gcode.model import Point
-from openlaserpi.transport.readback import Readback
+from openlaserpi.transport.readback import Readback, StatusShape
 from openlaserpi.transport.trace import Trace
 
 INTERVAL = 0.235
@@ -156,13 +158,10 @@ class Channel:
         check(event.kind == "status", "badFrame")
         report: Report = event.value
         self.last_status = time.monotonic()
-        check(
-            "MPos" in report.fields
-            and report.machine is not None
-            and report.feed is not None
-            and report.spindle is not None,
-            "reportIncomplete",
-        )
+        if "MPos" not in report.fields or report.machine is None:
+            raise ReplyProblem(FieldIssue.MACHINE, "reportIncomplete")
+        if report.feed is None or report.spindle is None:
+            raise ReplyProblem(FieldIssue.OUTPUT, "reportIncomplete")
         check(report.state != "Door" and "D" not in report.pins, "door", 409)
         check(not report.pins, "unsafeState", 409)
         check(
@@ -171,10 +170,8 @@ class Channel:
         )
         check(report.fields.get("Ov", "100,100,100") == "100,100,100", "usbOverride", 409)
         check(re.fullmatch(r"[0-9]{1,10}", report.fields.get("Heap", "0")), "badFrame")
-        check(
-            set(report.fields) <= {"Heap", "MPos", "WCO", "Ov", "FS", "Bf", "Ln", "A", "Pn"},
-            "badFrame",
-        )
+        if set(report.fields) - {"Heap", "MPos", "WCO", "Ov", "FS", "Bf", "Ln", "A", "Pn"}:
+            raise ReplyProblem(FieldIssue.EXTENSION)
         self.trace.status(
             report.state if report.substate is None else f"{report.state}:{report.substate}",
             self.poll_ns,
@@ -256,7 +253,7 @@ class Channel:
     def origin(self) -> Point:
         return offsets([e.value for e in self._query("$#")])
 
-    def _boot(self, settle: float, *, status_test: bool = False) -> None:
+    def _boot(self, settle: float, *, status_test: bool = False) -> str:
         """Only tolerate a single startup banner during the isolated opening window."""
         deadline = time.monotonic() + settle
         count = 0
@@ -301,9 +298,11 @@ class Channel:
 
         check(not (rom or info) or self.received_banner, "badFrame")
 
-    def read_only_status(self, settle: float = 2.0) -> str:
+        return "esp32" if info else "grbl" if self.received_banner else "none"
+
+    def read_only_status(self, settle: float = 2.0) -> tuple[str, StatusShape]:
         """One status poll for diagnostics, with no identity or motion authority."""
-        self._boot(settle, status_test=True)
+        greeting = self._boot(settle, status_test=True)
         self.phase = "usbFirstStatus"
         self._boundary()
         self._poll()
@@ -317,7 +316,7 @@ class Channel:
             check(event.kind == "status", "badFrame")
             self._boundary()
             report: Report = event.value
-            return report.state
+            return report.state, StatusShape.from_report(report, greeting, self.lock_notice)
         raise Problem("timeout", 503)
 
     def identify(self, *, settle: float = 2.0, air: bool = False) -> Evidence:
@@ -326,19 +325,27 @@ class Channel:
         self.phase = "usbFirstStatus"
         before = self.status()
         initial = stationary(before, alarm=self.lock_notice, air=air)
+        if self.readback:
+            self.readback.answered_query()
         self.phase = "usbBuildReply"
         identity = [e.value for e in self._query("$I")]
         firmware = version(identity)
         extra = esp32.queries(identity, firmware)
+        if self.readback:
+            self.readback.answered_query()
         self.phase = "usbStartupReply"
         startup = self._query("$N")
         check(sorted(e.value for e in startup) == ["$N0=", "$N1="], "usbStartup", 409)
+        if self.readback:
+            self.readback.answered_query()
         self.phase = "usbSettingsReply"
         settings: dict[int, float] = {}
         for e in self._query("$$"):
             code, value = e.value
             check(code not in settings and value >= 0, "usbSettings", 409)
             settings[code] = value
+        if self.readback and settings:
+            self.readback.answered_query()
         named: dict[str, str] = {}
         for key in extra:
             if time.monotonic() - self.last_poll >= INTERVAL:
@@ -352,7 +359,11 @@ class Channel:
             named[key] = self._named(key)
         self.phase = "usbCoordinateReply"
         self.modes(air, ready=True)
+        if self.readback:
+            self.readback.answered_query()
         origin = self.origin()
+        if self.readback:
+            self.readback.answered_query()
         report = self.status()
         check(
             before.state == report.state

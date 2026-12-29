@@ -16,7 +16,7 @@ export async function uploadFile(file: File, folder = '') {
   return post<Asset>('/files?collision=keep', data)
 }
 
-export function libraryRoute(file: Asset) {
+export function libraryRoute(file: Pick<Asset, 'kind' | 'id'>) {
   if (!/^[a-f0-9]{32}$/.test(file.id)) throw new ApiError('invalid')
   if (file.kind === 'gcode') return 'files/' + file.id
   if (file.kind === 'design') return 'workspace/asset/' + file.id
