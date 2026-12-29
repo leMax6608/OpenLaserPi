@@ -2,6 +2,22 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## USB setup across two local reviews · 2026-12-29
+
+On macOS arm64, 136 USB, enrollment, container-contract and offline checks passed, including an installation receipt check that fails the test on any attempt to enumerate ports, keyboards or input permissions. Six USB journeys passed in each of Chromium, Firefox and WebKit. The PTY fixture simulates a root-owned installation, local button and GRBL traffic. Covered separate motion and laser reviews, rejection of changed input values before interrogation, altered records before open, refusal of stale receipts, the unprivileged user view and command selection without clipboard access. The connection still waited for a new unchecked confirmation. Inspected German mobile and desktop screens. This does not qualify a controller or a protective circuit.
+
+## Offline gate recovery · 2026-12-29
+
+Both architectures in [Linux run 52458377760](https://github.com/leMax6608/OpenLaserPi/actions/runs/52458377760) reached the standalone container test. The shared smoke client sent an empty JSON object to the stamped preflight route and got HTTP 422. Reproduced on macOS and fixed the client to include the current server and machine stamp. The actual loopback script now runs during the regular Python suite as well as the packaging gates. Changes to the smoke client also select the Linux matrix on a same-repository PR.
+
+A separate ARM64 Linux VM without a home directory for the service UID revealed eager evaluation of the default data directory. With explicit `OLP_DATA`, startup no longer depends on a home directory. The packed application passed setup, image imports, zero-output simulated completion and encrypted backup inspection in that guest (Linux 6.12.117, Python 3.12.16, UID 981, loopback only). This guest run exercises the shared test without Docker.
+
+## Preflight after zero-output framing · 2026-12-29
+
+On macOS arm64, 117 scheduler, USB, simulator and placement checks, 178 frontend tests and the static gates passed. Chromium passed 18 journeys and a further five after a narrow-screen layout adjustment. Firefox and WebKit each passed the 12 framing and USB journeys. Reviewed the start controls at 320, 360 and 1320 CSS pixels. Scenarios include an interrupted outline, expired state, a relative file, pinned placement, another session, two racing checks, source edits, a failed follow-up, page reload and a private PTY with two separate physical approval **fixtures**. The frame reference could not be used to start a job.
+
+The preceding daily workflow changes passed all four [PR checks](https://github.com/leMax6608/OpenLaserPi/pull/34). On this Mac a fresh public checkout built byte-identical server packages (`cc765383a3eeb9b2adbd37daafee11ea9ae292cf49971d5bccdaf56c5f728fd1`) before this follow-up change. That package passed the ARM64 Linux guest run and five fault runs. No hardware was connected.
+
 ## Daily workflow and serial diagnosis · 2026-12-29
 
 On macOS arm64, all 100 journeys before the field-specific messages passed in each of Chromium, Firefox and WebKit after the setup regression fix. The additional diagnostic changes passed eight targeted journeys per engine, including two new private pseudo-terminal cases. The tests covered a two-value position on the three-axis GRBL adapter, valid status and build replies followed by malformed settings, one request per approval, redaction and a fresh port list. Reviewed German 360 px and English 390 px results. The 174 client tests, 95 targeted Python checks, static checks and production build passed. The full Python suite passed 1,549 tests with one Linux-header skip.

@@ -12,7 +12,17 @@ import { needsProfile } from './survey'
 import { ProfileSurvey } from './ProfileSurvey'
 import './usb.css'
 
-function Begin({ recover, close }: { recover: boolean; close: () => void }) {
+function Begin({
+  recover,
+  close,
+  config,
+  installed,
+}: {
+  recover: boolean
+  close: () => void
+  config?: SetupInfo
+  installed?: boolean
+}) {
   const {
     status: { machine: m, instance },
     action,
@@ -20,15 +30,21 @@ function Begin({ recover, close }: { recover: boolean; close: () => void }) {
   } = useApp()
   const { t } = useLang()
   const [stamp] = useState({ epoch: m.epoch, instance })
+  const [installation] = useState(config?.installation)
   const [isolated, isolate] = useState(false)
   const [busy, working] = useState(false)
-  const fresh = online && m.epoch === stamp.epoch && stamp.instance === instance
+  const fresh =
+    online &&
+    m.epoch === stamp.epoch &&
+    stamp.instance === instance &&
+    (recover || (!!installation && installation === config?.installation))
   const send = async () => {
     working(true)
     if (
       await action(() =>
         post('/machine/usb/' + (recover ? 'recover' : 'open'), {
           ...stamp,
+          ...(!recover && { installation }),
           isolated,
           present: true,
         }),
@@ -45,6 +61,7 @@ function Begin({ recover, close }: { recover: boolean; close: () => void }) {
       }}
     >
       <div className="stack">
+        {installed && fresh && <Notice tone="ok">{t('usbLocalConfirmed')}</Notice>}
         <KeyValue
           items={[
             [t('profile'), m.profile.name],
@@ -52,6 +69,9 @@ function Begin({ recover, close }: { recover: boolean; close: () => void }) {
             [t('firmware'), m.profile.firmware],
           ]}
         />
+        {config?.stage && (
+          <strong>{t(config.stage === 'motion' ? 'usbMotion' : 'usbLaser')}</strong>
+        )}
         <Notice>{t(recover ? 'usbRecoverHint' : 'usbOpenHint')}</Notice>
         {!fresh && (
           <Notice tone="error" alert>
@@ -194,9 +214,13 @@ export function UsbPanel() {
   } = useApp()
   const { t, language } = useLang()
   const usb = m.usb
-  const [dialog, open] = useState<'recover' | 'open' | 'setup' | 'survey'>()
+  const [dialog, open] = useState<'recover' | 'open' | 'setup' | 'survey' | 'installed'>()
   const [result, display] = useState<SetupInfo>()
   const [loading, scan] = useState(false)
+  const installed = useCallback((info: SetupInfo) => {
+    display(info)
+    open('installed')
+  }, [])
   const config =
     result?.instance === instance && result.epoch === m.epoch && result.profileId === m.profileId
       ? result
@@ -365,8 +389,17 @@ export function UsbPanel() {
               </details>
             )}
             {dialog === 'survey' && <ProfileSurvey close={close} />}
-            {dialog === 'setup' && <Enrollment config={config} close={close} reload={reload} />}
-            {dialog === 'open' && <Begin recover={false} close={close} />}
+            {dialog === 'setup' && (
+              <Enrollment config={config} close={close} installed={installed} />
+            )}
+            {(dialog === 'open' || dialog === 'installed') && (
+              <Begin
+                config={config}
+                recover={false}
+                installed={dialog === 'installed'}
+                close={close}
+              />
+            )}
             {config.stage && (
               <small className="usb-heading">
                 <Check size={16} />

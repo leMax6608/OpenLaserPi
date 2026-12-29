@@ -43,10 +43,12 @@ class Run:
     paused_at: float = 0
     draining: bool = False
     incident: dict[str, Any] | None = None
+    frame_ref: str | None = None
 
     def public(self, rate: float) -> dict[str, Any]:
         elapsed = (self.paused_at or time.monotonic()) - self.started - self.paused
         return {
+            **({"frameRef": self.frame_ref} if self.frame_ref else {}),
             "kind": self.kind,
             "id": self.id,
             "name": self.name,
@@ -82,6 +84,7 @@ class Machine:
         self.resume_event.set()
         self.task: asyncio.Task[None] | None = None
         self.run: Run | None = None
+        self._completed_frame: tuple[int, str] | None = None
         self.state = State.DISCONNECTED
         self.fault: str | None = None
         self.normal_pause = False
@@ -168,6 +171,14 @@ class Machine:
             p.capabilities.air,
         )
 
+    @property
+    def completed_frame(self) -> str | None:
+        # Only the untouched idle state reached by this exact contour qualifies.
+        receipt = self._completed_frame
+        if receipt and receipt[0] == self.epoch and self.state == State.IDLE and not self.fault:
+            return receipt[1]
+        return None
+
     def snapshot(self, viewer: str = "") -> dict[str, Any]:
         live = (
             self.wire
@@ -190,6 +201,7 @@ class Machine:
             "revision": self.revision,
             "simulation": self.profile.simulated,
             "epoch": self.epoch,
+            "completedFrame": self.completed_frame,
             "inspection": self.diagnostics.busy,
             "observation": self.diagnostics.observation.snapshot()
             if self.diagnostics.busy and self.diagnostics.observation
@@ -253,6 +265,7 @@ class Machine:
         angularSpeed: float = 180,
         enabled: bool = False,
         bounds: list[float] | None = None,
+        frame_ref: str | None = None,
         target: TravelTarget | None = None,
     ) -> None:
         self.allow(action)
@@ -347,6 +360,8 @@ class Machine:
             run = Run(
                 action, "", "", len(blocks), sum(b.duration for b in blocks), time.monotonic()
             )
+            if action == "frame":
+                run.frame_ref = frame_ref
             self.start(run, blocks)
         self.epoch += 1
         if action in ("abort", "pause"):
@@ -449,6 +464,9 @@ class Machine:
             self.wire.air = False
             self.wire.feed = self.wire.pwm = 0
         self.epoch += 1
+        self._completed_frame = None
+        if run and run.kind == "frame" and run.frame_ref and state == "completed" and not error:
+            self._completed_frame = (self.epoch, run.frame_ref)
         if run and self.finished and run.kind == "job":
             try:
                 self.finished(run, state, error)

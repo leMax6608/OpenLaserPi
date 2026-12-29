@@ -81,5 +81,14 @@
   "repeatSource": "Vorheriger Auftrag",
   "repeatStart": "Diese Kopie beginnt von vorn. Prüfe die aktuelle Werkstückposition.",
   "reviewQueued": "Prüfen",
-  "jobOpenAction": "{name} öffnen"
+  "jobOpenAction": "{name} öffnen",
+  "frameRunning": "Rahmenfahrt mit ausgeschaltetem Laser",
+  "frameInspecting": "Rahmenfahrt beendet. Wege werden erneut geprüft …",
+  "frameQueued": "Der Auftrag bleibt in der Warteschlange, bis du ihn bestätigst und startest.",
+  "frameRechecked": "Rahmenfahrt beendet. Erneute Prüfung bestanden",
+  "frameNext": "Für die erneute Prüfung nach der Rahmenfahrt diese Seite offen lassen.",
+  "frameManual": "Rahmenfahrt beendet. Bei dieser Datei ist die Startposition entscheidend. Kontrolliere die Position und prüfe den Auftrag erneut.",
+  "jobPeakPwm": "PWM max.",
+  "jobTimeShort": "Dauer ca.",
+  "reviewClock": "Gültig für {clock}"
 }

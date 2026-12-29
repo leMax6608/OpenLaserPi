@@ -76,12 +76,13 @@ class Direct:
     def require_owner(self, who: Principal) -> None:
         self._session(who)
 
-    def open(self, who: Principal) -> None:
+    def open(self, who: Principal, installation: str | None = None) -> None:
         m = self.m
         expiration = self._session(who, own=False)
         check(m.cfg.serial_control and not m.profile.simulated, "physicalLocked", 403)
         check(not m.busy and not m.fault, "unsafeState", 409)
         record = commission.installed()
+        check(installation is None or installation == record.receipt(), "changedState", 409)
         Policy.physical(record, m.profile, m.state, "connect")
         record.bind(m.key, m.revision, m.profile)
         check(

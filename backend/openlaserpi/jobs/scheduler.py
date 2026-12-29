@@ -8,7 +8,7 @@ import secrets
 import sqlite3
 import time
 from collections.abc import Awaitable, Callable, Iterator
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from openlaserpi.authentication.service import Principal
@@ -64,6 +64,21 @@ class Approval:
     ctx: Context
     emitting: bool = False
     program: CheckedProgram | None = None
+    frame_ref: str = field(default_factory=uid)
+    recheck: bool = False
+
+
+@dataclass(frozen=True)
+class Framed:
+    """One follow-up inspection. No program, approval token or permission to move."""
+
+    reference: str
+    job: str
+    credential: str = field(repr=False)
+    fingerprint: tuple[Any, ...]
+    offset: tuple[float, ...]
+    bounds: tuple[float, ...]
+    recheck: bool
 
 
 class Scheduler:
@@ -74,6 +89,7 @@ class Scheduler:
         self.worker = worker
         self.last_checkpoint = 0.0
         self.approvals: dict[str, Approval] = {}
+        self.framed: Framed | None = None
         machine.finished = self.finish
         machine.usb.checkpoint = self.checkpoint
         self.before_start: Callable[[str], Awaitable[None]] | None = None
@@ -230,16 +246,42 @@ class Scheduler:
             file["hash"] if file else None,
         )
 
-    async def preflight(self, key: str, who: Principal) -> dict[str, Any]:
+    def framing(self, key: str) -> bool:
+        run, frame = self.machine.run, self.framed
+        return bool(run and frame and frame.job == key and run.frame_ref == frame.reference)
+
+    async def preflight(
+        self, key: str, who: Principal, after_frame: str | None = None
+    ) -> dict[str, Any]:
         if not self.machine.profile.simulated and self.machine.usb.active:
             self.machine.usb.require_owner(who)
         actor = who.id
         row = self.job(key)
+        frame = self.framed if after_frame else None
+        if after_frame:
+            check(
+                frame
+                and frame.recheck
+                and frame.job == key
+                and frame.credential == who.key
+                and frame.reference == after_frame == self.machine.completed_frame,
+                "changedState",
+                409,
+            )
+            # Consume before doing any asynchronous work. A lost reply or failed
+            # follow-up requires a manual check and can never trigger a retry.
+            self.framed = None
         try:
             ctx = self.machine.ctx()
             approval = Approval(
                 actor, who.key, key, self.machine.epoch, time.monotonic(), self.current(row), ctx
             )
+            if frame:
+                check(
+                    frame.offset == ctx.offset and frame.fingerprint == approval.fingerprint,
+                    "changedState",
+                    409,
+                )
             async with self.worker:
                 if ctx.physical:
                     program, report = await asyncio.to_thread(
@@ -251,6 +293,11 @@ class Scheduler:
                 else:
                     report = await asyncio.to_thread(evaluate, self.library, row["hash"], ctx)
             self.verify(approval, key, who)
+            recheck = report["program"]["startDependent"] is False and not row["metadata"].get(
+                "review", {}
+            ).get("placement")
+            if frame:
+                check(recheck and frame.bounds == tuple(report["frameBounds"]), "changedState", 409)
         except Problem as exc:
             self.db.execute("UPDATE jobs SET error=? WHERE id=? AND state='queued'", exc.code, key)
             self.db.audit(actor, "job.check", key, exc.code)
@@ -258,7 +305,9 @@ class Scheduler:
         while len(self.approvals) >= 32:
             self.approvals.pop(next(iter(self.approvals)))
         nonce = secrets.token_urlsafe(32)
-        self.approvals[nonce] = replace(approval, emitting=bool(report["markBounds"]))
+        self.approvals[nonce] = replace(
+            approval, emitting=bool(report["markBounds"]), recheck=recheck
+        )
         self.db.execute(
             "UPDATE jobs SET total=?,estimate=?,error=NULL WHERE id=?",
             report["total"],
@@ -268,6 +317,8 @@ class Scheduler:
         self.db.audit(actor, "job.check", key)
         return {
             "approval": nonce,
+            "frameRef": approval.frame_ref,
+            "canRecheck": recheck,
             "expires": now() + int(120 - (time.monotonic() - approval.stamp)),
             "preview": report,
         }
@@ -357,13 +408,26 @@ class Scheduler:
                     speed=min(1200.0, approval.ctx.feed),
                 )
                 self.db.audit(actor, "usb.frame", key)
-                m.usb.begin(Run("frame", "", "", op.count, 0, time.monotonic()), op, plan)
-                return
-            self.machine.control(
-                "frame",
-                actor,
-                bounds=bounds,
-                speed=min(1200.0, approval.ctx.feed),
+                run = Run(
+                    "frame", "", "", op.count, 0, time.monotonic(), frame_ref=approval.frame_ref
+                )
+                m.usb.begin(run, op, plan)
+            else:
+                self.machine.control(
+                    "frame",
+                    actor,
+                    bounds=bounds,
+                    speed=min(1200.0, approval.ctx.feed),
+                    frame_ref=approval.frame_ref,
+                )
+            self.framed = Framed(
+                approval.frame_ref,
+                key,
+                who.key,
+                approval.fingerprint,
+                approval.ctx.offset,
+                tuple(bounds),
+                approval.recheck,
             )
             return
         if self.before_start:

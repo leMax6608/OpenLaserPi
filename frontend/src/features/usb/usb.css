@@ -493,3 +493,29 @@
 .usb-read-status .notice div + div {
   margin-top: 5px;
 }
+
+.usb-enroll {
+  gap: 12px;
+}
+.usb-enroll .kv > div {
+  padding-block: 6px;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+}
+.usb-enroll .kv dd {
+  margin-inline-start: auto;
+}
+.usb-enroll .notice {
+  padding-block: 10px;
+}
+.usb-enroll .command-line {
+  min-height: 74px;
+}
+.usb-enroll > .row:last-child > .btn {
+  white-space: normal;
+}
+@media (max-width: 520px) {
+  .usb-enroll .command-line {
+    min-height: 130px;
+  }
+}

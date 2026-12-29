@@ -64,9 +64,7 @@ class Config:
     @classmethod
     def from_env(cls) -> "Config":
         return cls(
-            root=Path(
-                os.getenv("OLP_DATA", str(Path.home() / ".local/share/openlaserpi"))
-            ).resolve(),
+            root=Path(os.getenv("OLP_DATA") or Path.home() / ".local/share/openlaserpi").resolve(),
             web=Path(os.getenv("OLP_WEB", str(ROOT / "frontend/dist"))).resolve(),
             secure=os.getenv("OLP_SECURE") == "1",
             public_origin=os.getenv("OLP_ORIGIN", "").rstrip("/"),

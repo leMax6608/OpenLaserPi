@@ -86,7 +86,13 @@ def exercise(listener):
                 assert upload(f"test.{ext}", buf.getvalue())["id"]
             file = upload("test.gc", b"G21 G90\nM5\nG0 X2 Y2\nG1 X4 Y4 F1200 S0\nM5\nM2\n")
             route = "jobs/" + call("jobs", {"file": file["id"]})["id"]
-            ticket = call(route + "/preflight", {})
+            snapshot = call("status")
+            assert snapshot["machine"]["simulation"] and snapshot["machine"]["state"] == "idle"
+            ticket = call(
+                route + "/preflight",
+                {"instance": snapshot["instance"], "epoch": snapshot["machine"]["epoch"]},
+            )
+            assert ticket["preview"]["maxPower"] == 0
             call(route + "/start", {"approval": ticket["approval"], "present": True})
             for _ in range(120):
                 row = call(route)

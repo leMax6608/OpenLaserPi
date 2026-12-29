@@ -40,6 +40,10 @@ class Isolated(Stamp):
     isolated: StrictBool
 
 
+class OpenLink(Isolated):
+    installation: commission.Fingerprint | None = None
+
+
 class Survey(Isolated):
     statusOnly: StrictBool = False
     ticket: str = Field(min_length=32, max_length=32, repr=False)
@@ -54,6 +58,15 @@ class Enrollment(Isolated):
     pins: commission.Pins | None = None
     stage: Literal["motion", "laser"]
     reviewed: StrictBool
+
+
+class Promotion(Isolated):
+    """Reference a tested motion setup without accepting replacement hardware values."""
+
+    ticket: str = Field(max_length=32, repr=False)
+    stage: Literal["laser"]
+    reviewed: StrictBool
+    motion: commission.Fingerprint
 
 
 class Plan(Stamp):
@@ -76,12 +89,12 @@ class Execute(Stamp):
 
 
 @router.post("/open")
-async def open_link(data: Isolated, who: Operator, request: Request):
+async def open_link(data: OpenLink, who: Operator, request: Request):
     svc: Service = request.app.state.service
     data.verify(svc)
     check(data.isolated and data.present, "isolateFirst", 409)
     svc.auth.limits.charge("serial:" + who.id, 6)
-    svc.machine.usb.open(who)
+    svc.machine.usb.open(who, data.installation)
     return svc.snapshot(who)
 
 
@@ -175,6 +188,30 @@ async def evidence(instance: str, epoch: int, who: Administrator, request: Reque
     }
 
 
+@router.get("/installation")
+async def installation(instance: str, epoch: int, who: Administrator, request: Request):
+    """Observe a local installation without enumerating devices or opening a port."""
+    svc: Service = request.app.state.service
+    check(who.scope == "session", "usbSession", 403)
+    check(svc.cfg.serial_control, "physicalLocked", 403)
+    svc.auth.limits.charge("usb-installed:" + who.id, 45)
+    check(len(instance) == 32 and 0 <= epoch <= 2**63 - 1, "invalid")
+    stamp = Stamp(instance=instance, epoch=epoch)
+    stamp.verify(svc)
+    m = svc.machine
+    check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
+    try:
+        record = await asyncio.to_thread(commission.installed)
+        record.bind(m.key, m.revision, m.profile)
+        receipt = record.receipt()
+    except (OSError, Problem):
+        receipt = None
+    who.recheck(svc.db)
+    stamp.verify(svc)
+    check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
+    return {"installation": receipt}
+
+
 @router.get("/configuration")
 async def configuration(who: Operator, request: Request):
     svc: Service = request.app.state.service
@@ -187,6 +224,8 @@ async def configuration(who: Operator, request: Request):
     stage = None
     issue = None
     tested = False
+    receipt = None
+    motion = None
     method = None
     if svc.cfg.serial_control and m.profile.protocol == "grbl":
         try:
@@ -201,6 +240,14 @@ async def configuration(who: Operator, request: Request):
             tested = svc.db.setting("usbMotion") == current.binding()
             check(current.stage == "motion" or tested, "motionReview", 409)
             stage = current.stage
+            receipt = current.receipt()
+            if admin and stage == "motion" and tested:
+                motion = {
+                    "minX": current.minX,
+                    "minY": current.minY,
+                    "key": current.localKey,
+                    "pins": current.pins,
+                }
         except Problem as exc:
             issue = exc.code
         except OSError:
@@ -209,6 +256,8 @@ async def configuration(who: Operator, request: Request):
     check(selected == (m.epoch, m.key, m.revision), "changedState", 409)
     return {
         "stage": stage,
+        "installation": receipt,
+        "motion": motion,
         "issue": issue,
         "tested": tested,
         "method": method,
@@ -221,7 +270,7 @@ async def configuration(who: Operator, request: Request):
 
 
 @router.post("/enroll")
-async def enroll(data: Enrollment, who: Administrator, request: Request):
+async def enroll(data: Enrollment | Promotion, who: Administrator, request: Request):
     """Issue a review fingerprint only. No user in the web app can install this file."""
     svc: Service = request.app.state.service
     data.verify(svc)
@@ -237,12 +286,6 @@ async def enroll(data: Enrollment, who: Administrator, request: Request):
     check(data.isolated and data.present and data.reviewed, "isolateFirst", 409)
     check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
     svc.auth.limits.charge("serial:" + who.id, 6)
-    if data.localKey:
-        keys = await asyncio.to_thread(enrollment.available_keys)
-        check(any(k["id"] == data.localKey for k in keys), "keyUnavailable", 409)
-    who.recheck(svc.db)
-    data.verify(svc)
-    check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
     review_id = uid()
     if data.stage == "laser":
         active = commission.installed()
@@ -253,6 +296,31 @@ async def enroll(data: Enrollment, who: Administrator, request: Request):
             "motionReview",
             409,
         )
+        if isinstance(data, Promotion):
+            check(data.motion == active.receipt(), "changedState", 409)
+            data = Enrollment(
+                **data.model_dump(exclude={"motion"}),
+                minX=active.minX,
+                minY=active.minY,
+                localKey=active.localKey,
+                pins=active.pins,
+            )
+        else:
+            # Older clients submit these values explicitly. Reject a mismatch
+            # before reading the machine, in addition to the complete binding check.
+            check(
+                (data.minX, data.minY, data.localKey, data.pins)
+                == (active.minX, active.minY, active.localKey, active.pins),
+                "motionReview",
+                409,
+            )
+    assert isinstance(data, Enrollment)
+    if data.localKey:
+        keys = await asyncio.to_thread(enrollment.available_keys)
+        check(any(k["id"] == data.localKey for k in keys), "keyUnavailable", 409)
+    who.recheck(svc.db)
+    data.verify(svc)
+    check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
     try:
         # Fail before accessing the device on a malformed/incomplete local profile.
         review = commission.Installation(
@@ -298,6 +366,7 @@ async def enroll(data: Enrollment, who: Administrator, request: Request):
     svc.db.audit(who.id, "usb.proposal." + data.stage, m.key)
     return {
         "code": code,
+        "installation": proposed.receipt(),
         "stage": proposed.stage,
         "settings": candidate.settings,
         "named": candidate.named,

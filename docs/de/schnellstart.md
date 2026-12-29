@@ -148,6 +148,12 @@ Prüfe den Abstand zur nächsten Kontur, Schnittbreite, Klemmen und andere sicht
 
 Wähle im Entwicklungsstand **Studio → Rahmenfahrt**. Die gestrichelte Umrandung zeigt die Lage des Werkstücks. Prüfe Maße und Anfahrt und bestätige deine Anwesenheit. Der Server speichert den Auftrag und prüft die Grenzen. Der Auftrag bleibt nach der Rahmenfahrt in der Warteschlange. Die Helligkeit unter **Einstellungen → Rahmenfahrt** betrifft ausschließlich die Vorschau. Die Rahmenfahrt erfolgt ohne Laserleistung.
 
+Lass die Auftragsseite offen. Sobald der Controller die Rahmenfahrt beendet hat und wieder bereit ist, prüft OpenLaserPi die Wege für denselben Auftrag erneut. Kontrolliere Maße, maximale PWM, geschätzte Zeit und Vorschau. Die Uhr zeigt, wie lange die Prüfung noch gilt. Bestätige deine Anwesenheit für den Start erneut.
+
+Bei Dateien mit festgelegter oder für das Ergebnis entscheidender Startposition kontrollierst du die Position selbst und wählst **Vorprüfung**. Das gilt auch nach einem Neuladen oder einer Unterbrechung. Überprüfe bei Verbindungsverlust zuerst den Zustand der Maschine vor Ort.
+
+![Erneute Prüfung nach der Rahmenfahrt mit Maßen, PWM und verbleibender Gültigkeit im Simulator](../screenshots/frame-checked-de.png)
+
 Wähle im Simulator **Maschine → Position und Rahmen**. Setze einen Zielpunkt auf der Karte oder gib X und Y direkt ein. So kannst du die Position kontrollieren, bevor du **Bewegung simulieren** wählst. Mit den Pfeiltasten verschiebst du die Auswahl auf der Karte. **Nullpunkt setzen** übernimmt die aktuelle Kopfposition als Werkstücknullpunkt.
 
 Unter **Rechteck** gibst du die untere linke Ecke, Breite und Höhe an. Der gestrichelte Weg führt vom Kopf zum Start. Die Umrandung zeigt die weitere Fahrt. Die Positionsänderung und die gesamte Fahrstrecke stehen getrennt unter der Vorschau. Die Bedienoberfläche übernimmt Einheit und Geschwindigkeit aus der manuellen Steuerung.

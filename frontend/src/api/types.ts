@@ -54,6 +54,7 @@ export interface Setup {
   diagnostics?: boolean
 }
 export interface Run {
+  frameRef?: string
   kind: string
   id: string
   name: string
@@ -121,6 +122,7 @@ export interface UsbStatus {
   feedLimit: number | null
 }
 export interface Machine {
+  completedFrame?: string | null
   profileBuiltin?: boolean
   profileDigest: string
   usb?: UsbStatus
@@ -306,6 +308,8 @@ export interface JobsList {
   }
 }
 export interface Proof {
+  frameRef?: string
+  canRecheck?: boolean
   approval: string
   expires: number
   preview: Preview

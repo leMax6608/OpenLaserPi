@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Scan, Download, FileCode2 } from 'lucide-react'
-import { prepareJob, workpieceBounds } from '../preparation'
+import { prepareJob, traceFrame, workpieceBounds } from '../preparation'
 import { readyForWork } from '../usb/review'
 import { useProgramFormat } from '../ProgramInfo'
 import type { Preview, Job, Asset } from '../../api/types'
@@ -122,7 +122,12 @@ export function Review({
         return
       }
       const approval = checked.proof.approval
-      navigate(route, { id: job.id, hash: job.hash, fromStudio: true })
+      navigate(route, {
+        id: job.id,
+        hash: job.hash,
+        fromStudio: true,
+        frame: traceFrame(checked.proof, job.hash),
+      })
       if (m.simulation) await post('/jobs/' + job.id + '/frame', { approval, present: true })
       else control('frame', { job: job.id, name: job.name, approval })
     })

@@ -1,13 +1,17 @@
-"""Verify the offline pack contract without installing or importing any wheel."""
+"""Verify the offline pack contract and its simulator smoke test."""
 
 import hashlib
 import importlib.util
 import json
+import os
+import subprocess
+import sys
 import tomllib
 import zipfile
 from pathlib import Path
 
 import pytest
+from openlaserpi.core import Config
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location(
@@ -15,6 +19,32 @@ SPEC = importlib.util.spec_from_file_location(
 )
 offline = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(offline)
+
+
+def test_explicit_state_does_not_need_a_home_directory(monkeypatch, tmp_path):
+    monkeypatch.setenv("OLP_DATA", str(tmp_path))
+    monkeypatch.setattr(Path, "home", lambda: pytest.fail("No home for this service UID"))
+    assert Config.from_env().root == tmp_path.resolve()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux smoke test passes a POSIX socket")
+def test_offline_harness_reaches_job_completion_and_backup(tmp_path):
+    """Run the actual script used by the image, wheel and container gates on every PR."""
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/check_wheels.py")],
+        cwd=tmp_path,
+        env={
+            "PATH": os.environ["PATH"],
+            "PYTHONPATH": str(ROOT / "backend"),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "TMPDIR": str(tmp_path),
+        },
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+    )
+    assert "Offline server verified" in result.stdout
 
 
 @pytest.mark.parametrize("arch", ["armv7l", "aarch64", "x86_64"])

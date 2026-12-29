@@ -518,3 +518,109 @@ def test_status_is_separate_and_consumes_one_ticket(station, monkeypatch):
     assert client.post(API + "survey", json=data).json()["code"] == "serialReview"
     assert calls == [PROFILE]
     assert not client.get("/api/status").json()["machine"]["connected"]
+
+
+def follow_motion(station, monkeypatch):
+    client, payload, _calls, key = station
+    motion = installation("motion", key=key)
+    client.portal.call(client.app.state.service.db.set, "usbMotion", motion.binding())
+    monkeypatch.setattr(commission, "installed", lambda: motion)
+    inputs = {k: v for k, v in payload.items() if k not in ("minX", "minY", "localKey")}
+    return motion, dict(inputs, motion=motion.receipt(), stage="laser")
+
+
+def test_promotion_reuses_only_an_opened_tested_local_record(station, monkeypatch, tmp_path):
+    c, payload, calls, key = station
+    previous, proposal = follow_motion(station, monkeypatch)
+    config = c.get(API + "configuration").json()
+    assert config["installation"] == previous.receipt()
+    assert config["motion"] == dict(minX=-100, minY=-100, key=KEY, pins=None)
+    response = c.post(API + "enroll", json=proposal)
+    assert response.status_code == 200, response.text
+    candidate = enrollment.Candidate.model_validate_json(
+        (tmp_path / "private" / enrollment.PENDING).read_bytes()
+    )
+    assert candidate.record == previous.model_copy(update={"stage": "laser"})
+    assert candidate.record.binding() == previous.binding()
+    assert candidate.record.receipt() == response.json()["installation"] != previous.receipt()
+    assert c.get(API + "configuration").json()["stage"] == "motion"
+    assert c.get("/api/status").json()["machine"]["state"] == "disconnected"
+    assert calls == [PROFILE]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"minX": 1.0},
+        {"localKey": KEY},
+        {"motion": "d" * 64},
+        {"reviewed": False},
+        {"isolated": False},
+        {"stage": "motion"},
+        {"pins": None},
+        {"present": False},
+    ],
+)
+def test_promotion_rejects_replaced_inputs_and_stale_review_before_probe(
+    station, monkeypatch, change
+):
+    c, _, calls, _ = station
+    _, proposal = follow_motion(station, monkeypatch)
+    response = c.post(API + "enroll", json={**proposal, **change})
+    assert 400 <= response.status_code < 500
+    assert not calls
+
+
+def test_promotion_and_open_reject_a_changed_local_record(station, monkeypatch):
+    c, payload, calls, _ = station
+    previous, proposal = follow_motion(station, monkeypatch)
+    changed = previous.model_copy(update={"reviewId": "c" * 32})
+    monkeypatch.setattr(commission, "installed", lambda: changed)
+    c.portal.call(c.app.state.service.db.set, "usbMotion", changed.binding())
+    assert c.post(API + "enroll", json=proposal).json()["code"] == "changedState"
+    assert (
+        c.post(API + "enroll", json={**payload, "stage": "laser", "minY": -50}).json()["code"]
+        == "motionReview"
+    )
+    inputs = {k: payload[k] for k in ("instance", "epoch", "present", "isolated")}
+    monkeypatch.setattr(
+        "openlaserpi.machine.usb.run_usb", lambda *_: pytest.fail("Unexpected link access")
+    )
+    response = c.post(API + "open", json={**inputs, "installation": previous.receipt()})
+    assert response.status_code == 409 and response.json()["code"] == "changedState"
+    assert c.get("/api/status").json()["machine"]["state"] == "disconnected"
+    assert not calls
+
+
+def test_installation_receipt_is_local_admin_only_and_never_touches_devices(
+    station, monkeypatch, setup_data
+):
+    c, payload, calls, _ = station
+    url = API + "installation"
+    params = {k: payload[k] for k in ("instance", "epoch")}
+    assert c.get(url, params=params).json() == {"installation": None}
+    assert c.get(url, params={**params, "instance": "f" * 64}).status_code == 400
+    assert c.get(url, params={**params, "epoch": -1}).status_code == 400
+    assert c.get(url, params={**params, "epoch": 1234567}).status_code == 409
+    previous, _ = follow_motion(station, monkeypatch)
+    with monkeypatch.context() as local:
+
+        def forbidden(*args):
+            pytest.fail("Unexpected inventory scan")
+
+        local.setattr("openlaserpi.api.usb.ports", forbidden)
+        local.setattr(enrollment, "available_keys", forbidden)
+        local.setattr(enrollment.local_key, "check_access", forbidden)
+        assert c.get(url, params=params).json() == {"installation": previous.receipt()}
+        promote = previous.model_copy(update={"stage": "laser"})
+        local.setattr(commission, "installed", lambda: promote)
+        assert c.get(url, params=params).json() == {"installation": promote.receipt()}
+        assert promote.receipt() != previous.receipt()
+    account = {"name": "viewer2", "password": setup_data["password"]}
+    assert c.post("/api/users", json={**account, "role": "operator"}).status_code == 200
+    assert c.post("/api/login", json=account).status_code == 200
+    assert c.get(url, params=params).status_code == 403
+    result = c.get(API + "configuration")
+    assert result.status_code == 200 and result.json()["motion"] is None
+    assert KEY not in result.text
+    assert not calls

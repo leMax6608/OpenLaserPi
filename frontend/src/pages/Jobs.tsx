@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowLeft,
   CheckCheck,
@@ -16,7 +16,8 @@ import { ProgramSource } from '../features/path/ProgramSource'
 import { ControllerIncident } from '../features/usb/ControllerIncident'
 import { useJobReview, canRepeat } from '../features/useJobReview'
 import { readyForWork } from '../features/usb/review'
-import { inspectJob, type Checked } from '../features/preparation'
+import { inspectJob, traceFrame, type Checked } from '../features/preparation'
+import { useFrameReview } from '../features/useFrameReview'
 import { JobProcesses } from '../features/JobProcesses'
 import { PinnedReview, ProgramInfo } from '../features/ProgramInfo'
 import type { Design } from '../features/studio/model'
@@ -25,7 +26,7 @@ import { api, post, jsonFile, ApiError } from '../api/http'
 import { useApp } from '../components/context'
 import { Button, Header, KeyValue, Notice, Panel } from '../components/ui'
 import { JobReadout } from '../components/Status'
-import { Toolpath, PreviewSummary } from '../components/Toolpath'
+import { Toolpath, PreviewSummary, JobFacts } from '../components/Toolpath'
 import { describe, useLang } from '../locales'
 import { duration, stamp } from '../utils/format'
 
@@ -49,7 +50,15 @@ function JobView({ id }: { id: string }) {
   const [present, agree] = useState(false)
   const [saving, working] = useState(false)
   const { prepare, pending, ready } = useJobReview()
-  const busy = saving || !!pending
+  const checked = useCallback((result: Checked) => {
+    agree(false)
+    approve(result)
+    setError(undefined)
+    show((prev) => (prev ? { ...prev, total: result.preview.total, error: null } : prev))
+  }, [])
+  const { track, step } = useFrameReview(id, initial?.frame, item, ready, checked, setError)
+  const framing = step === 'running' || step === 'inspect'
+  const busy = saving || !!pending || framing
   const route = '/jobs/' + id
   const active = m.job?.id === id
   const stale = !online && (active || ['running', 'paused', 'aborting'].includes(item?.state ?? ''))
@@ -102,19 +111,20 @@ function JobView({ id }: { id: string }) {
         agree(false)
         approve(undefined)
         render(undefined)
-        const result = await inspectJob(id, { epoch: m.epoch, instance })
-        approve(result)
-        show((prev) => (prev ? { ...prev, total: result.preview.total, error: null } : prev))
+        track(undefined)
+        checked(await inspectJob(id, { epoch: m.epoch, instance }))
       } else if (valid && present) {
+        agree(false)
+        track(command === 'frame' ? traceFrame(proof, item.hash) : undefined)
         if (!m.simulation) {
           control(command, { job: id, name: item.name, approval: proof.approval })
           return
         }
-        await post(route + '/' + command, { approval: proof.approval, present })
         approve(undefined)
-        agree(false)
+        await post(route + '/' + command, { approval: proof.approval, present })
       }
     } catch (e) {
+      track(undefined)
       setError(e)
       approve(undefined)
     } finally {
@@ -169,7 +179,28 @@ function JobView({ id }: { id: string }) {
               </div>
             )}
             {queued && canOperate && (
-              <Panel title={t('preflight')}>
+              <Panel
+                className="job-preflight"
+                title={
+                  valid ? (
+                    <span className="review-ok" role="status">
+                      <CheckCheck aria-hidden="true" />
+                      {t(proof.afterFrame ? 'frameRechecked' : 'approved')}
+                    </span>
+                  ) : (
+                    t('preflight')
+                  )
+                }
+                action={
+                  valid && (
+                    <small role="timer" title={stamp(proof.expires, language)}>
+                      {t('reviewClock', {
+                        clock: duration(Math.max(0, proof.expires - time)).slice(3),
+                      })}
+                    </small>
+                  )
+                }
+              >
                 {item.metadata.repeat && (
                   <div className="row between">
                     <small>{t('repeatStart')}</small>
@@ -181,11 +212,21 @@ function JobView({ id }: { id: string }) {
                     </button>
                   </div>
                 )}
-                {valid ? (
+                {framing ? (
+                  <div role="status" className="stack">
+                    <div className="row">
+                      <Frame aria-hidden="true" />
+                      <strong>{t(step === 'inspect' ? 'frameInspecting' : 'frameRunning')}</strong>
+                      {step === 'running' && m.job && <span>{duration(m.job.elapsed)}</span>}
+                    </div>
+                    {step === 'running' && m.simulation && m.job && (
+                      <progress aria-label={t('frame')} value={m.job.executed} max={m.job.total} />
+                    )}
+                    <small>{t('frameQueued')}</small>
+                  </div>
+                ) : valid ? (
                   <>
-                    <Notice tone="ok">
-                      {t('approved')} · {t('expires')} {stamp(proof.expires, language)}
-                    </Notice>
+                    <JobFacts report={proof.preview} profile={item.profile.data} />
                     {m.usb?.sessionSeconds != null &&
                       proof.preview.seconds >= m.usb.sessionSeconds && (
                         <Notice tone="error" alert>
@@ -204,7 +245,7 @@ function JobView({ id }: { id: string }) {
                       />
                       {t('approveInfo')}
                     </label>
-                    <div className="row">
+                    <div className="row preflight-actions">
                       <Button
                         variant="primary"
                         disabled={
@@ -229,7 +270,9 @@ function JobView({ id }: { id: string }) {
                     {m.usb?.stage === 'motion' && proof.preview.markBounds && (
                       <Notice>{t('error.motionOnly')}</Notice>
                     )}
-                    <small>{t('revalidate')}</small>
+                    {!proof.afterFrame && (
+                      <small>{t(proof.canRecheck ? 'frameNext' : 'revalidate')}</small>
+                    )}
                   </>
                 ) : (
                   <>
@@ -237,13 +280,15 @@ function JobView({ id }: { id: string }) {
                       {t(
                         !online
                           ? 'offline'
-                          : m.usb?.active && !m.usb.owned
-                            ? 'usbOtherOwner'
-                            : readyForWork(m)
-                              ? 'jobInfo'
-                              : m.simulation
-                                ? 'needIdle'
-                                : 'usbPrepare',
+                          : step === 'manual'
+                            ? 'frameManual'
+                            : m.usb?.active && !m.usb.owned
+                              ? 'usbOtherOwner'
+                              : readyForWork(m)
+                                ? 'jobInfo'
+                                : m.simulation
+                                  ? 'needIdle'
+                                  : 'usbPrepare',
                       )}
                     </p>
                     <div className="row">

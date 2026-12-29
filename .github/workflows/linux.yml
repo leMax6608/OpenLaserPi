@@ -27,6 +27,8 @@ on:
       - 'deployment/systemd/**'
       - 'backend/migrations/**'
       - 'backend/openlaserpi/system/vault.py'
+      - 'scripts/check_wheels.py'
+      - 'scripts/check_container.py'
       - 'scripts/test_linux.sh'
       - 'scripts/check_upgrade.py'
       - 'install.sh'

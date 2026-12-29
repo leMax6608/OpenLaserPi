@@ -16,6 +16,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Revision comparison, privacy-aware sharing and explicit local profile restore after alpha.1
 - [x] Isolated virtual beds with reviewed S30 dimensions and private copies of compatible presets
 - [x] Experimental supervised Linux GRBL XY streaming, home, jog, position, origin, frame, air, pause, abort, local authorization and recovery with virtual devices
+- [x] Recognize the exact local review, preserve tested motion inputs and verify a changed setup before USB open
 - [x] USB survey, reviewed firmware and controller settings, alarm codes, source lines and bounded timing trace
 - [x] Version-specific S30 Grbl_Esp32 queries and XY fixture tests with synthetic values
 
@@ -34,6 +35,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Personal presets, workshop copies, individual favorites and import review
 - [x] Browser workflow through simulated completion
 - [x] Prepare once from a drawing or program, retry preflight on the same queued job and review the frame with zero output
+- [x] Inspect the same job again after a confirmed frame without reusing any start consent
 - [x] Review saved job settings and reuse a layer or object as a separate preset after alpha.1
 
 ### D · Ecosystem

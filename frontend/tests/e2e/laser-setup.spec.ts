@@ -45,6 +45,9 @@ test('Create a laser without templates, edit the administrator and frame a desig
   await shot(page, 'frame-preview')
   await dialog.getByRole('button', { name: 'Frame workpiece' }).click()
   await expect(page).toHaveURL(/jobs\/[0-9a-f]{10,}/)
+  await expect(page.getByText(/Frame complete. Preflight passed again/)).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /I am present/ })).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'Start simulation' })).toBeDisabled()
   await expect
     .poll(async () => (await (await page.request.get('/api/status')).json()).machine.state)
     .toBe('idle')

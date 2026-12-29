@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { LocalCommand, LocalInstallation, ReviewedInputs } from './LocalInstallation'
 import { ReadIssue } from './ReadIssue'
 import { PinFields } from './PinFields'
 import { emptyWiring, offsets } from './pinForm'
-import { Check, Copy, RefreshCw, Terminal } from 'lucide-react'
+import { Terminal } from 'lucide-react'
 import { api, post, ApiError } from '../../api/http'
 import { useApp } from '../../components/context'
 import { Field, KeyValue, Modal, Notice, Button } from '../../components/ui'
@@ -14,6 +15,13 @@ export interface SetupInfo {
   issue: string | null
   method: 'key' | 'gpio' | null
   custom: boolean
+  installation: string | null
+  motion: {
+    minX: number
+    minY: number
+    key: string | null
+    pins: Record<string, string | number | null> | null
+  } | null
   tested: boolean
   keys: { id: string; name: string; event: string }[]
   profileId: string
@@ -22,6 +30,7 @@ export interface SetupInfo {
 }
 
 interface Proposal {
+  installation: string
   stage: 'motion' | 'laser'
   expires: number
   code: string
@@ -36,18 +45,18 @@ export const utility = 'sudo /opt/openlaserpi/current/deployment/raspberry-pi/us
 export function Enrollment({
   config,
   close,
-  reload,
+  installed,
 }: {
   config: SetupInfo
   close: () => void
-  reload: () => Promise<void>
+  installed: (info: SetupInfo) => void
 }) {
   const {
     status: { machine: m, time, instance },
     action,
     online,
   } = useApp()
-  const { t, language } = useLang()
+  const { t, language, number, decimal: display } = useLang()
   const [stage, setStage] = useState<'motion' | 'laser'>('motion')
   const [key, select] = useState('')
   const [gpio, setGpio] = useState(!m.profile.capabilities.homing)
@@ -60,7 +69,6 @@ export function Enrollment({
   const [isolated, isolate] = useState(false)
   const [pending, working] = useState(false)
   const [file, prepared] = useState<Proposal>()
-  const [copied, mark] = useState(false)
   const changed =
     !online ||
     instance !== config.instance ||
@@ -75,8 +83,19 @@ export function Enrollment({
     validCoordinate(x) && validCoordinate(y) && (!fixture || (decimal(x) === 0 && decimal(y) === 0))
   const { door, emergencyStop, localEnable } = m.profile.capabilities
   const reviewedInputs = door && emergencyStop && localEnable
+  const promoting = stage === 'laser'
+  const previous = config.motion
+  const tested =
+    config.stage === 'motion' &&
+    config.tested &&
+    !!config.installation &&
+    !!previous &&
+    (previous.pins ? reviewedInputs : config.keys.some((k) => k.id === previous.key))
   const ready =
-    allowed && reviewed && isolated && valid && (gpio ? reviewedInputs && !!pinCheck.values : !!key)
+    allowed &&
+    reviewed &&
+    isolated &&
+    (promoting ? tested : valid && (gpio ? reviewedInputs && !!pinCheck.values : !!key))
   function reset() {
     review(false)
     isolate(false)
@@ -99,11 +118,20 @@ export function Enrollment({
         isolated,
         present: true,
         ticket,
-        minX: decimal(x),
-        minY: decimal(y),
-        ...(gpio ? { pins: pinCheck.values } : { localKey: key }),
+        ...(promoting
+          ? { motion: config.installation }
+          : {
+              minX: decimal(x),
+              minY: decimal(y),
+              ...(gpio ? { pins: pinCheck.values } : { localKey: key }),
+            }),
       })
-      if (!/^[a-f0-9]{64}$/.test(proposal.code)) throw new ApiError('invalid')
+      if (
+        proposal.stage !== stage ||
+        !/^[a-f0-9]{64}$/.test(proposal.code) ||
+        !/^[a-f0-9]{64}$/.test(proposal.installation)
+      )
+        throw new ApiError('invalid')
       prepared(proposal)
     } catch (error) {
       fail(error)
@@ -121,7 +149,7 @@ export function Enrollment({
       }}
       wide
     >
-      <div className="stack usb-setup">
+      <div className="stack usb-setup usb-enroll">
         {changed ? (
           <Notice alert tone="error">
             {t('error.changedState')}
@@ -138,9 +166,14 @@ export function Enrollment({
                 [t('profile'), m.profile.name],
                 [t('firmware'), file.firmware],
                 [t('mode'), t(file.stage === 'laser' ? 'usbLaser' : 'usbMotion')],
-                [t('machinePosition'), file.position.join(' · ') + ' mm'],
-                [t('usbLower'), x + ' · ' + y + ' mm'],
-                [t('usbOrigin'), file.origin.join(' · ') + ' mm'],
+                [t('machinePosition'), file.position.map(display).join(' · ') + ' mm'],
+                [
+                  t('usbLower'),
+                  promoting && previous
+                    ? number(previous.minX, '', 3) + ' · ' + number(previous.minY, ' mm', 3)
+                    : display(decimal(x)) + ' · ' + display(decimal(y)) + ' mm',
+                ],
+                [t('usbOrigin'), file.origin.map(display).join(' · ') + ' mm'],
               ]}
             />
             <details>
@@ -158,46 +191,19 @@ export function Enrollment({
                   {t('usbLocalInstall')}
                 </h3>
                 <p>{t('usbLocalSteps')}</p>
-                <textarea
-                  className="command-line"
-                  aria-label={t('usbCommand')}
-                  readOnly
-                  value={command}
-                  onFocus={(event) => event.currentTarget.select()}
+                <LocalCommand value={command} />
+                <LocalInstallation
+                  config={config}
+                  expected={file.installation}
+                  stage={file.stage}
+                  ready={installed}
                 />
-                <div className="row between">
-                  {navigator.clipboard?.writeText && (
-                    <Button
-                      onClick={() =>
-                        void action(async () => {
-                          await navigator.clipboard.writeText(command)
-                          mark(true)
-                        })
-                      }
-                    >
-                      {copied ? <Check /> : <Copy />}
-                      {t(copied ? 'usbCopied' : 'usbCopy')}
-                    </Button>
-                  )}
-                  <Button
-                    variant="primary"
-                    onClick={() =>
-                      void action(async () => {
-                        await reload()
-                        close()
-                      })
-                    }
-                  >
-                    <RefreshCw />
-                    {t('usbReload')}
-                  </Button>
-                </div>
               </>
             )}
           </>
         ) : (
           <>
-            <p>{t('usbEnrollIntro')}</p>
+            {!promoting && <p>{t('usbEnrollIntro')}</p>}
             <KeyValue
               items={[
                 [t('profile'), m.profile.name],
@@ -205,7 +211,10 @@ export function Enrollment({
                 [t('port'), m.profile.port || '—'],
                 [
                   t('usbArea'),
-                  (m.profile.width ?? '—') + ' × ' + (m.profile.height ?? '—') + ' mm',
+                  (m.profile.width ? display(m.profile.width) : '—') +
+                    ' × ' +
+                    (m.profile.height ? display(m.profile.height) : '—') +
+                    ' mm',
                 ],
               ]}
             />
@@ -225,94 +234,106 @@ export function Enrollment({
               </Field>
             )}
             <Notice>{t(stage === 'laser' ? 'usbPromote' : 'usbFirstStage')}</Notice>
-            <h3>{t('usbLower')}</h3>
-            <small>{t(fixture ? 'usbFixtureHint' : 'usbCoordinatesHint')}</small>
-            <div className="form-grid">
-              <Field label={t('usbMinX')}>
-                <input
-                  disabled={pending}
-                  inputMode="decimal"
-                  value={x}
-                  readOnly={fixture}
-                  onChange={(e) => {
-                    minX(e.target.value)
-                    reset()
-                  }}
-                  aria-invalid={x !== '' && !validCoordinate(x)}
-                />
-              </Field>
-              <Field label={t('usbMinY')}>
-                <input
-                  disabled={pending}
-                  inputMode="decimal"
-                  value={y}
-                  readOnly={fixture}
-                  onChange={(e) => {
-                    minY(e.target.value)
-                    reset()
-                  }}
-                  aria-invalid={y !== '' && !validCoordinate(y)}
-                />
-              </Field>
-            </div>
-            {fixture ? (
-              <small>{t('usbFixedOrigin')}</small>
-            ) : (x && !validCoordinate(x)) || (y && !validCoordinate(y)) ? (
-              <Notice tone="error" alert>
-                {t('usbCoordinateRange')}
-              </Notice>
-            ) : null}
-            <Field label={t('usbInput')}>
-              <select
-                disabled={fixture || pending}
-                value={gpio ? 'gpio' : 'key'}
-                onChange={(e) => {
-                  setGpio(e.target.value === 'gpio')
-                  reset()
-                }}
-              >
-                <option value="key">{t('usbKey')}</option>
-                <option value="gpio">{t('usbGpio')}</option>
-              </select>
-            </Field>
-            {gpio ? (
-              <>
-                {!reviewedInputs && <Notice>{t('usbPinFeedback')}</Notice>}
-                <PinFields
-                  form={pins}
-                  validation={pinCheck}
-                  pending={pending}
-                  set={(value) => {
-                    change(value)
-                    reset()
-                  }}
-                />
-              </>
+            {promoting ? (
+              <ReviewedInputs config={config} />
             ) : (
               <>
-                <Field label={t('usbKey')} help={t('usbKeyPrivacy')}>
+                <h3>{t('usbLower')}</h3>
+                <small>{t(fixture ? 'usbFixtureHint' : 'usbCoordinatesHint')}</small>
+                <div className="form-grid">
+                  <Field label={t('usbMinX')}>
+                    <input
+                      disabled={pending}
+                      inputMode="decimal"
+                      value={x}
+                      readOnly={fixture}
+                      onChange={(e) => {
+                        minX(e.target.value)
+                        reset()
+                      }}
+                      aria-invalid={x !== '' && !validCoordinate(x)}
+                    />
+                  </Field>
+                  <Field label={t('usbMinY')}>
+                    <input
+                      disabled={pending}
+                      inputMode="decimal"
+                      value={y}
+                      readOnly={fixture}
+                      onChange={(e) => {
+                        minY(e.target.value)
+                        reset()
+                      }}
+                      aria-invalid={y !== '' && !validCoordinate(y)}
+                    />
+                  </Field>
+                </div>
+                {fixture ? (
+                  <small>{t('usbFixedOrigin')}</small>
+                ) : (x && !validCoordinate(x)) || (y && !validCoordinate(y)) ? (
+                  <Notice tone="error" alert>
+                    {t('usbCoordinateRange')}
+                  </Notice>
+                ) : null}
+                <Field label={t('usbInput')}>
                   <select
-                    disabled={pending}
-                    value={key}
+                    disabled={fixture || pending}
+                    value={gpio ? 'gpio' : 'key'}
                     onChange={(e) => {
-                      select(e.target.value)
+                      setGpio(e.target.value === 'gpio')
                       reset()
                     }}
                   >
-                    <option value="">{t(config.keys.length ? 'usbChooseKey' : 'usbNoKey')}</option>
-                    {config.keys.map((k) => (
-                      <option key={k.id} value={k.id}>
-                        {k.name} · {k.event} · {k.id.slice(0, 8)}
-                      </option>
-                    ))}
+                    <option value="key">{t('usbKey')}</option>
+                    <option value="gpio">{t('usbGpio')}</option>
                   </select>
                 </Field>
-                <small>{t('usbNoSensing')}</small>
+                {gpio ? (
+                  <>
+                    {!reviewedInputs && <Notice>{t('usbPinFeedback')}</Notice>}
+                    <PinFields
+                      form={pins}
+                      validation={pinCheck}
+                      pending={pending}
+                      set={(value) => {
+                        change(value)
+                        reset()
+                      }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Field label={t('usbKey')} help={t('usbKeyPrivacy')}>
+                      <select
+                        disabled={pending}
+                        value={key}
+                        onChange={(e) => {
+                          select(e.target.value)
+                          reset()
+                        }}
+                      >
+                        <option value="">
+                          {t(config.keys.length ? 'usbChooseKey' : 'usbNoKey')}
+                        </option>
+                        {config.keys.map((k) => (
+                          <option key={k.id} value={k.id}>
+                            {k.name} · {k.event} · {k.id.slice(0, 8)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <small>{t('usbNoSensing')}</small>
+                  </>
+                )}
               </>
             )}
-            <p>
-              {t('usbOnlyReads')} <code>? $I $N $$ $G $# ?</code> {t('usbEspChecked')}
-            </p>
+            <div className="stack small-gap">
+              <small>{t('usbOnlyReads')}</small>
+              <details>
+                <summary>{t('usbReadList')}</summary>
+                <code>? $I $N $$ $G $# ?</code> <small>{t('usbEspChecked')}</small>
+              </details>
+            </div>
             <label className="check">
               <input
                 type="checkbox"

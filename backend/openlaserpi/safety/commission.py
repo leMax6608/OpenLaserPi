@@ -131,6 +131,10 @@ class Installation(Fixed):
         )
         return chosen
 
+    def receipt(self) -> str:
+        """Identify the exact local record, including the reviewed stage."""
+        return digest(compact_json(self.model_dump()))
+
     def binding(self) -> str:
         """Bind the physical motion check to the complete setup except its stage."""
         return digest(compact_json(self.model_dump(exclude={"stage"})))
