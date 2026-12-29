@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Cable, Check, Home, PowerOff, RefreshCw, SlidersHorizontal, Unplug } from 'lucide-react'
-import { api, post } from '../../api/http'
+import { api, ApiError, post } from '../../api/http'
 import { useApp } from '../../components/context'
 import { Button, IconButton, KeyValue, Modal, Notice, Panel } from '../../components/ui'
-import { useLang } from '../../locales'
+import { describe, useLang } from '../../locales'
+import { usePortWatch } from './usePortWatch'
 import { Enrollment, utility, type SetupInfo } from './Enrollment'
 import { FailedRequest } from './ReadIssue'
 import { ControllerIncident } from './ControllerIncident'
@@ -221,7 +222,6 @@ function Active() {
 export function UsbPanel() {
   const {
     status: { machine: m, instance },
-    action,
     online,
     admin,
     canOperate,
@@ -245,17 +245,51 @@ export function UsbPanel() {
   const incomplete = needsProfile(m.profile)
   const step = config?.stage ? 2 : incomplete ? 0 : 1
   const check = online && canOperate && enabled && !active && !m.fault
-  const reload = useCallback(async () => {
-    scan(true)
-    try {
-      display(await api<SetupInfo>('/machine/usb/configuration'))
-    } finally {
-      scan(false)
-    }
-  }, [])
+  const [request, refresh] = useState(0)
+  const [failure, fail] = useState<unknown>()
   useEffect(() => {
-    if (check) void action(reload)
-  }, [check, m.profileId, m.epoch, instance, action, reload])
+    const controller = new AbortController()
+    const { signal } = controller
+    open(undefined)
+    display(undefined)
+    fail(undefined)
+    scan(check)
+    if (!check) return
+    void api<SetupInfo>('/machine/usb/configuration', 'GET', undefined, signal)
+      .then((state) => {
+        if (signal.aborted) return
+        if (
+          state.instance !== instance ||
+          state.epoch !== m.epoch ||
+          state.profileId !== m.profileId
+        )
+          throw new ApiError('changedState', 409)
+        display(state)
+      })
+      .catch((error: unknown) => {
+        if (!signal.aborted) fail(error)
+      })
+      .finally(() => {
+        if (!signal.aborted) scan(false)
+      })
+    return () => controller.abort()
+  }, [check, m.profileId, m.epoch, instance, request])
+  usePortWatch(
+    check &&
+      admin &&
+      !dialog &&
+      !loading &&
+      !m.inspection &&
+      !!config?.generation &&
+      (!!config.stage || !incomplete),
+    (list) => {
+      if (config?.generation !== list.generation) refresh((n) => n + 1)
+    },
+    (error) => {
+      display(undefined)
+      fail(error)
+    },
+  )
   const close = () => open(undefined)
   if (active) return <Active />
   if (m.fault)
@@ -303,11 +337,12 @@ export function UsbPanel() {
       }
       action={
         check &&
-        !inline && (
+        !inline &&
+        !failure && (
           <IconButton
             label={t('usbReload')}
             disabled={loading || m.inspection}
-            onClick={() => void action(reload)}
+            onClick={() => refresh((n) => n + 1)}
           >
             <RefreshCw />
           </IconButton>
@@ -435,8 +470,17 @@ export function UsbPanel() {
               </small>
             )}
           </>
+        ) : failure && online ? (
+          <Notice tone="warning" alert>
+            <div className="row wrap">
+              {t('usbConfigFailed')} {describe(failure, t)}
+              <Button disabled={!check || m.inspection} onClick={() => refresh((n) => n + 1)}>
+                <RefreshCw /> {t('retry')}
+              </Button>
+            </div>
+          </Notice>
         ) : (
-          <p>{t(loading ? 'loading' : online ? 'usbNotSet' : 'offline')}</p>
+          <p role="status">{t(online ? 'loading' : 'offline')}</p>
         )}
       </div>
     </Panel>

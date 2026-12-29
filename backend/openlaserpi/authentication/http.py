@@ -110,6 +110,7 @@ class Guard:
                 if (
                     method in ("POST", "PUT", "DELETE")
                     and 200 <= message["status"] < 300
+                    and url != "/api/jobs/search"
                     and url.startswith(
                         (
                             "/api/files",

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from openlaserpi.configuration.profiles import Baud, Profile
-from openlaserpi.core import Problem, check, uid
+from openlaserpi.core import Problem, check, compact_json, digest, uid
 from openlaserpi.safety import enrollment
 from openlaserpi.transport.observation import Observation
 from openlaserpi.transport.serial import probe
@@ -25,12 +25,24 @@ class Review:
 class Diagnostics:
     def __init__(self) -> None:
         self.reviews: OrderedDict[str, Review] = OrderedDict()
+        self._inventory = ""
+        self._generation = ""
         self.observation: Observation | None = None
         self.pending: asyncio.Task[dict[str, Any]] | None = None
 
     @property
     def busy(self) -> bool:
         return bool(self.pending and not self.pending.done())
+
+    def inventory(self, devices: list[dict[str, str]]) -> str:
+        """Invalidate outstanding reviews after an observed USB topology change."""
+        signature = digest(compact_json(sorted(compact_json(d) for d in devices)))
+        if signature != self._inventory:
+            self._inventory = signature
+            self._generation = uid()
+            self.reviews.clear()
+        # This marker cannot authorize a read and reveals no stable identifier.
+        return self._generation
 
     def review(
         self, session: str, epoch: int, device: dict[str, str], *, survey: bool = False

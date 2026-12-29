@@ -38,6 +38,7 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | `GET /studio/example` | Read the built-in zero-output simulator drawing as a validated project. Reading leaves storage, the queue and controller state alone. Use `POST /projects` with operator rights to save a copy. |
 | `/studio/preview`, `/studio/generate` | Validate a project or write a new compiled artifact with its source snapshot. See [Studio](studio.md). |
 | `/jobs` | Queue an artifact by file ID. List jobs with `view=all`, `view=queue` or `view=history`, limit 1–500 and zero-based offset. Statistics cover the whole table. |
+| `GET /jobs?view=board`, `POST /jobs/search` | Read the [queue and history](#searching-jobs-after-alpha1) together. |
 | `/jobs/{id}` | Record, approved workflow, preview, download or explicit repeat. Use `?includeDesign=false` for compact metadata. Removing a queued job cannot delete completed history. |
 | `/jobs/{id}/processes` | Read [process settings](studio.md#archived-designs) by layer and object. Available after alpha.1. |
 | `/jobs/{id}/design` | Download the verified [original Studio project](studio.md#archived-designs). Returns 404 for an imported machine program. |
@@ -66,6 +67,9 @@ All routes in this section are relative to `/api/machine/usb`. Requests tied to 
 | `POST /plan`, `DELETE /plan?reference=…` | Owning operator session. Request one reviewed operation or withdraw it. The response includes a private single-use token and a separate request ID. Store the token only in memory. An outstanding request expires in 60 seconds and a newer request replaces it. |
 | `POST /execute` | Owning session. Execute only the reviewed manual action or approved normal resume. Requires a fresh local press and release after planning, its matching token, continued presence, checked protection and unchanged state. The local event is valid for at most 15 seconds and never starts motion on its own. |
 | `POST /close`, `POST /recover` | An operator can disconnect a known idle or unreferenced connection with air off. Only an administrator can acknowledge physical isolation after a fault. Recovery clears the previous frame qualification. It cannot home, resume, unlock or reconnect. |
+
+Administrators receive an opaque `generation` with the USB inventory and `GET /api/machine/ports`. This value changes when a scan observes a different set of USB devices or identities. It grants no permissions. The ports endpoint without an epoch issues no tickets. Outstanding reviews are invalidated across tabs on a change. The configuration endpoint includes the marker only if the administrator's check inspected an installed device binding. A failed configuration fetch requires a new request.
+
 
 The `installation` receipt covers the review ID, profile binding, stage and hardware settings. It is not the local review code and grants no permissions. The browser checks for a matching receipt only during the visible local confirmation step, refreshes the selected device inventory once on a match and shows a separate, unchecked connection dialog. Missing, stale or mismatched records never open the device.
 
@@ -158,6 +162,12 @@ Send `POST /api/machine/control` with an enumerated action. Include the current 
 ### Jog and feed units
 
 For a simulated jog, `axis` must be supported. Linear `delta` is in millimetres and `speed` in mm/min. The web control converts inch increments, in/min and mm/s at the UI boundary. Supplemental Z travel must be configured. In an XYA simulator, `delta` on A is in degrees and `angularSpeed` in degrees/min (1 to 3600, default 180). The simulation limits absolute A position to ±360° and each jog to 100 units. Mixed home and return moves split linear and angular travel. For a rotary segment `machine.angularFeed` replaces `machine.feed`, which is null. A and Z are manual simulator axes only. Compiled jobs remain planar.
+
+## Searching jobs after alpha.1
+
+`GET /api/jobs?view=board&limit=50&offset=0` returns a consistent snapshot with `queue` (queued and in progress), `items` (one history page) and `stats`. The offset is a row count in history. This view caps the history page at 100. Rows include file name, material, project and machine, without the archived program or design.
+
+Send a reader request to `POST /api/jobs/search` with the usual account and CSRF headers to filter that same view. For example, `{"text":"beech 4 star","state":"completed","limit":50,"offset":0}` requires every word to occur in the row, ignoring letter case. Search terms are literal. Use up to 120 characters. The allowed states are `all` (default), `queued`, `completed`, `aborted`, `failed` and `interrupted`. Page size is 1–100 with a default of 50. Counts include all matches before pagination. Searching leaves the catalogue revision unchanged.
 
 ## Preparing a job after alpha.1
 

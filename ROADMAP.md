@@ -10,6 +10,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Responsive control surface, original branding and CI
 
 ### B · Control
+- [x] Filter jobs across history pages, keep the query during review and remove a reviewed queue entry without starting work.
 - [x] Show numeric errors for isolated queries and identify rejected ESP32 extension names without storing device text
 - [x] Guide USB profile and local input review with field-level feedback and passive keyboard refresh
 - [x] Machine profiles, read-only USB inspection, simulated controls and interlocks
@@ -22,6 +23,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Isolated virtual beds with reviewed S30 dimensions and private copies of compatible presets
 - [x] Experimental supervised Linux GRBL XY streaming, home, jog, position, origin, frame, air, pause, abort, local authorization and recovery with virtual devices
 - [x] Recognize the exact local review, preserve tested motion inputs and verify a changed setup before USB open
+- [x] Retire USB reviews on observed device changes and explain incompatible controller replies
 - [x] Inline, passive device selection for incomplete GRBL profiles with expiry and cancellation on tab change
 - [x] Redacted failed-query information during connection and pre-motion identification, restricted to operator sessions
 - [x] USB survey, reviewed firmware and controller settings, alarm codes, source lines and bounded timing trace

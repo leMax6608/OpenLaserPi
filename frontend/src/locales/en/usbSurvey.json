@@ -45,5 +45,10 @@
   "surveyRated": "Enter only if confirmed on your module.",
   "surveyMaximum": "Up to {value} mm",
   "surveyCopyName": "Copy “{name}”",
-  "surveyUpdateName": "Profile “{name}”"
+  "surveyUpdateName": "Profile “{name}”",
+  "usbListFailed": "Could not refresh the USB device list. Rescan to continue.",
+  "usbListChanged": "USB devices changed. Check the port and confirm again.",
+  "usbConfigFailed": "USB settings could not be loaded.",
+  "usbUseDraft": "Use these edits for the review. Save after checking the controller readings.",
+  "usbNameplateHint": "Suggested from your profile. Check the model and power on the label."
 }

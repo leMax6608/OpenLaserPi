@@ -63,6 +63,21 @@ export function EditProfile({
     mode === 'manage' &&
     !Object.keys(errors).length &&
     JSON.stringify(profile) === JSON.stringify(draft)
+  // Only prefill label and connection details. Never carry capability flags
+  // or unreviewed dimensions from the editor into a USB survey.
+  const proposal = {
+    name: profile.name,
+    port: profile.port,
+    baud: profile.baud,
+    notes: profile.notes,
+  }
+  const offerSurvey =
+    selected &&
+    !issue &&
+    m.usb?.enabled &&
+    unmeasured(draft) &&
+    !Object.keys(errors).length &&
+    JSON.stringify(profile) === JSON.stringify({ ...draft, ...proposal })
   async function submit(select: boolean) {
     if (busy || unchanged || (select && issue)) return
     setAttempted(true)
@@ -270,7 +285,8 @@ export function EditProfile({
       </details>
     </div>
   )
-  if (survey) return <ProfileSurvey close={() => showSurvey(false)} saved={close} />
+  if (survey)
+    return <ProfileSurvey proposal={proposal} close={() => showSurvey(false)} saved={close} />
   return (
     <Modal
       title={t(
@@ -298,13 +314,13 @@ export function EditProfile({
         {adding && <p>{t('profileSelectHelp')}</p>}
         <ProfileIdentity {...identity} suggest={adding} fields={adding ? undefined : ['name']} />
         {!sim && <ProfilePort value={p.port} adding={adding} choose={(v) => change('port', v)} />}
-        {selected && unchanged && !issue && m.usb?.enabled && unmeasured(draft) && (
+        {offerSurvey && (
           <div className="row port-suggestion">
-            <Button onClick={() => showSurvey(true)}>
+            <Button disabled={busy} onClick={() => showSurvey(true)}>
               <Cable />
               {t('surveyTitle')}
             </Button>
-            <small>{t('laserSurveyHint')}</small>
+            <small>{t(unchanged ? 'laserSurveyHint' : 'usbUseDraft')}</small>
           </div>
         )}
         {adding ? (

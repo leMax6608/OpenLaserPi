@@ -8,9 +8,11 @@ from pydantic import Field, StrictBool, StrictInt
 
 from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
+from openlaserpi.background import finish
 from openlaserpi.core import Model, check
 from openlaserpi.database.store import now
 from openlaserpi.gcode.model import Context, Resolution
+from openlaserpi.jobs.catalog import ACTIVE, STATS, Search, board
 from openlaserpi.jobs.library import VISIBLE, safe_name
 from openlaserpi.jobs.processes import settings_page
 from openlaserpi.jobs.review import ExportReview, measured_sheet
@@ -245,28 +247,38 @@ async def file_preview(request: Request, who: Reader, key: str):
     )
 
 
+@router.post("/jobs/search")
+async def search_jobs(data: Search, request: Request, who: Reader):
+    """Keep operator search text out of browser history and proxy request paths."""
+    svc = request.app.state.service
+    svc.auth.limits.charge("job-search:" + who.id, 100)
+    async with svc.worker:
+        who.recheck(svc.db)
+        payload = await finish(asyncio.to_thread(board, svc.db.root / "state.sqlite", data))
+    who.recheck(svc.db)
+    return Response(content=payload, media_type="application/json")
+
+
 @router.get("/jobs")
 async def jobs(
     request: Request,
     who: Reader,
     limit: int = 200,
     offset: int = 0,
-    view: Literal["all", "queue", "history"] = "all",
+    view: Literal["all", "queue", "history", "board"] = "all",
 ):
     svc = request.app.state.service
     check(1 <= limit <= 500 and 0 <= offset < 2**63, "invalid")
-    active = "state IN ('queued','running','paused','aborting')"
-    condition = {"all": "1", "history": f"NOT ({active})", "queue": active}[view]
+    if view == "board":
+        return await search_jobs(Search(limit=min(100, limit), offset=offset), request, who)
+    condition = {"all": "1", "history": f"NOT ({ACTIVE})", "queue": ACTIVE}[view]
     return {
         "items": svc.db.all(
             f"SELECT {COLUMNS} FROM jobs WHERE {condition} ORDER BY created DESC,rowid DESC LIMIT ? OFFSET ?",
             limit,
             offset,
         ),
-        "stats": svc.db.get(f"""SELECT count(*) total,count(*) FILTER(WHERE state='completed') completed,
-            count(*) FILTER(WHERE state='queued') queued,count(*) FILTER(WHERE state='failed') failed,
-            count(*) FILTER(WHERE NOT ({active})) history,
-            coalesce(sum(duration),0) duration FROM jobs"""),
+        "stats": svc.db.get(f"SELECT {STATS} FROM jobs"),
     }
 
 

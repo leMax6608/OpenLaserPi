@@ -20,7 +20,7 @@
   "usbHint.comma": "Die Positionsdaten sind durch Kommas getrennt. Das deutet auf ein älteres GRBL-Format hin. Prüfe die installierte Firmware. Die Steuerung benötigt einen kompatiblen GRBL-1.1-Status.",
   "usbHint.status": "Eine Statusmeldung kam an. Felder oder Zeitpunkt passen nicht zur Abfrage. Prüfe Firmware und gemeldete Achsen.",
   "usbHint.banner": "Der Controller hat eine Startmeldung gesendet. Beim Öffnen von USB kann er neu starten. Prüfe Platine und Startverhalten vor dem nächsten Versuch.",
-  "usbHint.espBoot": "ESP32-Startinformationen erkannt. Prüfe die genaue Firmwareversion. Der einzelne Statustest ist unabhängig von der Geräteerkennung.",
+  "usbHint.espBoot": "ESP32-Startdaten empfangen. Nur der getrennte USB-Statustest kennt die dokumentierte Startfolge. Prüfe vor einem neuen Versuch die genaue Firmwarevariante.",
   "usbHint.message": "Eine unerwartete Meldung ist eingetroffen. Prüfe das Controller-Handbuch und mögliche Alarme an der Maschine.",
   "usbHint.setting": "Eine Einstellung kam in unerwarteter Reihenfolge an. Prüfe den Controllertyp und schließe andere Steuerprogramme.",
   "usbHint.response": "Prüfe Alarme und die vorgesehene Antwortfolge vor Ort. Den Controller nicht automatisch entsperren oder fortsetzen.",
@@ -67,5 +67,11 @@
   "usbField.extension": "Der Controller meldet ein zusätzliches Statusfeld, das die Steuerung nicht unterstützt. Prüfe die genaue Firmwarevariante.",
   "usbSettingFormat": "Eine gemeldete Einstellung ist nicht eindeutig lesbar. Prüfe Controllertyp und Firmware. Lass die Einstellungen unverändert.",
   "usbQueryAtFault": "Letzte Controller-Abfrage",
-  "usbCheckReplyCode": "Die Bedeutung steht im Handbuch der installierten Controller-Firmware."
+  "usbCheckReplyCode": "Die Bedeutung steht im Handbuch der installierten Controller-Firmware.",
+  "usbIdentity.version": "Eine eindeutige GRBL-1.1-Kennung (VER) fehlt. Prüfe Firmwaretyp und Version der Platine.",
+  "usbIdentity.controller": "Die Antwort weist auf eine andere Controllerfamilie hin. Prüfe das Protokoll unter „Laser bearbeiten“.",
+  "usbIdentity.options": "Die Firmware antwortet, aber die Optionen (OPT) fehlen, sind doppelt oder unlesbar. Prüfe die Dokumentation der Firmware.",
+  "usbIdentity.variable": "Die Firmware meldet keinen regelbaren Spindelausgang (V). Die GRBL-Steuerung braucht ihn für die Leistungsvorgabe.",
+  "usbIdentity.capacity": "Der gemeldete Planer- oder Empfangspuffer ist für diesen Treiber zu klein. Prüfe die Firmwarevariante.",
+  "usbIdentity.espBuild": "Die GRBL-Version ist bekannt. Die Antwort weicht von der unterstützten ESP32-Variante ab. Es wurden keine weiteren Einstellungen abgefragt."
 }

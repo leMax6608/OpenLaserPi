@@ -90,5 +90,14 @@
   "frameManual": "Rahmenfahrt beendet. Bei dieser Datei ist die Startposition entscheidend. Kontrolliere die Position und prüfe den Auftrag erneut.",
   "jobPeakPwm": "PWM max.",
   "jobTimeShort": "Dauer ca.",
-  "reviewClock": "Gültig für {clock}"
+  "reviewClock": "Gültig für {clock}",
+  "jobLookup": "Aufträge suchen",
+  "jobLookupHint": "Datei, Material, Projekt oder Maschine",
+  "jobFilterState": "Auftragsstatus",
+  "jobAllStates": "Alle Zustände",
+  "resetJobFilters": "Filter löschen",
+  "jobMatches": "Treffer · {count}",
+  "removeIntent": "Du entfernst den Auftrag und die zugehörige Archivkopie. Lade benötigte Dateien vorher herunter. Gespeicherte Projekte und Dateien in der Bibliothek bleiben erhalten.",
+  "confirmDequeue": "Auftrag entfernen",
+  "jobTravelOnly": "Dieses Programm enthält nur Fahrbewegungen. Es sind keine Gravur- oder Schnittbahnen vorgesehen."
 }

@@ -145,6 +145,7 @@ async def devices(who: Administrator, request: Request, epoch: int | None = None
     machine = svc.machine
     found = await asyncio.to_thread(ports)
     who.recheck(svc.db)
+    generation = machine.diagnostics.inventory(found)
     selected = [dev for dev in found if machine.profile.port in (dev["path"], dev["device"])]
     ticket = None
     if (
@@ -159,6 +160,7 @@ async def devices(who: Administrator, request: Request, epoch: int | None = None
         ticket = machine.diagnostics.review(who.key, machine.epoch, selected[0])
     return {
         "ports": found,
+        "generation": generation,
         "enabled": svc.cfg.serial_enabled,
         "ticket": ticket,
         "queries": planned_queries(machine.profile.protocol) if ticket else [],

@@ -74,11 +74,13 @@ function Report({
             )}
             <div>
               {t(
-                summary.field
-                  ? 'usbField.' + summary.field
-                  : summary.stage === 'settings' && summary.kind === 'setting'
-                    ? 'usbSettingFormat'
-                    : 'usbHint.' + summary.kind,
+                summary.identityIssue
+                  ? 'usbIdentity.' + summary.identityIssue
+                  : summary.field
+                    ? 'usbField.' + summary.field
+                    : summary.stage === 'settings' && summary.kind === 'setting'
+                      ? 'usbSettingFormat'
+                      : 'usbHint.' + summary.kind,
               )}
             </div>
           </>

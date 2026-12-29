@@ -5,7 +5,14 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from openlaserpi.controllers.esp32 import CHANNELS
-from openlaserpi.controllers.grbl import MAX_FRAME, FieldIssue, Grbl, ReplyProblem, Report
+from openlaserpi.controllers.grbl import (
+    MAX_FRAME,
+    FieldIssue,
+    Grbl,
+    IdentityIssue,
+    ReplyProblem,
+    Report,
+)
 from openlaserpi.core import Problem, check
 
 _STAGES = {
@@ -169,6 +176,14 @@ class Readback:
             and kind == "status"
         ):
             summary["field"] = cause.hint.value
+        if (
+            isinstance(cause, ReplyProblem)
+            and isinstance(cause.hint, IdentityIssue)
+            and self.stage == "identity"
+            and kind == "response"
+            and not self.reply
+        ):
+            summary["identityIssue"] = cause.hint.value
         return summary
 
     def issue(self, cause: Problem, phase: str | None = None) -> Problem:

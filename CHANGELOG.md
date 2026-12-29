@@ -4,6 +4,9 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Search the queue and full job history by material, file, project, machine and outcome. Return to the same results, remove a queued program after review and reopen an archived design under a unique name.
+- Clear USB confirmations when a visible scan detects a device change. Retry failed setup requests in place and carry edits into controller review. Explain missing version, controller, build and buffer information without exporting raw device text.
+
 - Draw exact paths with coordinates, relative offsets, live angle and length, point undo and redo, tab recovery and touch controls.
 - Preserve custom settings when choosing a paired material. Review changes and update a personal preset directly in Studio. Number duplicate presets automatically.
 

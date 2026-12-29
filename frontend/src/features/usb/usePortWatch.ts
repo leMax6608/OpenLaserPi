@@ -1,43 +1,73 @@
 import { useEffect, useEffectEvent } from 'react'
 import { api } from '../../api/http'
+import type { Port } from '../../api/types'
 
-// These endpoints only enumerate USB devices. Existing review tickets must
-// never be refreshed by a background poll. Consumers holding a ticket stop
-// watching as soon as the first device appears.
-export function usePortWatch<T extends { ports: unknown[] }>(
-  url: '/machine/ports' | `/machine/ports?epoch=${number}` | `/machine/usb/inventory?${string}`,
+// The endpoint without an epoch lists devices without issuing review tickets.
+// The setup panel and optional diagnostics share one scan per visible tab.
+type Listing = { ports: Port[]; generation: string }
+type Subscription = {
+  inDialog: boolean
+  receive: (list: Listing) => void
+  failure: (error: unknown) => void
+}
+const listeners = new Set<Subscription>()
+let timer: ReturnType<typeof setTimeout> | undefined
+let pending: AbortController | undefined
+
+function visible(s: Subscription) {
+  return !document.hidden && (s.inDialog || !document.querySelector('dialog[open]'))
+}
+
+function schedule() {
+  if (listeners.size && !pending && !timer) timer = setTimeout(scan, 6500)
+}
+
+async function scan() {
+  timer = undefined
+  const targets = [...listeners].filter(visible)
+  if (!targets.length) return schedule()
+  const controller = new AbortController()
+  pending = controller
+  try {
+    const list = await api<Listing>('/machine/ports', 'GET', undefined, controller.signal)
+    for (const target of targets) {
+      if (listeners.has(target) && visible(target)) target.receive(list)
+    }
+  } catch (error) {
+    for (const target of targets) {
+      if (visible(target) && listeners.delete(target)) target.failure(error)
+    }
+  } finally {
+    if (pending === controller) pending = undefined
+    schedule()
+  }
+}
+
+export function usePortWatch(
   active: boolean,
-  receive: (result: T) => void,
-  failure: (error: unknown) => void,
+  receive: Subscription['receive'],
+  failure: Subscription['failure'],
   inDialog = false,
 ) {
   const update = useEffectEvent(receive)
   const report = useEffectEvent(failure)
   useEffect(() => {
     if (!active) return
-    const controller = new AbortController()
-    const { signal } = controller
-    let timer: ReturnType<typeof setTimeout>
-    const schedule = () => {
-      timer = setTimeout(check, 6500)
+    const subscription: Subscription = {
+      inDialog,
+      receive: (list) => update(list),
+      failure: (error) => report(error),
     }
-    const visible = () => !document.hidden && (inDialog || !document.querySelector('dialog[open]'))
-    async function check() {
-      if (visible()) {
-        try {
-          const value = await api<T>(url, 'GET', undefined, signal)
-          if (!signal.aborted && visible()) update(value)
-        } catch (error) {
-          if (!signal.aborted && visible()) report(error)
-          return // A failed request needs an explicit retry.
-        }
-      }
-      if (!signal.aborted) schedule()
-    }
+    listeners.add(subscription)
     schedule()
     return () => {
-      controller.abort()
-      clearTimeout(timer)
+      listeners.delete(subscription)
+      if (!listeners.size) {
+        clearTimeout(timer)
+        timer = undefined
+        pending?.abort()
+        pending = undefined
+      }
     }
-  }, [active, url, inDialog])
+  }, [active, inDialog])
 }

@@ -57,6 +57,12 @@ dialog .stack.survey-content {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
   align-items: end;
 }
+.survey-edit-name {
+  font-weight: normal;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.survey-device .nameplate-match,
 .survey-device > .field:only-child {
   grid-column: 1 / -1;
 }

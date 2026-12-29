@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.controllers import esp32
-from openlaserpi.controllers.grbl import Grbl, Report, numbers
+from openlaserpi.controllers.grbl import Grbl, IdentityIssue, ReplyProblem, Report, numbers
 from openlaserpi.core import check, digest
 from openlaserpi.gcode.model import Context, Point, Resolution
 from openlaserpi.safety.commission import Installation, settings_digest
@@ -17,13 +17,20 @@ REQUIRED = {3, 10, 13, 20, 21, 22, 23, 27, 30, 31, 32, 100, 101, 110, 111, 120, 
 def version(messages: list[str]) -> str:
     adapter = Grbl()
     values = [value for msg in messages if (value := adapter.build(msg))]
-    check(len(values) == 1 and adapter.identify(messages), "firmware", 409)
+    if len(values) != 1 or sum(msg.startswith("[VER:") for msg in messages) != 1:
+        raise ReplyProblem(IdentityIssue.VERSION, "firmware", 409)
+    if not adapter.identify(messages):
+        raise ReplyProblem(IdentityIssue.CONTROLLER, "firmware", 409)
     caps = [msg for msg in messages if msg.startswith("[OPT:")]
-    check(len(caps) == 1, "reportIncomplete")
+    if len(caps) != 1:
+        raise ReplyProblem(IdentityIssue.OPTIONS, "reportIncomplete")
     match = re.fullmatch(r"\[OPT:([A-Za-z0-9+*.-]{1,40}),([0-9]{1,6}),([0-9]{1,6})\]", caps[0])
-    check(
-        match and "V" in match[1] and int(match[2]) >= 1 and int(match[3]) >= 80, "usbSettings", 409
-    )
+    if not match:
+        raise ReplyProblem(IdentityIssue.OPTIONS, "usbSettings", 409)
+    if "V" not in match[1]:
+        raise ReplyProblem(IdentityIssue.VARIABLE, "usbSettings", 409)
+    if int(match[2]) < 1 or int(match[3]) < 80:
+        raise ReplyProblem(IdentityIssue.CAPACITY, "usbSettings", 409)
     return values[0]
 
 

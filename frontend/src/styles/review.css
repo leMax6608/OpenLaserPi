@@ -188,3 +188,48 @@ dialog.wide:has(> .job-review) {
     flex-basis: 100%;
   }
 }
+
+.job-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.job-filters label {
+  position: relative;
+  flex: 1 1 270px;
+  min-width: 0;
+}
+.job-filters label svg {
+  color: var(--muted);
+  position: absolute;
+  inset-inline-start: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.job-filters input[type='search'] {
+  width: 100%;
+  padding-inline-start: 34px;
+}
+.job-filters select {
+  flex: 0 1 190px;
+  min-width: 145px;
+}
+.job-row .job-description {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.queue-remove {
+  align-self: flex-start;
+  justify-self: start;
+}
+@media (max-width: 560px) {
+  .job-filters label {
+    flex-basis: 100%;
+  }
+  .job-filters select {
+    flex: 1 1 140px;
+  }
+}

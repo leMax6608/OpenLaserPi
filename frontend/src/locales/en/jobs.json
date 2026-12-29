@@ -90,5 +90,14 @@
   "frameManual": "Frame complete. The starting position matters for this file. Check the position and run preflight again.",
   "jobPeakPwm": "Peak PWM",
   "jobTimeShort": "Est. time",
-  "reviewClock": "Valid for {clock}"
+  "reviewClock": "Valid for {clock}",
+  "jobLookup": "Search jobs",
+  "jobLookupHint": "File, material, project or machine",
+  "jobFilterState": "Job status",
+  "jobAllStates": "All states",
+  "resetJobFilters": "Clear filters",
+  "jobMatches": "Matches · {count}",
+  "removeIntent": "This removes the queued job and its archived copy. Save any files you still need first. Other saved projects and library files are kept.",
+  "confirmDequeue": "Remove job",
+  "jobTravelOnly": "This program only moves the head. No marking or cutting paths were found."
 }
