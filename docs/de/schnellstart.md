@@ -5,7 +5,7 @@
 Mit OpenLaserPi entwirfst du Werkstücke im Browser, legst eigene Werte für Schnitt und Gravur fest und prüfst den Auftrag im Simulator. Deine Projekte bleiben auf deinem Rechner oder Raspberry Pi.
 
 > [!IMPORTANT]
-> Die veröffentlichte Version 0.1.0-alpha.1 unterstützt ausschließlich den Simulator und optionale USB-Diagnosen. Der Entwicklungsstand enthält außerdem eine [experimentelle USB-Steuerung für GRBL](usb-steuerung.md). Für diese Anleitung bleibt der Laser getrennt.
+> Alpha 1 unterstützt den Simulator und optionale USB-Diagnosen. Alpha 2 enthält außerdem eine [experimentelle USB-Steuerung für GRBL](usb-steuerung.md). Für diese Anleitung bleibt der Laser getrennt.
 
 ## Nach einem Update
 
@@ -13,11 +13,17 @@ Lass laufende Arbeiten erst zu Ende gehen. Wenn ein älterer Tab eine neue Oberf
 
 ## Auf dem Raspberry Pi
 
+**OpenLaserPi läuft schon.** Lass die Karte im Pi. Speichere offene Entwürfe, [sichere deine Daten](sicherung.md) und wähle für das Update den ruhenden Simulator. Nutze in Setup die Option für ein vorhandenes Raspberry Pi OS oder [installiere direkt auf dem Pi](installation.md#auf-dem-raspberry-pi). Öffne anschließend die bisherige Webadresse. Bei einer direkten LAN-Installation mit dem Hostnamen `openlaserpi` ist das [openlaserpi.local:8787](http://openlaserpi.local:8787/).
+
+**Raspberry Pi OS ist installiert.** Auch hier bleibt die Karte im Pi.
+
 1. Lade [OpenLaserPi Setup](downloads.md#server-und-setup) für deinen Computer herunter und vergleiche die SHA-256-Prüfsumme. Die Pakete sind unsigniert.
 2. Öffne [Setup](setup.md), wähle **Deutsch** und folge der Anleitung für ein neues oder vorhandenes Raspberry Pi OS. Du brauchst einen eigenen Benutzer und SSH-Zugriff auf den Pi.
 3. Prüfe den SSH-Fingerabdruck direkt am Pi. Melde dich an, bestätige die Installation und öffne die Weboberfläche. Lass Setup während der Verbindung geöffnet.
 
-Alternativ kannst du [direkt auf dem Pi installieren](installation.md#auf-dem-raspberry-pi) oder im Entwicklungsstand nach Alpha 1 [ein Image direkt in Setup erstellen](speicherkarte.md).
+Alternativ kannst du [direkt auf dem Pi installieren](installation.md#auf-dem-raspberry-pi).
+
+**Die Karte ist neu.** Mit Setup ab Alpha 2 kannst du [ein Image erstellen](speicherkarte.md). Wähle erst in Raspberry Pi Imager die Karte aus. Beim Schreiben gehen die Daten auf der gewählten Karte verloren.
 
 [OpenLaserPi auch auf dem Handy öffnen](installation.md#auf-dem-handy-öffnen)
 
@@ -149,6 +155,8 @@ Im Entwicklungsstand bringt dich **Studio** zum letzten Entwurf der Sitzung zur�
 Unter **Projekte → Entwürfe in diesem Tab** findest du ungespeicherte Zeichnungen, wenn der Browser das Speichern im Tab erlaubt. Mit **Neues Projekt** beginnst du einen eigenen Entwurf. Speichere wichtige Arbeiten auf dem Server, bevor du den Tab schließt. Lokale Entwürfe sind unverschlüsselt. Wurde das Original inzwischen geändert oder gelöscht, legt das nächste Speichern ein separates Projekt an.
 
 ## Direkt aus Studio prüfen
+
+Öffne **G-Code** für eine Vorschau ohne Auftrag. Wenn sich der Nullpunkt ändert oder eine Anfrage unterbrochen wurde, wähle **Erneut prüfen**. Deine Materialangabe bleibt erhalten. Die App startet dabei weder eine Rahmenfahrt noch einen Auftrag. Nach einem Profilwechsel gehst du zurück ins Studio.
 
 Wähle **Auftrag prüfen** oder drücke außerhalb eines Eingabefelds **Strg+Enter** (am Mac **⌘+Enter**). OpenLaserPi erstellt das Programm, merkt es vor und prüft es. Dein Projekt kannst du unabhängig davon speichern. Kontrolliere Material, Fahrwege, Maße, Vorschub, Durchgänge und Leistung.
 

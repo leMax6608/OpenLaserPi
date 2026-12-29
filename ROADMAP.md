@@ -34,6 +34,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Version-specific S30 Grbl_Esp32 queries and XY fixture tests with synthetic values
 
 ### C · Studio
+- [x] Recalculate stale program and framing previews in place without carrying over approval or creating a job
 - [x] Repair mixed image and vector layers and undo one complete power adjustment at a time
 - [x] Copy part of a design to another project at its physical size and reset all output settings
 - [x] Keep hidden cuts disabled when drawing, import into independent raster layers and reveal small artwork without rescaling it

@@ -389,13 +389,23 @@ test('Studio rejects a stale review after origin changes in another client', asy
   const go = async (name: string) => page.getByRole('button', { name, exact: true }).click()
   const save = page.getByRole('button', { name: 'Save G-code' })
   const enqueue = page.getByRole('button', { name: 'Add to queue' })
+  const retry = page.getByRole('button', { name: 'Recalculate preview' })
+  await page.route(
+    '**/api/studio/preview',
+    (r) => r.fulfill({ status: 503, json: { code: 'offline' } }),
+    { times: 1 },
+  )
   await go('Generate G-code')
+  await retry.click()
   await expect(save).toBeEnabled()
+  const stock = page.getByRole('dialog').getByRole('textbox', { name: /Material/ })
+  await stock.fill('Birch 4 mm')
   await change()
   await expect(save).toBeDisabled()
   expect((await (await page.request.get('/api/files')).json()).total).toBe(0)
-  await page.keyboard.press('Escape')
-  await go('Generate G-code')
+  await retry.click()
+  await expect(save).toBeEnabled()
+  await expect(stock).toHaveValue('Birch 4 mm')
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/studio/generate'))
   await save.click()
   const review = (await sent).postDataJSON().review
@@ -403,6 +413,22 @@ test('Studio rejects a stale review after origin changes in another client', asy
   await expect(enqueue).toBeEnabled()
   await change()
   await expect(enqueue).toBeDisabled()
+  await expect(
+    page.getByText('The previous program stays in Files', { exact: false }),
+  ).toBeVisible()
+  await retry.click()
+  await expect(save).toBeEnabled()
+  await expect(enqueue).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await go('Frame workpiece')
+  const dialog = page.getByRole('dialog')
+  const consent = dialog.getByLabel(/I am present/)
+  await consent.check()
+  await change()
+  await retry.click()
+  await expect(consent).not.toBeChecked()
+  await expect(dialog.getByRole('button', { name: 'Frame workpiece' })).toBeDisabled()
+  expect((await (await page.request.get('/api/files')).json()).total).toBe(1)
   expect((await (await page.request.get('/api/jobs')).json()).items).toHaveLength(0)
   await other.close()
 })

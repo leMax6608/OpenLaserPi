@@ -41,5 +41,8 @@
   "sourceDesign": "Original design",
   "snapTip": "Snap to grid and guides",
   "snapAlignment": "Align edges and centers while dragging",
-  "snapAlignmentHint": "With snapping on, lines show matching edges and centers. Hold Alt or Option to move freely. This preference stays in this browser."
+  "snapAlignmentHint": "With snapping on, lines show matching edges and centers. Hold Alt or Option to move freely. This preference stays in this browser.",
+  "recheckPreview": "Recalculate preview",
+  "keepEarlierProgram": "The previous program stays in Files as “{name}”.",
+  "editDrawing": "Back to Studio"
 }

@@ -106,7 +106,9 @@ When the saved project has changed or disappeared, Studio keeps local edits sepa
 
 ## Review a drawing
 
-Choose **Review job** or press **Ctrl+Enter** (**⌘+Enter** on macOS) outside a text field. The development build compiles the current drawing, queues the resulting file and opens preflight. Saving a project separately is optional. Verify the complete path, material, size, speed, passes and PWM before requesting any operation.
+Use **G-code** to inspect the drawing without adding a job. If another window moves the work zero, or a request fails temporarily, choose **Recalculate preview**. This requests a new calculation for the same drawing and profile. It keeps the material label and clears the previous frame confirmation. Earlier programs remain in Files. A profile change requires returning to Studio.
+
+Choose **Review job** or press **Ctrl+Enter** (**⌘+Enter** on macOS) outside a text field. Alpha 2 compiles the current drawing, queues the resulting file and opens preflight. Saving a project separately is optional. Verify the complete path, material, size, speed, passes and PWM before requesting any operation.
 
 Use **Back to design** to adjust the drawing. An unchanged review reuses your matching file and queue entry and checks it again. A change to the material or drawing preserves the earlier job. To save a separate file or inspect and download the output first, choose **G-code**. Leaving the page during preparation can leave a saved file or a queued job. Nothing starts from a review.
 
