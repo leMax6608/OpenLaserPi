@@ -497,7 +497,8 @@ export function localizePath(points: Point[], closed: boolean) {
   const width = Math.max(0.001, Math.max(...xs) - x),
     height = Math.max(0.001, Math.max(...ys) - y)
   const path: Point[] = points.map(([a, b]) => [(a - x) / width, (b - y) / height])
-  if (closed) path.push(path[0])
+  if (closed && (path[0][0] !== path.at(-1)?.[0] || path[0][1] !== path.at(-1)?.[1]))
+    path.push(path[0])
   return { x, y, width, height, paths: [path] }
 }
 export function duplicate(objects: Shape[], dx: number) {

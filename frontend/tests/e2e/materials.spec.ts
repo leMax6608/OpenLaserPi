@@ -794,3 +794,55 @@ test('Recover a failed library request in place without reloading the applicatio
   await page.getByRole('button', { name: 'Try again', exact: true }).click()
   await expect(page.locator('.library-line').first()).toBeVisible()
 })
+
+test('Switch just one process and confirm a personal preset update from Studio', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const cut = await makeVersionedPreset(page)
+  const response = await page.request.post('/api/materials', {
+    headers: { 'X-OpenLaserPi': '1' },
+    data: {
+      ...cut.data,
+      name: 'Holz 4 mm gravieren',
+      settings: { ...cut.data.settings, operation: 'line', speed: 500 },
+    },
+  })
+  expect(response.ok()).toBe(true)
+  await page.goto('/#/workspace/new')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const modal = page.getByRole('dialog')
+  const power = page.getByLabel('Leistung (%)', { exact: true })
+  await power.fill('7,5')
+  await power.blur()
+  await button('Material wählen').click()
+  await modal.getByLabel('Material, Sorte oder Stärke suchen').fill('Pappel')
+  await expect(modal.getByLabel('Beide Vorlagen laden')).not.toBeChecked()
+  await button('Schneiden anwenden').click()
+  await expect(power).toHaveValue('0')
+  await button('Gravieren').click()
+  await expect(power).toHaveValue('7,5')
+  await button('Schneiden').click()
+  await power.fill('2,5')
+  await power.blur()
+  await button('Meine Vorlage aktualisieren').click()
+  await expect(modal).toContainText('2,5%')
+  await expect(modal).toContainText('0%')
+  await shot(page, 'personal-values')
+  await page.keyboard.press('Escape')
+  const entry = async () =>
+    (await (await page.request.get('/api/materials')).json()).find(
+      (r: { id: string }) => r.id === cut.id,
+    )
+  expect((await entry()).revision).toBe(1)
+  await button('Meine Vorlage aktualisieren').click()
+  await button('Vorlage aktualisieren').click()
+  await expect(modal).toHaveCount(0)
+  await expect(button('Meine Vorlage aktualisieren')).toHaveCount(0)
+  expect(await entry()).toMatchObject({
+    revision: 2,
+    data: { favorite: true, settings: { power: 2.5, stock: null, preset: '' } },
+  })
+  await expect(power).toHaveValue('2,5')
+  await expect(page.getByText(/Die gespeicherte Vorlage hat sich geändert/)).toHaveCount(0)
+})

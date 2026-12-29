@@ -130,6 +130,7 @@ export default function Projects() {
                 </button>
                 <small>
                   {item.count === 1 ? t('quickScopeOne') : item.count + ' ' + t('objects')}
+                  {item.penPoints && ' · ' + t('penInProgress', { count: item.penPoints })}
                   {item.updated ? ' · ' + stamp(item.updated, language) : ''}
                 </small>
               </div>

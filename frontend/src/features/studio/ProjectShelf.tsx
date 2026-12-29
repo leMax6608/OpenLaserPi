@@ -212,6 +212,7 @@ export function ProjectShelf({ listing, drafts, active, controls, pick }: Props)
               <Button key={item.stored} onClick={() => pick(item.path)}>
                 <PenLine />
                 {item.name || t('untitled')}
+                {item.penPoints && <small>{t('penInProgress', { count: item.penPoints })}</small>}
               </Button>
             ))}
           </div>

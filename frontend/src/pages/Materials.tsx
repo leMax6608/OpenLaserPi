@@ -34,6 +34,7 @@ import type { Process, Recipe } from '../features/studio/model'
 import { RecipeImport } from '../features/studio/RecipeImport'
 import { RecipeHistory } from '../features/studio/RecipeHistory'
 import { RecipeEditor } from '../features/studio/RecipeEditor'
+import { copiedName } from '../features/studio/projectList'
 import { usePresets } from '../features/studio/usePresets'
 import { MaterialSet } from '../features/studio/MaterialSet'
 import { matchesMaterial, stockLabel, stockNumber } from '../features/studio/materials'
@@ -362,7 +363,7 @@ export default function Materials() {
                               data: {
                                 ...d,
                                 personal: true,
-                                name: title.slice(0, 83) + ' (2)',
+                                name: copiedName(title, rows ?? []),
                                 status: 'untested',
                               },
                             })
@@ -439,7 +440,7 @@ export default function Materials() {
           }}
           copy={(data) => {
             history(undefined)
-            show({ data: { ...data, name: data.name.slice(0, 83) + ' (2)' } })
+            show({ data: { ...data, name: copiedName(data.name, rows ?? []) } })
           }}
         />
       )}

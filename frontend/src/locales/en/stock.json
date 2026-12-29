@@ -45,6 +45,12 @@
   "stockReset": "Changed material or process values start as untested. Record any new tests separately.",
   "stockApplyCut": "Apply cut",
   "stockApplyEngrave": "Apply engraving",
-  "stockPairApply": "Load both presets and choose the active process.",
-  "stockCreateSearch": "Create from search"
+  "stockPairApply": "Choose which process to use first.",
+  "stockCreateSearch": "Create from search",
+  "stockLoadBoth": "Load both presets",
+  "stockSingleApply": "Only the selected process changes.",
+  "stockEdit": "Update my preset",
+  "stockEditSave": "Save changes to preset",
+  "stockAfterEdit": "After saving",
+  "stockEditNote": "Only this personal preset will change. Saved projects and jobs keep their settings."
 }

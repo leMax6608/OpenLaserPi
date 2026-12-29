@@ -28,6 +28,8 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Version-specific S30 Grbl_Esp32 queries and XY fixture tests with synthetic values
 
 ### C · Studio
+- [x] Place path points by coordinate or offset, recover unfinished paths and undo individual points
+- [x] Choose one or both processes and update linked personal values after comparing the revision
 - [x] Align edges and centers as a group while dragging, with touch selection inside simple shapes and an independent grid-only preference
 - [x] Open a project, a local PDF or an arrangement of drawings directly from Overview without replacing existing edits
 - [x] Open a project from Studio with keyboard search, revision-checked previews, local draft protection and direct renaming in Projects

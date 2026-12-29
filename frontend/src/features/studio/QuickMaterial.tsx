@@ -20,6 +20,7 @@ import {
   type Artwork,
 } from './materials'
 import { activeProfile } from './target'
+import { UpdatePreset } from './UpdatePreset'
 import { ProcessValues } from './ProcessEditor'
 
 interface Props {
@@ -111,6 +112,12 @@ export function QuickMaterial({
           {t('stockRememberShort')}
         </Button>
       </div>
+      <UpdatePreset
+        row={activeRecipe}
+        settings={settings}
+        disabled={!canSave || invalid}
+        apply={choosePreset}
+      />
       {favorites.length === 1 ? (
         <button
           type="button"

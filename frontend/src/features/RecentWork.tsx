@@ -106,9 +106,19 @@ export function ContinueWork({ data }: { data: Activity }) {
   // once and signal that the tab still holds an unsaved change.
   const paths = new Set(drafts?.map((draft) => draft.path))
   const projects = [
-    ...(drafts ?? []).map(({ name, path }) => ({ name, path, updated: null })),
+    ...(drafts ?? []).map(({ name, path, penPoints }) => ({
+      name,
+      path,
+      penPoints,
+      updated: null,
+    })),
     ...data.projects
-      .map(({ name, id, updated }) => ({ name, path: 'workspace/' + id, updated }))
+      .map(({ name, id, updated }) => ({
+        name,
+        path: 'workspace/' + id,
+        penPoints: undefined,
+        updated,
+      }))
       .filter(({ path }) => !paths.has(path)),
   ].slice(0, 3)
   if (!projects.length)
@@ -122,11 +132,17 @@ export function ContinueWork({ data }: { data: Activity }) {
         </button>
       </div>
       {!drafts && <Notice>{t('tabDraftFail')}</Notice>}
-      {projects.map(({ name, path, updated }) => (
+      {projects.map(({ name, path, penPoints, updated }) => (
         <button key={path} className="design-return" onClick={() => navigate(path)}>
           {updated == null ? <PenTool /> : <Shapes />}
           <span>{name || t('untitled')}</span>
-          <small>{updated == null ? t('localWork') : stamp(updated, language)}</small>
+          <small>
+            {penPoints
+              ? t('penInProgress', { count: penPoints })
+              : updated == null
+                ? t('localWork')
+                : stamp(updated, language)}
+          </small>
         </button>
       ))}
     </section>

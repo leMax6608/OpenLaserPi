@@ -10,6 +10,12 @@ With an idle simulator and an empty library, select **Create practice project** 
 
 Under **Recent files**, choose a design to edit it or a program to see its preview. Under **Recent jobs**, choose **Review** for a queued program. To hide recent items, open **Customize overview** and clear **Recent projects, jobs and files**.
 
+## Draw to size
+
+Choose **Draw a path**. Click the bed or enter X and Y in the current drawing units. With the first point in place you can switch to offsets from the last point. For example, ΔX 20 and ΔY 0 in a millimeter drawing adds a horizontal segment 20 mm long. **Add point** commits the values. The strip below the bed shows segment length and angle. Hold Shift while placing a point for angles in 45° steps.
+
+Undo and redo work on the points while you draw. Press Backspace outside a field to remove the last point. Enter finishes an open path. Shift+Enter joins the end to the first point. On a phone the bottom toolbar switches to path controls. When tab storage is available, a draft with points survives a reload. Finish the path before saving the drawing to the server.
+
 ## Save a drawing
 
 Use **Ctrl+S** or **⌘S** even while editing the title, size or processing values. Correct any highlighted number first and finish an open path. **Save a copy** keeps your selection and history in the new project.
@@ -275,13 +281,15 @@ On a new drawing, a single matching favorite shows its values and an **Apply** b
 
 The selection panel shows how many objects inherit the layer settings. Edits there change the project copy. Open **Layer settings** for advanced options. Use **Object settings** for an individual exception. Images use raster engraving. For a border cut, draw a separate outline on a vector layer.
 
+Adjusting a process only changes the working copy. To update a linked personal preset, choose **Update my preset**, compare the old and new values and confirm. The new revision starts untested. Earlier jobs and saved projects retain their copies. A preset from another revision, an example or a workshop preset cannot be updated here.
+
 For a matched pair, use **Materials → New material**. Enter the material, thickness in millimeters, optional grade and supplier once. For example, enter *Wood* and *4 mm*. Activate Cut, Engrave or both. Supply independent speeds, units, powers, pass counts and optional Air Assist. There are no power or speed defaults in this form. Saving both produces two independent entries or neither if validation fails. A category and thickness alone do not describe the composition or qualify a process.
 
 New entries default to **Personal** in the app. Only your account sees those library records. Choose **Workshop** to share with all accounts. Operators can edit and delete shared presets. Use **Duplicate** to share a copy and review its notes first. The star belongs to your account and never changes the preset revision. Filters and the layer picker distinguish personal and workshop copies of the same stock.
 
 Personal records are stored on this server. Administrators with database or backup access can read them. Shared projects and jobs include the copied settings, preset name, material, grade, thickness, supplier and reference. Preset notes stay in the library. Exported collections include notes. Review the file before sharing it.
 
-Use **Choose material** on a Studio layer to find the pair. Searching `wood 4mm` matches the specific thickness. Search and thickness filters work together. With two presets selected, **Apply cut** and **Apply engraving** load both and activate the chosen process. If your search finds no match, use **Create from search**. A query such as **Oak 4 mm cut** fills the material, thickness and process. Enter your own speed and power. For cutting after engraving use separate layers ordered accordingly. Stock identification, copied values and the library revision stay in the project. Changing or deleting a preset in the local library cannot silently change a saved project. Use **Reapply saved values** to pick up a newer recipe. With a single stock on visible objects, the review fills in the material label. Multiple stocks are flagged for operator review.
+Use **Choose material** on a Studio layer to find the pair. Searching `wood 4mm` matches the specific thickness. Search and thickness filters work together. **Load both presets** starts checked on an untouched layer. With existing settings, **Apply cut** and **Apply engraving** change just the chosen process unless you check that box. Neither option combines two operations on the same pass. If your search finds no match, use **Create from search**. A query such as **Oak 4 mm cut** fills the material, thickness and process. Enter your own speed and power. For cutting after engraving use separate layers ordered accordingly. Stock identification, copied values and the library revision stay in the project. Changing or deleting a preset in the local library cannot silently change a saved project. Use **Reapply saved values** to pick up a newer recipe. With a single stock on visible objects, the review fills in the material label. Multiple stocks are flagged for operator review.
 
 Use **New preset** for the full single-process form. Choose vector cut, line, fill or raster engraving. Record the machine/profile, protocol and module constraints. Use favorites, text search and process filters. Export saves the visible collection in groups of up to 100. With **Import**, review the selected entries and choose a destination. The app defaults to Personal, offers to keep favorites and resets incoming test claims. A conflicting batch is rejected as a whole. A locally tested status requires notes. This label is a user record.
 

@@ -315,3 +315,9 @@ Gib danach beim Anmelden nur den Namen ein und lass das Passwortfeld leer. Das f
 **Passwort ändern** lässt dich jederzeit ein neues Passwort setzen. Die bisherige Browserkopplung mit Wiederherstellungsschlüssel bleibt eine separate Option. USB-Freigaben und der Schlüssel für verschlüsselte Datensicherungen bleiben unverändert.
 
 Bei Passwörtern gibt es keine Mindestlänge oder Zeichenregeln. Das Eingabefeld ist technisch auf 256 Zeichen begrenzt. Kurze Passwörter sind leicht zu erraten.
+
+## Einen Pfad nach Maß zeichnen
+
+Wähle im Studio **Pfad zeichnen**. Tippe auf die Zeichenfläche oder gib X und Y ein. Auf dem Handy öffnet **Maße** die Eingabe. Mit **Abstand zum letzten Punkt** und den Werten ΔX 20 und ΔY 0 fügst du in einem Millimeterprojekt eine waagerechte Strecke von 20 mm an. **Punkt hinzufügen** übernimmt diese Werte.
+
+Die Rücktaste entfernt den letzten Punkt, wenn du gerade kein Feld bearbeitest. Halte beim Zeichnen die Umschalttaste für 45°-Schritte gedrückt. Enter beendet den offenen Pfad. Umschalt+Enter verbindet ihn mit dem Startpunkt. Im selben Tab findest du eine angefangene Zeichnung unter **Projekte**, sofern der Browser Entwürfe speichern kann. Beende den Pfad, bevor du das Projekt auf dem Pi speicherst.

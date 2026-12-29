@@ -4,6 +4,9 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Draw exact paths with coordinates, relative offsets, live angle and length, point undo and redo, tab recovery and touch controls.
+- Preserve custom settings when choosing a paired material. Review changes and update a personal preset directly in Studio. Number duplicate presets automatically.
+
 - Save focused Studio fields with Ctrl+S or ⌘S, keep editing after saving a copy and recover tab drafts when browser storage fails.
 - Refresh the USB device list while editing a laser. Complete a new GRBL profile even if the nameplate and wattage are already filled in. Prevent unchanged edits from creating profile revisions.
 - Keep the latest material list after concurrent changes and retry failed requests in place. Reject requests from a tab that still shows a different account after a login change.

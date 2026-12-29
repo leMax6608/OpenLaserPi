@@ -45,6 +45,12 @@
   "stockReset": "Geänderte Material- oder Prozesswerte sind zunächst ungeprüft. Dokumentiere neue Tests separat.",
   "stockApplyCut": "Schneiden anwenden",
   "stockApplyEngrave": "Gravur anwenden",
-  "stockPairApply": "Beide Vorlagen laden und ein Verfahren aktivieren.",
-  "stockCreateSearch": "Aus Suche anlegen"
+  "stockPairApply": "Wähle, welches Verfahren zuerst aktiv sein soll.",
+  "stockCreateSearch": "Aus Suche anlegen",
+  "stockLoadBoth": "Beide Vorlagen laden",
+  "stockSingleApply": "Nur das gewählte Verfahren wird geändert.",
+  "stockEdit": "Meine Vorlage aktualisieren",
+  "stockEditSave": "Vorlage aktualisieren",
+  "stockAfterEdit": "Nach dem Speichern",
+  "stockEditNote": "Nur deine persönliche Vorlage ändert sich. Gespeicherte Projekte und Aufträge behalten ihre Werte."
 }

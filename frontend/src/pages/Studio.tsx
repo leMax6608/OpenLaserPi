@@ -1,6 +1,7 @@
 import { preference, remember } from '../utils/preferences'
 import { isQrArtwork } from '../features/studio/qrArtwork'
 import { CodeDialog } from '../features/studio/CodeDialog'
+import { PenActions, PenInspector } from '../features/studio/PenInspector'
 import { flushSync } from 'react-dom'
 import { useReviewWindow } from '../features/useReviewWindow'
 import {
@@ -149,7 +150,7 @@ export default function Studio() {
       const previous = studio.last.current
       if (canOperate && previous?.dirty && previous.stored !== stored) {
         try {
-          assertStored(sessionStorage, previous.stored, previous.project)
+          assertStored(sessionStorage, previous.stored, previous.project, previous.pen)
         } catch {
           protect(true)
           return
@@ -193,8 +194,14 @@ export default function Studio() {
       const restored = cached?.dirty ? cached : draft
       if (restored) {
         const outdated = !!editing && (!row || row.revision !== draft?.revision)
-        if (!outdated) notify(t('recovered'))
-        show({ project: restored.project, dirty: true, row: outdated ? undefined : row, outdated })
+        if (!outdated && !restored.pen) notify(t('recovered'))
+        show({
+          project: restored.project,
+          pen: restored.pen,
+          dirty: true,
+          row: outdated ? undefined : row,
+          outdated,
+        })
         return
       }
       if (key === 'asset' && asset) {
@@ -332,8 +339,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [project, set] = useState(initial.project)
   const renaming = useRef<Design | null>(null)
   const [row, record] = useState(initial.row)
-  const [saved, mark] = useState(initial.dirty ? initial.focus?.saved : initial.project)
-  const dirty = project !== saved
+  const [saved, mark] = useState(
+    initial.dirty && (!initial.pen?.clean || initial.outdated)
+      ? initial.focus?.saved
+      : initial.project,
+  )
+  const [path, trace] = useState<Point[] | null>(initial.pen?.points ?? null)
+  const [removed, keep] = useState<Point[]>([])
+  const dirty = project !== saved || !!path?.length
   const [unprotected, warn] = useState(initial.volatile ?? false)
   const [past, before] = useState<EditStep[]>(initial.focus?.past ?? [])
   const [future, after] = useState<EditStep[]>(initial.focus?.future ?? [])
@@ -345,10 +358,30 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     initial.focus?.selected ?? (initial.imported ? [initial.imported.id] : []),
   )
   const [active, setLayer] = useState(
-    initial.focus?.active ?? initial.imported?.layer ?? project.layers[0].id,
+    initial.pen?.layer ?? initial.focus?.active ?? initial.imported?.layer ?? project.layers[0].id,
   )
   const [tab, show] = useState(initial.focus?.tab ?? (initial.imported ? 'objects' : 'layers'))
-  const [path, draw] = useState<Point[] | null>(null)
+  const pen = useMemo(
+    () => (path?.length ? { points: path, layer: active, clean: project === saved } : undefined),
+    [path, active, project, saved],
+  )
+  function draw(next: Point[] | null) {
+    if (path && next && next.length < path.length) {
+      keep([...removed, path[path.length - 1]])
+    } else {
+      if (next && path && next.length > path.length) {
+        const last = path.at(-1),
+          point = next.at(-1)!
+        if (!point.every((n) => Number.isFinite(n) && Math.abs(n) <= 10000)) {
+          notify(t('penRange'), true)
+          return
+        }
+        if (last && Math.hypot(last[0] - point[0], last[1] - point[1]) < 0.000001) return
+      }
+      keep([])
+    }
+    trace(next)
+  }
   const { rows: recipes, reload, failed: materialsFailed } = usePresets()
   const [recipe, savePreset] = useState<Recipe>()
   const [text, write] = useState<TextValue>()
@@ -387,7 +420,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   function pickProject(next: string) {
     if (dirty) {
       try {
-        assertStored(sessionStorage, stored, project)
+        assertStored(sessionStorage, stored, project, pen)
       } catch {
         closeProjects()
         notify(t('projectSaveFirst'), true)
@@ -455,6 +488,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       project,
       row,
       dirty,
+      pen,
       volatile: dirty && unprotected,
       outdated,
       focus: { active, selected, tab, locked, past, future, saved },
@@ -468,6 +502,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     project,
     row,
     dirty,
+    pen,
     unprotected,
     outdated,
     active,
@@ -484,14 +519,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       if (dirty)
         sessionStorage.setItem(
           stored,
-          JSON.stringify({ revision: row?.revision, project, updated: Date.now() / 1000 }),
+          JSON.stringify({ revision: row?.revision, project, pen, updated: Date.now() / 1000 }),
         )
       else sessionStorage.removeItem(stored)
       warn(false)
     } catch {
       warn(dirty)
     }
-  }, [dirty, project, stored, row, canOperate])
+  }, [dirty, project, pen, stored, row, canOperate])
   function step(): EditStep {
     return { project, selected, active: layer.id, tab }
   }
@@ -509,6 +544,13 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   }
   const generatedName = !row && project.name === t('untitled')
   function history(redo: boolean) {
+    if (path) {
+      if (redo && removed.length) {
+        trace([...path, removed[removed.length - 1]])
+        keep(removed.slice(0, -1))
+      } else if (!redo && path.length) draw(path.slice(0, -1))
+      return
+    }
     const source = redo ? future : past
     if (!source.length || !canOperate) return
     openHead(undefined)
@@ -542,6 +584,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     }
   }
   const nodes = useNodes(project, objects, change, select, !path && tab === 'objects')
+  function finishPath(closed: boolean) {
+    if (path && path.length >= (closed ? 3 : 2)) add('path', localizePath(path, closed))
+  }
   function addLayer() {
     if (project.layers.length >= 64) {
       notify(t('error.limit'), true)
@@ -724,7 +769,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     if (!('id' in file) && projectFile(file.name)) {
       if (dirty) {
         try {
-          assertStored(sessionStorage, stored, project)
+          assertStored(sessionStorage, stored, project, pen)
         } catch {
           reportImport('projectSaveFirst')
           return
@@ -819,7 +864,30 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         document.getElementById('studio-save-project')?.click()
         return
       }
-      if (busy || field) return
+      const pointHistory =
+        path &&
+        cmd &&
+        (key === 'z' || key === 'y') &&
+        field?.closest('.pen-inspector') &&
+        Array.from(
+          document.querySelectorAll<HTMLInputElement>('.pen-inspector input[type="text"]'),
+        ).every((n) => !n.value)
+      if (busy || (field && !pointHistory)) return
+      if (path) {
+        if (cmd && (key === 'z' || key === 'y')) history(e.shiftKey || key === 'y')
+        else if (key === 'escape') draw(null)
+        else if (!cmd && (key === 'delete' || key === 'backspace')) history(false)
+        else if (
+          !cmd &&
+          key === 'enter' &&
+          path.length >= (e.shiftKey ? 3 : 2) &&
+          !target?.closest('button')
+        )
+          finishPath(e.shiftKey)
+        else return
+        e.preventDefault()
+        return
+      }
       if (headOpen) {
         if (key === 'escape') {
           e.preventDefault()
@@ -861,8 +929,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       else if (key === 'escape') {
         choose([])
         draw(null)
-      } else if (path && key === 'enter' && path.length > 1) add('path', localizePath(path, false))
-      else if (key.startsWith('arrow') && objects.length && !cmd) {
+      } else if (key.startsWith('arrow') && objects.length && !cmd) {
         const delta = e.shiftKey ? project.grid : 1
         change(
           moveSelection(
@@ -894,6 +961,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     flushSync(() => {
       focusCanvas(false)
       if (errors.invalid) return
+      if (path) return
       if (to === 'size') show('objects')
       else {
         nodes.exit()
@@ -1090,14 +1158,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           <>
             <IconButton
               label={t('undo')}
-              disabled={!past.length || busy}
+              disabled={busy || (path ? !path.length : !past.length)}
               onClick={() => history(false)}
             >
               <Undo2 />
             </IconButton>
             <IconButton
               label={t('redo')}
-              disabled={!future.length || busy}
+              disabled={busy || (path ? !removed.length : !future.length)}
               onClick={() => history(true)}
             >
               <Redo2 />
@@ -1105,27 +1173,31 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             <IconButton label={t('display')} onClick={() => configure(true)}>
               <Ruler />
             </IconButton>
-            <IconButton
-              label={t('studioFiles')}
-              disabled={busy || !!path || !online}
-              onClick={() => (errors.invalid ? errors.focus() : browse(true))}
-            >
-              <Images />
-            </IconButton>
-            <FileButton
-              accessibleName={t('importDesign')}
-              multiple
-              disabled={busy || !!path || !online}
-              label={
-                <>
-                  <Upload />
-                  <span className="wide-action">{t('importDesign')}</span>
-                  <span className="narrow-action">{t('import')}</span>
-                </>
-              }
-              accept={designTypes + ',.pdf,.json'}
-              choose={receive}
-            />
+            {!path && (
+              <>
+                <IconButton
+                  label={t('studioFiles')}
+                  disabled={busy || !!path || !online}
+                  onClick={() => (errors.invalid ? errors.focus() : browse(true))}
+                >
+                  <Images />
+                </IconButton>
+                <FileButton
+                  accessibleName={t('importDesign')}
+                  multiple
+                  disabled={busy || !!path || !online}
+                  label={
+                    <>
+                      <Upload />
+                      <span className="wide-action">{t('importDesign')}</span>
+                      <span className="narrow-action">{t('import')}</span>
+                    </>
+                  }
+                  accept={designTypes + ',.pdf,.json'}
+                  choose={receive}
+                />
+              </>
+            )}
             <Button
               id="studio-save-project"
               aria-keyshortcuts="Control+S Meta+S"
@@ -1140,77 +1212,88 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               <span className="wide-action">{t('saveProject')}</span>
               <span className="narrow-action">{t('save')}</span>
             </Button>
-            {row && (
-              <IconButton
-                label={t('saveCopy')}
-                disabled={busy || !!path || errors.invalid || !validName(project.name)}
-                onClick={() => void save(true)}
-              >
-                <CopyPlus />
-              </IconButton>
+            {path ? (
+              <PenActions
+                count={path.length}
+                finish={finishPath}
+                cancel={() => draw(null)}
+                jump={jump}
+              />
+            ) : (
+              <>
+                {row && (
+                  <IconButton
+                    label={t('saveCopy')}
+                    disabled={busy || !!path || errors.invalid || !validName(project.name)}
+                    onClick={() => void save(true)}
+                  >
+                    <CopyPlus />
+                  </IconButton>
+                )}
+                <Button
+                  aria-label={available ? t('placeTitle') : undefined}
+                  title={t(placeIssue ?? (available ? 'placeTitle' : 'sheetTitle'))}
+                  disabled={!!placeIssue || busy || !!path}
+                  onClick={() => place(available ? 'single' : 'sheet')}
+                >
+                  {available ? <Move /> : <Ruler />}
+                  {available ? (
+                    t('placeShort')
+                  ) : (
+                    <>
+                      <span className="sheet-action-long">{t('sheetTitle')}</span>
+                      <span className="sheet-action-narrow">{t('startSheet')}</span>
+                    </>
+                  )}
+                </Button>
+                <Button
+                  aria-label={t('frameStudio')}
+                  title={t(sheetAlert ?? (planning ? 'planningLocked' : 'frameStudio'))}
+                  disabled={blocked}
+                  onClick={() => preview('frame')}
+                >
+                  <Scan />
+                  {t('frameShort')}
+                </Button>
+                <div className="studio-dock">
+                  <Button variant="ghost" disabled={busy} onClick={() => jump('drawing')}>
+                    <PenTool />
+                    {t('drawing')}
+                  </Button>
+                  <Button variant="ghost" disabled={busy || !!path} onClick={() => jump('process')}>
+                    <SlidersHorizontal />
+                    {t('process')}
+                  </Button>
+                  <Button variant="ghost" disabled={busy} onClick={() => jump('size')}>
+                    <Scaling />
+                    {t('mobileSize')}
+                  </Button>
+                  <Button
+                    aria-label={t('generate')}
+                    title={reason ?? t('review')}
+                    disabled={blocked}
+                    onClick={() => preview('program')}
+                  >
+                    <FileCode2 />
+                    {t('gcode')}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    aria-label={t('studioDirect')}
+                    title={directHint}
+                    aria-keyshortcuts="Control+Enter Meta+Enter"
+                    disabled={!canPrepare}
+                    onClick={() => void quickReview()}
+                  >
+                    <CheckCheck />
+                    <span className="wide-action">
+                      {t(direct.current ? 'loading' : 'studioDirect')}
+                    </span>
+                    <span className="narrow-action">{t('reviewShort')}</span>
+                  </Button>
+                </div>
+              </>
             )}
-            <Button
-              aria-label={available ? t('placeTitle') : undefined}
-              title={t(placeIssue ?? (available ? 'placeTitle' : 'sheetTitle'))}
-              disabled={!!placeIssue || busy || !!path}
-              onClick={() => place(available ? 'single' : 'sheet')}
-            >
-              {available ? <Move /> : <Ruler />}
-              {available ? (
-                t('placeShort')
-              ) : (
-                <>
-                  <span className="sheet-action-long">{t('sheetTitle')}</span>
-                  <span className="sheet-action-narrow">{t('startSheet')}</span>
-                </>
-              )}
-            </Button>
-            <Button
-              aria-label={t('frameStudio')}
-              title={t(sheetAlert ?? (planning ? 'planningLocked' : 'frameStudio'))}
-              disabled={blocked}
-              onClick={() => preview('frame')}
-            >
-              <Scan />
-              {t('frameShort')}
-            </Button>
-            <div className="studio-dock">
-              <Button variant="ghost" disabled={busy} onClick={() => jump('drawing')}>
-                <PenTool />
-                {t('drawing')}
-              </Button>
-              <Button variant="ghost" disabled={busy} onClick={() => jump('process')}>
-                <SlidersHorizontal />
-                {t('process')}
-              </Button>
-              <Button variant="ghost" disabled={busy} onClick={() => jump('size')}>
-                <Scaling />
-                {t('mobileSize')}
-              </Button>
-              <Button
-                aria-label={t('generate')}
-                title={reason ?? t('review')}
-                disabled={blocked}
-                onClick={() => preview('program')}
-              >
-                <FileCode2 />
-                {t('gcode')}
-              </Button>
-              <Button
-                variant="primary"
-                aria-label={t('studioDirect')}
-                title={directHint}
-                aria-keyshortcuts="Control+Enter Meta+Enter"
-                disabled={!canPrepare}
-                onClick={() => void quickReview()}
-              >
-                <CheckCheck />
-                <span className="wide-action">
-                  {t(direct.current ? 'loading' : 'studioDirect')}
-                </span>
-                <span className="narrow-action">{t('reviewShort')}</span>
-              </Button>
-            </div>
           </>
         )}
         {!canOperate && (
@@ -1357,7 +1440,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           }
           headOpen={headOpen}
           headToggle={headAvailable && !path ? toggleHead : undefined}
-          editArtwork={canOperate && !busy && !errors.invalid ? editArtwork : undefined}
+          editArtwork={canOperate && !busy && !path && !errors.invalid ? editArtwork : undefined}
           editSheet={
             canOperate && !mismatch && !busy && !path && !errors.invalid
               ? () => place('sheet')
@@ -1372,9 +1455,6 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           select={select}
           path={path}
           draw={draw}
-          finish={(closed) => {
-            if (path) add('path', localizePath(path, closed))
-          }}
         >
           {(
             [
@@ -1384,18 +1464,24 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               ['polygon', Hexagon],
             ] as const
           ).map(([k, Icon]) => (
-            <IconButton key={k} label={t(k === 'line' ? 'lineShape' : k)} onClick={() => add(k)}>
+            <IconButton
+              key={k}
+              disabled={!!path}
+              label={t(k === 'line' ? 'lineShape' : k)}
+              onClick={() => add(k)}
+            >
               <Icon />
             </IconButton>
           ))}
           <IconButton
             label={t('newPath')}
             aria-pressed={!!path}
+            disabled={!!path?.length || errors.invalid}
             onClick={() => draw(path ? null : [])}
           >
             <PenTool />
           </IconButton>
-          <IconButton label={t('addText')} onClick={() => write({})}>
+          <IconButton label={t('addText')} disabled={!!path} onClick={() => write({})}>
             <Type />
           </IconButton>
           <IconButton
@@ -1416,7 +1502,16 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </IconButton>
         </Bed>
         <DecimalScope.Provider value={errors.report}>
-          {headOpen ? (
+          {path ? (
+            <PenInspector
+              recovered={!!initial.pen && !initial.outdated && path[0] === initial.pen.points[0]}
+              layer={layer.name}
+              points={path}
+              draw={draw}
+              unit={project.unit}
+              finish={finishPath}
+            />
+          ) : headOpen ? (
             <HeadPanel
               close={closeHead}
               place={available && !placeIssue ? () => place('head') : undefined}
