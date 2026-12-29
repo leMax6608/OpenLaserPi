@@ -3,6 +3,9 @@ import {
   CopyPlus,
   Circle,
   FileCode2,
+  Frame,
+  PanelRightOpen,
+  PanelRightClose,
   FolderOpen,
   Hexagon,
   Minus,
@@ -199,7 +202,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [grid, configure] = useState(false)
   const errors = useDecimalErrors()
   const [transfer, adapt] = useState(false)
-  const [review, preview] = useState(false)
+  const [review, preview] = useState<'program' | 'frame' | null>(null)
+  const [focusMode, focusCanvas] = useState(false)
   const [busy, wait] = useState(false)
   const [dxf, units] = useState<File>()
   const [pdf, documentFile] = useState<File>()
@@ -480,6 +484,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     (o) => project.layers.find((l) => l.id === o.layer)?.visible,
   )
   const mismatch = !fitsMachine(project, m)
+  const blocked =
+    !online ||
+    busy ||
+    (!m.simulation && !readyForWork(m)) ||
+    !available ||
+    errors.invalid ||
+    mismatch ||
+    !validName(project.name)
+
   return (
     <>
       <header className="studio-actions row">
@@ -545,6 +558,13 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                 <CopyPlus />
               </IconButton>
             )}
+            <IconButton
+              label={t('frameStudio')}
+              disabled={blocked}
+              onClick={() => preview('frame')}
+            >
+              <Frame />
+            </IconButton>
             <Button
               variant="primary"
               title={
@@ -556,16 +576,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                       ? t('usbPrepare')
                       : t('review')
               }
-              disabled={
-                !online ||
-                busy ||
-                (!m.simulation && !readyForWork(m)) ||
-                !available ||
-                errors.invalid ||
-                mismatch ||
-                !validName(project.name)
-              }
-              onClick={() => preview(true)}
+              disabled={blocked}
+              onClick={() => preview('program')}
             >
               <FileCode2 />
               {t('generate')}
@@ -577,12 +589,26 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             {t('download')}
           </Button>
         )}
+        <IconButton
+          label={t(focusMode ? 'showInspector' : 'focusCanvas')}
+          aria-pressed={focusMode}
+          onClick={() => focusCanvas(!focusMode)}
+        >
+          {focusMode ? <PanelRightOpen /> : <PanelRightClose />}
+        </IconButton>
       </header>
       {!canOperate && <Notice tone="info">{t('readOnly')}</Notice>}
       {(!m.profile.width || !m.profile.height) && <Notice>{t('areaUnknown')}</Notice>}
       {errors.invalid && (
         <Notice tone="error">
-          <button type="button" className="link" onClick={errors.focus}>
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              focusCanvas(false)
+              requestAnimationFrame(() => errors.focus())
+            }}
+          >
             {t('studioInputError')}
           </button>
         </Notice>
@@ -598,7 +624,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           )}
         </Notice>
       )}
-      <div className="studio-grid" inert={busy}>
+      <div className={'studio-grid' + (focusMode ? ' focus-canvas' : '')} inert={busy}>
         <Bed
           nodes={nodes}
           locked={locked}
@@ -672,7 +698,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       {recipe && (
         <RecipeEditor initial={recipe} close={() => savePreset(undefined)} done={reload} />
       )}
-      {review && <Review project={project} close={() => preview(false)} />}
+      {review && (
+        <Review project={project} framing={review === 'frame'} close={() => preview(null)} />
+      )}
       {pdf && <PdfImport file={pdf} close={() => documentFile(undefined)} add={addShape} />}
       {dxf && <Units close={() => units(undefined)} select={(unit) => void upload(dxf, unit)} />}
       {text && (

@@ -37,6 +37,13 @@ INTERVAL = 0.235
 STALE = 1.15
 MAX_BUFFER = 4096
 MAX_MESSAGES = 96
+# Match only printable ROM diagnostics before a GRBL greeting. Never discard input
+# after the opening window or consume a protocol response as boot noise.
+ROM_LINE = re.compile(
+    rb"(?:ets [A-Za-z]{3} +[0-9]{1,2} [0-9]{4} [0-9:]{8}|rst:0x[0-9a-fA-F]+ ?\([A-Z0-9_]+\),boot:0x[0-9a-fA-F]+ ?\([A-Z0-9_]+\)|"
+    rb"configsip: [0-9]+, SPIWP:0x[0-9a-fA-F]+|clk_drv:0x[0-9a-fA-F]+(?:,[a-z0-9_]+:0x[0-9a-fA-F]+){1,6}|"
+    rb"mode:[A-Z]+, clock div:[0-9]+|load:0x[0-9a-fA-F]+,len:[0-9]+|entry 0x[0-9a-fA-F]+)"
+)
 LOCK_NOTICE = "[MSG:'$H'|'$X' to unlock]"
 QUERIES = {"$I", "$$", "$G", "$#", "$N"}
 
@@ -66,6 +73,7 @@ class Channel:
         observe: Callable[[Report], None],
     ):
         self.link = link
+        self.phase = "usbGreeting"
         self.trace = Trace()
         self.poll_ns = 0
         self.pulse = pulse
@@ -147,7 +155,11 @@ class Channel:
             "badFrame",
         )
         check(report.fields.get("Ov", "100,100,100") == "100,100,100", "usbOverride", 409)
-        check(set(report.fields) <= {"MPos", "WCO", "Ov", "FS", "Bf", "Ln", "A", "Pn"}, "badFrame")
+        check(re.fullmatch(r"[0-9]{1,10}", report.fields.get("Heap", "0")), "badFrame")
+        check(
+            set(report.fields) <= {"Heap", "MPos", "WCO", "Ov", "FS", "Bf", "Ln", "A", "Pn"},
+            "badFrame",
+        )
         self.trace.status(
             report.state if report.substate is None else f"{report.state}:{report.substate}",
             self.poll_ns,
@@ -233,14 +245,20 @@ class Channel:
         """Only tolerate a single startup banner during the isolated opening window."""
         deadline = time.monotonic() + settle
         count = 0
+        rom = False
         while time.monotonic() < deadline:
             self.pulse()
             raw = self._frame()
             if raw is None:
                 continue
             count += 1
-            check(count <= 6, "badFrame")
+            check(count <= 24, "badFrame")
             if raw in (b"\n", b"\r\n"):
+                continue
+            if not self.received_banner and ROM_LINE.fullmatch(
+                raw.removesuffix(b"\n").removesuffix(b"\r")
+            ):
+                rom = True
                 continue
             event = self.adapter.parse(raw)
             if event.kind == "reset" and not self.received_banner:
@@ -257,16 +275,41 @@ class Channel:
                 self._event(raw)
                 raise Problem("badFrame")
 
+        check(not rom or self.received_banner, "badFrame")
+
+    def read_only_status(self, settle: float = 2.0) -> str:
+        """One status poll for diagnostics, with no identity or motion authority."""
+        self._boot(settle)
+        self.phase = "usbFirstStatus"
+        self._boundary()
+        self._poll()
+        for _ in range(512):
+            self.pulse()
+            raw = self._frame()
+            check(time.monotonic() - self.last_poll < STALE, "timeout", 503)
+            if raw is None or raw in (b"\n", b"\r\n"):
+                continue
+            event = self._event(raw)
+            check(event.kind == "status", "badFrame")
+            self._boundary()
+            report: Report = event.value
+            return report.state
+        raise Problem("timeout", 503)
+
     def identify(self, *, settle: float = 2.0, air: bool = False) -> Evidence:
         """Read-only transaction while external protection is active."""
         self._boot(settle)
+        self.phase = "usbFirstStatus"
         before = self.status()
         initial = stationary(before, alarm=self.lock_notice, air=air)
+        self.phase = "usbBuildReply"
         identity = [e.value for e in self._query("$I")]
         firmware = version(identity)
         extra = esp32.queries(identity, firmware)
+        self.phase = "usbStartupReply"
         startup = self._query("$N")
-        check([e.value for e in startup] == ["$N0=", "$N1="], "usbStartup", 409)
+        check(sorted(e.value for e in startup) == ["$N0=", "$N1="], "usbStartup", 409)
+        self.phase = "usbSettingsReply"
         settings: dict[int, float] = {}
         for e in self._query("$$"):
             code, value = e.value
@@ -283,6 +326,7 @@ class Channel:
                     409,
                 )
             named[key] = self._named(key)
+        self.phase = "usbCoordinateReply"
         self.modes(air, ready=True)
         origin = self.origin()
         report = self.status()

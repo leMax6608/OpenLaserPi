@@ -112,14 +112,21 @@ def inspect(
         check(time.monotonic() < deadline, "timeout")
         check(cmd in allowed, "forbidden", 403)
         check(port.write(cmd) == len(cmd), "linkLost")
+        partial = bytearray()
         for _ in range(160):
             check(time.monotonic() < deadline, "timeout")
             check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
             raw = port.readline(MAX_FRAME + 1)
             check(time.monotonic() < deadline, "timeout")
-            if not raw or raw in (b"\r\n", b"\n"):
+            partial.extend(raw)
+            check(len(partial) <= MAX_FRAME, "badFrame")
+            if not partial.endswith(b"\n"):
                 continue
-            check(raw.endswith(b"\n"), "badFrame")
+            raw = bytes(partial)
+            partial.clear()
+            if raw in (b"\r\n", b"\n"):
+                continue
+            check(b"\r" not in raw.removesuffix(b"\r\n"), "badFrame")
             event = adapter.parse(raw)
             if event.kind == "status":
                 current = event.value
@@ -163,6 +170,7 @@ def inspect(
                     {"reset": "reset", "alarm": "alarm"}.get(event.kind, "controllerError")
                 )
         else:
+            check(not partial, "badFrame")
             raise Problem("timeout")
         if cmd in (b"$I\n", b"$I+\n"):
             families = [a for a in ADAPTERS.values() if a().identify(metadata)]
@@ -213,6 +221,16 @@ def probe(
         link.port = profile.port
         check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
         link.open()
+        if profile.protocol == "grbl":
+            from openlaserpi.transport.grbl_channel import Channel
+
+            def pulse() -> None:
+                check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
+
+            wire = Channel(link, pulse, lambda _: None)
+            wire._boot(2.0)
+            check(not wire.buffer, "badFrame")
+            check(not wire.lock_notice, "alarm", 409)
         return inspect(link, ADAPTERS[profile.protocol](), observe=observe)
     except (OSError, ValueError, serial.SerialException) as exc:
         raise Problem("linkLost", 503) from exc

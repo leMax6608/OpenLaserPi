@@ -1,3 +1,4 @@
+import { DeviceChoice, Recovery } from '../components/DeviceLogin'
 import { useState, useEffect, useCallback } from 'react'
 import { KeyRound } from 'lucide-react'
 import { api, post, ApiError } from '../api/http'
@@ -41,6 +42,8 @@ function PasswordField({
 function PasswordChange({ close }: { close: () => void }) {
   const { t } = useLang()
   const { action, user } = useApp()
+  const [device, chooseDevice] = useState(false)
+  const [recovery, showRecovery] = useState('')
   const [password, old] = useState('')
   const [replacement, update] = useState('')
   const [confirmation, repeat] = useState('')
@@ -49,14 +52,28 @@ function PasswordChange({ close }: { close: () => void }) {
     if (busy) return
     wait(true)
     const success = await action(async () => {
-      if (replacement.trim().length < 12) throw new ApiError('passwordShort')
-      if (replacement !== confirmation) throw new ApiError('passwordMismatch')
-      await post('/me/password', { password, replacement })
+      if (!device && replacement !== confirmation) throw new ApiError('passwordMismatch')
+      const result = await post<{ recoveryKey?: string }>('/me/password', {
+        password,
+        replacement: device ? '' : replacement,
+        passwordless: device,
+      })
+      if (result.recoveryKey) {
+        old('')
+        showRecovery(result.recoveryKey)
+        return
+      }
       location.hash = ''
       window.dispatchEvent(new Event('sessionexpired'))
     })
     if (!success) wait(false)
   }
+  if (recovery)
+    return (
+      <Modal requireAction title={t('withoutPassword')} close={() => location.reload()}>
+        <Recovery value={recovery} done={() => location.reload()} />
+      </Modal>
+    )
   return (
     <Modal title={t('passwordTitle')} close={close}>
       <form
@@ -66,22 +83,136 @@ function PasswordChange({ close }: { close: () => void }) {
           void submit()
         }}
       >
-        <Notice>{t('passwordSignOut')}</Notice>
+        <Notice>{t(device ? 'deviceRotate' : 'passwordSignOut')}</Notice>
         <input type="hidden" name="username" autoComplete="username" value={user.name} />
-        <PasswordField label={t('currentPassword')} value={password} set={old} current />
-        <PasswordField label={t('newPassword')} value={replacement} set={update} />
-        <PasswordField label={t('repeatPassword')} value={confirmation} set={repeat} />
+        <PasswordField
+          label={t(user.passwordless ? 'recoveryKey' : 'currentPassword')}
+          value={password}
+          set={old}
+          current
+        />
+        <DeviceChoice
+          checked={device}
+          change={(v) => {
+            chooseDevice(v)
+            update('')
+            repeat('')
+          }}
+        />
+        {!device && (
+          <>
+            <PasswordField label={t('newPassword')} value={replacement} set={update} />
+            <PasswordField label={t('repeatPassword')} value={confirmation} set={repeat} />
+          </>
+        )}
         <Button variant="primary" type="submit" disabled={busy}>
-          {t('passwordAction')}
+          {t(device ? 'trustBrowser' : 'passwordAction')}
         </Button>
       </form>
     </Modal>
   )
 }
 
-export function Sessions() {
+export function EditAccount({
+  target,
+  close,
+  refresh,
+}: {
+  target: User
+  close: () => void
+  refresh: () => Promise<void>
+}) {
+  const { t } = useLang()
+  const { user, action, setUser } = useApp()
+  const [name, rename] = useState(target.name)
+  const [password, confirm] = useState('')
+  const [replacement, reset] = useState('')
+  const [repeat, match] = useState('')
+  const [busy, wait] = useState(false)
+  const self = user.id === target.id
+  async function submit() {
+    if (busy) return
+    wait(true)
+    const success = await action(async () => {
+      if (replacement !== repeat) throw new ApiError('passwordMismatch')
+      await api('/users/' + target.id + '/access', 'PUT', {
+        name,
+        password,
+        replacement: replacement || undefined,
+      })
+      if (self) setUser(await api<User>('/me'))
+      await refresh()
+    })
+    if (success) close()
+    else wait(false)
+  }
+  return (
+    <Modal title={t('editAccount', { name: target.name })} close={close}>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <Field label={t('username')}>
+          <input
+            value={name}
+            onChange={(e) => rename(e.target.value)}
+            required
+            minLength={2}
+            maxLength={48}
+            autoComplete="off"
+          />
+        </Field>
+        <small>{t('usernameHelp')}</small>
+        {!self && (
+          <>
+            <Notice>{t('adminReset')}</Notice>
+            <Field label={t('newPassword')}>
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={replacement}
+                maxLength={256}
+                onChange={(e) => {
+                  reset(e.target.value)
+                  if (!e.target.value) match('')
+                }}
+              />
+            </Field>
+            {replacement && (
+              <PasswordField label={t('repeatPassword')} value={repeat} set={match} />
+            )}
+          </>
+        )}
+        <PasswordField
+          label={t(user.passwordless ? 'recoveryKey' : 'currentPassword') + ' · ' + user.name}
+          value={password}
+          set={confirm}
+          current
+        />
+        <Button
+          variant="primary"
+          type="submit"
+          disabled={busy || (!replacement && name === target.name)}
+        >
+          {t('save')}
+        </Button>
+      </form>
+    </Modal>
+  )
+}
+
+export function Sessions({ edit }: { edit: () => void }) {
   const { t, language } = useLang()
-  const { action } = useApp()
+  const { action, user } = useApp()
+  const [pairing, showPairing] = useState('')
+  useEffect(() => {
+    if (!pairing) return
+    const handle = setTimeout(() => showPairing(''), 180000)
+    return () => clearTimeout(handle)
+  }, [pairing])
   const [sessions, set] = useState<Session[]>([])
   const [visible, open] = useState(false)
   const refresh = useCallback(async () => set(await api('/me/sessions')), [])
@@ -91,6 +222,7 @@ export function Sessions() {
   const revoke = () =>
     void action(async () => {
       await api('/me/sessions', 'DELETE')
+      showPairing('')
       await refresh()
     }, t('sessionUpdated'))
   return (
@@ -103,6 +235,29 @@ export function Sessions() {
         </Button>
       }
     >
+      <Button onClick={edit}>{t('editAccount', { name: user.name })}</Button>
+      {user.passwordless && (
+        <>
+          <Button
+            onClick={() =>
+              void action(async () => showPairing((await post<{ code: string }>('/me/pair')).code))
+            }
+          >
+            {t('pairDevice')}
+          </Button>
+          {pairing && (
+            <Modal title={t('pairDevice')} close={() => showPairing('')}>
+              <div className="stack">
+                <Notice>{t('pairInstructions', { name: user.name })}</Notice>
+                <code className="wrap-code" dir="ltr">
+                  {pairing}
+                </code>
+                <Button onClick={() => showPairing('')}>{t('close')}</Button>
+              </div>
+            </Modal>
+          )}
+        </>
+      )}
       <details>
         <summary onClick={() => void action(refresh)}>
           {t('sessions')} · {sessions.length}
@@ -138,7 +293,7 @@ export function RoleChange({
   refresh: () => Promise<void>
 }) {
   const { t } = useLang()
-  const { action } = useApp()
+  const { action, user } = useApp()
   const [password, update] = useState('')
   const [role, assign] = useState<Role>(target.role)
   const [busy, wait] = useState(false)
@@ -161,7 +316,9 @@ export function RoleChange({
           void submit()
         }}
       >
-        <Notice>{t('roleNotice', { name: target.name })}</Notice>
+        <Notice>
+          {t(user.passwordless ? 'deviceRoleNotice' : 'roleNotice', { name: target.name })}
+        </Notice>
         <Field label={t('role')}>
           <select value={role} onChange={(e) => assign(e.target.value as Role)}>
             {['monitor', 'operator', 'admin'].map((r) => (
@@ -171,7 +328,12 @@ export function RoleChange({
             ))}
           </select>
         </Field>
-        <PasswordField label={t('currentPassword')} value={password} set={update} current />
+        <PasswordField
+          label={t(user.passwordless ? 'recoveryKey' : 'currentPassword')}
+          value={password}
+          set={update}
+          current
+        />
         <Button type="submit" variant="primary" disabled={busy || role === target.role}>
           {t('roleAction')}
         </Button>

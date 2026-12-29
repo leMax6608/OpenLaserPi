@@ -47,6 +47,7 @@ def profile(client):
     return "/api/profiles/" + client.post("/api/profiles", json=PROFILE).json()["id"]
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_observations_are_separate_from_profiles_and_permissions(client, monkeypatch, tmp_path):
     def forbidden(*args, **kwargs):
         pytest.fail("A hardware log must never perform device operations")
@@ -106,6 +107,7 @@ def test_observations_are_separate_from_profiles_and_permissions(client, monkeyp
 
 
 @pytest.mark.parametrize("role", ["monitor", "operator", "read", "operate"])
+@pytest.mark.usefixtures("example_profiles")
 def test_observations_require_admin_session(client, role):
     assert client.put(S30, json=EDIT).is_success
     headers = {}
@@ -146,11 +148,13 @@ def test_observations_require_admin_session(client, role):
         {"enabled": True},
     ],
 )
+@pytest.mark.usefixtures("example_profiles")
 def test_bad_notes(client, patch):
     assert client.put(S30, json={**EDIT, "notes": patch}).status_code == 422
     assert client.get(S30).json()["revision"] == 0
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_invalid_or_unrelated_reports_and_forged_samples_never_stored(client):
     assert client.get(SIM).status_code == 409
     assert client.put(SIM, json=EDIT).status_code == 409
@@ -168,6 +172,7 @@ def test_invalid_or_unrelated_reports_and_forged_samples_never_stored(client):
     assert not client.get(S30).json()["updated"]
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_profile_history_begins_empty_and_expires_in_step(client, tmp_path):
     url = profile(client)
     path = url + "/validation"
@@ -196,6 +201,7 @@ def test_profile_history_begins_empty_and_expires_in_step(client, tmp_path):
         assert db.execute("SELECT count(*) FROM hardware_logs").fetchone() == (0,)
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_tombstone_stops_old_drafts_and_prior_revision_can_be_erased(client):
     url = profile(client)
     path = url + "/validation"
@@ -213,6 +219,7 @@ def test_tombstone_stops_old_drafts_and_prior_revision_can_be_erased(client):
     assert client.get(path).json()["previous"] == []
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_backup_and_restoration_keep_notes_private_and_revoke_sessions(
     client, setup_data, tmp_path
 ):
@@ -241,6 +248,7 @@ def test_backup_and_restoration_keep_notes_private_and_revoke_sessions(
 
 
 @pytest.mark.parametrize("change", ["checksum", "payload", "profile", "revision"])
+@pytest.mark.usefixtures("example_profiles")
 def test_backup_rejects_misbound_observations(client, tmp_path, change):
     assert client.put(S30, json=EDIT).is_success
     with closing(sqlite3.connect(tmp_path / "state.sqlite")) as db, db:
@@ -302,6 +310,7 @@ def test_board_label_allowlist(name, expected, monkeypatch, tmp_path):
     assert measurements.board_name() == expected
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_bounded_sampling_and_sanitized_summary(client, monkeypatch):
     monkeypatch.setattr(measurements, "INTERVAL", 0.005)
     before = client.get("/api/status").json()["machine"]
@@ -323,6 +332,7 @@ def test_bounded_sampling_and_sanitized_summary(client, monkeypatch):
 
 
 @pytest.mark.parametrize("concurrent", ["logout", "edited", "removed", "changed", "failure"])
+@pytest.mark.usefixtures("example_profiles")
 def test_observation_rechecks_access_and_revision_without_blocking_others(
     client, monkeypatch, concurrent
 ):

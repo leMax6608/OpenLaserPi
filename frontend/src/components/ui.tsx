@@ -118,11 +118,13 @@ export function Modal({
   children,
   close,
   wide = false,
+  requireAction = false,
 }: {
   title: string
   children: ReactNode
   close: () => void
   wide?: boolean
+  requireAction?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const context = useContext(AppContext)
@@ -143,14 +145,16 @@ export function Modal({
       onCancel={(event) => {
         event.preventDefault()
         event.stopPropagation()
-        close()
+        if (!requireAction) close()
       }}
     >
       <div className="section-title">
         <h2>{title}</h2>
-        <IconButton label={t('close')} onClick={close}>
-          <X />
-        </IconButton>
+        {!requireAction && (
+          <IconButton label={t('close')} onClick={close}>
+            <X />
+          </IconButton>
+        )}
       </div>
       {commands}
       {children}

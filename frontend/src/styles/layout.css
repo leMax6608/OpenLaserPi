@@ -907,3 +907,12 @@ dialog > .surface-status {
 .controller-incident small {
   margin-top: 6px;
 }
+
+.account-link {
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.account-link:hover b {
+  text-decoration: underline;
+}

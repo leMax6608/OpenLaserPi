@@ -16,6 +16,8 @@ from openlaserpi.authentication.service import (
     NewUser,
     Preferences,
     Reader,
+    Registration,
+    SignIn,
     verify,
 )
 from openlaserpi.configuration.profiles import Language, Profile, Theme
@@ -25,6 +27,10 @@ from openlaserpi.database.store import now
 router = APIRouter(prefix="/api", tags=["accounts"])
 
 
+class EditUser(Login):
+    replacement: str | None = Field(default=None, min_length=1, max_length=256, repr=False)
+
+
 class Dashboard(Model):
     recent: StrictBool = True
     health: StrictBool = True
@@ -32,7 +38,7 @@ class Dashboard(Model):
     tools: StrictBool = True
 
 
-class Setup(Login):
+class Setup(Registration):
     language: Language
     theme: Theme = "system"
     mode: Literal["simulation", "diagnostics"]
@@ -84,7 +90,7 @@ async def setup(data: Setup, request: Request, response: Response):
         auth.db.record("profiles", data.profile)["data"]
     )
     check(profile.simulated == (data.mode == "simulation"), "profileMismatch")
-    hashed = await auth.hash_new(data)
+    hashed, recovery = await auth.enroll(data.password, data.passwordless)
     with auth.db.atomic():
         check(not auth.ready(), "configured", 409)
         key = auth.add(data, hashed, "admin", data.language, data.theme)
@@ -97,17 +103,24 @@ async def setup(data: Setup, request: Request, response: Response):
         result = auth.session(response, key)
     auth.setup_key.unlink(missing_ok=True)
     svc.machine.select(pid)
-    return result
+    return {**result, **({"recoveryKey": recovery} if recovery else {})}
 
 
 @router.post("/login")
-async def login(data: Login, request: Request, response: Response):
+async def login(data: SignIn, request: Request, response: Response):
     auth = attempt(request)
     account = auth.db.one("SELECT id,password FROM users WHERE name=? AND disabled=0", data.name)
-    async with auth.hash_lock:
-        valid = await asyncio.to_thread(
-            verify, data.password, account["password"] if account else ""
+    if data.pairing:
+        valid = bool(
+            account
+            and account["password"].endswith(":device")
+            and auth.consume(account["id"], data.password)
         )
+    else:
+        async with auth.hash_lock:
+            valid = await asyncio.to_thread(
+                verify, data.password, account["password"] if account else ""
+            )
     if (
         not valid
         or not account
@@ -162,17 +175,24 @@ async def dashboard_preferences(data: Dashboard, who: Reader, request: Request):
     return data
 
 
+@router.post("/me/pair")
+async def pair_browser(who: Reader, request: Request):
+    auth: Auth = request.app.state.service.auth
+    return {"code": auth.pair(who), "seconds": 180}
+
+
 @router.post("/me/password")
 async def change_password(data: ChangePassword, who: Reader, request: Request, response: Response):
     auth: Auth = request.app.state.service.auth
     await auth.confirm(who, data.password)
-    check(data.password != data.replacement, "passwordReuse")
-    hashed = await auth.hash_new(Login(name=who.name, password=data.replacement))
+    hashed, recovery = await auth.enroll(data.replacement, data.passwordless)
     with auth.db.atomic():
         who.recheck(auth.db)
         auth.db.execute("UPDATE users SET password=? WHERE id=?", hashed, who.id)
         auth.db.execute("DELETE FROM credentials WHERE user=?", who.id)
         auth.db.audit(who.id, "password.change")
+        if recovery:
+            return {**auth.session(response, who.id), "recoveryKey": recovery}
     response.delete_cookie(COOKIE, secure=auth.cfg.secure, httponly=True, samesite="strict")
     return {"ok": True}
 
@@ -196,6 +216,7 @@ async def revoke_sessions(who: Reader, request: Request):
     revoked = db.execute(
         "DELETE FROM credentials WHERE user=? AND scope='session' AND hash<>?", who.id, who.key
     ).rowcount
+    request.app.state.service.auth.pairings.pop(who.id, None)
     db.audit(who.id, "session.revokeOthers")
     return {"revoked": revoked}
 
@@ -210,11 +231,33 @@ async def users(who: Administrator, request: Request):
 @router.post("/users")
 async def new_user(data: NewUser, who: Administrator, request: Request):
     auth: Auth = request.app.state.service.auth
-    hashed = await auth.hash_new(data)
+    hashed, recovery = await auth.enroll(data.password, data.passwordless)
     who.recheck(auth.db)
     key = auth.add(data, hashed, data.role, data.language)
     auth.db.audit(who.id, "user.create", key)
-    return {"id": key}
+    return {"id": key, **({"recoveryKey": recovery} if recovery else {})}
+
+
+@router.put("/users/{key}/access")
+async def edit_user(key: str, data: EditUser, who: Reader, request: Request):
+    auth: Auth = request.app.state.service.auth
+    check(key == who.id or who.role == "admin", "forbidden", 403)
+    check(key != who.id or data.replacement is None, "selfLock", 409)
+    await auth.confirm(who, data.password)
+    hashed = (await auth.enroll(data.replacement, False))[0] if data.replacement else None
+    with auth.db.atomic():
+        who.recheck(auth.db)
+        check(
+            auth.db.execute("UPDATE users SET name=? WHERE id=?", data.name, key).rowcount,
+            "notFound",
+            404,
+        )
+        if hashed:
+            auth.db.execute("UPDATE users SET password=? WHERE id=?", hashed, key)
+            auth.db.execute("DELETE FROM credentials WHERE user=?", key)
+            auth.db.audit(who.id, "user.password.reset", key)
+        auth.db.audit(who.id, "user.rename", key)
+    return {"ok": True}
 
 
 @router.put("/users/{key}")

@@ -62,6 +62,7 @@ def preview(lines: Iterable[str], ctx: Context, limit: int = MAX_SEGMENTS) -> di
     tail: tuple[Block, int, float, int, int] | None = None
     bounds = [math.inf, math.inf, -math.inf, -math.inf]
     mark = bounds.copy()
+    contour = bounds.copy()
     seconds = travel = burn = feed = power = 0.0
     step = 1
     seen = count = 0
@@ -81,6 +82,9 @@ def preview(lines: Iterable[str], ctx: Context, limit: int = MAX_SEGMENTS) -> di
             include(bounds, x, y)
             if b.pwm:
                 include(mark, x, y)
+            # Zero-power Studio paths retain M4 and use G1 between rapid moves.
+            if b.motion in (1, 2, 3) and b.spindle == 4:
+                include(contour, x, y)
         if b.layer not in layers and len(layers) < 128:
             layers.append(b.layer)
         layer = layers.index(b.layer) if b.layer in layers else -1
@@ -114,6 +118,7 @@ def preview(lines: Iterable[str], ctx: Context, limit: int = MAX_SEGMENTS) -> di
     return {
         "bounds": bounds,
         "markBounds": mark if burn else None,
+        "frameBounds": (mark if burn else contour if math.isfinite(contour[0]) else bounds).copy(),
         "total": count,
         "seconds": round(seconds, 3),
         "burn": round(burn, 3),

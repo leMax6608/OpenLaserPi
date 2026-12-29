@@ -1,6 +1,16 @@
 # Compatibility and test results
 
-**Simulation only.** Physical motion and laser output are disabled in every build. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
+**Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
+
+## USB diagnostics, accounts and framing · 2026-12-29
+
+| Environment | Result |
+| --- | --- |
+| Raspberry Pi 5, ARM64, Python 3.13.5, earlier alpha.2 build | Existing native service restarted with idle simulator selected. Direct LAN requests from macOS returned the web app and health report. Protected status returned 401 without a session. The host later stopped responding. No evidence of the controller response was available. Deployment of these changes and diagnosis on the physical machine remain unverified. |
+| macOS arm64, Chromium | 54 browser journeys passed. Covered a clean simulator-only catalog, adding a laser, admin rename, status-only poll followed by a separate survey through a private PTY, and a 30 × 20 mm zero-power Studio frame left queued. Reviewed desktop and narrow Studio images. Three Chromium journeys passed after regrouping settings. Two additional WebKit journeys covered account editing, the frame and the S30 simulation. |
+| macOS arm64, GRBL 1.1h AVR emulator | 10 scenarios passed. Rectangle reported PWM 0. No optical or physical testing. |
+| macOS arm64, Python and TypeScript | 116 client tests passed. 105 targeted account, USB and protocol cases passed. A later full run found a duplicated translation key. Reused the existing translation and reran both languages. Account and document tests also covered session and token revocation following an administrator reset. Verified the server archive in a disposable directory, including simulator setup, restart and sign-in with the recovery key. |
+| Physical S30 5 W | Not tested. A power switch alone does not qualify the installation. Keep emission and motors independently isolated during any approved initial inspection. Validate startup, baud rate, firmware, coordinate conventions and independent protection locally before controlled motion. |
 
 ## Published preview
 
@@ -15,6 +25,9 @@
 | Machine | Simulator, protocol fixtures and serial loopback | SCULPFUN S30, physical controls and protective equipment remain unverified. |
 
 ## Development builds
+
+- 2026-12-29, local macOS arm64. Browser sign-in and subnet filtering passed 31 API tests including one-time code expiry and replay, account rotation, role checks and rejected WebSockets. The broader account, storage, simulator and system selection passed 64 checks before the subnet cases were added. 116 frontend tests passed. Seven Chromium journeys passed after correcting the English button name and using an isolated browser context for the mobile accessibility scan.
+- Raspberry Pi 5 Model B Rev 1.0, ARM64, Python 3.13.5. The managed alpha.2 server returned HTTP 200 on the direct wired and wireless LAN addresses and mDNS name, and HTTP 401 on unauthenticated status. No physical controller operation was tested.
 
 - [Native upgrade and rollback](https://github.com/leMax6608/OpenLaserPi/actions/runs/52377170497) on x64 and ARM64 recovered a deleted program, snapshot and private preset. Restoring the rescue copy recovered the newer material history.
 - The [controller tests](firmware.md) run GRBL 1.1h in a virtual microcontroller. One test supplements the simulated timer.

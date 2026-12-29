@@ -103,6 +103,7 @@ def test_save_pair_delete_and_replay_saved_snapshot(client):
         assert item["settings"]["power"] == item["pwm"] == 0
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_incomplete_profile_accepts_untested_notes_only_and_never_activates(client):
     name = "sculpfun-s30"
     material = preset("cut", name)

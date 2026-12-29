@@ -19,10 +19,11 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | Path | Contract |
 | --- | --- |
 | `/health`, `/setup` | Public health and initial setup state. First setup creates a local administrator. Remote first run requires the one-time pairing code. |
-| `/login`, `/logout`, `/me` | Create or revoke a session, read identity or update language and theme. Session-only account endpoints include `/me/password`, `/me/sessions` and `/me/dashboard`. |
+| `/login`, `/logout`, `/me` | Create or revoke a session, read identity or update language and theme. Password-free registration or rotation sets `passwordless` to true and omits the new password. Save the returned `recoveryKey` once. `POST /me/pair` returns a short-lived code for that account. Submit the code as `password` with `pairing: true` and the username in `name` to `POST /login`. See [accounts](../configuration/accounts.md). Session-only account endpoints include `/me/password`, `/me/sessions` and `/me/dashboard`. |
 | `/users`, `/tokens` | Administrator account management and per-session token management. Credentials are only returned once. |
 | `/status`, `/events` | Authenticated current snapshot and server-to-client WebSocket snapshots |
 | `/profiles/{id}/validation` | Administrator sessions only. [Private observations, host sampling and a shareable report](profiles.md#hardware-log). |
+| `PUT /users/{id}/access` | Rename your account using the new `name` and current `password` or recovery key. An administrator may rename another account or set a `replacement` password for it. |
 | `/profiles` | List, create or explicitly select a profile. After alpha.1, deletion and editing both require a current `revision`. See the [schema and profile history](profiles.md). |
 | `/machine/control`, `/machine/console`, `/machine/log` | Simulator control, selected read-only simulator queries and their recent responses. On an active USB connection, only pause and software stop go through this control route. |
 | `/machine/usb/*` | [Experimental supervised GRBL](#supervised-usb). No general serial proxy. |
@@ -52,7 +53,7 @@ All routes in this section are relative to `/api/machine/usb`. Requests tied to 
 | Route | Authorization and effect |
 | --- | --- |
 | `GET /configuration` | Operator session. Inspect eligibility, review stage and the selected local input's availability. Only administrators receive the keyboard inventory. The inventory reads metadata without opening input or serial devices. A lost read permission is `keyAccess`. |
-| `GET /inventory`, `POST /survey` | Administrator session. Enumerate unique ports, then use an expiring single-use ticket for one explicit, isolated read. The survey stores no profile and does not connect for control. |
+| `GET /inventory`, `POST /survey` | Administrator session. Enumerate unique ports, then use an expiring single-use ticket for one explicit, isolated read. With `statusOnly: true` the server requests only `?` and returns the last GRBL state. Use a fresh ticket for a full survey. The survey stores no profile and does not connect for control. |
 | `POST /enroll` | Administrator session. With a custom profile, issue a separate review using a ticket from `/api/machine/ports`. The local administrator must inspect and authorize the matching fingerprint independently at the Pi. |
 | `POST /open` | Operator session, physically isolated machine and a current local installation record. Begins identification. A successful response does not imply the connection is ready. Await the new state. |
 | `GET /evidence` | Administrator session, fresh connection. Returns firmware, the numeric XY settings used for qualification, selected named settings, reported work offset at check, reviewed bed corner, effective feed limit and Unix check time. Reads immutable evidence without any additional controller queries. No device ID, installation digest or setup ticket is returned. |

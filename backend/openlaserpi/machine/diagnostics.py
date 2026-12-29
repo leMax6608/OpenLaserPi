@@ -51,6 +51,7 @@ class Diagnostics:
         *,
         qualify: bool = False,
         survey_baud: Baud | None = None,
+        status_only: bool = False,
     ) -> asyncio.Task[dict[str, Any]]:
         check(not self.busy, "unsafeState", 409)
         review = self.reviews.pop(ticket, None)
@@ -71,7 +72,13 @@ class Diagnostics:
                 )
             check(not watch and profile.protocol == "grbl", "capability")
             self.observation = None
-            work = asyncio.to_thread(enrollment.measure, profile, review.device)
+            if status_only:
+                check(survey_baud is not None and not qualify, "capability")
+                work = asyncio.to_thread(
+                    enrollment.measure, profile, review.device, status_only=True
+                )
+            else:
+                work = asyncio.to_thread(enrollment.measure, profile, review.device)
         elif watch:
             check(profile.protocol == "grbl", "capability")
             self.observation = Observation()

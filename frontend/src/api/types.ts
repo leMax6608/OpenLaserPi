@@ -2,6 +2,7 @@ export type Language = 'en' | 'de'
 export type Theme = 'light' | 'dark' | 'system'
 export type Role = 'admin' | 'operator' | 'monitor'
 export interface User {
+  passwordless?: boolean
   id: string
   name: string
   role: Role
@@ -245,6 +246,7 @@ export type PathTrace = [
 export interface Preview {
   program?: Program
   bounds: Bounds
+  frameBounds?: Bounds
   markBounds: Bounds | null
   total: number
   seconds: number

@@ -144,6 +144,7 @@ def test_stale_review_never_opens_source(client, changed, monkeypatch):
     assert not seen
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_revisions_and_profile_change_hide_stale_view(client):
     url = create(client)
     assert client.get("/api/status").json()["camerasRevision"] == 1

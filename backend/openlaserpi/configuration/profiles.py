@@ -87,5 +87,5 @@ def builtin_profiles() -> dict[str, Profile]:
 
 def seed_profiles(db: Store) -> None:
     for key, profile in builtin_profiles().items():
-        if not db.one("SELECT 1 FROM records WHERE id=?", key):
+        if key == "simulator" and not db.one("SELECT 1 FROM records WHERE id=?", key):
             db.save("profiles", key, profile.name, profile.model_dump(), "system")

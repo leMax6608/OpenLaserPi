@@ -28,7 +28,7 @@ class Fixture:
             raise Problem("physicalLocked", 403)
         return self.record
 
-    def measure(self, profile, expected):
+    def measure(self, profile, expected, *, status_only=False):
         assert profile.port == PROFILE.port and expected == DEVICES[0]
         lab = Lab()
         try:
@@ -37,6 +37,10 @@ class Fixture:
             else:
                 assert profile == PROFILE
             channel = Channel(lab.link, lambda: None, lambda _: None)
+            if status_only:
+                state = channel.read_only_status(settle=0)
+                assert list(lab.peer.events) == ["?"]
+                return {"state": state}
             evidence = channel.identify(settle=0)
             assert all(
                 cmd in ("?", "$G", "$I", "$#", "$N", "$$")

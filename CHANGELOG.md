@@ -4,6 +4,9 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Create your own laser profile and test USB status separately from controller inspection.
+- Rename accounts, reset user passwords and frame workpieces from Studio with zero output.
+
 ### Added
 
 - Prepare a [microSD image](docs/installation/card.md) on Windows, macOS or Linux. Download the matching Raspberry Pi OS or drop an existing file into Setup. Open the catalog in Raspberry Pi Imager and connect to the installed server over SSH.

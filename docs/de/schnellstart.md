@@ -30,7 +30,7 @@ make demo
 
 ## Den ersten Auftrag simulieren
 
-1. Wähle **Deutsch** und lege ein lokales Administratorkonto mit einem Passwort von mindestens zwölf Zeichen an. Wähle **Simulation** und bestätige das virtuelle Profil.
+1. Wähle **Deutsch** und lege ein lokales Administratorkonto mit einem eigenen Passwort oder über **Ohne Passwort** an. Wähle **Simulation** und bestätige das virtuelle Profil.
 2. Öffne **Hilfe → Übungsprojekt anlegen**. Du erhältst eine eigene Kompassrose. Beide Ebenen sind auf 0 % Leistung eingestellt.
 3. Wähle in Studio **G-Code erzeugen**. Prüfe Grenzen und Fahrwege, speichere das Programm und stelle es in die Warteschlange.
 4. Öffne unter **Aufträge** die **Vorprüfung**. Prüfe die Angaben, bestätige deine Anwesenheit und klicke auf **Simulation starten**. Jeder weitere Auftrag braucht eine neue Bestätigung.
@@ -62,7 +62,13 @@ Der Regler folgt den eingeblendeten Strecken. Bei großen Dateien überspringt e
 
 Öffne **G-Code ansehen** in der Dateivorschau oder in einem gespeicherten Auftrag. Bei einem Fehler mit Zeilennummer oder einer ausgewählten Fahrt kannst du direkt zur betroffenen Zeile springen. Kommentare und Leerzeilen zählen mit. Die Ansicht zeigt die unveränderten Befehle und erlaubt keine Ausgabe an die Maschine.
 
+## Konten im Entwicklungsstand verwalten
+
+Klicke in der Seitenleiste auf deinen Namen oder öffne **Einstellungen → Konto**. Du kannst deinen Namen bearbeiten oder über **Passwort ändern** auf die Anmeldung ohne Passwort umstellen. Speichere den Wiederherstellungsschlüssel privat. Administratoren können unter **Benutzer → Bearbeiten** andere Konten umbenennen und Passwörter zurücksetzen. Ein neues Passwort beendet die Sitzungen dieses Benutzers und widerruft seine API-Token.
+
 ## Werkstück ausrichten
+
+Im Entwicklungsstand öffnet das Rahmensymbol im Studio **Werkstück umfahren**. Prüfe die Maße und bestätige deine Anwesenheit. Der Server speichert den Auftrag und prüft die Grenzen. Der Auftrag bleibt nach der Rahmenfahrt in der Warteschlange. Die Helligkeit unter **Einstellungen → Werkstück umfahren** betrifft ausschließlich die Vorschau. Die Rahmenfahrt erfolgt ohne Laserleistung.
 
 Wähle im Simulator **Maschine → Position und Rahmen**. Setze einen Zielpunkt auf der Karte oder gib X und Y direkt ein. So kannst du die Position kontrollieren, bevor du **Bewegung simulieren** wählst. Mit den Pfeiltasten verschiebst du die Auswahl auf der Karte. **Nullpunkt setzen** übernimmt die aktuelle Kopfposition als Werkstücknullpunkt.
 
@@ -87,3 +93,11 @@ Mit [Setup](setup.md#pi-ohne-internetzugang) kannst du Abhängigkeiten über das
 - [Voraussetzungen für einen SCULPFUN S30](hardware.md)
 
 Ein Softwarestopp ersetzt keinen unabhängigen Not-Aus. Beachte Gerätehandbuch, geeignete Einhausung und Schutzbrille, Absaugung, Materialfreigabe und Brandschutz. Beaufsichtige eine reale Maschine immer persönlich.
+
+## Anmeldung ohne Passwort
+
+Wähle **Einstellungen → Passwort ändern → Ohne Passwort**. Bestätige mit dem bisherigen Passwort. Speichere den einmal angezeigten Wiederherstellungsschlüssel für das Konto sicher und getrennt vom Sicherungsschlüssel für Backups. Du benötigst ihn nach einer Abmeldung oder für sensible Änderungen. Der aktuelle Browser bleibt 30 Tage angemeldet. Andere Sitzungen und API-Schlüssel werden widerrufen.
+
+Auf dem Handy öffnest du dieselbe Serveradresse und wählst **Diesen Browser koppeln**. Am bereits angemeldeten Gerät erzeugst du unter **Einstellungen → Weiteren Browser koppeln** einen Einmalcode für drei Minuten. Gib auf dem Handy den Kontonamen und den Code ein. Verwende nur private Geräte. HTTP im Heimnetz ist unverschlüsselt. Verwende für vertrauliche Anmeldedaten HTTPS oder den SSH-Tunnel.
+
+Bei Passwörtern gibt es keine Mindestlänge oder Zeichenregeln. Das Eingabefeld ist technisch auf 256 Zeichen begrenzt. Kurze Passwörter sind leicht zu erraten.

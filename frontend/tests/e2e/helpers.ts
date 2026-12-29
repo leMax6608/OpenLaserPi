@@ -35,3 +35,13 @@ export async function signed(page: Page, language: 'de' | 'en' = 'en') {
   })
   expect(result.ok()).toBe(true)
 }
+
+export async function importExample(page: Page, key = 'sculpfun-s30'): Promise<string> {
+  const { readFileSync } = await import('node:fs')
+  const record = await page.request.post('/api/profiles', {
+    headers: { 'X-OpenLaserPi': '1' },
+    data: JSON.parse(readFileSync('../profiles/machines/' + key + '.json', 'utf8')),
+  })
+  expect(record.ok()).toBe(true)
+  return (await record.json()).id
+}

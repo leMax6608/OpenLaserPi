@@ -10,7 +10,7 @@
   "setupUSB": "Wähle nach der Kontoerstellung die Schnittstelle und prüfe die Maschinendaten. Es wird nichts automatisch gesendet.",
   "configureCopy": "Profilkopie einrichten",
   "activateCopy": "Kopie speichern und auswählen",
-  "setupSimulation": "Prüfe den simulierten Arbeitsbereich. Passe ihn über eine Profilkopie an. Es wird kein USB-Gerät geöffnet.",
+  "setupSimulation": "Nur der Simulator ist vorinstalliert. Lege hier deinen Laser an. Speichern wählt das Profil aus, ohne den USB-Anschluss zu öffnen.",
   "setupFirmware": "Der Server listet serielle USB-Geräte auf, ohne sie zu öffnen. Prüfe für die optionale Leseabfrage das Profil. Trenne die Energieversorgung von Laser und Motoren unabhängig und bleib an der Maschine.",
   "setupNoLink": "Keine aktive Geräteverbindung",
   "setupNoPort": "Wähle zuerst in einer Profilkopie eine serielle Schnittstelle aus.",

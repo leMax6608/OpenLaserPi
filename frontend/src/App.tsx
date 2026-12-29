@@ -20,6 +20,8 @@ import {
   FlaskConical,
   LayoutDashboard,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   Menu,
   Settings2,
   HardDrive,
@@ -104,6 +106,8 @@ function Shell({
   const { status, online, refresh, pending } = useLive()
   const [path, show] = useState(route)
   const page = path.split('/')[0]
+  const [rail, setRail] = useState(() => localStorage.getItem('sidebar'))
+  const compact = rail === null ? page === 'workspace' : rail === 'compact'
   const [drawer, toggle] = useState(false)
   const [review, reviewOnDevice] = useState<Review>()
   const [signingOut, askToLeave] = useState(false)
@@ -256,6 +260,7 @@ function Shell({
       <div
         className={
           'shell ' +
+          (compact ? 'compact-rail ' : '') +
           (page === 'workspace' ? 'workspace-shell ' : '') +
           (drawer ? 'drawer-open' : '')
         }
@@ -305,7 +310,7 @@ function Shell({
                       aria-current={page === id ? 'page' : undefined}
                     >
                       <Icon />
-                      {t(id)}
+                      <span>{t(id)}</span>
                     </a>
                   ))}
               </div>
@@ -313,10 +318,15 @@ function Shell({
           </nav>
           <div className="account">
             <div className="avatar">{user.name[0].toUpperCase()}</div>
-            <div className="grow">
+            <a
+              className="grow account-link"
+              href="#/settings"
+              onClick={() => toggle(false)}
+              title={t('account')}
+            >
               <b>{user.name}</b>
               <small>{t(user.role)}</small>
-            </div>
+            </a>
             <IconButton label={t('logout')} onClick={exit}>
               <LogOut />
             </IconButton>
@@ -333,6 +343,18 @@ function Shell({
               >
                 <Menu />
               </IconButton>
+              <div className="rail-button">
+                <IconButton
+                  label={t(compact ? 'railOpen' : 'railClose')}
+                  onClick={() => {
+                    const next = compact ? 'expanded' : 'compact'
+                    localStorage.setItem('sidebar', next)
+                    setRail(next)
+                  }}
+                >
+                  {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
+                </IconButton>
+              </div>
               <span className="machine-name">
                 <Cpu />
                 {m.profile.name}

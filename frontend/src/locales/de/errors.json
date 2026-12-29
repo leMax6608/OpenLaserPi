@@ -2,8 +2,7 @@
   "error.internal": "Ein Fehler ist aufgetreten. Prüfe das Serverprotokoll.",
   "error.invalid": "Prüfe deine Eingaben und das Dateiformat.",
   "error.offline": "Der Server ist nicht erreichbar.",
-  "error.badLogin": "Benutzername oder Passwort ist falsch.",
-  "error.passwordShort": "Gib mindestens 12 Zeichen ein.",
+  "error.badLogin": "Prüfe Benutzername und Passwort, Wiederherstellungsschlüssel oder Einmalcode.",
   "error.unauthorized": "Bitte melde dich erneut an.",
   "error.configured": "Einrichtung bereits abgeschlossen. Melde dich neu an.",
   "error.pairing": "Gib den Einrichtungscode vom Server ein.",
@@ -42,5 +41,11 @@
   "error.query": "Nur freigegebene Leseabfragen sind zulässig.",
   "error.builtin": "Mitgelieferte Profile sind schreibgeschützt.",
   "error.inUse": "Wechsle zuerst zu einem anderen Profil.",
-  "error.maintenance": "Wartung läuft. Versuche es gleich erneut."
+  "error.maintenance": "Wartung läuft. Versuche es gleich erneut.",
+  "error.usbGreeting": "USB-Startmeldung nicht erkannt. Anschluss, Baudrate und Controller prüfen. Andere serielle Programme schließen.",
+  "error.usbFirstStatus": "Ungültiger GRBL-Status (?). Baudrate und Statusformat prüfen.",
+  "error.usbBuildReply": "GRBL-Status empfangen. Unerwartete Firmware-Antwort ($I).",
+  "error.usbStartupReply": "USB antwortet, aber die Startblöcke ($N) konnten nicht geprüft werden.",
+  "error.usbSettingsReply": "Unerwartetes Format der Einstellungen ($$). Firmware-Kompatibilität prüfen.",
+  "error.usbCoordinateReply": "Unerwartete Betriebsarten, Koordinaten oder Abschlussmeldung ($G, $#, ?)."
 }

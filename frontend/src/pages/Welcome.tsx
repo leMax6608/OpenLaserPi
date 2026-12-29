@@ -1,3 +1,5 @@
+import { newLaser } from '../features/newLaser'
+import { DeviceChoice, Recovery } from '../components/DeviceLogin'
 import { useState, useRef, useEffect } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowRight, ArrowLeft, Check, Cpu, LockKeyhole, Upload, Usb } from 'lucide-react'
@@ -22,6 +24,9 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
   const [error, setError] = useState<unknown>()
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState('')
+  const [device, chooseDevice] = useState(false)
+  const [enrolled, setEnrolled] = useState<{ user: User; key: string }>()
+  const [pairing, pair] = useState(false)
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [profile, setProfile] = useState('simulator')
@@ -44,6 +49,8 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
         !candidate ||
         candidate.version !== 1 ||
         typeof candidate.name !== 'string' ||
+        typeof candidate.manufacturer !== 'string' ||
+        typeof candidate.model !== 'string' ||
         (candidate.origin != null && typeof candidate.origin !== 'string') ||
         !['simulator', 'grbl', 'grblhal', 'fluidnc'].includes(candidate.protocol) ||
         ['width', 'height'].some(
@@ -68,8 +75,16 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
         setError(new ApiError('invalid'))
         return
       }
-      if (step === 1 && password.trim().length < 12) {
-        setError(new ApiError('passwordShort'))
+      if (step === 1 && !password && !device) {
+        setError(new ApiError('chooseSignIn'))
+        return
+      }
+      if (
+        step === 2 &&
+        custom &&
+        ![custom.name, custom.model, custom.manufacturer].every((v) => v?.trim())
+      ) {
+        setError(new ApiError('invalid'))
         return
       }
       if (step === 3 && !safety) {
@@ -81,15 +96,20 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
         return
       }
     }
+    if (login && !password) {
+      setError(new ApiError('badLogin'))
+      return
+    }
     setBusy(true)
     try {
-      const user = await post<User>(
+      const { recoveryKey, ...user } = await post<User & { recoveryKey?: string }>(
         login ? '/login' : '/setup',
         login
-          ? { name, password }
+          ? { name, password, pairing }
           : {
               name,
-              password,
+              password: device ? '' : password,
+              passwordless: device,
               language,
               theme,
               mode: sim ? 'simulation' : 'diagnostics',
@@ -103,13 +123,27 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
         const extras = [!sim && 'profile', camera && 'camera', mqtt && 'mqtt'].filter(Boolean)
         location.hash = extras.length ? '/connections/' + extras.join('-') : '/dashboard'
       }
-      signedIn(user)
+      if (recoveryKey) setEnrolled({ user, key: recoveryKey })
+      else signedIn(user)
     } catch (e) {
       setError(e)
     } finally {
       setBusy(false)
     }
   }
+  if (enrolled)
+    return (
+      <main className="welcome">
+        <div className="wizard">
+          <aside className="identity">
+            <Brand />
+          </aside>
+          <div className="setup-body">
+            <Recovery value={enrolled.key} done={() => signedIn(enrolled.user)} />
+          </div>
+        </div>
+      </main>
+    )
   return (
     <main className="welcome">
       <div className="wizard">
@@ -167,16 +201,45 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
                     required
                   />
                 </Field>
-                <Field label={t('password')}>
-                  <input
-                    type="password"
-                    autoComplete={login ? 'current-password' : 'new-password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    maxLength={256}
-                    required
+                {!login && (
+                  <DeviceChoice
+                    checked={device}
+                    change={(v) => {
+                      chooseDevice(v)
+                      setPassword('')
+                      setError(undefined)
+                    }}
                   />
-                </Field>
+                )}
+                {!device && (
+                  <Field label={t(pairing ? 'pairCode' : 'password')}>
+                    <input
+                      type="password"
+                      autoComplete={
+                        pairing ? 'one-time-code' : login ? 'current-password' : 'new-password'
+                      }
+                      inputMode={pairing ? 'numeric' : undefined}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      maxLength={256}
+                      required
+                    />
+                  </Field>
+                )}
+                {login && (
+                  <>
+                    <Button
+                      onClick={() => {
+                        pair(!pairing)
+                        setPassword('')
+                        setError(undefined)
+                      }}
+                    >
+                      {t(pairing ? 'usePassword' : 'usePairCode')}
+                    </Button>
+                    <small>{t(pairing ? 'pairFromSettings' : 'signInRecovery')}</small>
+                  </>
+                )}
                 {!login && setup.codeRequired && (
                   <Field label={t('pairing')} help={t('pairingHelp')}>
                     <input
@@ -204,13 +267,8 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
                       key={v}
                       aria-pressed={sim === (v === 'simulation')}
                       onClick={() => {
-                        setProfile(
-                          v === 'simulation'
-                            ? 'simulator'
-                            : (setup.profiles?.find((p) => p.data.protocol !== 'simulator')?.id ??
-                                'grbl'),
-                        )
-                        setCustom(null)
+                        setProfile('simulator')
+                        setCustom(v === 'simulation' ? null : newLaser())
                       }}
                     >
                       <Icon />
@@ -222,24 +280,39 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
                     </button>
                   ))}
                 </div>
-                <Field label={t('profile')}>
-                  <select
-                    value={custom ? 'custom' : profile}
-                    onChange={(e) => {
-                      setProfile(e.target.value)
-                      setCustom(null)
-                    }}
-                  >
-                    {custom && <option value="custom">{custom.name}</option>}
-                    {setup.profiles
-                      ?.filter((v) => sim === (v.data.protocol === 'simulator'))
-                      .map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.name}
-                        </option>
-                      ))}
-                  </select>
-                </Field>
+                {custom && !sim ? (
+                  <div className="form-grid">
+                    {(['name', 'manufacturer', 'model'] as const).map((field) => (
+                      <Field key={field} label={t(field)}>
+                        <input
+                          required
+                          maxLength={96}
+                          value={custom[field]}
+                          onChange={(e) => setCustom({ ...custom, [field]: e.target.value })}
+                        />
+                      </Field>
+                    ))}
+                  </div>
+                ) : (
+                  <Field label={t('profile')}>
+                    <select
+                      value={custom ? 'custom' : profile}
+                      onChange={(e) => {
+                        setProfile(e.target.value)
+                        setCustom(null)
+                      }}
+                    >
+                      {custom && <option value="custom">{custom.name}</option>}
+                      {setup.profiles
+                        ?.filter((v) => sim === (v.data.protocol === 'simulator'))
+                        .map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name}
+                          </option>
+                        ))}
+                    </select>
+                  </Field>
+                )}
                 <div className="row">
                   <FileButton
                     label={

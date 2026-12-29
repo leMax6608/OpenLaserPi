@@ -202,6 +202,7 @@ def test_mutations_locked_during_backup(client, monkeypatch):
     assert client.post("/api/folders", json={"name": "Allowed"}).status_code == 200
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_backup_state_and_diagnostics(client, setup_data):
     assert client.post("/api/files", files={"file": (NAME, BODY)}).status_code == 200
     assert client.post("/api/profiles/grbl/select").status_code == 200

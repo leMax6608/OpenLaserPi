@@ -40,6 +40,7 @@ class Isolated(Stamp):
 
 
 class Survey(Isolated):
+    statusOnly: StrictBool = False
     ticket: str = Field(min_length=32, max_length=32, repr=False)
     baud: Baud
 
@@ -356,11 +357,26 @@ async def survey(data: Survey, who: Administrator, request: Request):
     check(data.present and data.isolated, "isolateFirst", 409)
     svc.auth.limits.charge("serial:" + who.id, 6)
     m = svc.machine
-    svc.db.audit(who.id, "usb.survey", m.key)
-    task = m.diagnostics.begin(data.ticket, who.key, m.epoch, m.profile, survey_baud=data.baud)
-    found = await asyncio.shield(task)
-    who.recheck(svc.db)
-    survey_ready(svc, data)
+    target = m.key
+    event = "usb.status" if data.statusOnly else "usb.survey"
+    try:
+        task = m.diagnostics.begin(
+            data.ticket,
+            who.key,
+            m.epoch,
+            m.profile,
+            survey_baud=data.baud,
+            status_only=data.statusOnly,
+        )
+        found = await asyncio.shield(task)
+        who.recheck(svc.db)
+        survey_ready(svc, data)
+    except Problem as exc:
+        svc.db.audit(who.id, event, target, exc.code)
+        raise
+    svc.db.audit(who.id, event, target)
+    if data.statusOnly:
+        return {"state": found["state"]}
     settings = found["settings"]
     named = found.get("named", {})
     issue = None

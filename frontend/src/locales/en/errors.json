@@ -2,8 +2,7 @@
   "error.internal": "Something went wrong. Check the server log.",
   "error.invalid": "Check your entries and the file format.",
   "error.offline": "Cannot reach the server.",
-  "error.badLogin": "Username or password is incorrect.",
-  "error.passwordShort": "Enter at least 12 characters.",
+  "error.badLogin": "Check your username and password, recovery key or one-time code.",
   "error.unauthorized": "Please sign in again.",
   "error.configured": "Setup is already complete. Sign in again.",
   "error.pairing": "Enter the setup code from the server.",
@@ -42,5 +41,11 @@
   "error.query": "Only approved read-only queries are allowed.",
   "error.builtin": "Built-in profiles are read-only.",
   "error.inUse": "Switch to another profile first.",
-  "error.maintenance": "Maintenance in progress. Try again shortly."
+  "error.maintenance": "Maintenance in progress. Try again shortly.",
+  "error.usbGreeting": "Unrecognized USB startup. Check the port, baud rate and controller type. Close other serial tools.",
+  "error.usbFirstStatus": "Invalid GRBL status (?). Check the baud rate and status format.",
+  "error.usbBuildReply": "GRBL status received. Unexpected firmware response ($I).",
+  "error.usbStartupReply": "Connected, but startup blocks ($N) could not be verified.",
+  "error.usbSettingsReply": "Unexpected controller settings ($$). Check firmware compatibility.",
+  "error.usbCoordinateReply": "Unexpected modes, offsets or final status ($G, $#, ?)."
 }

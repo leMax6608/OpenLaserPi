@@ -13,7 +13,7 @@ Dokumentiere Ergebnisse und offene Punkte im [englischen Prüfprotokoll](../hard
 
 ## Prüfprotokoll in OpenLaserPi
 
-Öffne als Administrator **Maschinenprofile → Prüfprotokoll** neben **SCULPFUN S30**. Lass die Simulation ausgewählt und den Laser getrennt. Das Protokoll verbindet sich mit keiner Maschine.
+Lege deinen Laser unter **Maschinenprofile → Laser hinzufügen** an. Öffne als Administrator **Prüfprotokoll** neben deinem Profil. Lass die Simulation ausgewählt und den Laser getrennt. Das Protokoll verbindet sich mit keiner Maschine.
 
 ![Leeres Prüfprotokoll für einen S30 mit getrennt aufgeführten Herstellerangaben](../screenshots/hardware-log-de.png)
 

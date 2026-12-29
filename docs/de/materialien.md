@@ -32,7 +32,7 @@ In den Zahlenfeldern für Studio und Materialvorlagen funktionieren Komma und Pu
 
 Ab dem Entwicklungsstand nach Alpha 1 kannst du eine vorhandene Vorlage wie **Holz 4 mm schneiden** für eine eigene Simulation übernehmen. Du brauchst weder USB noch Internet. Für eine neue Vorlage kannst du auch zuerst die Simulation erstellen und darin dein Material anlegen.
 
-1. Öffne als Administrator **Maschinenprofile**. Wähle in der Zeile **SCULPFUN S30** das Bildschirmsymbol **Simulationsprofil erstellen**.
+1. Öffne als Administrator **Maschinenprofile**. Erstelle unter **Laser hinzufügen** ein eigenes Profil mit Hersteller **SCULPFUN** und Modell **S30**. Wähle in seiner Zeile das Bildschirmsymbol **Simulationsprofil erstellen**.
 2. Wähle den passenden Standardrahmen oder **Maße eingeben** für eine eigene Fläche. Vergib einen Namen. Die Herstellerwerte beschreiben den Standardrahmen. Die tatsächlich nutzbare Fläche kann kleiner sein.
 3. Verwende die virtuellen Grenzen oder trage deine eigenen ein. Aktiviere virtuelle Druckluft nur, wenn du sie in der Simulation brauchst. Öffne **Prüfen und Vorlagen wählen**.
 4. Markiere bei Bedarf die zum Ausgangsprofil gehörende Holzvorlage. Bestätige die Simulation und erstelle die Kopie. Originale bleiben unverändert. Die Kopien sind persönlich und ungeprüft.

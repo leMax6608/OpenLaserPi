@@ -7,7 +7,9 @@
 | grblHAL | Experimental extended-axis status and family identification | Synthetic build and status responses over a private PTY |
 | FluidNC | Experimental family identification and compatible status subset, no network configuration dump | Synthetic build and status responses over a private PTY |
 | Marlin | Offline build report only. No transport or control support. | Synthetic M115 fixtures |
-| SCULPFUN S30 family | Unconfigured profile and a [version-specific Grbl_Esp32 path](grbl-esp32.md) | PTY protocol fixtures only. No physical tests |
+| SCULPFUN S30 family | Optional JSON example and a [version-specific Grbl_Esp32 path](grbl-esp32.md) | PTY protocol fixtures only. No physical tests |
+
+The status-only check follows the startup and status distinction used by [CNCjs](https://github.com/cncjs/cncjs/blob/master/src/server/controllers/Grbl/GrblController.js#L510-L527). In the two-second opening window, recognized ESP32 ROM lines require a following GRBL greeting. After that window a reset invalidates communication. A board already running can answer without sending a greeting. A status check sends only `?`. It grants no permissions and returns no raw text. Full inspection independently checks identity and settings.
 
 Discovery enumerates USB ports and resolves persistent Linux by-id links. During setup an administrator must choose a physical profile and confirm isolation on a server with diagnostics enabled. Inspection only requests status, build and read-only reports, stops on unexpected state and closes the port. Opening a port can still pulse DTR or RTS and reset a controller. Board startup scripts can be hazardous. Keep emission and motor power independently isolated. Captured position units depend on the reporting configuration. A snapshot is never a live connection.
 

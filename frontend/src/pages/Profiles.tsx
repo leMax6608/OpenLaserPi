@@ -1,3 +1,4 @@
+import { newLaser } from '../features/newLaser'
 import { useEffect, useState } from 'react'
 import { ClipboardCheck, Copy, Download, Pencil, Plus, Trash2, Upload, Monitor } from 'lucide-react'
 import { api, post, loadJson } from '../api/http'
@@ -54,7 +55,12 @@ export function EditProfile({
           {(['name', 'manufacturer', 'model', 'variant', 'firmware', 'module'] as const).map(
             (k) => (
               <Field key={k} label={t(k)}>
-                <input value={p[k]} maxLength={96} onChange={(e) => change(k, e.target.value)} />
+                <input
+                  required={['name', 'manufacturer', 'model'].includes(k)}
+                  value={p[k]}
+                  maxLength={96}
+                  onChange={(e) => change(k, e.target.value)}
+                />
               </Field>
             ),
           )}
@@ -221,7 +227,6 @@ export default function Profiles() {
       await refresh()
       edit(undefined)
     }, t('saved'))
-  const base = list.find((item) => item.id === 'grbl')?.data
   return (
     <>
       <Header title={t('profiles')}>
@@ -243,12 +248,11 @@ export default function Profiles() {
                 })
               }
             />
-            {base && (
-              <Button variant="primary" onClick={() => edit({ data: { ...base, name: '' } })}>
-                <Plus />
-                {t('create')}
-              </Button>
-            )}
+
+            <Button variant="primary" onClick={() => edit({ data: newLaser() })}>
+              <Plus />
+              {t('addLaser')}
+            </Button>
           </>
         )}
       </Header>

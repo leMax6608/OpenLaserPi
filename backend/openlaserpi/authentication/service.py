@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from fastapi import Depends, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from starlette.requests import HTTPConnection
 
 from openlaserpi.configuration.profiles import Language, Role, Theme
@@ -27,13 +27,23 @@ class Login(BaseModel):
     password: str = Field(min_length=1, max_length=256, repr=False)
 
 
+class SignIn(Login):
+    pairing: StrictBool = False
+
+
+class Registration(Login):
+    password: str = Field(default="", max_length=256, repr=False)
+    passwordless: StrictBool = False
+
+
 class Reauthenticate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     password: str = Field(min_length=1, max_length=256, repr=False)
 
 
 class ChangePassword(Reauthenticate):
-    replacement: str = Field(min_length=1, max_length=256, repr=False)
+    replacement: str = Field(default="", max_length=256, repr=False)
+    passwordless: StrictBool = False
 
 
 class AssignRole(Reauthenticate):
@@ -51,7 +61,7 @@ class NewToken(Model):
     days: int = Field(ge=1, le=90, default=30)
 
 
-class NewUser(Login):
+class NewUser(Registration):
     role: Role
     language: Language = "en"
 
@@ -65,9 +75,13 @@ class Principal:
     theme: str
     scope: str
     key: str
+    passwordless: bool = False
 
-    def public(self) -> dict[str, str]:
-        return {k: getattr(self, k) for k in ("id", "name", "role", "language", "theme", "scope")}
+    def public(self) -> dict[str, str | bool]:
+        return {
+            k: getattr(self, k)
+            for k in ("id", "name", "role", "language", "theme", "scope", "passwordless")
+        }
 
     def recheck(self, db: Store) -> int:
         """Revalidate a credential and return its actual expiry on the server."""
@@ -107,7 +121,7 @@ def password_hash(password: str, salt: bytes | None = None) -> str:
 
 def verify(password: str, stored: str) -> bool:
     actual = password_hash(password, bytes.fromhex(stored.split(":")[0]) if stored else None)
-    return hmac.compare_digest(stored, actual)
+    return hmac.compare_digest(stored.removesuffix(":device"), actual)
 
 
 class Limits:
@@ -126,12 +140,21 @@ class Limits:
         bucket.append(stamp)
 
 
+@dataclass
+class Pairing:
+    source: Principal
+    fingerprint: str
+    expires: float
+    attempts: int = 5
+
+
 class Auth:
     def __init__(self, db: Store, cfg: Config):
         self.db = db
         self.cfg = cfg
         self.limits = Limits()
         self.hash_lock = asyncio.Lock()
+        self.pairings: OrderedDict[str, Pairing] = OrderedDict()
         self.setup_key = db.root / "private" / "setup-code"
         if not self.ready() and not self.setup_key.exists():
             self.setup_key.write_text(secrets.token_urlsafe(18))
@@ -153,9 +176,48 @@ class Auth:
             raise Problem("badLogin", 403)
 
     async def hash_new(self, user: Login) -> str:
-        check(len(user.password.strip()) >= 12, "passwordShort")
+        hashed, _ = await self.enroll(user.password, False)
+        return hashed
+
+    async def enroll(self, password: str, passwordless: bool) -> tuple[str, str]:
+        check(not (passwordless and password), "invalid")
+        check(passwordless or password, "chooseSignIn")
+        recovery = "olp-recover-" + secrets.token_urlsafe(24) if passwordless else ""
         async with self.hash_lock:
-            return await asyncio.to_thread(password_hash, user.password)
+            hashed = await asyncio.to_thread(password_hash, recovery or password)
+        # Keep the legacy salt prefix readable for installations rolled back to an older build.
+        return hashed + (":device" if passwordless else ""), recovery
+
+    def pair(self, who: Principal) -> str:
+        check(who.scope == "session" and who.passwordless, "forbidden", 403)
+        who.recheck(self.db)
+        self.limits.charge("pair:" + who.id, 5)
+        code = f"{secrets.randbelow(10**12):012d}"
+        self.pairings[who.id] = Pairing(who, digest(code), time.monotonic() + 180)
+        self.pairings.move_to_end(who.id)
+        if len(self.pairings) > 64:
+            self.pairings.popitem(last=False)
+        self.db.audit(who.id, "pair.issue")
+        return code
+
+    def consume(self, key: str, code: str) -> bool:
+        # No await between checking the issuing session and consuming the challenge.
+        pending = self.pairings.get(key)
+        if not pending:
+            return False
+        pending.attempts -= 1
+        if pending.attempts == 0:
+            del self.pairings[key]
+        if not hmac.compare_digest(pending.fingerprint, digest(code)):
+            return False
+        self.pairings.pop(key, None)
+        if pending.expires <= time.monotonic():
+            return False
+        try:
+            pending.source.recheck(self.db)
+        except Problem:
+            return False
+        return True
 
     def add(self, user: Login, hashed: str, role: str, language: str, theme: str = "system") -> str:
         key = uid()
@@ -188,15 +250,17 @@ class Auth:
         )
         return raw
 
-    def session(self, response: Response, key: str) -> dict[str, str]:
-        raw = self.issue(key, "session", "", self.cfg.lifetime)
+    def session(self, response: Response, key: str) -> dict[str, str | bool]:
+        stored = self.db.get("SELECT password FROM users WHERE id=?", key)["password"]
+        lifetime = 30 * 86400 if stored.endswith(":device") else self.cfg.lifetime
+        raw = self.issue(key, "session", "", lifetime)
         response.set_cookie(
             COOKIE,
             raw,
             httponly=True,
             samesite="strict",
             secure=self.cfg.secure,
-            max_age=self.cfg.lifetime,
+            max_age=lifetime,
         )
         return self.authenticate(raw).public()
 
@@ -205,14 +269,14 @@ class Auth:
             raise Problem("unauthorized", 401)
         hashed = digest(raw)
         row = self.db.one(
-            """SELECT u.id,u.name,u.role,u.language,u.theme,c.scope FROM users u
+            """SELECT u.id,u.name,u.role,u.language,u.theme,c.scope,substr(u.password,-7)=':device' AS passwordless FROM users u
            JOIN credentials c ON u.id=c.user WHERE c.hash=? AND c.expires>? AND u.disabled=0""",
             hashed,
             now(),
         )
         if row is None or (row["scope"] == "session") == bearer:
             raise Problem("unauthorized", 401)
-        return Principal(**row, key=hashed)
+        return Principal(**{**row, "passwordless": bool(row["passwordless"])}, key=hashed)
 
     def principal(self, request: HTTPConnection) -> Principal:
         headers = request.headers.getlist("authorization")

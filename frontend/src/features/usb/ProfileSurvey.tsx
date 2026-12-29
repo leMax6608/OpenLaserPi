@@ -3,7 +3,7 @@ import { Cable, ExternalLink, RefreshCw, Check } from 'lucide-react'
 import { api, post } from '../../api/http'
 import type { Entry, Profile } from '../../api/types'
 import { useApp } from '../../components/context'
-import { useLang } from '../../locales'
+import { describe, useLang } from '../../locales'
 import { Field, KeyValue, Notice, Button, Modal } from '../../components/ui'
 import { draftProfile, labelFor, type Inventory, type Survey, type Measurements } from './survey'
 import type { Stamp } from './review'
@@ -240,6 +240,8 @@ export function ProfileSurvey({ close }: { close: () => void }) {
     action,
     online,
   } = useApp()
+  const [error, fail] = useState<unknown>()
+  const [reply, received] = useState('')
   const [stamp] = useState<Stamp>({ instance, epoch: m.epoch })
   const [inventory, display] = useState<Inventory>()
   const [selected, select] = useState('')
@@ -269,23 +271,25 @@ export function ProfileSurvey({ close }: { close: () => void }) {
   useEffect(() => {
     void load()
   }, [load])
-  async function read() {
+  async function read(statusOnly = false) {
     if (!fresh || busy || !isolated || !port) return
     working(true)
-    const success = await action(async () =>
-      show(
-        await post<Survey>('/machine/usb/survey', {
-          ...stamp,
-          ticket: port.ticket,
-          baud,
-          isolated,
-          present: true,
-        }),
-      ),
-    )
-    isolate(false)
-    working(false)
-    if (!success) void load()
+    fail(undefined)
+    received('')
+    const query = { ...stamp, ticket: port.ticket, baud, isolated, present: true, statusOnly }
+    try {
+      if (statusOnly) {
+        const result = await post<{ state: string }>('/machine/usb/survey', query)
+        received(port.path + ' · ' + baud + ' · ' + result.state)
+        await load()
+      } else show(await post<Survey>('/machine/usb/survey', query))
+    } catch (e) {
+      fail(e)
+      await load()
+    } finally {
+      isolate(false)
+      working(false)
+    }
   }
   async function save(profile: Profile) {
     if (!fresh || busy || !result || result.issue) return
@@ -322,6 +326,16 @@ export function ProfileSurvey({ close }: { close: () => void }) {
           />
         ) : (
           <>
+            {error != null && (
+              <Notice tone="error" alert>
+                {describe(error, t)}
+              </Notice>
+            )}
+            {reply && (
+              <Notice tone="info">
+                {t('usbReply')} · {reply}
+              </Notice>
+            )}
             <p>{t('surveyDescription')}</p>
             {inventory && inventory.ports.length > 0 ? (
               <div className="form-grid">
@@ -396,6 +410,12 @@ export function ProfileSurvey({ close }: { close: () => void }) {
               </Button>
               <Button
                 variant="primary"
+                disabled={!port || !isolated || busy || m.inspection}
+                onClick={() => void read(true)}
+              >
+                {t('usbTest')}
+              </Button>
+              <Button
                 disabled={!port || !isolated || busy || m.inspection}
                 onClick={() => void read()}
               >

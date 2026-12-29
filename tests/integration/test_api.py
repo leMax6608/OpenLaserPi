@@ -13,8 +13,7 @@ def test_setup_login_and_headers(api, setup_data):
     assert api.get("/api/status").status_code == 401
     assert api.post("/api/setup", json={**setup_data, "safety": False}).status_code == 400
     assert (
-        api.post("/api/setup", json={**setup_data, "password": "short"}).json()["code"]
-        == "passwordShort"
+        api.post("/api/setup", json={**setup_data, "password": ""}).json()["code"] == "chooseSignIn"
     )
     response = api.post("/api/setup", json=setup_data)
     assert "httponly" in response.headers["set-cookie"].lower()
@@ -89,6 +88,7 @@ def test_user_roles_and_tokens(client):
     assert client.post("/api/tokens", json={"name": "admin", "scope": "operate"}).status_code == 403
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_concurrent_commands_and_abort(client, observed):
     command = observed(client, "jog", delta=90, speed=30)
 
@@ -106,6 +106,7 @@ def test_concurrent_commands_and_abort(client, observed):
     assert client.post("/api/machine/console", json={"command": "M3 S10"}).status_code == 400
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_profiles_and_diagnostics_boundary(client):
     p = client.get("/api/profiles").json()[0]["data"]
     row = client.post("/api/profiles", json={**p, "name": "My profile"}).json()
@@ -140,3 +141,85 @@ def test_operator_recovery_required(client, event, observed):
         == "disconnected"
     )
     assert client.post(route, json=observed(client, "connect")).json()["machine"]["job"] is None
+
+
+@pytest.mark.parametrize(
+    ("address", "allow"),
+    [
+        ("192.168.10.17", True),
+        ("127.0.0.1", True),
+        ("::1", True),
+        ("192.168.11.9", False),
+        ("203.0.113.1", False),
+        ("unknown", False),
+    ],
+)
+def test_network_scope_covers_http_and_ws(tmp_path, address, allow):
+    cfg = Config(tmp_path, tmp_path / "web", lan_cidr="192.168.10.0/24")
+    with TestClient(
+        create_app(cfg), client=(address, 50100), headers={"X-Forwarded-For": "192.168.10.5"}
+    ) as api:
+        assert api.get("/api/health").status_code == (200 if allow else 403)
+        if not allow:
+            assert api.get("/").status_code == 403
+            with pytest.raises(WebSocketDisconnect) as error, api.websocket_connect("/api/events"):
+                pass
+            assert error.value.code == 1008
+
+
+def test_installation_has_only_simulator(api, setup_data):
+    assert [p["id"] for p in api.get("/api/setup").json()["profiles"]] == ["simulator"]
+    assert api.post("/api/setup", json=setup_data).is_success
+    db = api.app.state.service.db
+    from openlaserpi.configuration.profiles import builtin_profiles
+
+    legacy = builtin_profiles()["grbl"]
+    api.portal.call(db.save, "profiles", "grbl", legacy.name, legacy.model_dump(), "system")
+    assert [p["id"] for p in api.get("/api/profiles").json()] == ["simulator"]
+    own = api.post("/api/profiles", json=legacy.model_dump()).json()["id"]
+    assert {p["id"] for p in api.get("/api/profiles").json()} == {"simulator", own}
+
+
+def test_manage_accounts(client, setup_data):
+    password = setup_data["password"]
+    owner = client.get("/api/me").json()["id"]
+    other = client.post(
+        "/api/users", json={"name": "Test", "role": "monitor", "password": "q"}
+    ).json()["id"]
+    path = f"/api/users/{other}/access"
+    data = dict(name="Visitor", replacement="x", password=password)
+    assert client.put(path, json={**data, "password": "wrong"}).status_code == 403
+    assert client.put(path, json={**data, "name": "owner"}).status_code == 409
+    assert client.put(path, json=data).is_success
+    assert client.put(
+        f"/api/users/{owner}/access", json=dict(name="Renamed", password=password)
+    ).is_success
+    assert client.get("/api/me").json()["name"] == "Renamed"
+    client.post("/api/logout")
+    assert client.post("/api/login", json=dict(name="Visitor", password="q")).status_code == 401
+    assert client.post("/api/login", json=dict(name="Visitor", password="x")).is_success
+    assert (
+        client.put(f"/api/users/{owner}/access", json=dict(name="New", password="x")).status_code
+        == 403
+    )
+
+
+def test_reset_revokes_only_target_access(client, setup_data):
+    target = {"name": "Technician", "password": "old"}
+    key = client.post("/api/users", json={**target, "role": "operator"}).json()["id"]
+    owner = client.cookies.get("olp_session")
+    client.cookies.clear()
+    assert client.post("/api/login", json=target).is_success
+    other = client.cookies.get("olp_session")
+    raw = client.post("/api/tokens", json={"name": "Telemetry", "scope": "read"}).json()["token"]
+    client.cookies.clear()
+    client.cookies.set("olp_session", owner)
+    url = f"/api/users/{key}/access"
+    assert client.put(
+        url, json={"name": target["name"], "password": setup_data["password"], "replacement": "x"}
+    ).is_success
+    assert client.get("/api/users").is_success
+    assert client.get("/api/status", headers={"authorization": "Bearer " + raw}).status_code == 401
+    client.cookies.clear()
+    client.cookies.set("olp_session", other)
+    assert client.get("/api/me").status_code == 401

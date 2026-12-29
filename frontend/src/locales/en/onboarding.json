@@ -10,7 +10,7 @@
   "setupUSB": "After creating the account, choose the port and review the machine settings. Nothing will be sent automatically.",
   "configureCopy": "Configure a profile copy",
   "activateCopy": "Save and select copy",
-  "setupSimulation": "Verify the simulated work area. Adjust it by saving a profile copy. No USB device will be opened.",
+  "setupSimulation": "Only the simulator is included. Add your own laser here. Saving selects its profile without opening USB.",
   "setupFirmware": "The server lists USB serial devices without opening them. For optional read-only inspection, check the selected profile, isolate the laser and motors independently and stay at the machine.",
   "setupNoLink": "No live physical connection",
   "setupNoPort": "Choose a serial device in a profile copy first.",

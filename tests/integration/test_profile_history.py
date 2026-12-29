@@ -39,6 +39,7 @@ def restore(client, path, revision=2, source=1, confirm=True):
     )
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_restore_never_selects_or_opens_a_profile(client, monkeypatch):
     def forbidden(*args, **kwargs):
         pytest.fail("No USB access permitted")
@@ -73,6 +74,7 @@ def test_restore_never_selects_or_opens_a_profile(client, monkeypatch):
 
 
 @pytest.mark.parametrize("confirm", [False, "true", 1, None])
+@pytest.mark.usefixtures("example_profiles")
 def test_restore_needs_explicit_confirmation(client, confirm):
     path, draft = new(client)
     update(client, path, {**draft, "variant": "b"}, 1)
@@ -80,6 +82,7 @@ def test_restore_needs_explicit_confirmation(client, confirm):
     assert len(client.get(path + "/history").json()["previous"]) == 1
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_history_is_bounded_and_deleted_with_profile(client, tmp_path):
     path, draft = new(client)
     for rev in range(1, 15):
@@ -102,6 +105,7 @@ def test_history_is_bounded_and_deleted_with_profile(client, tmp_path):
 
 
 @pytest.mark.parametrize("role", ["operator", "monitor", "operate", "read"])
+@pytest.mark.usefixtures("example_profiles")
 def test_profile_history_admin_sessions_only(client, role):
     path, draft = new(client)
     update(client, path, {**draft, "notes": "Updated"}, 1)
@@ -126,6 +130,7 @@ def test_profile_history_admin_sessions_only(client, role):
     )
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_builtin_history_and_mutations_rejected(client):
     path = "/api/profiles/sculpfun-s30"
     assert client.get(path + "/history").status_code == 409
@@ -133,6 +138,7 @@ def test_builtin_history_and_mutations_rejected(client):
     assert client.delete(path + "?revision=1").status_code == 409
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_edit_and_restore_have_one_revision_winner(client):
     path, draft = new(client)
     update(client, path, {**draft, "notes": "Second"}, 1)
@@ -151,6 +157,7 @@ def test_edit_and_restore_have_one_revision_winner(client):
 
 
 @pytest.mark.parametrize("accept_checksum", [True, False])
+@pytest.mark.usefixtures("example_profiles")
 def test_revalidate_archived_input_and_checksum_before_restore_and_backup(
     client, tmp_path, accept_checksum
 ):
@@ -197,6 +204,7 @@ def test_migration_retains_existing_profile_and_next_mutation_starts_history(tmp
         store.close()
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_no_profile_change_if_history_or_audit_cannot_persist(client, monkeypatch):
     path, draft = new(client)
 
@@ -209,6 +217,7 @@ def test_no_profile_change_if_history_or_audit_cannot_persist(client, monkeypatc
     assert rows["previous"] == [] and rows["current"]["data"] == draft
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_versions_return_after_encrypted_restore_without_selecting(client, setup_data):
     path, draft = new(client)
     update(client, path, {**draft, "notes": "Second"}, 1)
@@ -232,6 +241,7 @@ def test_versions_return_after_encrypted_restore_without_selecting(client, setup
     assert client.get("/api/status").json()["machine"]["profileId"] == "simulator"
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_enforce_profile_storage_budget(client, monkeypatch):
     known = client.get("/api/profiles").json()
     monkeypatch.setattr(history, "PROFILE_LIMIT", len(known))
