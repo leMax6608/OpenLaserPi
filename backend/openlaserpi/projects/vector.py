@@ -14,6 +14,7 @@ from PIL import Image
 
 from openlaserpi.core import Problem, check
 from openlaserpi.projects.geometry import Path as Polyline
+from openlaserpi.projects.import_groups import Groups, Paint, dxf_layer
 from openlaserpi.projects.importers import read_design
 from openlaserpi.projects.paths import Pen, normalise
 
@@ -83,7 +84,7 @@ def ellipse(
     ]
 
 
-def svg_paths(root: Element) -> list[Polyline]:
+def svg_paths(root: Element, groups: Groups | None = None) -> list[Polyline]:
     out: list[Polyline] = []
     count = 0
     if "viewBox" in root.attrib:
@@ -103,7 +104,7 @@ def svg_paths(root: Element) -> list[Polyline]:
     else:
         viewport = Transform().scale(MM["px"], -MM["px"])
 
-    def walk(node: Element, parent: Transform):
+    def walk(node: Element, parent: Transform, paint: Paint):
         nonlocal count
         tag = node.tag.split("}")[-1]
         if (
@@ -113,10 +114,12 @@ def svg_paths(root: Element) -> list[Polyline]:
         ):
             return
         transform = parent.transform(matrix(node.get("transform", "")))
+        if groups is not None:
+            paint = paint.child(node)
         if tag in ("svg", "g"):
             check(node is root or tag == "g", "unsupportedDesign")
             for child in node:
-                walk(child, transform)
+                walk(child, transform, paint)
             return
 
         def num(key: str) -> float:
@@ -158,13 +161,17 @@ def svg_paths(root: Element) -> list[Polyline]:
             raise Problem("unsupportedDesign")
         count += sum(map(len, paths))
         check(count <= 60000, "limit")
+        if groups is not None:
+            groups.record(paint.key(), paths)
         out.extend([transform.transformPoint(pt) for pt in path] for path in paths)
 
-    walk(root, viewport)
+    walk(root, viewport, Paint())
     return out
 
 
-def dxf_paths(pairs: list[tuple[int, str]], unit: str) -> list[Polyline]:
+def dxf_paths(
+    pairs: list[tuple[int, str]], unit: str, groups: Groups | None = None
+) -> list[Polyline]:
     scales = {1: 25.4, 4: 1.0, 5: 10.0, 6: 1000.0}
     measure = 0
     if (9, "$INSUNITS") in pairs:
@@ -222,11 +229,13 @@ def dxf_paths(pairs: list[tuple[int, str]], unit: str) -> list[Polyline]:
             raise Problem("unsupportedDesign")
         count += len(path)
         check(count <= 60000, "limit")
+        if groups is not None:
+            groups.record(dxf_layer(data[8]), [path])
         result.append([(x * scale, y * scale) for x, y in path])
     raise Problem("unsafeDesign")
 
 
-def convert(name: str, content: bytes, unit: str = "") -> dict[str, Any]:
+def convert(name: str, content: bytes, unit: str = "", *, layers: bool = False) -> dict[str, Any]:
     try:
         data = read_design(name, content)
         if isinstance(data, Image.Image):
@@ -241,13 +250,15 @@ def convert(name: str, content: bytes, unit: str = "") -> dict[str, Any]:
                 "width": 60.0,
                 "height": 60 * data.height / data.width,
             }
-        if Path(name).suffix.lower() == ".svg":
-            paths = svg_paths(data)
-        else:
-            paths = dxf_paths(data, unit)
+        svg = Path(name).suffix.lower() == ".svg"
+        groups = Groups("svg" if svg else "dxf") if layers else None
+        paths = svg_paths(data, groups) if svg else dxf_paths(data, unit, groups)
         local, w, h = normalise(paths)
         check(max(w, h) <= 5000, "limit")
-        return {"kind": "path", "paths": local, "width": w, "height": h}
+        shape: dict[str, Any] = {"kind": "path", "paths": local, "width": w, "height": h}
+        if groups and (details := groups.describe(len(local))):
+            shape["groups"] = details
+        return shape
     except Problem:
         raise
     except (

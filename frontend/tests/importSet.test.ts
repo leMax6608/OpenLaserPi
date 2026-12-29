@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { batchIssue, insertFiles } from '../src/features/studio/importSet'
+import {
+  batchIssue,
+  insertFiles,
+  positionImport,
+  isArtwork,
+} from '../src/features/studio/importSet'
 import { arrangeFiles } from '../src/features/studio/arrangeFiles'
-import { makeShape, newLayer, newDesign, newProcess } from '../src/features/studio/model'
+import {
+  makeShape,
+  newLayer,
+  newDesign,
+  newProcess,
+  importShape,
+  bounds,
+} from '../src/features/studio/model'
 import { translator } from '../src/locales'
 
 const area = { minX: -20, minY: -10, maxX: 180, maxY: 90 }
@@ -57,5 +69,63 @@ describe('Multiple artwork imports', () => {
     project.layers = Array.from({ length: 63 }, (_, i) => newLayer('Layer ' + i))
     expect(insertFiles(project, parts, layout, 'New')).toBeUndefined()
     expect(project.objects).toHaveLength(0)
+  })
+})
+
+describe('Inserting one drawing at a time', () => {
+  const canvas = { ...area, w: 200, h: 100, known: true }
+  const t = translator('en')
+  const incoming = { kind: 'path' as const, width: 34, height: 25, paths: mark.paths }
+  it('keeps the first origin, reserves rotated hidden parts and avoids invisible or previously powered layers', () => {
+    const project = newDesign(t, 'simulator')
+    const l = project.layers[0]
+    l.engrave.power = 19
+    const first = importShape(project, l, incoming, 'first.svg', t)
+    expect(positionImport(first.project, first.object, canvas).project).toBe(first.project)
+    project.objects.push({
+      ...makeShape('rect', 'reserved', l.id, 41, 20),
+      rotation: 24,
+      width: 80,
+      height: 20,
+    })
+    l.visible = false
+    const inserted = importShape(project, l, incoming, 'second.svg', t)
+    expect(inserted.project.layers.at(-1)).toMatchObject({ visible: true, engrave: { power: 0 } })
+    expect(inserted.object.layer).not.toBe(l.id)
+    const result = positionImport(inserted.project, inserted.object, canvas)
+    expect(result.crowded).toBe(false)
+    const [old, added] = result.project.objects
+    expect(old).toBe(project.objects[0])
+    const b = bounds([old])
+    const separated = Math.max(
+      added.x - b.maxX,
+      b.minX - added.x - added.width,
+      added.y - b.maxY,
+      b.minY - added.y - added.height,
+    )
+    expect(separated).toBeGreaterThanOrEqual(1 - 1e-8)
+    expect(added).toMatchObject({ width: 34, height: 25 })
+    expect(inserted.object).toMatchObject({ x: 0, y: 0 })
+  })
+  it('does not silently shrink crowded work and never invents an unknown bed origin', () => {
+    const project = newDesign(t, 'simulator')
+    project.objects.push({ ...mark, x: -20, y: -10, width: 200, height: 100 })
+    const imported = importShape(project, project.layers[0], incoming, 'second.svg', t)
+    const result = positionImport(imported.project, imported.object, canvas)
+    expect(result.crowded).toBe(true)
+    expect(result.project.objects.at(-1)).toMatchObject({ width: 34, height: 25 })
+    expect(
+      positionImport(imported.project, imported.object, { ...canvas, known: false }).project,
+    ).toBe(imported.project)
+  })
+  it('keeps program files, HTML, shortcuts and unknown names out of clipboard imports', () => {
+    expect(
+      ['Icon.PNG', 'test.SVG', 'part.DXF', 'sample.jpeg'].every((name) => isArtwork({ name })),
+    ).toBe(true)
+    expect(
+      ['photo.png.NC', 'test.gcode', 'cmd.GC', 'file.pdf', 'a.svgz', 'png', 'x.html', 'y.URL'].some(
+        (name) => isArtwork({ name }),
+      ),
+    ).toBe(false)
   })
 })

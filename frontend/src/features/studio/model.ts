@@ -177,6 +177,32 @@ export function newLayer(name: string): Layer {
     engrave: newProcess('line'),
   }
 }
+function stockLayer(layer: Layer, t: Translate) {
+  return (
+    layer.name === t('layer') + ' 1' &&
+    layer.visible &&
+    layer.process === 'engrave' &&
+    !layer.insideFirst &&
+    JSON.stringify(layer.engrave) === JSON.stringify(newProcess('line')) &&
+    JSON.stringify(layer.cut) === JSON.stringify(newProcess('cut'))
+  )
+}
+
+// Reuse a pristine document, preserve customized layers, and never
+// reorder existing operations when adding an independent design.
+export function insertVectorLayers(project: Design, added: Layer[], t: Translate) {
+  const layers = [...project.layers]
+  if (!project.objects.length && layers.length === 1 && stockLayer(layers[0], t)) layers.pop()
+  const firstCut = layers.findIndex((l) => l.process === 'cut')
+  layers.splice(
+    firstCut < 0 ? layers.length : firstCut,
+    0,
+    ...added.filter((l) => l.process === 'engrave'),
+  )
+  layers.push(...added.filter((l) => l.process === 'cut'))
+  return layers
+}
+
 export function newDesign(t: Translate, machineId: string): Design {
   return {
     version: 1,
@@ -442,7 +468,7 @@ export function importShape(
     !!current.stock &&
     project.layers.includes(layer) &&
     !project.objects.some((o) => o.layer === layer.id)
-  const dedicated = !reuseImageLayer && (raster || current.operation === 'raster')
+  const dedicated = !reuseImageLayer && (!layer.visible || raster || current.operation === 'raster')
   const target = dedicated
     ? newLayer(raster ? t('image') : t('newLayer'))
     : reuseImageLayer

@@ -4,6 +4,8 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Insert artwork from the file library without downloading it. Select across pages, paste images and find space for successive drawings.
+- Assign SVG colors and DXF layers to cutting or engraving at import, leave out guides and insert the result in one step.
 - Identify which query failed while connecting or rechecking a USB controller. Show operators the same redacted diagnostic report as the standalone inspection.
 
 - Use the existing manual controls alongside Studio, or align artwork to a stationary head with nine reference points. Preserve the material margin, reject stale placement and discard pending USB requests when the panel closes.

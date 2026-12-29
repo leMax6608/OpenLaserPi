@@ -25,7 +25,7 @@ function single(rows: Row[]) {
   return rows.length === 1 ? rows[0] : undefined
 }
 
-export function useSignMaterial(rows: Row[], machine: Machine) {
+export function useVectorMaterial(rows: Row[], machine: Machine, used?: Family[]) {
   const { t, language } = useLang()
   const [picked, choose] = useState<Choice>({ group: '' })
   const profile = activeProfile(machine)
@@ -45,7 +45,13 @@ export function useSignMaterial(rows: Row[], machine: Machine) {
     )
   const cut = find('cut'),
     engrave = find('engrave')
-  const stale = !!((picked.group && !group) || (picked.cut && !cut) || (picked.engrave && !engrave))
+  const showCut = !used || used.includes('cut')
+  const showEngrave = !used || used.includes('engrave')
+  const stale = !!(
+    (picked.group && !group) ||
+    (showCut && picked.cut && !cut) ||
+    (showEngrave && picked.engrave && !engrave)
+  )
   const blank = (operation: 'cut' | 'line') => {
     const process = newProcess(operation)
     if (profile.maxFeed) process.speed = Math.min(process.speed, profile.maxFeed)
@@ -129,11 +135,19 @@ export function useSignMaterial(rows: Row[], machine: Machine) {
         </Notice>
       ) : (
         <>
-          {process('engrave')}
-          {process('cut')}
-          {(!engrave || !cut) && (
+          {showEngrave && process('engrave')}
+          {showCut && process('cut')}
+          {((showEngrave && !engrave) || (showCut && !cut)) && (
             <small>
-              {t(group ? 'signNeedChoice' : options.length ? 'signNoPreset' : 'signManual')}
+              {t(
+                group
+                  ? 'signNeedChoice'
+                  : used
+                    ? 'vectorNewProcess'
+                    : options.length
+                      ? 'signNoPreset'
+                      : 'signManual',
+              )}
             </small>
           )}
         </>

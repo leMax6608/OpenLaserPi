@@ -203,23 +203,50 @@ async def labels(request: Request, who: Operator, data: Labels):
 
 
 @router.post("/studio/import", openapi_extra=intake.upload_schema("unit"))
-async def design(request: Request, who: Operator):
+async def design(request: Request, who: Operator, layers: bool = False):
     svc: Service = request.app.state.service
     async with intake.upload(request, who, "unit") as (file, name, unit), svc.worker:
         check(unit in ("mm", "in", ""), "invalid", 422)
         payload = await file.read(svc.cfg.max_file + 1)
         check(len(payload) <= svc.cfg.max_file, "tooLarge", 413)
-        return await asyncio.to_thread(convert, name, payload, unit)
+        return await design_response(name, payload, unit, layers)
 
 
 @router.get("/studio/assets/{key}")
-async def asset(request: Request, who: Reader, key: str, unit: Literal["mm", "in", ""] = ""):
+async def asset(
+    request: Request,
+    who: Reader,
+    key: str,
+    unit: Literal["mm", "in", ""] = "",
+    layers: bool = False,
+    revision: int | None = None,
+):
     svc: Service = request.app.state.service
     item = svc.library.file(key)
     check(item["kind"] == "design", "compiled")
+    check(revision is None or revision == item["revision"], "conflict", 409)
     async with svc.worker:
         content = await asyncio.to_thread(svc.library.read, item["hash"])
-        return await asyncio.to_thread(convert, item["name"], content, unit)
+        result = await design_response(item["name"], content, unit, layers)
+    # A gallery selection can be several pages old. Check again in case
+    # another editor moved, renamed or removed the file during conversion.
+    if revision is not None:
+        current = svc.library.file(key)
+        check(
+            current["revision"] == revision and current["hash"] == item["hash"],
+            "conflict",
+            409,
+        )
+    return result
+
+
+async def design_response(name: str, content: bytes, unit: str, layers: bool) -> Response:
+    # Large coordinate lists must not block machine supervision during encoding.
+    def encode() -> bytes:
+        return compact_json(convert(name, content, unit, layers=layers)).encode()
+
+    payload = await finish(asyncio.to_thread(encode))
+    return Response(content=payload, media_type="application/json")
 
 
 def image_response(image: Image.Image) -> Response:

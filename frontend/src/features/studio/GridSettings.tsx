@@ -91,7 +91,9 @@ export function GridSettings({
         />
       </Field>
       <small>{t('studioDragHelp')}</small>
-      <small>{t('shortcutHelp')}</small>
+      <small>
+        {t('shortcutHelp')} {t('studioPasteArt')}
+      </small>
       <div className="row end">
         <Button onClick={close}>{t('cancel')}</Button>
         <Button

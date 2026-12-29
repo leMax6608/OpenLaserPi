@@ -23,7 +23,7 @@ INCLUDE = re.compile(
     r"backend/migrations/\d{3}-[a-z-]+\.sql|"
     r"profiles/(?:machines|materials|plugins|references)/[a-z0-9_-]+\.json|"
     r"docs/[a-zA-Z0-9./_-]+\.(?:md|schema\.json|png)|"
-    r"examples/(?:compass\.openlaserpi\.json|monitor\.py|outline\.gcode|polyline\.csv|summit\.svg)|"
+    r"examples/(?:compass\.openlaserpi\.json|monitor\.py|outline\.gcode|polyline\.csv|summit\.svg|harbor\.svg)|"
     r"frontend/public/[a-zA-Z0-9_-]+\.(?:webmanifest|png|svg|html|js|txt)"
     r")"
 )

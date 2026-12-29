@@ -1,6 +1,15 @@
 import { flushSync } from 'react-dom'
 import { useReviewWindow } from '../features/useReviewWindow'
-import { batchIssue, readArtwork } from '../features/studio/importSet'
+import {
+  batchIssue,
+  readArtwork,
+  isArtwork,
+  positionImport,
+  type ArtworkFile,
+} from '../features/studio/importSet'
+import { ArtworkGallery } from '../features/studio/ArtworkGallery'
+import { DrawingLayers } from '../features/studio/DrawingLayers'
+import { inspectArtwork, type PendingDrawing } from '../features/studio/vectorLayers'
 import { SignDialog } from '../features/studio/SignDialog'
 import { BatchImport } from '../features/studio/BatchImport'
 import { useEffect, useState, useRef, useMemo } from 'react'
@@ -16,6 +25,7 @@ import {
   PanelRightOpen,
   PanelRightClose,
   FolderOpen,
+  Images,
   Hexagon,
   Minus,
   PenTool,
@@ -40,7 +50,7 @@ import { useLang } from '../locales'
 import { PdfImport } from '../features/studio/PdfImport'
 import { SheetDialog } from '../features/studio/SheetDialog'
 import { sheetArea, sheetIssue, sheetWarning } from '../features/studio/sheet'
-import { centered, initialPosition, drawingArea } from '../features/studio/workArea'
+import { initialPosition, drawingArea } from '../features/studio/workArea'
 import { visibleShapes } from '../features/studio/selection'
 import { TargetCopy } from '../features/studio/TargetCopy'
 import { fitsMachine, selectedBinding } from '../features/studio/target'
@@ -76,17 +86,15 @@ import { localKey, readDraft, type EditorInitial, type EditStep } from '../featu
 type TextValue = { object?: Shape; initial?: string }
 const validName = (s: string) => !!s.trim() && !s.includes('/') && !s.includes('\\')
 const keyValid = (key: string) => /^[a-zA-Z0-9_-]+$/.test(key)
-async function importFile(source: File | string, unit: string) {
+async function importFile(source: ArtworkFile | string, unit: string) {
   if (typeof source === 'string') {
     if (!keyValid(source)) throw new ApiError('invalid')
     const row = await api<Asset>('/files/' + source)
     if (!row || row.kind !== 'design') throw new ApiError('compiled')
-    return {
-      data: await api<Imported>('/studio/assets/' + source + '?unit=' + unit),
-      name: row.name,
-    }
+    source = row
   }
-  return { data: await readArtwork(source, unit), name: source.name }
+  const artwork = await readArtwork(source, unit, undefined, true)
+  return { ...inspectArtwork(artwork, source.name), name: source.name }
 }
 export default function Studio() {
   const { t } = useLang()
@@ -154,15 +162,14 @@ export default function Studio() {
       }
       if (key === 'asset' && asset) {
         try {
-          const { data, name } = await importFile(asset, unit ?? '')
+          const { data, name, drawing } = await importFile(asset, unit ?? '')
           if (!alive) return
-          project = importShape(
-            { ...project, name: name.slice(0, 96) },
-            project.layers[0],
-            data,
-            name,
-            t,
-          ).project
+          project = { ...project, name: name.slice(0, 96) }
+          if (drawing && canOperate) {
+            show({ project, dirty: false, drawing })
+            return
+          }
+          project = importShape(project, project.layers[0], data, name, t).project
         } catch (e) {
           if (e instanceof ApiError && e.code === 'dxfUnits' && unit == null) {
             choose('')
@@ -269,9 +276,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [focusMode, focusCanvas] = useState(false)
   const [placing, place] = useState<'single' | 'series' | 'all' | 'sheet' | 'fit' | 'head'>()
   const [busy, wait] = useState(false)
-  const [dxf, units] = useState<File>()
+  const [dxf, units] = useState<ArtworkFile>()
+  const [gallery, browse] = useState(false)
   const [pdf, documentFile] = useState<File>()
-  const [batch, importMany] = useState<File[]>()
+  const [drawing, inspect] = useState<PendingDrawing | undefined>(initial.drawing)
+  const [batch, importMany] = useState<ArtworkFile[]>()
   const [importProblem, reportImport] = useState<string>()
   const layer = project.layers.find((l) => l.id === active) ?? project.layers[0]
   const objects = project.objects.filter((o) => selected.includes(o.id))
@@ -537,25 +546,31 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       notify(t('saved'))
     })
   }
+  function importedName(next: Design, name: string) {
+    return generatedName && !dirty && !project.objects.length && validName(name)
+      ? { ...next, name: name.slice(0, 96) }
+      : next
+  }
   function addShape(data: Imported, name: string, interval?: number) {
     const result = importShape(project, layer, data, name, t)
     if (interval !== undefined && data.kind === 'image') {
       const created = result.project.layers.find((l) => l.id === result.object.layer)!
       created.engrave.interval = interval
     }
-    const next =
-      project.sheet && !sheetIssue(project.sheet, drawingArea(m, online))
-        ? centered(result.project, [result.object], sheetArea(project.sheet))
-        : result.project
-    if (!change(next)) return
+    const placed =
+      !placeIssue && (!project.sheet || !sheetIssue(project.sheet, bed))
+        ? positionImport(result.project, result.object, layoutProps.area)
+        : { project: result.project, crowded: false }
+    if (!change(importedName(placed.project, name))) return
+    if (placed.crowded) notify(t('studioImportCrowded'), true)
     choose([result.object.id])
     setLayer(result.object.layer)
     show('objects')
     documentFile(undefined)
     units(undefined)
   }
-  function receive(files: File[]) {
-    if (!files.length || busy || !canOperate || !online || path || batch) return
+  function receive(files: ArtworkFile[]) {
+    if (!files.length || busy || !canOperate || !online || path || batch || drawing) return
     if (errors.invalid) {
       errors.focus()
       return
@@ -569,7 +584,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       return
     }
     const file = files[0]
-    if (isProgram(file.name)) {
+    if (!('id' in file) && isProgram(file.name)) {
       void exclusive(async () => {
         const saved = await uploadFile(file)
         if (mounted.current) navigate(libraryRoute(saved))
@@ -577,18 +592,23 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     } else void upload(file)
   }
   const drop = useFileDrop(
-    canOperate && online && !busy && !path && !errors.invalid && !batch,
+    canOperate && online && !busy && !path && !errors.invalid && !batch && !drawing && !gallery,
     receive,
   )
-  async function upload(file: File, unit = '') {
-    if (file.name.toLowerCase().endsWith('.pdf')) {
+  async function upload(file: ArtworkFile, unit = '') {
+    if (!('id' in file) && file.name.toLowerCase().endsWith('.pdf')) {
       documentFile(file)
       return
     }
     await exclusive(async () => {
       try {
-        const { data, name } = await importFile(file, unit)
-        addShape(data, name)
+        const { data, name, drawing } = await importFile(file, unit)
+        if (!mounted.current) return
+        if (drawing) {
+          units(undefined)
+          if (layoutIssue) reportImport(layoutIssue)
+          else inspect(drawing)
+        } else addShape(data, name)
       } catch (e) {
         if (e instanceof ApiError && e.code === 'dxfUnits' && !unit) {
           units(file)
@@ -599,6 +619,29 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     })
   }
   useEffect(() => {
+    // Only the explicit paste event can supply artwork. Never fetch URLs
+    // or send clipboard text, markup or machine programs to the importer.
+    function pasteArtwork(event: ClipboardEvent) {
+      if (
+        !canOperate ||
+        !online ||
+        busy ||
+        headOpen ||
+        nodes.active ||
+        path ||
+        review ||
+        event.defaultPrevented ||
+        !event.clipboardData?.files.length ||
+        document.querySelector('dialog[open]') ||
+        (event.target instanceof Element &&
+          event.target.closest('input,textarea,select,[contenteditable]'))
+      )
+        return
+      const files = Array.from(event.clipboardData.files)
+      if (!files.every(isArtwork)) return
+      event.preventDefault()
+      receive(files)
+    }
     function shortcut(e: KeyboardEvent) {
       if (headOpen && !document.querySelector('dialog[open]')) {
         if (e.key === 'Escape' && !(e.target as Element).closest('input,textarea,select')) {
@@ -642,7 +685,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       ) {
         clipboard.current = { objects, machine: project.machineId, step: key === 'x' ? 0 : 1 }
         if (key === 'x') remove()
-      } else if (cmd && key === 'v' && clipboard.current) paste()
+      } else if (cmd && key === 'v' && clipboard.current && !e.shiftKey) paste()
       else if (cmd && key === 'd') clone()
       else if (cmd && key === 'g') group(e.shiftKey)
       else if (cmd && key === 'a') select(visibleShapes(project).map((o) => o.id))
@@ -665,7 +708,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       e.preventDefault()
     }
     window.addEventListener('keydown', shortcut)
-    return () => window.removeEventListener('keydown', shortcut)
+    window.addEventListener('paste', pasteArtwork)
+    return () => {
+      window.removeEventListener('keydown', shortcut)
+      window.removeEventListener('paste', pasteArtwork)
+    }
   })
   function jump(to: 'drawing' | 'process' | 'size') {
     openHead(undefined)
@@ -730,12 +777,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     selected: string[]
     active: string
   }) {
-    if (!change(next)) return
+    if (!change(drawing ? importedName(next, drawing.name) : next)) return
     setLayer(active)
     choose(selected)
     show('objects')
     draw(null)
-    if (signs !== undefined) {
+    if (drawing) {
+      inspect(undefined)
+      show('layers')
+    } else if (signs !== undefined) {
       makeSigns(undefined)
       write(undefined)
       notify(t('signAssembled'))
@@ -868,6 +918,13 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             </IconButton>
             <IconButton label={t('display')} onClick={() => configure(true)}>
               <Ruler />
+            </IconButton>
+            <IconButton
+              label={t('studioFiles')}
+              disabled={busy || !!path || !online}
+              onClick={() => (errors.invalid ? errors.focus() : browse(true))}
+            >
+              <Images />
             </IconButton>
             <FileButton
               accessibleName={t('importDesign')}
@@ -1162,6 +1219,29 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       )}
       {review && (
         <Review project={project} framing={review === 'frame'} close={() => preview(null)} />
+      )}
+      {gallery && (
+        <ArtworkGallery
+          available={online && canOperate}
+          close={() => browse(false)}
+          insert={(files) => {
+            browse(false)
+            receive(files)
+          }}
+        />
+      )}
+      {drawing && (
+        <DrawingLayers
+          {...layoutProps}
+          drawing={drawing}
+          project={project}
+          rows={materialsCurrent ? (recipes ?? []) : []}
+          close={() => {
+            if (initial.drawing === drawing) navigate('files')
+            else inspect(undefined)
+          }}
+          apply={applyLayout}
+        />
       )}
       {batch && (
         <BatchImport
