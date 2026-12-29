@@ -2,7 +2,7 @@ import type { RefObject } from 'react'
 import type { Entry } from '../../api/types'
 import type { PendingDrawing } from './vectorLayers'
 import type { Intake } from './intake'
-import { id, type Design, withinProjectLimits } from './model'
+import { id, type Design, type Point, withinProjectLimits } from './model'
 
 // Shared immutable design references keep the 40-step history bounded.
 // Selection is local UI state and never goes into a project or a job.
@@ -13,7 +13,14 @@ export interface EditStep {
   tab: string
 }
 
+export interface PenDraft {
+  layer: string
+  points: Point[]
+  clean: boolean
+}
+
 export interface EditorInitial {
+  pen?: PenDraft
   project: Design
   row?: Entry<Design>
   dirty: boolean
@@ -40,13 +47,14 @@ export interface StudioMemory {
   last: RefObject<(EditorInitial & { stored: string; instance: string }) | null>
 }
 
-type Draft = { project: Design; revision?: number; updated?: number }
+type Draft = { pen?: PenDraft; project: Design; revision?: number; updated?: number }
 export type LocalInfo = {
   name: string
   path: string
   stored: string
   updated?: number
   count: number
+  penPoints?: number
 }
 
 function prefix(user: string) {
@@ -63,9 +71,13 @@ export function localKey(user: string, key?: string, asset?: string) {
 }
 // Verify the actual project, not just the presence of a storage key. A
 // quota error can leave the preceding version in the same slot.
-export function assertStored(storage: Storage, stored: string, project: Design) {
+export function assertStored(storage: Storage, stored: string, project: Design, pen?: PenDraft) {
   const saved = readDraft(storage, stored)
-  if (!saved || JSON.stringify(saved.project) !== JSON.stringify(project))
+  if (
+    !saved ||
+    JSON.stringify(saved.project) !== JSON.stringify(project) ||
+    JSON.stringify(saved.pen) !== JSON.stringify(pen)
+  )
     throw new Error('Unsaved drawing')
 }
 
@@ -81,7 +93,7 @@ export function beginDraft(
   const token = id()
   const stored = localKey(user, 'new', token)
   const previous = memory.last.current
-  if (previous?.dirty) assertStored(storage, previous.stored, previous.project)
+  if (previous?.dirty) assertStored(storage, previous.stored, previous.project, previous.pen)
   if (storage.getItem(stored) !== null || previous?.stored === stored)
     throw new Error('Duplicate draft')
   storage.setItem(stored, JSON.stringify({ project, updated: Date.now() / 1000 }))
@@ -132,6 +144,19 @@ export function readDraft(storage: Storage, key: string): Draft | undefined {
         ) ||
         (o.kind === 'image' && typeof o.image?.pixels !== 'string'),
     ) ||
+    (draft.pen !== undefined &&
+      (!draft.pen ||
+        typeof draft.pen.clean !== 'boolean' ||
+        !p.layers.some((l) => l.id === draft.pen?.layer) ||
+        !Array.isArray(draft.pen.points) ||
+        !draft.pen.points.length ||
+        draft.pen.points.length > 5000 ||
+        draft.pen.points.some(
+          (point) =>
+            !Array.isArray(point) ||
+            point.length !== 2 ||
+            !point.every((value) => Number.isFinite(value) && Math.abs(value) <= 10000),
+        ))) ||
     !withinProjectLimits(p)
   )
     throw new Error('draft')
@@ -154,6 +179,7 @@ export function localDrafts(storage: Storage, user: string): LocalInfo[] {
         path,
         name: draft.project.name,
         count: draft.project.objects.length,
+        penPoints: draft.pen?.points.length,
         updated: draft.updated,
       })
     } catch {

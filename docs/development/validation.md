@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Precise paths and personal material revisions · 2026-12-29
+
+On macOS, 299 frontend tests passed. Type checking, ESLint, a production build and targeted browser checks passed after fixing a naming collision with the shape preview. Five distinct Chromium scenarios covered touch placement, point history and draft recovery, saving a focused field, a paired 4 mm wood project through simulated completion, and comparison and confirmation of one personal preset. Three WebKit scenarios covered the path, personal update and invalid decimal input. The final Chromium path check also opened the draft through Projects and used constrained drawing. Reviewed the German path controls at phone and desktop sizes and the material comparison dialog. Isolated simulators only. No device connection, motion or emission tested.
+
 ## Safer editing and USB discovery · 2026-12-29
 
 macOS arm64, local isolated simulation and USB fixtures. 299 frontend tests and four account API integration tests passed. Focused Chromium journeys covered save shortcuts, failed and damaged tab storage, material creation and retry, cable insertion and removal, USB consent, sign-in changes and failed logout. WebKit exercised the phone-sized laser form, review with existing nameplate data and inactive profile version history. Inspected the rendered phone and desktop forms. Production TypeScript build, frontend formatting, affected-file lint, Ruff and mypy passed. No physical serial device, motion, emission or safety input was tested.

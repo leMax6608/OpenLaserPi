@@ -116,6 +116,18 @@ export function useCanvas({
   }
   const snapped = ([x, y]: Point, free: boolean): Point =>
     free ? [x, y] : [snap(x, p, 'X', pixel * 8), snap(y, p, 'Y', pixel * 8)]
+  function penPoint(at: Point, event: DeviceEvent): Point {
+    const next = snapped(at, event.altKey)
+    const from = path?.at(-1)
+    if (!from || !event.shiftKey) return next
+    // Keep an exact horizontal, vertical or diagonal line even with grid snapping.
+    const [dx, dy] = subtract(next, from)
+    const limit = Math.tan(Math.PI / 8)
+    if (Math.abs(dy) <= Math.abs(dx) * limit) return [next[0], from[1]]
+    if (Math.abs(dx) <= Math.abs(dy) * limit) return [from[0], next[1]]
+    const step = Math.max(Math.abs(dx), Math.abs(dy))
+    return [from[0] + Math.sign(dx) * step, from[1] + Math.sign(dy) * step]
+  }
   function cancel() {
     dragging(undefined)
     pinch.current = null
@@ -223,7 +235,7 @@ export function useCanvas({
       return
     }
     const at = point(e)
-    show(path ? snapped(at, e.altKey) : at)
+    show(path ? penPoint(at, e) : at)
     if (!drag || drag.touch !== e.pointerId || drag.source !== p) return
     const [dx, dy] = subtract(screen, drag.screen)
     if (drag.mode === 'pan') {
@@ -287,7 +299,9 @@ export function useCanvas({
     } else if (drag.mode === 'select') {
       select(drag.opposite ? enclosed(objects, drag.at, drag.opposite, drag.base) : drag.base)
     } else if (drag.mode === 'point' && path && editable && path.length < 5000) {
-      draw([...path, snapped(point(e), e.altKey)])
+      const end = penPoint(point(e), e)
+      show(end)
+      draw([...path, end])
     } else if ((drag.mode === 'move' || drag.mode === 'handle') && drag.transform && editable) {
       // A tiny adjustment can snap back to exactly the same position.
       // Keep the redo stack and the original high-precision geometry intact.

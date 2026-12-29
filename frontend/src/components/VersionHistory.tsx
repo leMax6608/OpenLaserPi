@@ -18,7 +18,9 @@ export type HistoryProps = {
 
 export function Changes({
   rows,
+  after,
 }: {
+  after?: string
   rows: { id: string; label: string; current: string; proposed: string }[]
 }) {
   const { t } = useLang()
@@ -34,7 +36,7 @@ export function Changes({
             {current}
           </div>
           <div>
-            <small>{t('profileProposed')}</small>
+            <small>{after ?? t('profileProposed')}</small>
             {proposed}
           </div>
         </div>

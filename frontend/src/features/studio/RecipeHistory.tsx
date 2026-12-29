@@ -47,11 +47,13 @@ function comparison(data: Recipe, profiles: Entry<Profile>[], t: Translate, lang
   }
 }
 
-function PresetChanges({
+export function PresetChanges({
   current,
   prior,
   profiles,
+  updating = false,
 }: {
+  updating?: boolean
   current: Recipe
   prior: Recipe
   profiles: Entry<Profile>[]
@@ -63,6 +65,7 @@ function PresetChanges({
   return (
     <>
       <Changes
+        after={updating ? t('stockAfterEdit') : undefined}
         rows={keys
           .filter((k) => left[k] !== right[k])
           .map((k) => ({
@@ -72,7 +75,7 @@ function PresetChanges({
             proposed: right[k] || t('profileEmpty'),
           }))}
       />
-      <small>{t('materialPreviousStatus', { status: t(prior.status) })}</small>
+      {!updating && <small>{t('materialPreviousStatus', { status: t(prior.status) })}</small>}
     </>
   )
 }

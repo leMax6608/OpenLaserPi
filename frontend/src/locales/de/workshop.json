@@ -167,5 +167,20 @@
   "watchUSB": "Stecke das USB-Kabel ein. Die Geräteliste aktualisiert sich automatisch.",
   "profileStablePort": "Für dasselbe Gerät gibt es einen festen USB-Pfad.",
   "duplicateLaser": "Laser duplizieren",
-  "logoutFailed": "Abmeldung nicht bestätigt. Lass den Browser nicht unbeaufsichtigt und versuche es erneut."
+  "logoutFailed": "Abmeldung nicht bestätigt. Lass den Browser nicht unbeaufsichtigt und versuche es erneut.",
+  "penCount": "{count} Punkte",
+  "penLast": "Letzter Punkt",
+  "penRelative": "Abstand zum letzten Punkt",
+  "penAdd": "Punkt hinzufügen",
+  "penRange": "Gib eine Koordinate im Bereich ±10.000 mm ein.",
+  "penRepeated": "Wähle einen anderen Punkt.",
+  "penLimit": "Punktgrenze erreicht. Beende oder kürze den Pfad.",
+  "penTip": "Mit Umschalt zeichnest du in 45°-Schritten. Rücktaste entfernt einen Punkt. Enter beendet den Pfad, Umschalt+Enter schließt ihn.",
+  "penUndo": "Letzten Punkt entfernen",
+  "penCancel": "Abbruch",
+  "penClose": "Schließen",
+  "penFinish": "Beenden",
+  "penOne": "1 Punkt",
+  "penRecovered": "Angefangener Pfad wiederhergestellt.",
+  "penInProgress": "Pfad in Arbeit · {count}"
 }

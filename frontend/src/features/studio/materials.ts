@@ -291,6 +291,17 @@ export function fitsArtwork(kind: Artwork, op: Operation) {
   return kind === 'empty' || (kind !== 'mixed' && (kind === 'image') === (op === 'raster'))
 }
 
+export function hasSettings(layer: Layer): boolean {
+  function customized(p: Process, defaults: Process) {
+    return (
+      !!p.stock ||
+      !!p.profileRevision ||
+      (Object.keys(defaults) as (keyof Process)[]).some((key) => p[key] !== defaults[key])
+    )
+  }
+  return customized(layer.cut, newProcess('cut')) || customized(layer.engrave, newProcess('line'))
+}
+
 export function stockPatch(rows: Entry<Recipe>[], preferred: Family): Partial<Layer> | undefined {
   const patch: Partial<Layer> = {}
   for (const row of rows) {

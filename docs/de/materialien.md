@@ -18,6 +18,10 @@ Suche zum Beispiel nach **Holz 4 mm schneiden** oder **Birke 3,5 mm gravieren**.
 
 Im Entwicklungsstand nach Alpha 1 wählst du im Studio eine Form aus und dann **Schneiden** oder **Gravieren**. Öffne **Material wählen → Neues Material**, trage etwa *Holz* und *4 mm* ein und ergänze deine Werte. Mit **Speichern und anwenden** entsteht eine persönliche Vorlage für jedes aktivierte Verfahren. Du bleibst am Entwurf.
 
+### Persönliche Vorlage ändern
+
+Wenn du die Leistung oder Geschwindigkeit änderst, gilt das zunächst nur für deinen Entwurf. Wähle **Meine Vorlage aktualisieren**, vergleiche die alten und neuen Werte und bestätige mit **Vorlage aktualisieren**. Die neue Version gilt als ungeprüft. Frühere Aufträge und gespeicherte Projekte behalten ihre Werte. Diese Funktion gibt es nur für eigene, aktuelle Vorlagen.
+
 ### Vorhandene Werte als Vorlage speichern
 
 1. Wähle eine Form aus. Auf dem Handy öffnest du **Verfahren**. Stelle Vorschub, Leistung, Durchgänge und bei Bedarf Druckluft direkt ein. Wechsle zwischen **Schneiden** und **Gravieren**, um beide getrennt einzustellen.
@@ -45,7 +49,7 @@ Die Vorschau entsteht im Browser. Der Text bleibt im Projekt gespeichert und ist
 1. Öffne **Materialien → Neues Material**. Trage beispielsweise **Holz** und **4 mm** ein. Mit **Sorte oder Qualität** und **Lieferant** unterscheidest du verschiedene Platten. Es gibt keine universellen Schnittwerte für eine Materialstärke.
 2. Lass **Schneiden** aktiviert, wenn du eine Schnittvorlage erstellen möchtest. Aktiviere bei Bedarf zusätzlich **Gravieren**. Du kannst jedes Verfahren einzeln speichern. Trage pro Verfahren eigene Werte für Geschwindigkeit, Einheit, Leistung und Durchgänge ein. Druckluft steht nur bei entsprechendem Profil zur Verfügung. Beim Anlegen sind Geschwindigkeit und Leistung leer.
 3. Wähle **Persönlich** oder **Werkstatt** aus. **Beide Vorlagen speichern** legt zwei einzeln bearbeitbare Einträge an. Die Suche findet zum Beispiel `Holz 4mm`. Du kannst die Dicke auch direkt filtern. Der Stern markiert häufig verwendete Vorlagen. **Neue Vorlage** bietet zusätzliche Einstellungen für Linien-, Flächen- und Rastergravur.
-4. Öffne in Studio unter **Ebenen → Material wählen** das Material. Sind beide Vorlagen ausgewählt, klicke auf **Schneiden anwenden** oder **Gravur anwenden**. Damit lädst du beide und aktivierst das gewählte Verfahren. Für eine einzelne Vorlage gibt es **Auf Ebene anwenden**. Schneiden und Gravieren behalten getrennte Werte. Für eine Gravur mit anschließendem Konturschnitt legst du zwei Ebenen in dieser Reihenfolge an.
+4. Öffne in Studio unter **Ebenen → Material wählen** das Material. Sind beide Vorlagen ausgewählt, klicke auf **Schneiden anwenden** oder **Gravur anwenden**. Auf einer neuen Ebene ist **Beide Vorlagen laden** angehakt. Hast du schon eigene Werte eingestellt, ändert sich nur das gewählte Verfahren. Mit dem Häkchen kannst du beide Vorlagen auf einmal laden. Für eine einzelne Vorlage gibt es **Auf Ebene anwenden**. Schneiden und Gravieren behalten getrennte Werte. Für eine Gravur mit anschließendem Konturschnitt legst du zwei Ebenen in dieser Reihenfolge an.
 5. Individuelle Objektwerte bleiben erhalten. Spätere Änderungen in der Bibliothek überschreiben ein Projekt nicht. **Gespeicherte Werte übernehmen** ersetzt die lokalen Werte der gewählten Vorlage. Bei einem Programm mit einem einzigen zugeordneten Material übernimmt die Vorschau dessen Bezeichnung in das Auftragsfeld. Vorlagen ändern keinen importierten G-Code.
 
 ![Eigene Vorlagen für Holz mit 4 mm Stärke und leeren Eingabefeldern für Leistung und Geschwindigkeit](../screenshots/materials-de.png)

@@ -3,7 +3,7 @@
   "virtualStockVariant": "Virtual stock",
   "virtualCut": "Virtual stock · Cut",
   "virtualEngrave": "Virtual stock · Engrave",
-  "pathHint": "Click points on the bed to draw a path.",
+  "pathHint": "Tap the first or next point.",
   "endPath": "Finish path",
   "closePath": "Close path",
   "nodes": "Edit nodes",

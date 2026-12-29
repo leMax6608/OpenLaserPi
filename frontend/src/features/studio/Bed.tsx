@@ -20,7 +20,6 @@ import {
   Plus,
   Scan,
   Undo2,
-  X,
 } from 'lucide-react'
 import { useLang } from '../../locales'
 import { useApp } from '../../components/context'
@@ -201,7 +200,6 @@ interface Props {
   select: (keys: string[]) => void
   path: Point[] | null
   draw: (points: Point[] | null) => void
-  finish: (closed: boolean) => void
   children: ReactNode
   start?: ReactNode
 }
@@ -218,7 +216,6 @@ export function Bed({
   select,
   path,
   draw,
-  finish,
   children,
   start,
   locked,
@@ -323,6 +320,11 @@ export function Bed({
     return () => node.removeEventListener('wheel', prevent)
   }, [])
   const step = p.grid * Math.max(1, Math.ceil((pixel * 6) / p.grid))
+  const last = path?.at(-1)
+  const nextSegment = pointer && last && (pointer[0] !== last[0] || pointer[1] !== last[1])
+  const from = nextSegment ? last : path?.at(-2)
+  const to = nextSegment ? pointer : last
+  const segment = from && to ? [to[0] - from[0], to[1] - from[1]] : null
   const tickUnit = 10 ** Math.floor(Math.log10((64 * pixel) / units))
   const tick =
     ([1, 2, 5, 10].find((i) => i * tickUnit >= (56 * pixel) / units) ?? 10) * tickUnit * units
@@ -600,6 +602,7 @@ export function Bed({
         <div className="drawing-tools" role="group" aria-label={t('draw')}>
           <IconButton
             label={t('pointer')}
+            disabled={!!path?.length}
             aria-pressed={!pan && !path && !multiple && !edited}
             onClick={() => {
               hand(false)
@@ -612,6 +615,7 @@ export function Bed({
           </IconButton>
           <IconButton
             label={t('studioMultiple')}
+            disabled={!!path?.length}
             title={t('studioSelectMore')}
             aria-pressed={multiple && !pan && !path && !edited}
             onClick={() => {
@@ -744,23 +748,22 @@ export function Bed({
         )}
         {path && (
           <div className="path-menu row">
-            <span>{t('pathHint')}</span>
+            <span>
+              {segment ? (
+                <span className="mono">
+                  {number(Math.hypot(segment[0], segment[1]) / units, '', 3)} {p.unit} ·{' '}
+                  {number((Math.atan2(segment[1], segment[0]) * 180) / Math.PI, '', 1)}°
+                </span>
+              ) : (
+                t('pathHint')
+              )}
+            </span>
             <IconButton
-              label={t('undo')}
+              label={t('penUndo')}
               disabled={!path.length}
               onClick={() => draw(path.slice(0, -1))}
             >
               <Undo2 />
-            </IconButton>
-            <Button disabled={path.length < 2} onClick={() => finish(false)}>
-              <Check />
-              {t('endPath')}
-            </Button>
-            <Button disabled={path.length < 3} onClick={() => finish(true)}>
-              {t('closePath')}
-            </Button>
-            <IconButton label={t('cancel')} onClick={() => draw(null)}>
-              <X />
             </IconButton>
           </div>
         )}

@@ -10,6 +10,7 @@ import type { Recipe, Layer } from './model'
 import {
   appliedEntry,
   fitsArtwork,
+  hasSettings,
   matchesMaterial,
   materialDraft,
   stockPatch,
@@ -38,6 +39,7 @@ function Settings({
     group.entries.filter(({ data }) => (data.settings.operation === 'cut') === (family === 'cut'))
   const cuts = byType('cut'),
     lines = byType('engrave')
+  const [both, pair] = useState(() => !hasSettings(layer))
   const [cutId, cut] = useState(() => appliedEntry(cuts, layer.cut)?.id ?? cuts[0]?.id ?? '')
   const [lineId, engrave] = useState(
     () => appliedEntry(lines, layer.engrave)?.id ?? lines[0]?.id ?? '',
@@ -45,8 +47,9 @@ function Settings({
   const selectedCut = cuts.find((r) => r.id === cutId),
     selectedLine = lines.find((r) => r.id === lineId)
   function applyMode(mode: Family) {
+    const rows = both ? [selectedCut, selectedLine] : [mode === 'cut' ? selectedCut : selectedLine]
     const patch = stockPatch(
-      [selectedCut, selectedLine].filter((r): r is Row => !!r),
+      rows.filter((r): r is Row => !!r),
       mode,
     )
     if (patch) apply(patch)
@@ -86,7 +89,11 @@ function Settings({
       {choices('engrave', lines, selectedLine, engrave)}
       {selectedCut && selectedLine ? (
         <div className="stack small-gap">
-          <small>{t('stockPairApply')}</small>
+          <label className="check">
+            <input type="checkbox" checked={both} onChange={(e) => pair(e.target.checked)} />
+            {t('stockLoadBoth')}
+          </label>
+          <small>{t(both ? 'stockPairApply' : 'stockSingleApply')}</small>
           <div className="row stock-apply-pair">
             {(['cut', 'engrave'] as const).map((family) => (
               <Button

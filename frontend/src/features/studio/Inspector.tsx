@@ -64,6 +64,7 @@ import {
   appliedEntry,
   changedSettings,
 } from './materials'
+import { UpdatePreset } from './UpdatePreset'
 import { QuickMaterial } from './QuickMaterial'
 import { ProcessEditor } from './ProcessEditor'
 
@@ -235,6 +236,12 @@ export function Inspector({
             )}
           </small>
         )}
+        <UpdatePreset
+          row={row}
+          settings={proc}
+          disabled={!matched || invalid}
+          apply={choosePreset}
+        />
         {row &&
           (changed || moved) &&
           matched &&
@@ -670,6 +677,7 @@ export function Inspector({
               )}
               {active.length > 1 && (
                 <BatchTransform
+                  key={JSON.stringify([p.unit, selected])}
                   selection={active}
                   groups={groups}
                   unit={p.unit}
@@ -678,7 +686,7 @@ export function Inspector({
                 />
               )}
               {obj && (
-                <div className="stack" key={obj.id}>
+                <div className="stack" key={obj.id + p.unit}>
                   <h3>
                     {t('editGeometry')} · {p.unit}
                   </h3>

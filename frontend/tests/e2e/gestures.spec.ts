@@ -468,3 +468,78 @@ test.describe('Shape interiors on touch', () => {
     await scan(page)
   })
 })
+
+test('Keep an unfinished path on its layer across reload and edit the points independently of earlier shapes', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  await page.goto('/#/workspace/new')
+  const { button, go, field } = editor(page)
+  await go('Rechteck')
+  await go('Pfad zeichnen')
+  const point = async (x: string, y: string, prefix = 'Δ') => {
+    await field(prefix + 'X (mm)').fill(x)
+    await field(prefix + 'Y (mm)').fill(y)
+    await go('Punkt hinzufügen')
+  }
+  await point('24,5', '42', '')
+  await field('Abstand zum letzten Punkt').check()
+  await point('20', '0')
+  await point('0', '12')
+  await page.locator('.pen-inspector').focus()
+  await page.keyboard.press('Meta+z')
+  await expect(page.getByText('2 Punkte', { exact: false })).toBeVisible()
+  await expect(page.locator('.design-shape')).toHaveCount(1)
+  await go('Wiederholen')
+  await expect(page.getByText('3 Punkte', { exact: false })).toBeVisible()
+  await page.keyboard.down('Shift')
+  await editor(page).moveTo(90, 90)
+  await expect(page.locator('.path-menu')).toContainText('45')
+  await page.mouse.down()
+  await page.mouse.up()
+  await page.keyboard.up('Shift')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await expect(button('Pfad schließen')).toBeDisabled()
+  await point('0', '14')
+  await expect(button('Wiederholen')).toBeDisabled()
+  await expect(button('Projekt speichern')).toBeDisabled()
+  await page.goto('/#/projects')
+  await expect(page.getByText(/Pfad in Arbeit · 3/)).toBeVisible()
+  await page.goBack()
+  await page.reload()
+  await expect(button('Pfad schließen')).toBeEnabled()
+  await shot(page, 'pen-editor')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await shot(page, 'pen-editor-phone')
+  await scan(page)
+  await page.setViewportSize({ width: 1360, height: 940 })
+  await page.locator('.pen-inspector').focus()
+  await page.keyboard.press('Shift+Enter')
+  await expect(page.locator('.design-shape')).toHaveCount(2)
+  await expect(field('Breite')).toHaveValue('20')
+  await expect(field('Höhe')).toHaveValue('14')
+  await go('Rückgängig')
+  await expect(page.locator('.design-shape')).toHaveCount(1)
+  await go('Wiederholen')
+  await go('Projekt speichern')
+  await expect(page).toHaveURL(/workspace\/[0-9a-f]{32}$/)
+  const saved = await (
+    await page.request.get('/api/projects/' + page.url().split('/').pop())
+  ).json()
+  expect(saved.data.objects[1]).toMatchObject({
+    kind: 'path',
+    x: 24.5,
+    y: 42,
+    width: 20,
+    height: 14,
+    paths: [
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 0],
+      ],
+    ],
+  })
+})

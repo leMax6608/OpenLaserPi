@@ -167,5 +167,20 @@
   "watchUSB": "Plug in the USB cable. The device list updates automatically.",
   "profileStablePort": "The same device has a persistent USB path.",
   "duplicateLaser": "Duplicate laser",
-  "logoutFailed": "Sign-out could not be confirmed. Keep this browser private and try again."
+  "logoutFailed": "Sign-out could not be confirmed. Keep this browser private and try again.",
+  "penCount": "{count} points",
+  "penLast": "Last point",
+  "penRelative": "Relative to last point",
+  "penAdd": "Add point",
+  "penRange": "Enter a coordinate within ±10,000 mm.",
+  "penRepeated": "Choose a different point.",
+  "penLimit": "Point limit reached. Finish or shorten the path.",
+  "penTip": "Hold Shift to draw in 45° steps. Backspace removes a point. Press Enter to finish or Shift+Enter to close.",
+  "penUndo": "Undo last point",
+  "penCancel": "Cancel",
+  "penClose": "Close",
+  "penFinish": "Finish",
+  "penOne": "1 point",
+  "penRecovered": "Unfinished path restored.",
+  "penInProgress": "Unfinished path · {count}"
 }
