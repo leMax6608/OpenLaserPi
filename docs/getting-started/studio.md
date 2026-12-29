@@ -47,6 +47,18 @@ In the development build the bottom bar stays in reach. Use **Drawing** to retur
 
 ![Studio drawing on a phone](../screenshots/studio-phone-en.png) ![Studio selection on a phone](../screenshots/studio-settings-en.png)
 
+## Make name tags
+
+1. Open **Studio → Sign with cut outline** (the tag icon). If you are already in **Add text** with no blank selected, use the same command to keep what you typed.
+2. Enter one name per line or paste a spreadsheet column. Choose the size in millimeters, rectangle or ellipse, padding and any mounting holes. Set a gap and optionally choose the number of columns.
+3. Choose your own **Saved material**. Check the two power and speed values. If a library has several suitable cuts or engravings, select the exact preset for that process. Unassigned paths stay at 0 %. Personal and workshop libraries remain separate.
+4. Check **Show work area**, then insert the whole set. Each tag moves as a group. Double-click its lettering or choose the pencil beside the name in **Objects** to correct one label. Leave the fit option selected to stay inside the original lettering box.
+5. Choose **Review job**. Check the paths, settings and all clearances. The program engraves first, cuts the mounting holes and then cuts the exterior outlines. Starting still requires separate approval.
+
+The longest name limits the shared lettering height. Up to 12 names fit in one set. The layout reserves existing artwork, including hidden objects, and respects a valid sheet margin. It never shrinks the specified tag dimensions. If the machine or work zero changes, use **Recalculate layout** to keep your entries and check the new positions. The gap is a design distance. It cannot account for physical clamps, cut width or material movement.
+
+![Four tags using two personal presets in the simulator, with two holes per tag](../screenshots/signs-de.png)
+
 ## Letter a sign
 
 1. Draw and select a rectangle or an ellipse. Set its size, rotation and the process for the outline.

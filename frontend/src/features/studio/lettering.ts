@@ -15,6 +15,16 @@ export type Outline = { paths: Point[][]; ratio: number }
 export type Family = Layer['process']
 export type LetterBox = Pick<Shape, 'x' | 'y' | 'width' | 'height' | 'rotation'>
 
+// A filled outline can be above its lettering in the SVG hit order.
+// Resolve only an unambiguous text member of the visible group.
+export function editableLetter(visible: Shape[], id: string) {
+  const shape = visible.find((o) => o.id === id)
+  if (shape?.kind === 'text') return shape
+  if (!shape?.group) return
+  const texts = visible.filter((o) => o.group === shape.group && o.kind === 'text')
+  if (texts.length === 1) return texts[0]
+}
+
 export function labelTarget(selection: Shape[]): Shape | undefined {
   const item = selection[0]
   if (selection.length === 1 && (item.kind === 'rect' || item.kind === 'ellipse')) return item

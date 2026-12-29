@@ -154,3 +154,25 @@ def test_practice_project_requires_auth_and_never_queues(api, setup_data):
     sample["name"] = "Practice copy"
     assert api.post("/api/projects", json=sample).json()["name"] == "Practice copy"
     assert api.get("/api/studio/example").json()["name"] == "Compass rose"
+
+
+def test_sign_labels_are_independent_bounded_outlines_without_side_effects(api, setup_data):
+    target = "/api/studio/labels"
+    names = ["Éva", "Müller", "Éva"]
+    assert api.post(target, json={"lines": names}).status_code == 401
+    assert api.post("/api/setup", json=setup_data).status_code == 200
+    reply = api.post(target, json={"lines": names})
+    assert reply.status_code == 200
+    outlines = reply.json()
+    assert len(outlines) == 3 and outlines[0] == outlines[2]
+    for name, outline in zip(names, outlines, strict=True):
+        assert outline == api.post("/api/studio/text", json={"text": name}).json()
+        assert outline["ratio"] > 0 and outline["paths"]
+    invalid = api.post(target, json={"lines": ["Ada", "🎨", "Eve"]})
+    assert invalid.status_code == 400 and invalid.json()["code"] == "font"
+    assert invalid.json()["line"] == 2
+    for lines in ([], ["x"] * 13, ["a" * 121], [" "], ["A\nB"], ["a" * 120] * 5, [3]):
+        assert api.post(target, json={"lines": lines}).status_code in {400, 422}
+    assert api.get("/api/projects").json() == []
+    assert api.get("/api/jobs").json()["items"] == []
+    assert api.get("/api/status").json()["machine"]["state"] == "idle"

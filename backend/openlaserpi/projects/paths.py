@@ -66,17 +66,29 @@ def normalise(paths: list[Polyline]) -> tuple[list[Polyline], float, float]:
     return [[(round((a - x) / w, 7), round((b - y) / h, 7)) for a, b in p] for p in valid], w, h
 
 
-def text_paths(text: str) -> dict[str, Any]:
-    check(0 < len(text) <= 120 and text.isprintable(), "font")
+def label_outlines(lines: list[str]) -> list[dict[str, Any]]:
+    """One local font read for a bounded set of independent labels."""
+    check(0 < len(lines) <= 12 and sum(map(len, lines)) <= 480, "limit")
+    outlines: list[dict[str, Any]] = []
+    remaining = 80_000
     with TTFont(FONT, lazy=True) as font:
         cmap = font.getBestCmap()
         glyphs = font.getGlyphSet()
-        pen = Pen(glyphs, tolerance=5)
-        for char in text:
-            key = cmap.get(ord(char))
-            check(key, "font")
-            glyph = glyphs[key]
-            glyph.draw(pen)
-            pen.offset += glyph.width
-    paths, width, height = normalise(pen.paths)
-    return {"paths": paths, "ratio": width / height}
+        for index, text in enumerate(lines, start=1):
+            check(0 < len(text) <= 120 and text.isprintable() and text.strip(), "font", line=index)
+            pen = Pen(glyphs, tolerance=5)
+            for char in text:
+                key = cmap.get(ord(char))
+                check(key, "font", line=index)
+                glyph = glyphs[key]
+                glyph.draw(pen)
+                pen.offset += glyph.width
+            paths, width, height = normalise(pen.paths)
+            remaining -= sum(map(len, paths))
+            check(remaining >= 0, "limit", line=index)
+            outlines.append({"paths": paths, "ratio": width / height})
+    return outlines
+
+
+def text_paths(text: str) -> dict[str, Any]:
+    return label_outlines([text])[0]

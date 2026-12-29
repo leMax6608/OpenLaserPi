@@ -35,6 +35,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Material library, per-layer settings, raster and vector generation, test patterns
 - [x] Save one or both processes from a layer and apply compatible favorites in Studio
 - [x] Private and workshop preset history, comparison, new copies and reviewed restore
+- [x] Create and correct grouped name tags with paired material settings, optional holes and an inside-first cut layer
 - [x] Insert several designs in one edit, reserve existing bounds, select DXF units per file and review scaling
 - [x] Start a separate drawing from a compatible material preset, with mobile filters and storage protection
 - [x] Create and apply paired material presets on a selection, with separate engraving and cutting values

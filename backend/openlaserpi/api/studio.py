@@ -4,7 +4,7 @@ import asyncio
 import io
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
@@ -20,7 +20,7 @@ from openlaserpi.jobs.scheduler import evaluate
 from openlaserpi.materials import library
 from openlaserpi.materials.schema import Collection, Process, Recipe
 from openlaserpi.projects.compiler import Compiler, pattern, processed_image
-from openlaserpi.projects.paths import text_paths
+from openlaserpi.projects.paths import label_outlines, text_paths
 from openlaserpi.projects.schema import MachineBinding, Pattern, Project, Raster
 from openlaserpi.projects.vector import convert
 from openlaserpi.safety.commission import identity
@@ -31,6 +31,12 @@ router = APIRouter(prefix="/api", tags=["studio"])
 
 class Text(Model):
     text: str = Field(min_length=1, max_length=120)
+
+
+class Labels(Model):
+    lines: list[Annotated[str, Field(min_length=1, max_length=120)]] = Field(
+        min_length=1, max_length=12
+    )
 
 
 class Processing(Model):
@@ -181,7 +187,19 @@ async def remove(
 @router.post("/studio/text")
 async def text(request: Request, who: Operator, data: Text):
     async with request.app.state.service.worker:
-        return await asyncio.to_thread(text_paths, data.text)
+        return await finish(asyncio.to_thread(text_paths, data.text))
+
+
+@router.post("/studio/labels")
+async def labels(request: Request, who: Operator, data: Labels):
+    """Outline one label per sign without writing a project or queue entry."""
+
+    def encode() -> bytes:
+        return compact_json(label_outlines(data.lines)).encode()
+
+    async with request.app.state.service.worker:
+        payload = await finish(asyncio.to_thread(encode))
+    return Response(content=payload, media_type="application/json")
 
 
 @router.post("/studio/import", openapi_extra=intake.upload_schema("unit"))

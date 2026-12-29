@@ -206,6 +206,7 @@ docs/screenshots/setup-os-de.png
 docs/screenshots/setup-os-en.png
 docs/screenshots/setup.png
 docs/screenshots/sheet-design-de.png
+docs/screenshots/signs-de.png
 docs/screenshots/source-browser.png
 docs/screenshots/studio-phone-de.png
 docs/screenshots/studio-phone-en.png

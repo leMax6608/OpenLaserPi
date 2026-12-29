@@ -12,6 +12,7 @@ import {
   AlignEndVertical,
   AlignStartHorizontal,
   AlignEndHorizontal,
+  Pencil,
   ArrowDown,
   ArrowUp,
   Copy,
@@ -539,13 +540,22 @@ export function Inspector({
                   >
                     <i className={proc.operation === 'cut' ? 'cut' : 'engrave'} />
                     <span>
-                      <b>{o.name}</b>
+                      <b>{o.kind === 'text' ? <bdi>{o.text}</bdi> : o.name}</b>
                       <small>
                         {layer.name} · {t(operationName(proc.operation))}
                         {!layer.visible ? ' · ' + t('hidden') : ''}
                       </small>
                     </span>
                   </button>
+                  {canOperate && layer.visible && o.kind === 'text' && (
+                    <IconButton
+                      label={t('signEdit', { name: o.text })}
+                      disabled={invalid}
+                      onClick={() => editText(o)}
+                    >
+                      <Pencil />
+                    </IconButton>
+                  )}
                   {canOperate && selected.includes(o.id) && (
                     <>
                       <IconButton

@@ -100,6 +100,18 @@ Für später kannst du den alten Auftrag öffnen und **Erneut vormerken** wähle
 
 Öffne **Maschine → Laser hinzufügen** und gib Hersteller und Modell ein. Du kannst den Anschluss später auswählen. **Speichern und weiter** wählt das Profil aus. Der Anschluss bleibt geschlossen. Über den Maschinennamen oben wechselst du zwischen deinem Laser und dem Simulator. Für die [Prüfung der Hardware](usb-steuerung.md) gelten eigene Voraussetzungen.
 
+## Mehrere Namensschilder erstellen
+
+1. Öffne im **Studio** das Etikettensymbol **Schild mit Schnittkontur**. Du kannst auch im Textwerkzeug zu diesem Dialog wechseln, wenn du keinen Rohling ausgewählt hast.
+2. Schreibe einen Namen pro Zeile oder füge eine Spalte mit bis zu zwölf Namen ein. Wähle Maße, Kontur und auf Wunsch Befestigungslöcher.
+3. Wähle unter **Gespeichertes Material** zum Beispiel deine eigenen Vorgaben für Holz mit 4 mm Stärke. Kontrolliere Schneiden und Gravieren einzeln. Gibt es mehrere passende Vorgaben, wähle die gewünschte aus. Ohne Auswahl bleibt der jeweilige Vorgang bei 0 %.
+4. Prüfe mit **Arbeitsfläche zeigen** die Lage und füge die Schilder ein. Mit **Rückgängig** entfernst du den ganzen Satz. Ein einzelnes Schild kannst du als Gruppe verschieben. Korrigiere einen Namen per Doppelklick oder über den Stift unter **Objekte**.
+5. Öffne **Auftrag prüfen**. Der Ablauf beginnt mit der Gravur. Dann folgen die Löcher und zuletzt die Außenkonturen. Den Start bestätigst du separat.
+
+![Vier Schilder mit persönlichen Beispielwerten in der Simulation](../screenshots/signs-de.png)
+
+Die Werte im Bild sind reine Simulationsdaten. Stelle Tempo und Leistung für dein Material selbst ein. Die längste Zeile begrenzt die gemeinsame Schrifthöhe. Prüfe auch den Abstand zu Klemmen. Ändert sich der Nullpunkt, behält **Anordnung neu berechnen** die Namen und Maße bei.
+
 ## Ein Schild beschriften
 
 1. Lege ein Rechteck oder eine Ellipse an. Wähle die Form aus und stelle die Außenmaße ein.

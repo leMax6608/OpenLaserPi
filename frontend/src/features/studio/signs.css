@@ -1,0 +1,169 @@
+dialog.wide:has(> .sign-studio) {
+  width: min(840px, calc(100% - 24px));
+}
+.sign-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  grid-template-areas: 'names proof' 'fields proof' 'fields materials';
+  grid-template-rows: auto auto 1fr;
+  gap: 14px 24px;
+  min-height: 0;
+  overflow: auto;
+  align-items: start;
+  padding: 3px;
+  scroll-padding: 7px;
+}
+.sign-controls {
+  grid-area: names;
+}
+.sign-details {
+  grid-area: materials;
+}
+.sign-proof {
+  grid-area: proof;
+  min-width: 0;
+}
+.sign-controls textarea {
+  line-height: 1.5;
+  min-height: 86px;
+  max-height: 32dvh;
+  resize: vertical;
+}
+.sign-fields {
+  grid-area: fields;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.sign-fields .field:only-child,
+.sign-fields .field:nth-child(odd):last-child {
+  grid-column: 1/-1;
+}
+.sign-fields .field:nth-child(5):nth-last-child(3) {
+  grid-column: 1/-1;
+}
+.sign-fields input,
+.sign-fields select,
+.sign-stock select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.sign-preview > svg,
+.sign-empty {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  height: clamp(124px, 23dvh, 230px);
+  display: block;
+  width: 100%;
+  color: var(--accent);
+}
+.sign-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--muted);
+  padding: 24px;
+}
+.sign-area,
+.sign-reserved,
+.sign-edge {
+  vector-effect: non-scaling-stroke;
+  fill: var(--surface);
+  stroke: var(--border);
+}
+.sign-reserved {
+  fill: var(--hover);
+}
+.sign-edge {
+  stroke: var(--cut);
+}
+.sign-edge:is(circle) {
+  fill: var(--panel);
+}
+.sign-preview .row {
+  margin-top: 5px;
+  gap: 4px 10px;
+}
+.sign-preview .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+}
+.sign-stock {
+  overflow-wrap: anywhere;
+  gap: 10px;
+}
+.sign-process {
+  display: grid;
+  gap: 3px;
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+}
+.sign-process.cut {
+  border-color: var(--cut);
+}
+.sign-process span {
+  font-size: 0.9rem;
+}
+.sign-process > * {
+  min-width: 0;
+}
+.sign-foot {
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+}
+.sign-foot small {
+  max-width: 46ch;
+  margin-right: auto;
+}
+@media (max-width: 720px) {
+  .sign-studio {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'names' 'proof' 'fields' 'materials';
+    grid-template-rows: auto;
+    gap: 14px;
+  }
+  .sign-foot small {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .sign-fields {
+    gap: 10px;
+  }
+  .sign-foot .btn {
+    flex: 1;
+  }
+  .sign-preview > svg {
+    height: clamp(120px, 24dvh, 200px);
+  }
+}
+@media (max-width: 380px) {
+  .sign-fields .field span {
+    overflow-wrap: anywhere;
+  }
+  dialog.wide:has(> .sign-studio) {
+    padding: 12px;
+    gap: 10px;
+  }
+  .sign-foot .btn {
+    flex: 1 1 110px;
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 500px) {
+  dialog.wide:has(> .sign-studio) {
+    max-height: 97dvh;
+    gap: 8px;
+    padding-block: 10px;
+  }
+  .sign-foot {
+    padding-top: 6px;
+  }
+}
