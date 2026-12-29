@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, RefreshCw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { CopyValue } from '../../components/CopyValue'
+import { RefreshCw } from 'lucide-react'
 import { api, ApiError } from '../../api/http'
 import { Button, KeyValue, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
@@ -9,44 +10,15 @@ type Installed = { installation: string | null }
 
 export function LocalCommand({ value }: { value: string }) {
   const { t } = useLang()
-  const field = useRef<HTMLTextAreaElement>(null)
-  const [state, report] = useState<'default' | 'copied' | 'selected'>('default')
-  const copy = async () => {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value)
-        report('copied')
-        return
-      }
-    } catch {
-      // Clipboard access may be missing on the LAN or denied by the browser.
-    }
-    const input = field.current
-    if (!input) return
-    input.focus()
-    input.select()
-    input.setSelectionRange(0, input.value.length)
-    report('selected')
-  }
   return (
-    <div className="stack small-gap">
-      <textarea
-        ref={field}
-        className="command-line"
-        aria-label={t('usbCommand')}
-        readOnly
-        spellCheck={false}
-        value={value}
-        onFocus={(e) => e.currentTarget.select()}
-      />
-      <div className="row">
-        <Button onClick={() => void copy()}>
-          {state === 'copied' ? <Check /> : <Copy />}
-          {t(state === 'copied' ? 'usbCopied' : 'usbCopy')}
-        </Button>
-        {state === 'selected' && <small role="status">{t('usbSelectionHint')}</small>}
-      </div>
-    </div>
+    <CopyValue
+      key={value}
+      value={value}
+      label={t('usbCommand')}
+      copyLabel={t('usbCopy')}
+      copiedLabel={t('usbCopied')}
+      hint={t('usbSelectionHint')}
+    />
   )
 }
 

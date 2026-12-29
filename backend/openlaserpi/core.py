@@ -60,6 +60,8 @@ class Config:
     serial_control: bool = False
     maintenance: Path | None = None
     lan_cidr: str = ""
+    host: str = "127.0.0.1"
+    port: int = 8787
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -70,6 +72,8 @@ class Config:
             public_origin=os.getenv("OLP_ORIGIN", "").rstrip("/"),
             max_file=min(32, max(1, int(os.getenv("OLP_MAX_FILE_MB", "8")))) * 1024**2,
             quota=max(32, int(os.getenv("OLP_STORAGE_MB", "512"))) * 1024**2,
+            host=os.getenv("OLP_HOST", "127.0.0.1"),
+            port=int(os.getenv("OLP_PORT", "8787")),
             lan_cidr=os.getenv("OLP_LAN_CIDR", "").strip(),
             maintenance=Path(os.environ["OLP_MAINTENANCE"])
             if os.getenv("OLP_MAINTENANCE")

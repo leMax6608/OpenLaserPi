@@ -41,6 +41,12 @@ Local point pairs use the unit square, Y up. Mirror about local axes before scal
 
 GET and POST `/api/projects` list summaries or store a document. GET and PUT `/api/projects/{id}` read an entry or replace its data. PUT and DELETE require the current revision as a query parameter. Delete via `/api/studio/projects/{id}`. The entry wrapper supplies owner, revision and update time outside the portable document. A project can be stored while incompatible with the active machine.
 
+### QR artwork
+
+Studio saves a QR code as an ordinary version 1 `image` shape. The `source` marker `OpenLaserPi QR v1` and plain `text` allow the editor to rebuild it. Trimmed content is limited to 120 UTF-8 bytes. Treat these fields as untrusted project data. The compiler always uses the stored grayscale raster. It never follows links or interprets the text as commands.
+
+The editor selects error correction M and includes four blank modules on each side. It samples to `ceil(side_mm / line_interval_mm)` square pixels with a minimum of two samples per module and at most 469 samples per side. Inversion and a zero threshold in threshold mode prevent insertion. The normal image, geometry, process and preflight checks apply. Later changes to the raster settings, scaling or reflection can reduce readability. Reopening the QR tool and applying the change rebuilds a square, unmirrored raster at the current center and rotation.
+
 ### Lettering for a set of signs
 
 `POST /api/studio/labels` requires an operator session or equivalent scope. Send `{"lines":["Mara","Jörg","Éva","Lina"]}`. The response is an ordered JSON array, one object per name with `paths` in the same normalized local coordinates as a project text object and a positive width-to-height `ratio`. No font files, external references or executable content are accepted. The server uses the same local font as `/studio/text`. There is no project, file or job write.

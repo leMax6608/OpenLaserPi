@@ -1,3 +1,4 @@
+import { isQrArtwork } from './qrArtwork'
 import { editableLetter } from './lettering'
 import { drawingArea, ticks } from './workArea'
 import { localPath, objectTransform, sourcePixels } from './drawing'
@@ -93,6 +94,7 @@ function PixelImage({ object: o, settings }: { object: Shape; settings: Process 
   return url ? (
     <image
       href={url}
+      style={isQrArtwork(o) ? { imageRendering: 'pixelated' } : undefined}
       x="0"
       y="0"
       width="1"
@@ -172,7 +174,7 @@ interface Props {
   headToggle?: () => void
   project: Design
   editSheet?: () => void
-  editText?: (object: Shape) => void
+  editArtwork?: (object: Shape) => void
   nodes: NodeTool
   change: (p: Design) => void
   selected: string[]
@@ -182,13 +184,14 @@ interface Props {
   draw: (points: Point[] | null) => void
   finish: (closed: boolean) => void
   children: ReactNode
+  start?: ReactNode
 }
 export function Bed({
   project: p,
   headOpen,
   headToggle,
   editSheet,
-  editText,
+  editArtwork,
   nodes,
   change,
   selected,
@@ -197,6 +200,7 @@ export function Bed({
   draw,
   finish,
   children,
+  start,
   locked,
 }: Props) {
   const { t, number, decimal } = useLang()
@@ -313,7 +317,7 @@ export function Bed({
       {...events}
       onDoubleClick={(event) => {
         if (
-          !editText ||
+          !editArtwork ||
           !canOperate ||
           event.button !== 0 ||
           pan ||
@@ -333,8 +337,10 @@ export function Bed({
           .elementFromPoint(event.clientX, event.clientY)
           ?.closest('[data-object]')
         if (!target || !event.currentTarget.contains(target)) return
-        const letter = editableLetter(objects, target.getAttribute('data-object') ?? '')
-        if (letter) editText(letter)
+        const id = target.getAttribute('data-object') ?? ''
+        const direct = objects.find((o) => o.id === id)
+        const candidate = direct && isQrArtwork(direct) ? direct : editableLetter(objects, id)
+        if (candidate) editArtwork(candidate)
       }}
     >
       <defs>
@@ -660,9 +666,20 @@ export function Bed({
               {number(transform.to.angle, '', 1)}°
             </output>
           )}
-          {!headOpen && !objects.length && !path && !view && (
-            <span className="canvas-message">{t('studioHint')}</span>
-          )}
+          {!headOpen &&
+            !objects.length &&
+            !path &&
+            !view &&
+            !pan &&
+            !multiple &&
+            !source &&
+            (!p.objects.length && !p.sheet && start ? (
+              start
+            ) : (
+              <span className="canvas-message">
+                {t(p.objects.length ? 'startHidden' : 'studioHint')}
+              </span>
+            ))}
         </div>
         {edited && (
           <div className="path-menu row node-menu">

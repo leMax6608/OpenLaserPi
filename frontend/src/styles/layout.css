@@ -1211,3 +1211,39 @@ dialog > .surface-status {
     display: none;
   }
 }
+
+.local-access {
+  gap: 12px;
+}
+.local-access .qr-matrix {
+  align-self: center;
+  max-width: 100%;
+  height: auto;
+}
+.local-access .command-line {
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  min-height: 86px;
+  overflow-wrap: anywhere;
+}
+.local-access textarea.copy-address {
+  min-height: 40px;
+  height: 40px;
+  padding-inline: 7px;
+  resize: none;
+  font-size: clamp(13px, 3.8vw, 16px);
+  text-align: center;
+}
+.local-access details p {
+  margin-top: 8px;
+}
+.local-access .row {
+  justify-content: center;
+}
+@media (max-width: 380px) {
+  .local-access textarea.copy-address {
+    height: 56px;
+    overflow-wrap: anywhere;
+  }
+}

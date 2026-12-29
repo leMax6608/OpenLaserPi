@@ -182,7 +182,8 @@ def create_app(config: Config | None = None) -> FastAPI:
     return app
 
 
-app = create_app()
+settings = Config.from_env()
+app = create_app(settings)
 
 
 def run() -> None:
@@ -192,8 +193,8 @@ def run() -> None:
     logging.basicConfig(level=logging.INFO, handlers=[handler])
     cfg = uvicorn.Config(
         app,
-        host=os.getenv("OLP_HOST", "127.0.0.1"),
-        port=int(os.getenv("OLP_PORT", "8787")),
+        host=settings.host,
+        port=settings.port,
         workers=1,
         proxy_headers=False,
         ws_max_size=1024,

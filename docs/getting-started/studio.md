@@ -66,6 +66,15 @@ In the development build the bottom bar stays in reach. Use **Drawing** to retur
 
 ![Studio drawing on a phone](../screenshots/studio-phone-en.png) ![Studio selection on a phone](../screenshots/studio-settings-en.png)
 
+## Engrave a QR code
+
+1. On an empty bed select **QR code**. On a drawing use the QR tool. To center the code on a part, select a rectangle or ellipse first.
+2. Enter a short label or link and set the side length in millimeters, including the clear border. The browser builds the code locally. Anyone with the project or a scanner can read the content. Keep credentials out.
+3. Choose your own **Image engraving preset**, or leave power at zero and set the values on the new raster layer. Check line interval, contrast and the space around the code. Select **Insert code**.
+4. Double-click the image or use the pencil in **Objects** to change the text or size. **Review job** checks the resulting drawing and program as usual.
+
+Keep the [four-module margin](https://www.qrcode.com/en/howto/code.html) free on every side. Line spacing, spot size, surface and contrast affect the result. Check the actual mark with your scanner. The automated test reads pixels reconstructed from simulated G-code. It cannot verify a physical engraving.
+
 ## Make name tags
 
 1. Open **Studio → Sign with cut outline** (the tag icon). If you are already in **Add text** with no blank selected, use the same command to keep what you typed.

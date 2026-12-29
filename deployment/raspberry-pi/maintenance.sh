@@ -58,7 +58,7 @@ guard_maintenance() {
     guard_owned=1
     if systemctl is-active --quiet openlaserpi; then
         health | python3 -I -c 'import json,sys; data=json.load(sys.stdin);sys.exit(0 if data.get("maintenance") and data.get("safe") else 1)' ||
-          fail "Server busy or machine state unknown. Resolve this locally first."
+          fail "${busy_message:-Server busy or machine state unknown. Resolve this locally first.}"
     elif [[ -e $data/state.sqlite ]]; then
         runuser -u openlaserpi -- python3 -I - "$data/state.sqlite" <<'PYTHON' || fail "An idle simulator is required. Resolve interrupted work and isolate physical equipment first."
 import json,sqlite3,sys

@@ -7,6 +7,7 @@ import { Button, Field, Panel, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
 import { useApp } from '../components/context'
 import { stamp } from '../utils/format'
+import { LocalAddress } from './LocalAddress'
 
 interface Session {
   created: number
@@ -217,13 +218,15 @@ export function EditAccount({
 
 export function Sessions({ edit }: { edit: () => void }) {
   const { t, language } = useLang()
-  const { action, user } = useApp()
+  const { action, user, admin } = useApp()
   const [pairing, showPairing] = useState('')
   useEffect(() => {
     if (!pairing) return
     const handle = setTimeout(() => showPairing(''), 180000)
     return () => clearTimeout(handle)
   }, [pairing])
+  const pair = () =>
+    void action(async () => showPairing((await post<{ code: string }>('/me/pair')).code))
   const [sessions, set] = useState<Session[]>([])
   const [visible, open] = useState(false)
   const refresh = useCallback(async () => set(await api('/me/sessions')), [])
@@ -247,15 +250,10 @@ export function Sessions({ edit }: { edit: () => void }) {
       }
     >
       <Button onClick={edit}>{t('editAccount', { name: user.name })}</Button>
+      {admin && <LocalAddress pair={user.passwordless ? pair : undefined} />}
       {user.passwordless && (
         <>
-          <Button
-            onClick={() =>
-              void action(async () => showPairing((await post<{ code: string }>('/me/pair')).code))
-            }
-          >
-            {t('pairDevice')}
-          </Button>
+          <Button onClick={pair}>{t('pairDevice')}</Button>
           {pairing && (
             <Modal title={t('pairDevice')} close={() => showPairing('')}>
               <div className="stack">

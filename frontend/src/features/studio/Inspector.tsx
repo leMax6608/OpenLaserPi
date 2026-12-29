@@ -1,3 +1,4 @@
+import { isQrArtwork } from './qrArtwork'
 import { splitProcess } from './lettering'
 import { centered, selectionFrame, drawingArea } from './workArea'
 import { sheetArea, sheetIssue } from './sheet'
@@ -76,7 +77,7 @@ interface Props {
   layer: Layer
   setLayer: (key: string) => void
   addLayer: () => void
-  editText: (o: Shape) => void
+  editArtwork: (o: Shape) => void
   duplicate: () => void
   layoutCopies?: () => void
   fitSelection?: () => void
@@ -98,7 +99,7 @@ export function Inspector({
   layer: l,
   setLayer,
   addLayer,
-  editText,
+  editArtwork,
   duplicate,
   layoutCopies,
   fitSelection,
@@ -355,7 +356,7 @@ export function Inspector({
             ))}
           </div>
           {canOperate && (
-            <div className="row small-gap">
+            <div className="row small-gap layer-actions">
               <Button variant="ghost" onClick={addLayer} disabled={p.layers.length >= 64}>
                 <Plus />
                 {t('addLayer')}
@@ -547,11 +548,15 @@ export function Inspector({
                       </small>
                     </span>
                   </button>
-                  {canOperate && layer.visible && o.kind === 'text' && (
+                  {canOperate && layer.visible && (o.kind === 'text' || isQrArtwork(o)) && (
                     <IconButton
-                      label={t('signEdit', { name: o.text })}
+                      label={
+                        isQrArtwork(o)
+                          ? t('qrEditNamed', { name: o.name })
+                          : t('signEdit', { name: o.text })
+                      }
                       disabled={invalid}
-                      onClick={() => editText(o)}
+                      onClick={() => editArtwork(o)}
                     >
                       <Pencil />
                     </IconButton>
@@ -735,8 +740,10 @@ export function Inspector({
                       change={(sides) => update({ sides })}
                     />
                   )}
-                  {obj.kind === 'text' && (
-                    <Button onClick={() => editText(obj)}>{t('editText')}</Button>
+                  {(obj.kind === 'text' || isQrArtwork(obj)) && (
+                    <Button onClick={() => editArtwork(obj)}>
+                      {t(isQrArtwork(obj) ? 'qrEdit' : 'editText')}
+                    </Button>
                   )}
                   <Field label={t('name')}>
                     <input

@@ -103,6 +103,7 @@ backend/openlaserpi/safety/local_key.py
 backend/openlaserpi/safety/policy.py
 backend/openlaserpi/service.py
 backend/openlaserpi/system/__init__.py
+backend/openlaserpi/system/access.py
 backend/openlaserpi/system/health.py
 backend/openlaserpi/system/measurements.py
 backend/openlaserpi/system/releases.py
@@ -120,6 +121,8 @@ deployment/offline/build.txt
 deployment/raspberry-pi/apply_update.py
 deployment/raspberry-pi/checkpoint.py
 deployment/raspberry-pi/maintenance.sh
+deployment/raspberry-pi/network.py
+deployment/raspberry-pi/network.sh
 deployment/raspberry-pi/offline.py
 deployment/raspberry-pi/runtime.sh
 deployment/raspberry-pi/usb_setup.py
@@ -178,6 +181,7 @@ docs/installation/setup.md
 docs/integrations/cameras.md
 docs/integrations/lightburn.md
 docs/integrations/mqtt.md
+docs/screenshots/address-de.png
 docs/screenshots/align-at-head-de.png
 docs/screenshots/batch-de.png
 docs/screenshots/bed-offset.png
@@ -200,6 +204,7 @@ docs/screenshots/overview.png
 docs/screenshots/path-steps.png
 docs/screenshots/placement-de.png
 docs/screenshots/prepare-de.png
+docs/screenshots/qr-artwork-de.png
 docs/screenshots/recent-de.png
 docs/screenshots/s30-simulation-de.png
 docs/screenshots/series-de.png

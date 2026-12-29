@@ -231,8 +231,12 @@ def test_scopes_and_maintenance(client, role):
     assert client.post("/api/users", json={**user, "role": role}).status_code == 200
     raw = client.post("/api/tokens", json={"name": "external", "scope": "operate"}).json()["token"]
     assert client.get(BACKUPS, headers={"Authorization": "Bearer " + raw}).status_code == 403
+    assert (
+        client.get("/api/system/access", headers={"Authorization": "Bearer " + raw}).status_code
+        == 403
+    )
     sign_in(client, user)
-    for url in ("/api/system", BACKUPS, key):
+    for url in ("/api/system", "/api/system/access", BACKUPS, key):
         assert client.get(url).status_code == 403
     assert client.post(BACKUPS).status_code == 403
     assert client.post(BACKUPS + "/import", content=b"x").status_code == 403

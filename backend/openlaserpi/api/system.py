@@ -20,6 +20,7 @@ from openlaserpi.core import Problem, check
 from openlaserpi.database.store import now
 from openlaserpi.service import Service
 from openlaserpi.system import releases
+from openlaserpi.system.access import Access, local_access
 from openlaserpi.system.vault import available, vault_errors
 
 router = APIRouter(prefix="/api/system", tags=["maintenance"])
@@ -54,6 +55,15 @@ async def exclusive(svc: Service, who: Principal, replacing: bool = False) -> As
     finally:
         svc.restoring = False
         svc.locked = False
+
+
+@router.get("/access")
+async def access(request: Request, who: Administrator) -> Access:
+    svc: Service = request.app.state.service
+    svc.auth.limits.charge("access:" + who.id, 20)
+    result = await asyncio.to_thread(local_access, svc.cfg)
+    who.recheck(svc.db)
+    return result
 
 
 @router.get("")

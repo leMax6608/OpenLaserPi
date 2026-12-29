@@ -24,6 +24,18 @@ Bei einer neuen Zeichnung siehst du einen passenden Favoriten mit seinen Werten 
 
 Über der Auswahl steht, wie viele Objekte sich die Werte der Ebene teilen. Direkt darunter lässt sich die Kopie für dieses Projekt ändern. **Geändert** zeigt eine Abweichung von der gespeicherten Vorlage an. Weitere Optionen findest du über das Reglersymbol neben der Ebene. **Objektwerte** löst ein einzelnes Objekt von den Ebenenwerten. Bilder brauchen eine Rastervorlage. Die Zahlen in den Abbildungen sind Simulationsdaten.
 
+## QR-Code gravieren
+
+Wähle im leeren Studio **QR-Code**. Auf einer bestehenden Zeichnung findest du das QR-Symbol in der Werkzeugleiste. Wenn du zuerst ein Rechteck oder eine Ellipse auswählst, kannst du den Code darauf zentrieren.
+
+1. Gib einen kurzen Text oder Link ein. Die Seitenlänge in Millimetern enthält den weißen Rand.
+2. Wähle deine **Vorlage für Bildgravur** oder stelle Leistung und Geschwindigkeit anschließend auf der neuen Ebene ein. Ohne Vorlage beginnt sie bei 0 %.
+3. Mit **Code einfügen** übernimmst du die Vorschau. Doppelklicke später auf das Bild oder wähle den Stift unter **Objekte**, um den Inhalt zu ändern.
+
+![QR-Code für ein Werkzeugfach mit einer eigenen Vorlage für die Simulation](../screenshots/qr-artwork-de.png)
+
+Die Vorschau entsteht im Browser. Der Text bleibt im Projekt gespeichert und ist aus dem Code lesbar. Verwende keine Zugangsdaten. Halte den Rand frei und prüfe eine echte Gravur mit deinem Scanner. Material, Kontrast, Punktgröße und Zeilenabstand beeinflussen die Lesbarkeit. Die abgebildeten Werte stammen aus dem Simulator.
+
 ## Holz mit 4 mm Stärke in der Bibliothek anlegen
 
 1. Öffne **Materialien → Neues Material**. Trage beispielsweise **Holz** und **4 mm** ein. Mit **Sorte oder Qualität** und **Lieferant** unterscheidest du verschiedene Platten. Es gibt keine universellen Schnittwerte für eine Materialstärke.

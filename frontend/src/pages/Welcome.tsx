@@ -1,5 +1,5 @@
 import { DeviceChoice, Recovery } from '../components/DeviceLogin'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useLayoutEffect } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowRight, ArrowLeft, LockKeyhole } from 'lucide-react'
 import { Brand, Button, Field, LanguageSelect, ThemeSelect, Notice } from '../components/ui'
@@ -32,19 +32,26 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
   const [checked, check] = useState(false)
   const login = setup.ready
   const title = login ? 'signInTitle' : machine ? 'chooseMode' : 'welcome'
+  const focusAfterRender = useRef<string | null>(null)
   const invalid = (reason: string, field: string) => {
+    focusAfterRender.current = field
     setError(new ApiError(reason))
-    requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>(field)?.focus())
   }
-  useEffect(() => {
-    if (machine) heading.current?.focus()
-  }, [machine])
+  // An asynchronous rejection can switch steps and invalidate a field in
+  // one commit. Focus the final target only when its input is mounted.
+  useLayoutEffect(() => {
+    const target = focusAfterRender.current
+    if (!target || busy) return
+    focusAfterRender.current = null
+    if (target === 'heading') heading.current?.focus()
+    else form.current?.querySelector<HTMLElement>(target)?.focus()
+  }, [busy, machine, error])
   function back() {
     showMachine(false)
     setError(undefined)
     accept(false)
     check(false)
-    requestAnimationFrame(() => heading.current?.focus())
+    focusAfterRender.current = 'heading'
   }
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -57,6 +64,7 @@ export function Welcome({ setup, signedIn }: { setup: Setup; signedIn: (user: Us
         if (!/^[a-zA-Z0-9._-]{2,48}$/.test(name)) return invalid('setupName', '[name=username]')
         if (!password && !device) return invalid('chooseSignIn', '[name=password]')
         if (setup.codeRequired && !code.trim()) return invalid('pairing', '[name=setupCode]')
+        focusAfterRender.current = 'heading'
         showMachine(true)
         return
       }
