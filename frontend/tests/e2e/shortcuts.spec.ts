@@ -290,3 +290,65 @@ test('The profile editor detects a USB cable and suggests its stable path withou
   await expect(port).toHaveValue(device.path)
   expect(writes).toEqual([])
 })
+
+test('Find a material and remove the reviewed job without losing its file or starting another job', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const headers = { 'X-OpenLaserPi': '1' }
+  const file = await page.request.post('/api/files', {
+    headers,
+    multipart: {
+      file: {
+        name: 'Anhänger.nc',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('G21 G90\nM5\nG0 X2 Y2\nG1 X12 F1200\nM5\n'),
+      },
+    },
+  })
+  expect(file.ok()).toBe(true)
+  const { id } = await file.json()
+  for (const material of ['Birke 3 mm', 'Buche 4 mm']) {
+    const response = await page.request.post('/api/jobs', {
+      headers,
+      data: { file: id, material, project: 'Prüfung' },
+    })
+    expect(response.ok()).toBe(true)
+  }
+  const motion: string[] = []
+  page.on('request', (req) => {
+    if (/\/(frame|control|start)$/.test(req.url())) motion.push(req.url())
+  })
+  await page.goto('/#/jobs')
+  await expect(page.locator('.job-row')).toHaveCount(2)
+  const search = page.getByRole('searchbox', { name: 'Aufträge suchen' })
+  await search.fill('BUCHE Prüfung')
+  await expect(page.locator('.job-row')).toHaveCount(1)
+  await expect(page.locator('.job-row')).toContainText('Buche 4 mm')
+  await page.getByLabel('Auftragsstatus').selectOption('completed')
+  await expect(page.getByText('Treffer · 0')).toBeVisible()
+  await page.getByLabel('Auftragsstatus').selectOption('queued')
+  await expect(page.locator('.job-row')).toHaveCount(1)
+  await page.setViewportSize({ width: 360, height: 780 })
+  await scan(page)
+  await shot(page, 'find-job-mobile')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Prüfen').click()
+  await expect(page.getByText('Vorprüfung bestanden')).toBeVisible()
+  await page.getByRole('checkbox', { name: /Ich bin vor Ort/ }).check()
+  await button('Aus Warteschlange entfernen').click()
+  await button('Abbrechen').click()
+  await expect(button('Simulation starten')).toBeDisabled()
+  await button('Aus Warteschlange entfernen').click()
+  await button('Auftrag entfernen').click()
+  await expect(page).toHaveURL(/#\/jobs$/)
+  await expect(search).toHaveValue('BUCHE Prüfung')
+  await expect(page.getByText('Treffer · 0')).toBeVisible()
+  await button('Filter löschen').click()
+  await expect(page.locator('.job-row')).toHaveCount(1)
+  await expect(page.locator('.job-row')).toContainText('Birke 3 mm')
+  const remaining = await (await page.request.get('/api/jobs?view=board')).json()
+  expect(remaining.queue.map((job: { material: string }) => job.material)).toEqual(['Birke 3 mm'])
+  expect((await page.request.get('/api/files/' + id + '/download')).ok()).toBe(true)
+  expect(motion).toEqual([])
+})

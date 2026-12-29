@@ -46,8 +46,7 @@ export function ProfilePort({
       controller.abort()
     }
   }, [request, online])
-  usePortWatch<{ ports: Port[] }>(
-    '/machine/ports',
+  usePortWatch(
     online && !loading && !manual && !error,
     (result) => {
       if (JSON.stringify(ports) !== JSON.stringify(result.ports)) found(result.ports)

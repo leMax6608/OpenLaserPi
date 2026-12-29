@@ -26,6 +26,14 @@ const kinds = [
   'partial',
 ] as const
 
+const identityIssues = [
+  'version',
+  'controller',
+  'options',
+  'variable',
+  'capacity',
+  'espBuild',
+] as const
 const fields = [
   'state',
   'field',
@@ -66,6 +74,7 @@ type DiagnosticSummary = {
   baud: number
   channel?: string
   reply?: { kind: 'alarm' | 'error'; number: number }
+  identityIssue?: (typeof identityIssues)[number]
   field?: (typeof fields)[number]
   answered?: (typeof replies)[number][]
 }
@@ -74,7 +83,7 @@ type DiagnosticSummary = {
 // unexpected fields from an API or upstream proxy in a shared diagnostic.
 export function readback(value: unknown): DiagnosticSummary | undefined {
   if (!value || typeof value !== 'object') return
-  const { stage, kind, lines, bytes, baud, field, answered, channel, reply } =
+  const { stage, kind, lines, bytes, baud, field, identityIssue, answered, channel, reply } =
     value as DiagnosticSummary
   if (
     !stages.includes(stage) ||
@@ -107,6 +116,15 @@ export function readback(value: unknown): DiagnosticSummary | undefined {
     )
       result.reply = { kind: category, number }
   }
+  if (
+    stage === 'identity' &&
+    kind === 'response' &&
+    lines > 0 &&
+    !reply &&
+    identityIssue &&
+    identityIssues.includes(identityIssue)
+  )
+    result.identityIssue = identityIssue
   if (kind === 'status' && field && fields.includes(field)) result.field = field
   if (
     Array.isArray(answered) &&

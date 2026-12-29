@@ -94,6 +94,7 @@ function Findings({ report: r }: { report: Survey }) {
 }
 
 export function SurveyResult({
+  proposal,
   report,
   inventory,
   port,
@@ -102,6 +103,7 @@ export function SurveyResult({
   back,
   save,
 }: {
+  proposal?: Pick<Profile, 'name' | 'notes'>
   report: Survey
   inventory: Inventory
   port: string
@@ -117,13 +119,24 @@ export function SurveyResult({
     },
   } = useApp()
   const completable = profileBuiltin === false && unmeasured(profile)
-  const [id, select] = useState(inventory.frames.length ? '' : 'other')
+  const suggested = inventory.frames.filter(
+    (frame) =>
+      profile.watts === frame.watts &&
+      frame.name.toLowerCase() === profile.model.trim().toLowerCase(),
+  )
+  const match = suggested.length === 1 ? suggested[0].id : undefined
+  const workingName = proposal?.name ?? profile.name
+  const [id, select] = useState(match ?? (inventory.frames.length ? '' : 'other'))
   const defaults = (value: string) => {
     const initial = labelFor(
       profile,
       inventory.frames.find((f) => f.id === value),
     )
-    return completable ? { ...initial, name: profile.name } : initial
+    if (value === match) {
+      initial.variant = profile.variant || initial.variant
+      initial.module = profile.module || initial.module
+    }
+    return completable ? { ...initial, name: workingName } : initial
   }
   const [label, edit] = useState(() => defaults(id))
   const [values, set] = useState(blank)
@@ -146,7 +159,9 @@ export function SurveyResult({
               })
             : ''
   const copyName =
-    completable && label.name === profile.name ? labelFor(profile, frame).name : label.name
+    completable && label.name === workingName
+      ? labelFor({ ...profile, name: workingName }, frame).name
+      : label.name
   const enabled = !!id && draft.valid && !busy
   const invalid = (key: string) =>
     draft.notes.some((n) => n.field === key && n.reason === 'invalid')
@@ -154,7 +169,9 @@ export function SurveyResult({
   function submit(update: boolean) {
     if (!enabled || (update && !completable)) return
     save(
-      update ? { ...draft.profile, notes: profile.notes } : { ...draft.profile, name: copyName },
+      update
+        ? { ...draft.profile, notes: proposal?.notes ?? profile.notes }
+        : { ...draft.profile, name: copyName },
       update,
     )
   }
@@ -209,6 +226,9 @@ export function SurveyResult({
                     </a>
                   </div>
                 )}
+                {match && id === match && (
+                  <small className="nameplate-match">{t('usbNameplateHint')}</small>
+                )}
               </div>
             )}
             {id && (
@@ -239,7 +259,12 @@ export function SurveyResult({
                     </Notice>
                   )}
                   <details open={!frame}>
-                    <summary>{t('surveyEdit')}</summary>
+                    <summary>
+                      {t('surveyEdit')}
+                      {proposal && label.name && (
+                        <span className="survey-edit-name"> · {label.name}</span>
+                      )}
+                    </summary>
                     <div className="form-grid">
                       {labelFields.map((k) => (
                         <SurveyInput

@@ -6,6 +6,7 @@ The build label selects extra checks. It is not proof of board identity.
 
 import re
 
+from openlaserpi.controllers.grbl import IdentityIssue, ReplyProblem
 from openlaserpi.core import check
 from openlaserpi.gcode.model import Point
 
@@ -30,7 +31,8 @@ CHANNELS = (
 def queries(messages: list[str], firmware: str) -> tuple[str, ...]:
     if firmware != BUILD:
         return ()
-    check(messages == [f"[VER:{BUILD}:]", "[OPT:V,15,128]"], "firmware", 409)
+    if messages != [f"[VER:{BUILD}:]", "[OPT:V,15,128]"]:
+        raise ReplyProblem(IdentityIssue.ESP_BUILD, "firmware", 409)
     return CHANNELS
 
 

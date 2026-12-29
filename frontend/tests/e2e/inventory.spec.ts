@@ -93,8 +93,7 @@ test('Review controller values from a basic laser profile only after explicit co
   const start = modal.getByRole('button', { name: 'Read USB profile' })
   const name = modal.getByLabel('Name', { exact: true })
   await name.fill('Unsaved')
-  await expect(start).toHaveCount(0)
-  await name.fill(data.name)
+  await expect(start).toBeEnabled()
   await shot(page, 'edit-laser-usb')
   await start.click()
   await expect(modal.getByLabel('Detected devices')).not.toHaveValue('')
@@ -102,7 +101,7 @@ test('Review controller values from a basic laser profile only after explicit co
   const read = modal.getByRole('button', { name: 'Read controller', exact: true })
   await expect(read).toBeDisabled()
   await page.keyboard.press('Escape')
-  await expect(name).toHaveValue(data.name)
+  await expect(name).toHaveValue('Unsaved')
   await start.click()
   await expect(read).toBeDisabled()
   await modal.getByRole('checkbox').check()
@@ -110,14 +109,71 @@ test('Review controller values from a basic laser profile only after explicit co
   await read.click()
   await expect(modal.locator('.survey-result')).toBeVisible()
   await expect(modal).toContainText('1.1h')
+  await expect(modal).toContainText('Unsaved')
+  await expect(modal.locator('input[data-survey="name"]')).toHaveValue('Unsaved')
+  await expect(modal.locator('input[data-survey="module"]')).toHaveValue(data.module)
+  await shot(page, 'usb-label-candidate')
+  await expect(modal.getByLabel('Width (mm)')).toHaveValue('')
+  await expect(modal.getByLabel('Height (mm)')).toHaveValue('')
+  await expect(modal.getByText(/Check the model and power on the label/)).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(name).toHaveValue(data.name)
+  await expect(name).toHaveValue('Unsaved')
   expect(writes).toEqual(['/api/machine/usb/survey'])
   const m = (await (await page.request.get('/api/status')).json()).machine
   expect(m).toMatchObject({
     profileId: id,
     revision: 1,
     connected: false,
-    profile: { firmware: '', width: null },
+    profile: { firmware: '', width: null, name: data.name },
   })
+})
+
+test('Retry a failed USB settings request and revoke consent on a passive device change', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const response = await page.request.post('/api/profiles', {
+    headers,
+    data: {
+      version: 1,
+      name: 'Bench laser',
+      manufacturer: 'Laser lab',
+      model: 'Prototype',
+      protocol: 'grbl',
+    },
+  })
+  expect(response.ok()).toBe(true)
+  const { id } = await response.json()
+  expect((await page.request.post('/api/profiles/' + id + '/select', { headers })).ok()).toBe(true)
+  await page.route(
+    '**/api/machine/usb/configuration',
+    (route) => route.fulfill({ status: 503, json: { code: 'offline' } }),
+    { times: 1 },
+  )
+  const writes: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET' && req.url().includes('/api/machine/')) writes.push(req.url())
+  })
+  await page.goto('/#/machine')
+  await expect(page.getByText(/USB settings could not be loaded/)).toBeVisible()
+  await page.locator('.usb-setup').getByRole('button', { name: 'Try again' }).click()
+  const panel = page.getByRole('group', { name: 'Read USB profile' })
+  const select = panel.getByLabel('Detected devices')
+  await select.selectOption({ index: 1 })
+  await panel.getByRole('checkbox').check()
+  const read = panel.getByRole('button', { name: 'Read controller', exact: true })
+  await expect(read).toBeEnabled()
+  await page.route(
+    '**/api/machine/ports',
+    (route) => route.fulfill({ json: { ports: [], generation: 'device-removed' } }),
+    { times: 1 },
+  )
+  await expect(panel.getByText(/USB devices changed/)).toBeVisible({ timeout: 12500 })
+  await expect(select).toHaveValue('')
+  await expect(read).toHaveCount(0)
+  await select.selectOption({ index: 1 })
+  await expect(panel.getByRole('checkbox')).not.toBeChecked()
+  await expect(read).toBeDisabled()
+  expect(writes).toEqual([])
 })

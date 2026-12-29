@@ -45,5 +45,10 @@
   "surveyRated": "Nur bei bestätigter Angabe auf dem Modul eintragen.",
   "surveyMaximum": "Max. {value} mm",
   "surveyCopyName": "Kopie „{name}“",
-  "surveyUpdateName": "Profil „{name}“"
+  "surveyUpdateName": "Profil „{name}“",
+  "usbListFailed": "Die USB-Geräteliste konnte nicht aktualisiert werden. Suche erneut nach Geräten.",
+  "usbListChanged": "Die USB-Geräte haben sich geändert. Prüfe den Anschluss und bestätige erneut.",
+  "usbConfigFailed": "Die USB-Einstellungen konnten nicht geladen werden.",
+  "usbUseDraft": "Übernimm deine Eingaben zur Prüfung. Speichere nach dem Abgleich mit dem Controller.",
+  "usbNameplateHint": "Vorschlag aus deinem Profil. Prüfe Modell und Leistung am Typenschild."
 }

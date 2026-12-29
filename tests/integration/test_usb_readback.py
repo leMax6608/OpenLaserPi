@@ -451,3 +451,32 @@ def test_only_the_requested_extension_is_named_and_evidence_resets():
     record.complete(b"ok\n")
     summary = record.issue(Problem("controllerError")).context["usb"]
     assert "channel" not in summary and "reply" not in summary
+
+
+@pytest.mark.parametrize(
+    ("version", "options", "reason"),
+    [
+        (b"other", b"V,15,128", "version"),
+        (b"1.1h.20190825", b"V,15,128]\r\n[VER:other:private", "version"),
+        (b"1.1h.20190825", b"V,15,128]\r\n[FIRMWARE:grblHAL", "controller"),
+        (b"1.1h.20190825", b"V", "options"),
+        (b"1.1h.20190825", b"L,15,128", "variable"),
+        (b"1.1h.20190825", b"V,0,20", "capacity"),
+        (b"1.1h.20220925", b"V,15,128", "espBuild"),
+    ],
+)
+def test_incompatible_build_shares_only_a_reason_and_stops_before_settings(
+    monkeypatch, version, options, reason
+):
+    link = Wire()
+    link.responses[b"$I\n"] = b"[VER:" + version + b":private]\r\n[OPT:" + options + b"]\r\nok\r\n"
+    fast_open(monkeypatch)
+    monkeypatch.setattr(enrollment.commission, "lease", nullcontext)
+    monkeypatch.setattr(enrollment, "attach", lambda *args: link)
+    monkeypatch.setattr(enrollment, "ports", lambda: [PORT])
+    with pytest.raises(Problem) as failure:
+        enrollment.measure(PROFILE, PORT)
+    safe = failure.value.context["usb"]
+    assert safe["stage"] == "identity" and safe["identityIssue"] == reason
+    assert "private" not in json.dumps(safe)
+    assert link.sent == [b"?", b"$I\n"] and link.closed

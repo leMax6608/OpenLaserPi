@@ -10,7 +10,12 @@ export type Frame = {
   url: string
 }
 export type PortChoice = { path: string; description: string; ticket: string }
-export type Inventory = { ports: PortChoice[]; frames: Frame[]; named: string[] }
+export type Inventory = {
+  generation: string
+  ports: PortChoice[]
+  frames: Frame[]
+  named: string[]
+}
 export type Survey = {
   firmware: string
   settings: Record<string, number>

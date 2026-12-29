@@ -69,3 +69,11 @@ it('keeps bounded error numbers and the outgoing query, never setting values or 
   expect(readback({ ...values, kind: 'binary', reply })).toEqual({ ...values, kind: 'binary' })
   expect(readback({ ...values, lines: 0, reply })).toEqual({ ...values, lines: 0 })
 })
+
+it('only reports an allow-listed build issue on the identity query', () => {
+  const values = { stage: 'identity', kind: 'response', baud: 115200, bytes: 42, lines: 1 }
+  const reason = { ...values, identityIssue: 'espBuild' }
+  expect(readback({ ...reason, build: 'private' })).toEqual(reason)
+  expect(readback({ ...reason, identityIssue: 'secret' })).toEqual(values)
+  expect(readback({ ...reason, stage: 'status' })).toEqual({ ...values, stage: 'status' })
+})

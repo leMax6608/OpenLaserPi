@@ -24,6 +24,7 @@ interface Report {
   stopped?: boolean
 }
 interface Discovery {
+  generation: string
   ports: Port[]
   enabled: boolean
   ticket: string | null
@@ -171,6 +172,7 @@ function Reader() {
     [],
   )
   const [devices, setDevices] = useState<Discovery>()
+  const [changed, markChanged] = useState(false)
   const [reply, received] = useState<StatusReply>()
   const [failure, fail] = useState<unknown>()
   const [result, setResult] = useState<Report>()
@@ -195,27 +197,27 @@ function Reader() {
   useEffect(() => {
     if (admin && online) void search()
   }, [admin, online, search])
-  usePortWatch<Discovery>(
-    `/machine/ports?epoch=${m.epoch}`,
+  usePortWatch(
     admin &&
       online &&
       !scanning &&
       !loading &&
       !m.inspection &&
-      !failure &&
-      !result &&
-      !reply &&
+      !editing &&
       !m.observation &&
       !!devices?.enabled &&
-      !devices.ticket &&
-      devices.ports.length === 0,
+      !!devices.generation,
     (list) => {
-      if (!list.ports.length) return
+      if (!devices || list.generation === devices.generation) return
+      markChanged(devices.ports.length > 0)
+      void search()
+    },
+    (error) => {
+      setDevices(undefined)
       setIsolated(false)
       setWatch(false)
-      setDevices(list)
+      fail(error)
     },
-    fail,
   )
   useEffect(() => {
     if (!devices?.ticket) return
@@ -320,6 +322,7 @@ function Reader() {
       {admin && !m.observation && (
         <>
           {scanning && <small role="status">{t('loading')}</small>}
+          {changed && devices && !scanning && <Notice>{t('usbListChanged')}</Notice>}
           {devices && (
             <>
               {picking && (
@@ -407,7 +410,10 @@ function Reader() {
                   type="checkbox"
                   checked={isolated}
                   disabled={!ready}
-                  onChange={(e) => setIsolated(e.target.checked)}
+                  onChange={(e) => {
+                    markChanged(false)
+                    setIsolated(e.target.checked)
+                  }}
                 />
                 {t('isolate')}
               </label>

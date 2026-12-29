@@ -20,7 +20,7 @@
   "usbHint.comma": "Comma-separated positions resemble an older GRBL format. Check the installed firmware. Control requires a compatible GRBL 1.1 status report.",
   "usbHint.status": "A status frame arrived. Its fields or timing do not match this check. Verify the firmware and reported axes.",
   "usbHint.banner": "Startup message received. Opening USB can reset the board. Verify the board and startup behavior before another check.",
-  "usbHint.espBoot": "ESP32 startup information detected. Check the exact firmware build. A single status test is separate from identification.",
+  "usbHint.espBoot": "ESP32 startup details received. Only the isolated USB status test accepts the documented startup sequence. Check the exact firmware before another attempt.",
   "usbHint.message": "An unexpected message arrived. Review the controller documentation and any alarms at the machine.",
   "usbHint.setting": "A setting was received outside the expected sequence. Check the controller type and close other serial senders.",
   "usbHint.response": "Check controller alarms and the documented response sequence locally. Do not unlock or continue automatically.",
@@ -67,5 +67,11 @@
   "usbField.extension": "The controller returned a status extension unsupported for control. Check the exact firmware variant.",
   "usbSettingFormat": "A setting could not be read unambiguously. Check the controller type and firmware. Leave the settings unchanged.",
   "usbQueryAtFault": "Last controller query",
-  "usbCheckReplyCode": "Look up this code in the documentation for the installed firmware."
+  "usbCheckReplyCode": "Look up this code in the documentation for the installed firmware.",
+  "usbIdentity.version": "Expected one GRBL 1.1 version entry (VER). Check the firmware family and version on the board.",
+  "usbIdentity.controller": "The reply also identifies a different controller family. Check the protocol under Edit laser.",
+  "usbIdentity.options": "Firmware replied, but the options (OPT) are missing, repeated or unreadable. Check the firmware documentation.",
+  "usbIdentity.variable": "The firmware does not report variable spindle output (V). This GRBL control path needs it to set power.",
+  "usbIdentity.capacity": "The reported planner or receive buffer is too small for this adapter. Check the firmware build.",
+  "usbIdentity.espBuild": "This GRBL version is familiar, but its build reply differs from the supported ESP32 variant. No further settings were requested."
 }

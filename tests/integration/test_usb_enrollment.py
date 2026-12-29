@@ -373,6 +373,30 @@ def test_read_only_survey_never_updates_settings_profile_or_enrollment(station, 
     assert calls == [PROFILE] and not (tmp_path / "private" / enrollment.PENDING).exists()
 
 
+def test_passive_unplug_retires_tickets_even_after_the_same_name_returns(station, monkeypatch):
+    c, payload, calls, _ = station
+    listing = catalog(c, payload)
+    ticket = listing["ports"][0]["ticket"]
+    check = c.get("/api/machine/ports").json()
+    assert check["generation"] == listing["generation"] and check["ticket"] is None
+    with monkeypatch.context() as local:
+        local.setattr("openlaserpi.api.machine.ports", lambda: [])
+        empty = c.get("/api/machine/ports").json()
+        assert empty["ports"] == [] and empty["generation"] != check["generation"]
+    restored = catalog(c, payload)
+    assert restored["generation"] not in (empty["generation"], listing["generation"])
+    assert (
+        c.post(API + "survey", json=inspect_data(payload) | {"ticket": ticket}).json()["code"]
+        == "serialReview"
+    )
+    assert c.post(API + "enroll", json=payload).json()["code"] == "serialReview"
+    assert not calls
+    assert c.post(
+        API + "survey", json=inspect_data(payload) | {"ticket": restored["ports"][0]["ticket"]}
+    ).is_success
+    assert len(calls) == 1
+
+
 def test_enrollment_and_survey_tickets_are_not_interchangeable(station):
     c, payload, calls, _ = station
     ticket = catalog(c, payload)["ports"][0]["ticket"]

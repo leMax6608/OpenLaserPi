@@ -86,11 +86,20 @@ class FieldIssue(StrEnum):
     EXTENSION = "extension"
 
 
+class IdentityIssue(StrEnum):
+    VERSION = "version"
+    CONTROLLER = "controller"
+    OPTIONS = "options"
+    VARIABLE = "variable"
+    CAPACITY = "capacity"
+    ESP_BUILD = "espBuild"
+
+
 class ReplyProblem(Problem):
     """An existing protocol error with a safe hint for isolated diagnostics."""
 
-    def __init__(self, hint: FieldIssue, code: str = "badFrame"):
-        super().__init__(code)
+    def __init__(self, hint: FieldIssue | IdentityIssue, code: str = "badFrame", status: int = 400):
+        super().__init__(code, status)
         self.hint = hint
 
 

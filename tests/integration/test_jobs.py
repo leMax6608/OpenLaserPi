@@ -534,3 +534,32 @@ def test_position_dependent_programs_require_explicit_inspection_after_framing(c
     after = finish_frame(client, proof)
     assert client.post(key + "/preflight", json=after).status_code == 409
     assert client.get(key).json()["state"] == "queued"
+
+
+def test_board_search_filters_before_pagination_without_returning_the_design(client):
+    upload_a = upload(client, name="triangle.gcode")
+    upload_b = upload(client, name="star.gcode")
+    route = queue(client, upload_b)
+    for name in ("Prüfung 1", "Prüfung 2"):
+        data = {"file": upload_a["id"], "material": "Buche 4 mm", "project": name}
+        result = client.post("/api/jobs", json=data)
+        assert result.is_success
+    query = {"text": "4 PRÜFung triangle", "state": "queued"}
+    before = client.get("/api/status").json()["catalogRevision"]
+    board = client.post("/api/jobs/search", json=query).json()
+    assert board["stats"]["queued"] == 2 and not board["items"]
+    assert [r["project"] for r in board["queue"]] == ["Prüfung 2", "Prüfung 1"]
+    assert all(r["machine"] and "metadata" not in r and "profile" not in r for r in board["queue"])
+    assert client.post("/api/jobs/search", json={"text": "%"}).json()["stats"]["total"] == 0
+    assert client.get("/api/status").json()["catalogRevision"] == before
+    assert client.post("/api/jobs/search", json={"state": "unsafe"}).status_code >= 400
+    assert client.post("/api/jobs/search", json={"limit": 101}).status_code >= 400
+    assert client.post(route + "/start", json=check_job(client, route)).is_success
+    wait_for(client, route, "completed")
+    report = client.get("/api/jobs?view=board&limit=1").json()
+    assert len(report["queue"]) == 2 and report["stats"]["history"] == 1
+    assert [r["name"] for r in report["items"]] == ["star.gcode"]
+    end = client.post(
+        "/api/jobs/search", json={"text": "star", "state": "completed", "offset": 1}
+    ).json()
+    assert not end["items"] and not end["queue"] and end["stats"]["history"] == 1

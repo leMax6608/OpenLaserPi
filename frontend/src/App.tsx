@@ -51,7 +51,7 @@ import type { LucideIcon } from 'lucide-react'
 import { api, ApiError, bindAccount, post, PreviousSession } from './api/http'
 import type { Language, Theme, User, Setup } from './api/types'
 import { describe, LocaleContext, translator, useLang } from './locales'
-import { AppContext } from './components/context'
+import { AppContext, type JobFilters } from './components/context'
 import { Brand, Button, IconButton, Modal, Notice } from './components/ui'
 import { JobControls, MachineState, SurfaceStatus } from './components/Status'
 import { Welcome } from './pages/Welcome'
@@ -124,6 +124,8 @@ function Shell({
   const { t } = useLang()
   const { status, online, refresh, pending } = useLive(user.id)
   const [{ path, view }, show] = useState(() => ({ path: route(), view: 0 }))
+  // Remember filters between the list and an inspection in this visit only.
+  const [jobFilters, setJobFilters] = useState<JobFilters>()
   // Never put preflight receipts in a URL, browser history or storage.
   const [prepared, stage] = useState<Preparation>()
   const [studioPath, rememberStudio] = useState('workspace')
@@ -189,6 +191,7 @@ function Shell({
   useEffect(() => {
     const change = () => {
       const destination = route()
+      if (destination.split('/')[0] !== 'jobs') setJobFilters(undefined)
       if (entering.current?.path !== destination) entering.current = null
       stage((current) => (current && destination === 'jobs/' + current.id ? current : undefined))
       show((prev) => ({ path: destination, view: prev.view + 1 }))
@@ -350,6 +353,8 @@ function Shell({
         dismissSuccess,
         navigate,
         prepared,
+        jobFilters,
+        setJobFilters,
         studio,
         savedProject,
         refresh,

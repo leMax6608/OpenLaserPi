@@ -13,6 +13,7 @@ import { useLang } from '../../locales'
 import { stamp } from '../../utils/format'
 
 export interface SetupInfo {
+  generation?: string | null
   stage: 'motion' | 'laser' | null
   issue: string | null
   method: 'key' | 'gpio' | null

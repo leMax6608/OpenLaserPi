@@ -4,7 +4,10 @@ import type { StudioMemory } from '../features/studio/drafts'
 import type { ReviewWindow } from '../features/useReviewWindow'
 import type { Preparation } from '../features/preparation'
 import type { User, Snapshot } from '../api/types'
+export type JobFilters = { text: string; filter: string; page: number }
 export interface AppContextValue {
+  jobFilters: JobFilters | undefined
+  setJobFilters: (next?: JobFilters) => void
   path: string
   user: User
   setUser: (v: User) => void

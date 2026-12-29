@@ -246,13 +246,17 @@ async def configuration(who: Operator, request: Request):
     receipt = None
     motion = None
     method = None
+    generation = None
     if svc.cfg.serial_control and m.profile.protocol == "grbl":
         try:
             if admin:
                 keys = await asyncio.to_thread(enrollment.available_keys)
             current = commission.installed()
             current.bind(m.key, m.revision, m.profile)
-            current.device(m.profile, await asyncio.to_thread(ports))
+            found = await asyncio.to_thread(ports)
+            if admin:
+                generation = m.diagnostics.inventory(found)
+            current.device(m.profile, found)
             method = "key" if current.localKey else "gpio"
             if current.localKey:
                 await asyncio.to_thread(local_key.check_access, current.localKey)
@@ -275,6 +279,7 @@ async def configuration(who: Operator, request: Request):
     check(selected == (m.epoch, m.key, m.revision), "changedState", 409)
     return {
         "stage": stage,
+        "generation": generation,
         "installation": receipt,
         "motion": motion,
         "issue": issue,
@@ -419,6 +424,7 @@ async def inventory(instance: str, epoch: int, who: Administrator, request: Requ
     who.recheck(svc.db)
     survey_ready(svc, stamp)
     m = svc.machine
+    generation = m.diagnostics.inventory(devices)
     _, _, frames = source(svc.db, m.key)
     eligible = []
     for device in devices[:24]:
@@ -435,7 +441,7 @@ async def inventory(instance: str, epoch: int, who: Administrator, request: Requ
                 "ticket": m.diagnostics.review(who.key, m.epoch, device, survey=True),
             }
         )
-    return {"ports": eligible, "frames": frames, "named": esp32.CHANNELS}
+    return {"ports": eligible, "frames": frames, "named": esp32.CHANNELS, "generation": generation}
 
 
 @router.post("/survey")

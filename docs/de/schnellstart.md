@@ -56,7 +56,7 @@ Klicke oben auf den Maschinennamen und dann auf den Stift neben dem Laser. Die A
 
 Name, USB-Anschluss, Breite und Höhe stehen oben. Die Geräteliste aktualisiert sich automatisch, solange das Formular sichtbar ist. **Anschluss übernehmen** wählt den Vorschlag oder ersetzt einen vorläufigen USB-Pfad durch den passenden festen Gerätenamen. Wenn ein gespeicherter Anschluss fehlt, bleibt der Pfad erhalten. Über das Kreissymbol aktualisierst du die Liste. **Speichern** öffnet keine Verbindung.
 
-Bei einem neuen GRBL-Profil ohne Messdaten bietet die USB-Steuerung **USB-Profil auslesen** an. Die [Prüfung vor Ort](usb-steuerung.md) ist ein eigener Schritt. Das Ergebnis enthält unter anderem die Firmware, den Verfahrweg und die PWM-Skala. Prüfe Modell, Lasermodul und nutzbare Fläche selbst. Unter **Maschinenprofile → Weitere Aktionen** findest du unter anderem den Profilverlauf und den Export.
+Bei einem neuen GRBL-Profil ohne Messdaten bietet die USB-Steuerung **USB-Profil auslesen** an. Name, Anschluss, Baudrate und Notizen kannst du noch vor dem Speichern zur [Prüfung vor Ort](usb-steuerung.md) mitnehmen. Modell und Leistung können einen Vorschlag für die Auswahl liefern. Gleiche die Angaben mit dem Typenschild ab. Bei einem erkannten Gerätewechsel musst du die Auswahl und die Trennung von Motoren und Laser erneut prüfen. Das Ergebnis enthält unter anderem die Firmware, den Verfahrweg und die PWM-Skala. Prüfe Modell, Lasermodul und nutzbare Fläche selbst. Unter **Maschinenprofile → Weitere Aktionen** findest du unter anderem den Profilverlauf und den Export.
 
 ![Laser im Beispielprofil bearbeiten](../screenshots/edit-laser-de.png)
 
@@ -152,6 +152,12 @@ Im Entwicklungsstand bleibt die Leiste am unteren Rand erreichbar. **Zeichnung**
 Du kannst auch [outline.gcode](../../examples/outline.gcode) unter **Dateien** hochladen und in der Vorschau ansehen.
 
 ![Auftrag im Simulator vorbereiten](../screenshots/prepare-de.png)
+
+## Einen Auftrag finden oder entfernen
+
+In **Aufträge** kannst du Wörter aus Dateiname, Material, Projekt und Maschinenname kombinieren. Mit `Buche 4 Stern` findest du zum Beispiel den Stern aus 4 mm Buche. Der Statusfilter schränkt die Suche auf vorgemerkte oder bereits beendete Aufträge ein. Die Suche erfasst den gesamten Verlauf. Wenn du aus der Detailansicht zurückkehrst, bleiben die Suchbegriffe und die Seite erhalten. **Filter löschen** zeigt wieder alle Aufträge.
+
+Öffne einen vorgemerkten Auftrag und wähle **Aus Warteschlange entfernen**. Lade bei Bedarf den archivierten Entwurf oder G-Code herunter, bevor du den Auftrag entfernst. Die Datei in deiner Bibliothek und gespeicherte Projekte bleiben erhalten. Es startet kein weiterer Auftrag.
 
 ## Einen Auftrag wiederholen
 

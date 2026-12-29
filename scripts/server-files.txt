@@ -66,6 +66,7 @@ backend/openlaserpi/gcode/preview.py
 backend/openlaserpi/gcode/program.py
 backend/openlaserpi/integrations/mqtt.py
 backend/openlaserpi/jobs/__init__.py
+backend/openlaserpi/jobs/catalog.py
 backend/openlaserpi/jobs/library.py
 backend/openlaserpi/jobs/processes.py
 backend/openlaserpi/jobs/review.py
