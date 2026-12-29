@@ -2,6 +2,14 @@
 
 [Zurück zum Schnellstart](schnellstart.md) · [English](../getting-started/studio.md#material-workflow)
 
+## Mit einer Vorlage anfangen
+
+1. Suche unter **Materialien** zum Beispiel nach `Holz 4 mm`. Mit dem Stern merkst du dir eine Vorlage. Auf dem Handy findest du Stärke, Bibliothek, Verfahren und Kompatibilität unter **Filter**. **Filter zurücksetzen** zeigt wieder alle Vorlagen.
+2. Wähle neben einer passenden Vorlage **Neuer Entwurf**. Das Studio übernimmt ihren Namen und eine Kopie der Werte für dieses Verfahren. Das andere Verfahren beginnt mit 0 % Leistung. Für Beispiele oder unpassende Maschinen gibt es diesen Einstieg nicht.
+3. Zeichne eine Form oder importiere eine Datei. Bei einer Bildvorlage übernimmt nur das erste Bild die Werte der leeren Ebene. Weitere Bilder erhalten eine eigene Ebene mit 0 % Leistung. Prüfe die Werte vor **Auftrag prüfen**.
+
+Den vorherigen Entwurf findest du im selben Tab unter **Projekte**. Speichere den neuen Entwurf als Projekt, um ihn nach dem Schließen des Tabs weiterzubearbeiten.
+
 ## Direkt am Entwurf
 
 Im Entwicklungsstand nach Alpha 1 wählst du im Studio eine Form aus und dann **Schneiden** oder **Gravieren**. Öffne **Material wählen → Neues Material**, trage etwa *Holz* und *4 mm* ein und ergänze deine Werte. Mit **Speichern und anwenden** entsteht eine persönliche Vorlage für jedes aktivierte Verfahren. Du bleibst am Entwurf.

@@ -41,7 +41,7 @@ export default function Settings() {
       listTokens(await api('/tokens'))
       if (admin) listUsers(await api('/users'))
     })
-  }, [admin, action])
+  }, [admin, action, user])
   const close = () => {
     open('')
     setName('')

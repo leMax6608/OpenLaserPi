@@ -12,9 +12,20 @@ Under **Recent files**, choose a design to edit it or a program to see its previ
 
 ## Open a file
 
-In the development build, **Overview → Open a file** saves one file in the library. You can also drop it on the overview when no job is active. Drawings open selected in Studio and compiled G-code opens in preview. Reopening the same upload reuses its file record. Changed content under the same name receives a numbered copy. Use **Files** for batches.
+In the development build, **Overview → Open a file** saves one file in the library. You can also drop it on the overview when no job is active. Drawings open selected in Studio and compiled G-code opens in preview. Reopening the same upload reuses its file record. Changed content under the same name receives a numbered copy. Use **Files** to save several independent originals to the library.
 
 Drop a design on the canvas to add it to the current project. A dropped G-code file goes to a separate preview and does not change the design. PDF conversion stays in Studio.
+
+### Arrange several files together
+
+Select two to twelve SVG, DXF, PNG, JPEG or BMP files in **Import design** or drop them together on the canvas. Studio reads one file at a time. Choose units for each DXF without metadata. If a file fails, correct it and select the set again. Existing objects stay in place. PDF pages and compiled programs open individually.
+
+- Check **Gap (mm)** and **Columns**. **Show work area** shows the layout relative to other objects. The gray areas reserve the bounds of existing objects, including hidden ones. **Zoom to files** shows the proposed sizes. Raster images show decoded source pixels here. Confirm final image processing in the main editor.
+- The arrangement uses one rectangular region within the work area or material inset. It never rotates your files. If the original dimensions do not fit, review the proposed reduction. Scaling changes every size together and leaves the gap in millimeters. The bounded search may miss an opening on a crowded sheet. Try fewer files or another column count.
+- New artwork starts at 0% power. To reuse an existing vector layer and its settings, choose that option explicitly. Each image gets a separate zero-power engraving layer before existing cuts. Check layer order, dimensions, material and cutting clearance before reviewing a job.
+- **Insert** adds all the designs in one undo step. The set is limited to 32 MiB in total, the server's individual file limit and the usual project complexity limits. Save your project to keep the converted geometry. Insertion never queues or runs a job.
+
+![Arranging a rectangle, triangle and bitmap next to an existing drawing](../screenshots/batch-de.png)
 
 ## Leave Studio and return
 
@@ -156,6 +167,14 @@ The Studio editor stores a design in work coordinates. The preview and backend v
 Changing work zero keeps the design coordinates. Review the placement again. **Objects → Center on bed** moves the selected design objects together, without motion commands. Undo reverses this edit. Oversized selections require a resize before centering. The placement aid computes the bounds of the transformed geometry and uses the full image rectangle for a bitmap. The compiler checks the actual transformed paths, including travel. A frame warning alone cannot determine whether a job will pass. Changing the origin after a successful review invalidates it.
 
 ## Material workflow
+
+### Start with a preset
+
+1. Open **Materials** and search for a material such as `wood 4 mm`. Use the star to mark personal favorites. On a phone, use **Filters** for thickness, library, operation or machine compatibility. **Clear filters** restores the whole library.
+2. Select **New drawing** next to a compatible, non-example preset. The new tab-local draft takes the preset name and a copy of the selected operation. The other process starts at zero PWM. Find previous drafts in **Projects**.
+3. Draw a shape or import an asset. A prepared, empty raster layer receives the first image only. Each subsequent image starts on a separate layer with zero PWM. Check the effective settings and choose **Review job**. Save the project separately to keep it after closing the tab.
+
+### Start with a drawing
 
 In the development build, select a shape and choose **Cut** or **Engrave**. **Choose material → New material** creates a personal preset without leaving Studio. Enter a material, thickness and your process values. If you enable both processes, choose the active one before **Save and apply**. Switching processes recalls their independent settings.
 

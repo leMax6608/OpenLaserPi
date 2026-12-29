@@ -145,6 +145,47 @@ describe('Studio editing', () => {
     expect(bounds([left]).maxX).toBeCloseTo(bounds([right]).maxX, 4)
     expect(bounds([left]).width).toBeCloseTo(a.height)
   })
+  it('only reuses a visible empty preset image layer for the first image', () => {
+    const project = newDesign(t, 'a')
+    const recipe = newRecipe({ ...newProcess('raster'), interval: 0.3, power: 12 }, 'a')
+    const layer = applyPreset(project.layers[0], recipe, {
+      id: 'my-stock',
+      revision: 3,
+      data: recipe,
+      kind: 'materials',
+      owner: 'operator',
+      name: 'Image',
+      updated: 1,
+    })
+    project.layers[0] = layer
+    const picture = {
+      kind: 'image' as const,
+      width: 5,
+      height: 5,
+      image: { cols: 1, rows: 1, pixels: 'AA==' },
+    }
+    const first = importShape(project, layer, picture, 'image.pdf', t)
+    expect(first.object.layer).toBe(layer.id)
+    expect(first.project.layers).toHaveLength(1)
+    first.project.layers[0].engrave.interval = 0.5
+    expect(layer.engrave.interval).toBe(0.3)
+    const second = importShape(first.project, first.project.layers[0], picture, 'image2.png', t)
+    expect(second.object.layer).not.toBe(layer.id)
+    expect(second.project.layers[1].engrave.power).toBe(0)
+    const vector = importShape(
+      project,
+      layer,
+      { kind: 'rect', width: 3, height: 3 },
+      'outline.svg',
+      t,
+    )
+    expect(vector.object.layer).not.toBe(layer.id)
+    expect(vector.project.layers[1].engrave.power).toBe(0)
+    const hidden = { ...layer, visible: false }
+    const separate = importShape({ ...project, layers: [hidden] }, hidden, picture, 'image3.jpg', t)
+    expect(separate.object.layer).not.toBe(layer.id)
+    expect(separate.project.layers[1].engrave.power).toBe(0)
+  })
   it('imports raster data into a dedicated layer', () => {
     const project = newDesign(t, 'a')
     const result = importShape(

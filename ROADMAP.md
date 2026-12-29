@@ -18,6 +18,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Isolated virtual beds with reviewed S30 dimensions and private copies of compatible presets
 - [x] Experimental supervised Linux GRBL XY streaming, home, jog, position, origin, frame, air, pause, abort, local authorization and recovery with virtual devices
 - [x] Recognize the exact local review, preserve tested motion inputs and verify a changed setup before USB open
+- [x] Inline, passive device selection for incomplete GRBL profiles with expiry and cancellation on tab change
 - [x] USB survey, reviewed firmware and controller settings, alarm codes, source lines and bounded timing trace
 - [x] Version-specific S30 Grbl_Esp32 queries and XY fixture tests with synthetic values
 
@@ -34,6 +35,8 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Material library, per-layer settings, raster and vector generation, test patterns
 - [x] Save one or both processes from a layer and apply compatible favorites in Studio
 - [x] Private and workshop preset history, comparison, new copies and reviewed restore
+- [x] Insert several designs in one edit, reserve existing bounds, select DXF units per file and review scaling
+- [x] Start a separate drawing from a compatible material preset, with mobile filters and storage protection
 - [x] Create and apply paired material presets on a selection, with separate engraving and cutting values
 - [x] Personal presets, workshop copies, individual favorites and import review
 - [x] Browser workflow through simulated completion

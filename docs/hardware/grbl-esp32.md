@@ -8,7 +8,7 @@
 2. The public [SculpFun machine definition](https://github.com/Sculpfun-design/S30-Series-Software-Firmware/blob/3275a7a939b59818e2109ca3b9a32032b5d30a85/Grbl_Esp32/src/Machines/SculpFun.h#L18-L48) has default travel settings of **400 × 410 mm**. The settings actually reported by any specific board can be different.
 3. **Your usable area** depends on the frame, module, switches, fixtures and coordinate system. Verify this area independently. Leave room for clamps and protective equipment.
 
-On an isolated, approved installation with USB control enabled, **Machine → Read USB profile** shows the controller report separately from the label and the measured area. The measured fields start empty. A profile for a standard frame requires dimensions within both the reported limits and the selected frame. Other frames require their own documented measurements. Complete a new custom profile in place or save a separate copy. Either choice leaves the machine disconnected.
+On an isolated, approved installation with USB control enabled, **Machine** shows device selection directly for an incomplete custom profile. Choose **Read controller** after confirming isolation. The report shows the controller data separately from the label and the measured area. The measured fields start empty. A profile for a standard frame requires dimensions within both the reported limits and the selected frame. Other frames require their own documented measurements. Complete a new custom profile in place or save a separate copy. Either choice leaves the machine disconnected.
 
 ![German profile review on a virtual USB device showing different controller and standard-frame dimensions](../screenshots/usb-survey-de.png)
 

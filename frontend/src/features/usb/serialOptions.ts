@@ -20,3 +20,10 @@ export function surveySelection(ports: PortChoice[], saved: string, previous?: P
     return ''
   return matches[0].ticket
 }
+
+// Disarm five seconds before the server's two-minute ticket lifetime.
+// Expiry never performs an implicit rescan or any serial I/O.
+export function onTicketExpiry(disarm: () => void) {
+  const timer = setTimeout(disarm, 115000)
+  return () => clearTimeout(timer)
+}

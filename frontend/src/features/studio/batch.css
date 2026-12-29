@@ -1,0 +1,116 @@
+.batch-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  gap: 20px;
+  min-height: 0;
+  overflow: auto;
+  align-items: start;
+  padding: 3px;
+  scroll-padding: 7px;
+}
+.batch-layout .check {
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.batch-layout .check input {
+  margin-top: 3px;
+}
+.batch-layout .check small {
+  display: block;
+  margin-top: 4px;
+}
+.batch-map {
+  width: 100%;
+  height: clamp(140px, 32dvh, 295px);
+  display: block;
+  background: var(--panel);
+}
+.batch-area,
+.batch-old,
+.batch-box {
+  vector-effect: non-scaling-stroke;
+  stroke: var(--border);
+  fill: var(--surface);
+}
+.batch-old {
+  fill: var(--line);
+}
+.batch-box {
+  fill: var(--active);
+  stroke: var(--accent);
+  stroke-dasharray: 3 2;
+}
+.batch-map path {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  fill: none;
+}
+.batch-map text {
+  fill: var(--text);
+  stroke: var(--surface);
+  paint-order: stroke;
+  stroke-width: 0.2em;
+  font-weight: 600;
+}
+.batch-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.batch-options .field,
+.batch-options :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.batch-options .field {
+  justify-content: space-between;
+}
+.batch-items {
+  margin: 0;
+  padding: 0 0 0 1.65rem;
+  overflow-wrap: anywhere;
+}
+.batch-items li {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+.batch-items li::marker {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.batch-items small,
+.batch-loading bdi {
+  display: block;
+}
+.batch-loading {
+  overflow-wrap: anywhere;
+}
+.batch-loading progress {
+  accent-color: var(--accent);
+  width: 100%;
+}
+.batch-actions {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 680px) {
+  .batch-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .batch-actions .btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}
+
+.batch-layout .batch-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  color: var(--accent-strong);
+}
+.batch-layout .batch-zoom svg {
+  flex: none;
+}

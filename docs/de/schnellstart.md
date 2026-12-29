@@ -48,7 +48,18 @@ Unter **Weiterarbeiten** erscheinen Entwürfe in diesem Tab vor den zuletzt gesp
 
 Wenn kein Auftrag läuft, wähle auf der **Übersicht → Datei öffnen** oder ziehe eine Datei in die Übersicht. Im Entwicklungsstand landet eine Zeichnung direkt ausgewählt im Studio. Ein fertiges Programm wie eine `.nc`-Datei öffnet sich in der Vorschau. Beides wird unter **Dateien** abgelegt. Gleicher Name und Inhalt öffnen einen vorhandenen Upload erneut. Bei verändertem Inhalt bekommt die neue Datei einen Zusatz wie `(2)`.
 
-Im Studio kannst du SVG, DXF oder ein Bild direkt in die Zeichnung ziehen. Abgelegter G-Code öffnet sich getrennt in der Vorschau. PDF-Seiten wählst du über **Entwurf importieren** aus. Unter **Dateien** ist auch das Hochladen mehrerer Dateien gleichzeitig möglich.
+Im Studio kannst du SVG, DXF oder ein Bild direkt in die Zeichnung ziehen. Abgelegter G-Code öffnet sich getrennt in der Vorschau. PDF-Seiten wählst du über **Entwurf importieren** aus. Unter **Dateien** kannst du mehrere Originaldateien gleichzeitig speichern.
+
+### Mehrere Motive zusammen anordnen
+
+1. Wähle im Studio **Entwurf importieren** und markiere zwei bis zwölf SVG-, DXF-, PNG-, JPEG- oder BMP-Dateien. Du kannst sie auch gemeinsam auf die Zeichenfläche ziehen. Wähle für jede DXF ohne Einheit **mm** oder **in**.
+2. Prüfe Spalten, Abstand und Maße. **Arbeitsfläche zeigen** zeigt die Lage auf dem Material. Graue Flächen sind durch vorhandene Objekte belegt, auch auf ausgeblendeten Ebenen. Mit **Motive vergrößern** prüfst du die Details. Wenn die Originalgröße nicht passt, kannst du einer gleichmäßigen Verkleinerung zustimmen. Der Abstand bleibt gleich.
+3. Neue Motive starten mit 0 % Leistung. Nur über die zusätzliche Auswahl erben Vektoren die Werte einer vorhandenen Ebene. Jedes Bild erhält eine eigene Ebene mit 0 %. Prüfe die Reihenfolge und die Bildverarbeitung im Studio.
+4. **Motive einfügen** lässt sich in einem Schritt rückgängig machen. Eine fehlerhafte Datei verändert den Entwurf nicht. Bei wenig Platz probiere weniger Motive oder eine andere Spaltenzahl.
+
+Zusammen sind höchstens 32 MiB möglich. Die Grenzen für Einzeldateien und Projekte gelten zusätzlich. Öffne G-Code und PDF-Seiten einzeln.
+
+![Mehrere Motive und ihre Abstände im Studio](../screenshots/batch-de.png)
 
 ## Am Entwurf weiterarbeiten
 
@@ -181,6 +192,8 @@ Unter **Rechteck** gibst du die untere linke Ecke, Breite und Höhe an. Der gest
 ![Rechteck mit versetztem Werkstücknullpunkt in der Simulation](../screenshots/travel-de.png)
 
 ## Eigene Vorlagen für Holz und andere Materialien
+
+Schon eine passende Vorlage gespeichert? Wähle **Materialien → Neuer Entwurf** direkt neben deiner Vorlage. So startest du mit deinen Werten, und der vorherige Entwurf bleibt in diesem Tab erhalten. Eine Bildvorlage gilt nur für das erste Bild auf der leeren Ebene.
 
 Hast du im Studio schon Werte eingestellt, wähle direkt **Als Vorlage**. Für eine neue Vorlage ohne Entwurf öffnest du **Materialien → Neues Material**. Gib zum Beispiel **Holz** und **4 mm** ein. Bestimme Geschwindigkeit, Leistung und Durchgänge für **Schneiden** und **Gravieren** getrennt. Unter **Persönlich** siehst nur du die Vorlagen in der Bibliothek.
 

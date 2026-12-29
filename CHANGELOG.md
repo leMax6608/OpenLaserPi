@@ -4,6 +4,12 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Replace a new drawing's generated name in one click and undo a whole rename at once.
+- Complete the switch to password-free sign-in without reloading the application. Clear previous import warnings when choosing a new group of files.
+
+- Arrange up to twelve design files together with a gap and an optional column count. Keep existing artwork in place, confirm any reduction and undo the insertion in one step.
+- Show device and baud selection directly after creating a custom GRBL profile when USB control is enabled. Discard stale approvals after a tab change, including a late device lookup during enrollment.
+- Start a separate Studio drawing from a compatible material preset. Keep older drafts, filter by thickness on phones and apply an image preset to the first image only.
 - Select common jog distances in one tap, see the active distance between the arrows and enter decimal speeds with a comma or point. Homing has a separate labeled control.
 - Save layer settings as personal presets and apply matching favorites in Studio. Adjust speed, power, passes and supported Air Assist next to the selection.
 - Create your own laser profile, test USB status separately and identify rejected status fields or the last completed read requests.

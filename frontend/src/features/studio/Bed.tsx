@@ -1,5 +1,5 @@
 import { drawingArea, ticks } from './workArea'
-import { localPath, objectTransform } from './drawing'
+import { localPath, objectTransform, sourcePixels } from './drawing'
 import { cameraId, useCameras, useFrame } from '../cameras/model'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -70,19 +70,7 @@ function PixelImage({ object: o, settings }: { object: Shape; settings: Process 
           if (!valid) return
           src = URL.createObjectURL(blob)
         } else {
-          const canvas = document.createElement('canvas')
-          canvas.width = image.cols
-          canvas.height = image.rows
-          const ctx = canvas.getContext('2d')!
-          const bitmap = ctx.createImageData(image.cols, image.rows)
-          const values = atob(image.pixels)
-          for (let i = 0; i < values.length; i++) {
-            const j = i * 4
-            bitmap.data[j] = bitmap.data[j + 1] = bitmap.data[j + 2] = values.charCodeAt(i)
-            bitmap.data[j + 3] = 255
-          }
-          ctx.putImageData(bitmap, 0, 0)
-          src = canvas.toDataURL()
+          src = sourcePixels(image)
         }
         set(src)
         fail(false)

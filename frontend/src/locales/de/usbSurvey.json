@@ -1,6 +1,6 @@
 {
   "surveyTitle": "USB-Profil auslesen",
-  "surveyDescription": "Wähle USB-Gerät und Baudrate. „Controller auslesen“ prüft den Status gleich mit. Bei Bedarf kannst du nur den Status testen (?). Das Öffnen des Anschlusses kann den Controller neu starten.",
+  "surveyDescription": "Wähle Gerät und Baudrate. „Controller auslesen“ prüft Status, Firmware und Einstellungen in einem Schritt.",
   "surveyNoPort": "Kein eindeutiger serieller USB-Anschluss gefunden. Prüfe Kabel, USB-Gerätekennung und lokale Berechtigungen.",
   "surveyRetry": "Geräte neu suchen",
   "surveyChoose": "USB-Gerät auswählen",
@@ -31,5 +31,7 @@
   "surveyOnly": "Reine Leseabfragen",
   "surveyModelRef": "Herstellerangaben",
   "surveyEdit": "Maschinenangaben prüfen",
-  "surveyLimitReason": "Eine Firmwareeinstellung bestätigt weder Einbau noch Funktion der Schalter."
+  "surveyLimitReason": "Eine Firmwareeinstellung bestätigt weder Einbau noch Funktion der Schalter.",
+  "surveyWarning": "USB kann den Controller neu starten. Halte Motoren und Laser unabhängig stromlos.",
+  "surveyExpired": "Die Geräteliste ist abgelaufen. Suche erneut und prüfe das gewählte Gerät."
 }

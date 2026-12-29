@@ -1,7 +1,9 @@
+import { useReviewWindow } from './useReviewWindow'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { RefreshCw, PlugZap } from 'lucide-react'
 import { api } from '../api/http'
 import { PortSetup } from './usb/PortSetup'
+import { onTicketExpiry } from './usb/serialOptions'
 import { canRevise } from './machine/profileActions'
 import { ReadIssue, ReadStatus, type StatusReply } from './usb/ReadIssue'
 import { useApp } from '../components/context'
@@ -154,6 +156,12 @@ function Reader() {
   const [editing, edit] = useState(false)
   const [isolated, setIsolated] = useState(false)
   const [watch, setWatch] = useState(false)
+  const begin = useReviewWindow(
+    useCallback(() => {
+      setIsolated(false)
+      setWatch(false)
+    }, []),
+  )
   const active = useRef<AbortController | null>(null)
   useEffect(
     () => () => {
@@ -188,11 +196,11 @@ function Reader() {
   }, [admin, online, search])
   useEffect(() => {
     if (!devices?.ticket) return
-    const id = setTimeout(() => {
+    return onTicketExpiry(() => {
       setDevices({ ...devices, ticket: null })
       setIsolated(false)
-    }, 115000)
-    return () => clearTimeout(id)
+      setWatch(false)
+    })
   }, [devices])
   const match = devices?.ports.find((p) => p.path === m.profile.port || p.device === m.profile.port)
   const adjustable = !!(admin && devices?.enabled && devices.ports.length && canRevise(m))
@@ -209,7 +217,14 @@ function Reader() {
     !scanning
   const inspect = (statusOnly = false) =>
     void action(async () => {
-      if (!ready || !isolated || (statusOnly && (watch || m.profile.protocol !== 'grbl'))) return
+      const current = begin()
+      if (
+        !current() ||
+        !ready ||
+        !isolated ||
+        (statusOnly && (watch || m.profile.protocol !== 'grbl'))
+      )
+        return
       received(undefined)
       fail(undefined)
       setLoading(true)

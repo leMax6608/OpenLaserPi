@@ -1,4 +1,4 @@
-import { baudRates, surveySelection } from './serialOptions'
+import { baudRates, surveySelection, onTicketExpiry } from './serialOptions'
 import { useState, useEffect, useCallback } from 'react'
 import { Cable, ExternalLink, RefreshCw, Check } from 'lucide-react'
 import { api, post } from '../../api/http'
@@ -8,6 +8,7 @@ import { ReadIssue, ReadStatus, type StatusReply } from './ReadIssue'
 import { useLang } from '../../locales'
 import { Field, KeyValue, Notice, Button, Modal } from '../../components/ui'
 import { reviseLaser } from '../machine/profileActions'
+import { useReviewWindow } from '../useReviewWindow'
 import {
   draftProfile,
   unmeasured,
@@ -270,7 +271,7 @@ function Copy({
   )
 }
 
-export function ProfileSurvey({ close }: { close: () => void }) {
+export function ProfileSurvey({ close, inline = false }: { close: () => void; inline?: boolean }) {
   const { t } = useLang()
   const {
     status: { machine: m, instance },
@@ -282,10 +283,12 @@ export function ProfileSurvey({ close }: { close: () => void }) {
   const [stamp] = useState<Stamp>({ instance, epoch: m.epoch })
   const [savedPort] = useState(m.profile.port)
   const [inventory, display] = useState<Inventory>()
+  const [expired, expire] = useState(false)
   const [selected, select] = useState('')
   const [baud, choose] = useState(m.profile.baud)
   const [busy, working] = useState(false)
   const [isolated, isolate] = useState(false)
+  const visit = useReviewWindow(isolate)
   const [result, show] = useState<Survey>()
   const port = inventory?.ports.find((p) => p.ticket === selected)
   const query = new URLSearchParams({
@@ -298,6 +301,7 @@ export function ProfileSurvey({ close }: { close: () => void }) {
     async (previous?: PortChoice) => {
       isolate(false)
       select('')
+      expire(false)
       display(undefined)
       show(undefined)
       working(true)
@@ -316,8 +320,17 @@ export function ProfileSurvey({ close }: { close: () => void }) {
   useEffect(() => {
     void load()
   }, [load])
+  useEffect(() => {
+    if (!inventory?.ports.length) return
+    return onTicketExpiry(() => {
+      expire(true)
+      isolate(false)
+    })
+  }, [inventory])
   async function read(statusOnly = false) {
-    if (!fresh || busy || !isolated || !port) return
+    const current = visit()
+    if (!fresh || expired || busy || m.inspection || !isolated || !port || !current()) return
+    isolate(false)
     working(true)
     fail(undefined)
     received(undefined)
@@ -347,135 +360,151 @@ export function ProfileSurvey({ close }: { close: () => void }) {
     working(false)
     if (done) close()
   }
+  const body = (
+    <div className="stack small-gap usb-setup usb-survey">
+      {!fresh ? (
+        <Notice tone="error" alert>
+          {t('error.changedState')}
+        </Notice>
+      ) : result && inventory && port ? (
+        <Copy
+          report={result}
+          inventory={inventory}
+          baud={baud}
+          port={port.path}
+          busy={busy}
+          save={(p, update) => void save(p, update)}
+          back={() => void load()}
+        />
+      ) : (
+        <>
+          {error != null && <ReadIssue error={error} />}
+          {reply && <ReadStatus reply={reply} />}
+          {expired && <Notice alert>{t('surveyExpired')}</Notice>}
+          {inventory && inventory.ports.length > 0 ? (
+            <div className="form-grid">
+              <Field label={t('setupPortChoice')}>
+                <select
+                  value={selected}
+                  disabled={busy || expired}
+                  onChange={(e) => {
+                    select(e.target.value)
+                    fail(undefined)
+                    received(undefined)
+                    isolate(false)
+                  }}
+                >
+                  <option value="">{t('surveyChoose')}</option>
+                  {inventory.ports.map((dev) => (
+                    <option key={dev.ticket} value={dev.ticket}>
+                      {dev.description} · {dev.path}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t('baud')}>
+                <select
+                  value={baud}
+                  disabled={busy || expired}
+                  onChange={(e) => {
+                    choose(Number(e.target.value))
+                    fail(undefined)
+                    received(undefined)
+                    isolate(false)
+                  }}
+                >
+                  {baudRates.map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          ) : busy ? (
+            <p role="status">{t('loading')}</p>
+          ) : (
+            <Notice>{t('surveyNoPort')}</Notice>
+          )}
+          {port && (
+            <>
+              <div className="survey-selected">
+                <code>{port.path}</code>
+                {port.path === savedPort && <small>{t('usbDeviceHint')}</small>}
+              </div>
+              <details>
+                <summary>{t('surveyOnly')}</summary>
+                <p>{t('surveyDescription')}</p>
+                <p>
+                  <code>? $I $N $$ $G $# ?</code> · {t('usbEspChecked')}
+                </p>
+                <pre>{inventory?.named.map((k) => '[' + k + ']').join(' ')}</pre>
+              </details>
+              <Notice>{t('surveyWarning')}</Notice>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  disabled={busy || m.inspection || expired}
+                  checked={isolated}
+                  onChange={(e) => isolate(e.target.checked)}
+                />
+                {t('usbSetupIsolated')}
+              </label>
+            </>
+          )}
+          <div className="row survey-actions">
+            <Button
+              title={t('surveyRetry')}
+              aria-label={t('surveyRetry')}
+              className={port && !expired ? 'survey-rescan' : ''}
+              disabled={busy || m.inspection}
+              onClick={() => {
+                fail(undefined)
+                received(undefined)
+                void load(port)
+              }}
+            >
+              <RefreshCw />
+              <span>{t('surveyRetry')}</span>
+            </Button>
+            {port && (
+              <>
+                <Button
+                  disabled={!isolated || busy || m.inspection || expired}
+                  onClick={() => void read(true)}
+                >
+                  {t('usbTest')}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={!isolated || busy || m.inspection || expired}
+                  onClick={() => void read()}
+                >
+                  <Cable />
+                  {t(busy && port ? 'surveyBusy' : 'surveyRead')}
+                </Button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+  if (inline && !(result && fresh))
+    return (
+      <div className="survey-inline" role="group" aria-label={t('surveyTitle')}>
+        {body}
+      </div>
+    )
   return (
     <Modal
       title={t('surveyTitle')}
       close={() => {
-        if (!busy) close()
+        if (busy) return
+        if (inline) void load(port)
+        else close()
       }}
       wide
     >
-      <div className="stack usb-setup usb-survey">
-        {!fresh ? (
-          <Notice tone="error" alert>
-            {t('error.changedState')}
-          </Notice>
-        ) : result && inventory && port ? (
-          <Copy
-            report={result}
-            inventory={inventory}
-            baud={baud}
-            port={port.path}
-            busy={busy}
-            save={(p, update) => void save(p, update)}
-            back={() => void load()}
-          />
-        ) : (
-          <>
-            {error != null && <ReadIssue error={error} />}
-            {reply && <ReadStatus reply={reply} />}
-            <p>{t('surveyDescription')}</p>
-            {inventory && inventory.ports.length > 0 ? (
-              <div className="form-grid">
-                <Field label={t('setupPortChoice')}>
-                  <select
-                    value={selected}
-                    disabled={busy}
-                    onChange={(e) => {
-                      select(e.target.value)
-                      fail(undefined)
-                      received(undefined)
-                      isolate(false)
-                    }}
-                  >
-                    <option value="">{t('surveyChoose')}</option>
-                    {inventory.ports.map((dev) => (
-                      <option key={dev.ticket} value={dev.ticket}>
-                        {dev.description} · {dev.path}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label={t('baud')}>
-                  <select
-                    value={baud}
-                    disabled={busy}
-                    onChange={(e) => {
-                      choose(Number(e.target.value))
-                      fail(undefined)
-                      received(undefined)
-                      isolate(false)
-                    }}
-                  >
-                    {baudRates.map((n) => (
-                      <option key={n}>{n}</option>
-                    ))}
-                  </select>
-                </Field>
-              </div>
-            ) : busy ? (
-              <p role="status">{t('loading')}</p>
-            ) : (
-              <Notice>{t('surveyNoPort')}</Notice>
-            )}
-            {port && (
-              <>
-                <KeyValue
-                  items={[
-                    [t('profile'), m.profile.name],
-                    [t('port'), port.path],
-                  ]}
-                />
-                {port.path === savedPort && <small>{t('usbDeviceHint')}</small>}
-                <details>
-                  <summary>{t('surveyOnly')}</summary>
-                  <p>
-                    <code>? $I $N $$ $G $# ?</code> · {t('usbEspChecked')}
-                  </p>
-                  <pre>{inventory?.named.map((k) => '[' + k + ']').join(' ')}</pre>
-                </details>
-                <Notice>{t('usbOpenHint')}</Notice>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    disabled={busy}
-                    checked={isolated}
-                    onChange={(e) => isolate(e.target.checked)}
-                  />
-                  {t('usbSetupIsolated')}
-                </label>
-              </>
-            )}
-            <div className="row between">
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  fail(undefined)
-                  received(undefined)
-                  void load(port)
-                }}
-              >
-                <RefreshCw />
-                {t('surveyRetry')}
-              </Button>
-              <Button
-                disabled={!port || !isolated || busy || m.inspection}
-                onClick={() => void read(true)}
-              >
-                {t('usbTest')}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={!port || !isolated || busy || m.inspection}
-                onClick={() => void read()}
-              >
-                <Cable />
-                {t(busy && port ? 'surveyBusy' : 'surveyRead')}
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
+      {body}
     </Modal>
   )
 }

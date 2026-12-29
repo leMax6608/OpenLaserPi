@@ -519,3 +519,47 @@
     min-height: 130px;
   }
 }
+
+.survey-inline {
+  container: survey / inline-size;
+  min-width: 0;
+}
+.survey-inline .form-grid {
+  grid-template-columns: minmax(0, 3fr) minmax(126px, 1fr);
+}
+.survey-inline .field select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.survey-selected {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+.survey-selected code {
+  white-space: normal;
+}
+.survey-actions > :first-child {
+  margin-right: auto;
+}
+@container survey (max-width: 530px) {
+  .survey-inline .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .survey-actions .btn {
+    flex-grow: 1;
+    min-height: 44px;
+  }
+  .survey-actions .survey-rescan {
+    flex-grow: 0;
+    min-width: 44px;
+  }
+  .survey-actions .survey-rescan span {
+    display: none;
+  }
+  .survey-actions .btn:last-child {
+    flex-basis: 100%;
+  }
+}

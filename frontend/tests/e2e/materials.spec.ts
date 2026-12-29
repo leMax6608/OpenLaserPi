@@ -335,6 +335,7 @@ test('Personal wood presets and workshop favorites are independent across signed
     await button('Save').click()
     await expect(dialog).toHaveCount(0)
     await library(page).selectOption('personal')
+    await visitor.getByRole('button', { name: 'Filters', exact: true }).click()
     await library(visitor).selectOption('personal')
     const local = page.locator('.library-line')
     const shared = visitor.locator('.library-line')
@@ -422,6 +423,7 @@ test('Review a legacy material collection before importing a private subset', as
   await scan(page)
   await modal.getByRole('button', { name: 'Import selection (1)' }).click()
   await expect(modal).toHaveCount(0)
+  await page.getByRole('button', { name: 'Filters (1)', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Preset library' })).toHaveValue('personal')
   await expect(page.locator('.library-line')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Favorite · Ash cut' })).toHaveAttribute(
