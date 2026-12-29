@@ -10,7 +10,7 @@ from openlaserpi.authentication.service import Administrator, Operator
 from openlaserpi.configuration.profiles import Baud
 from openlaserpi.configuration.simulations import source
 from openlaserpi.controllers import esp32
-from openlaserpi.controllers.qualification import REQUIRED, validate_limits
+from openlaserpi.controllers.qualification import REQUIRED, SettingProblem, validate_limits
 from openlaserpi.core import Model, Problem, check, uid
 from openlaserpi.database.store import now
 from openlaserpi.machine.travel import TravelTarget
@@ -484,6 +484,7 @@ async def survey(data: Survey, who: Administrator, request: Request):
     settings = found["settings"]
     named = found.get("named", {})
     issue = None
+    setting_issues = None
     home = None
     try:
         validate_limits(settings)
@@ -495,7 +496,10 @@ async def survey(data: Survey, who: Administrator, request: Request):
             check(not named, "espReport", 409)
     except Problem as exc:
         issue = exc.code
+        if isinstance(exc, SettingProblem):
+            setting_issues = exc.failures
     return {
+        **({"settingIssues": setting_issues} if setting_issues else {}),
         "firmware": found["firmware"],
         "settings": settings,
         "named": named,

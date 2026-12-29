@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## GRBL setting conflicts and USB inventory recheck · 2026-12-29
+
+On macOS arm64, 48 selected tests used virtual GRBL and ESP32 responders for setting conflicts, enrollment and the machine owner. A multi-issue failure stopped before motion. Metadata carried register IDs only, stayed private to operator sessions and cleared on recovery. 305 Vitest tests, ESLint, TypeScript, mypy (99 files), Ruff and the production build passed. Chromium and WebKit covered an existing S30 profile with a virtual USB fixture, the phone conflict list, a failed refresh, a retry retaining dimensions and changed inventory before save. Firefox covered the conflicting settings and incomplete status. Inspected the German 360 px dialog. No physical serial port was opened.
+
 ## Studio clipboard, artwork layers and slider history · 2026-12-29
 
 On macOS arm64, 304 Vitest tests, ESLint, TypeScript, Prettier and the production build passed. Focused Chromium runs covered local selection and file paste, copying an eight-object drawing into a new 360 px project at zero power, undo, redo, save, a mixed layer repair, an image preset, overrides, power input, first run and the German phone dock. WebKit covered the cross-project phone flow, mixed layer repair and slider. Firefox covered grouped paste and slider. Mouse drag, single undo, redo and a keyboard increment passed in all three engines. Inspected phone screenshots. These checks used isolated simulators, not a physical machine.

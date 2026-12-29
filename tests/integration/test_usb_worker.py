@@ -195,6 +195,12 @@ def test_changed_configuration_rechecked_before_every_action(data, code):
         s.peer.settings.update(data["settings"])
         s.job()
         s.fault(code)
+        if code == "usbSettings":
+            assert s.box.setting_issues
+            mentioned = {k for group in s.box.setting_issues.values() for k in group}
+            assert data["settings"].keys() <= mentioned
+        else:
+            assert s.box.setting_issues is None
         assert "G21G90G17G94G54" not in s.peer.events
 
 

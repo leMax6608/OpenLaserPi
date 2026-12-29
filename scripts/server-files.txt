@@ -236,6 +236,7 @@ docs/screenshots/target-copy-de.png
 docs/screenshots/travel-de.png
 docs/screenshots/usb-fault-de.png
 docs/screenshots/usb-review.png
+docs/screenshots/usb-settings-de.png
 docs/screenshots/usb-survey-de.png
 docs/screenshots/welcome.png
 docs/troubleshooting/README.md

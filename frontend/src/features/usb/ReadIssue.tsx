@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import { ApiError, jsonFile } from '../../api/http'
 import { Button, KeyValue, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
+import { SettingIssues } from './SettingIssues'
 import { readback } from './readback'
 import { replyCode } from './diagnostic'
 import './usb.css'
@@ -54,6 +55,7 @@ function Report({
     <div ref={region} className="usb-read-error">
       <Notice tone="error" alert={!!focus}>
         <strong>{title}</strong>
+        {focus instanceof ApiError && <SettingIssues issues={focus.settingIssues} />}
         {summary && (
           <>
             <div className="usb-stage">
@@ -141,6 +143,7 @@ export function ReadStatus({ reply }: { reply: StatusReply }) {
   const { state, shape } = reply
   const label = states.get(state)
   const value = label ? t(label) : t('unknown')
+  const incomplete = shape && (shape.rates !== 'FS' || shape.position !== 'MPos')
   const alert = state !== 'Idle' || !!(shape?.activity || shape?.inputs || shape?.locked)
   return (
     <div ref={region} className="usb-read-status">
@@ -155,6 +158,14 @@ export function ReadStatus({ reply }: { reply: StatusReply }) {
         {shape?.inputs && <div>{t('usbInputReported')}</div>}
         {shape?.locked && <div>{t('usbReportedLock')}</div>}
       </Notice>
+      {shape && (incomplete || shape.greeting === 'esp32') && (
+        <Notice>
+          {incomplete && <strong>{t('usbStatusConditions')}</strong>}
+          {shape.position === 'WPos' && <div>{t('usbField.machine')}</div>}
+          {shape.rates !== 'FS' && <div>{t('usbField.output')}</div>}
+          {shape.greeting === 'esp32' && <div>{t('usbStatusMode')}</div>}
+        </Notice>
+      )}
       {shape && (
         <details>
           <summary>{t('usbReplyFormat')}</summary>

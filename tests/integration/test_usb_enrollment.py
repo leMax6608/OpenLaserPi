@@ -464,6 +464,7 @@ def test_survey_separates_illustrative_dimensions_from_the_controller(
     ).json()
     assert data["settings"]["130"] == 400 and data["settings"]["131"] == 410
     assert data["home"] == ([0.0, 0.0] if changed == "ok" else None)
+    assert data.get("settingIssues") == ({"laser": [32]} if changed == "mode" else None)
     assert (
         data["issue"]
         == {"mode": "usbSettings", "radio": "espRadio", "scale": "espFullPower", "ok": None}[

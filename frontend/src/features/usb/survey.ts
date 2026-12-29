@@ -29,6 +29,7 @@ export type Survey = {
   position: number[]
   home: number[] | null
   issue: string | null
+  settingIssues?: unknown
 }
 export interface Label {
   name: string

@@ -4,7 +4,15 @@ import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 
 type Input = (
-  signal: 'approve' | 'approve-bad-query' | 'confirm' | 'release' | 'spindle' | 'drop' | 'stop',
+  signal:
+    | 'approve'
+    | 'settings-conflict'
+    | 'approve-bad-query'
+    | 'confirm'
+    | 'release'
+    | 'spindle'
+    | 'drop'
+    | 'stop',
 ) => void
 export const test = base.extend<{
   serialRig: boolean | 'comma' | 'activity' | 'axes' | 'settings' | 'rejected'

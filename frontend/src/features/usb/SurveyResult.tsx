@@ -15,6 +15,7 @@ import {
   type Survey,
   type Measurements,
 } from './survey'
+import { SettingIssues } from './SettingIssues'
 import { ReviewJump } from './ReviewJump'
 
 const blank: Measurements = {
@@ -86,7 +87,12 @@ function Findings({ report: r }: { report: Survey }) {
       </details>
       {r.issue ? (
         <Notice tone="error" alert>
-          {t('error.' + r.issue)}
+          {t(
+            r.settingIssues && (r.issue === 'usbSettings' || r.issue === 'reportIncomplete')
+              ? 'usbReviewSettings'
+              : 'error.' + r.issue,
+          )}
+          <SettingIssues issues={r.settingIssues} settings={s} />
         </Notice>
       ) : !s[22] ? (
         <Notice>{t('surveyNoHome')}</Notice>
@@ -104,6 +110,9 @@ export function SurveyResult({
   busy,
   back,
   save,
+  changed,
+  unavailable,
+  retry,
 }: {
   proposal?: SurveyProposal
   report: Survey
@@ -112,6 +121,9 @@ export function SurveyResult({
   baud: number
   busy: boolean
   back: () => void
+  changed: boolean
+  unavailable: boolean
+  retry: () => void
   save: (profile: Profile, update: boolean) => void
 }) {
   const { t, decimal, language } = useLang()
@@ -181,7 +193,7 @@ export function SurveyResult({
     completable && label.name === workingName
       ? labelFor({ ...profile, name: workingName }, frame).name
       : label.name
-  const enabled = !!id && draft.valid && !busy
+  const enabled = !!id && draft.valid && !busy && !changed && !unavailable
   const invalid = (key: string) =>
     draft.notes.some((n) => n.field === key && n.reason === 'invalid')
 
@@ -197,7 +209,7 @@ export function SurveyResult({
 
   return (
     <div className="survey-result">
-      <div className="survey-content stack">
+      <div className="survey-content stack" inert={busy}>
         <section className="stack small-gap" aria-label={t('surveyStatus')}>
           <div className="row wrap survey-info">
             <h3>{t('surveyStatus')}</h3>
@@ -357,7 +369,18 @@ export function SurveyResult({
       <div className="survey-footer">
         {!report.issue && (
           <div role="status" id={hint}>
-            {missing ? (
+            {changed ? (
+              <Notice alert tone="error">
+                {t('surveyListStale')}
+              </Notice>
+            ) : unavailable ? (
+              <Notice alert>
+                {t('usbListFailed')}{' '}
+                <Button disabled={busy} onClick={retry}>
+                  {t('retry')}
+                </Button>
+              </Notice>
+            ) : missing ? (
               <ReviewJump field={missing} label={prompt} disabled={busy} />
             ) : (
               <div className="survey-ready">
@@ -375,7 +398,7 @@ export function SurveyResult({
           <Button disabled={busy} onClick={back}>
             {t('back')}
           </Button>
-          {!report.issue && !!id && (
+          {!report.issue && !changed && !!id && (
             <>
               <Button
                 variant={completable ? 'secondary' : 'primary'}

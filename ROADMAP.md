@@ -11,6 +11,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Responsive control surface, original branding and CI
 
 ### B · Control
+- [x] Identify conflicting GRBL setting numbers and recheck the USB device list before saving measurements
 - [x] Opt-in nameplate suggestions, explicit single-device selection and actionable port acquisition errors
 - [x] Report upload progress, stop after the current file, continue unsent items and retry only failed transfers
 - [x] Filter jobs across history pages, keep the query during review and remove a reviewed queue entry without starting work.
@@ -103,7 +104,8 @@ A check means there is an implementation and recorded software evidence. See the
 
 Hardware qualification is tracked in [issue #1](https://github.com/leMax6608/OpenLaserPi/issues/1).
 - [ ] Qualify Imager customization and first boot with an approved local Pi
-- [ ] Actual Pi installation and power-loss tests
+- [x] Install and upgrade the native service on a Raspberry Pi 5 host with isolated simulation
+- [ ] Verify Pi power-loss recovery and service state with an approved local procedure
 - [ ] Identify the installed S30 variant, firmware, physical safety chain and travel
 - [ ] Approved emission-disabled controller and motion qualification
 - [ ] Qualified review before any supervised emission test

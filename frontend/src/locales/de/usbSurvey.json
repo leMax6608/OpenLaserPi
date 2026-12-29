@@ -54,5 +54,7 @@
   "surveyOwnMeasurements": "Prüfe deine eingetragenen Maße am Gerät und korrigiere sie bei Bedarf vor der Bestätigung.",
   "surveyDuplicateDevices": "Mehrdeutige USB-Zuordnung bei {count} Geräten. Prüfe Adapter und Kabel und suche dann erneut.",
   "surveyUnsupportedDevices": "Bei {count} USB-Geräten fehlt ein unterstützter Linux-Anschluss oder die Gerätekennung. Prüfe Adapter und USB-Verbindung zum Server.",
-  "surveyExcessDevices": "Zu viele Geräte für eine Abfrage. {count} Anschlüsse wurden ausgelassen."
+  "surveyExcessDevices": "Zu viele Geräte für eine Abfrage. {count} Anschlüsse wurden ausgelassen.",
+  "surveyListStale": "Seit dem Auslesen haben sich die USB-Geräte geändert. Gehe zurück, prüfe den Anschluss und lies das Profil neu aus.",
+  "usbReviewSettings": "Prüfe diese GRBL-Werte. OpenLaserPi hat keine Einstellungen geschrieben."
 }

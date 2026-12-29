@@ -1192,3 +1192,91 @@ test('Discover a dedicated keyboard in place, keep coordinates and always review
   expect(writes).toEqual([])
   expect((await machine()).connected).toBe(false)
 })
+
+test('Review several GRBL setting issues without saving or reconnecting on a phone', async ({
+  page,
+  rig,
+}) => {
+  rig.signal('settings-conflict')
+  await signed(page, 'de')
+  const example = await importExample(page)
+  expect((await page.request.post('/api/profiles/' + example + '/select', { headers })).ok()).toBe(
+    true,
+  )
+  await page.setViewportSize({ width: 360, height: 756 })
+  await page.goto('/#/machine')
+  const actions: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET') actions.push(new URL(req.url()).pathname)
+  })
+  const panel = page.getByRole('group', { name: 'USB-Profil auslesen', exact: true })
+  await panel.getByRole('button', { name: 'Anschluss übernehmen' }).click()
+  await panel.getByRole('checkbox').check()
+  await panel.getByRole('button', { name: 'Controller auslesen' }).click()
+  const dialog = page.getByRole('dialog')
+  const list = dialog.locator('.usb-setting-issues')
+  await expect(list).toContainText('$32 = 0')
+  await expect(list).toContainText('Lasermodus')
+  await expect(list).toContainText('$31 = 1')
+  await expect(list).toContainText('$23 = 9')
+  await list.locator('summary').click()
+  await expect(list.getByText('$121 = 0')).toBeVisible()
+  await expect(dialog.getByLabel('Modell und Modul laut Typenschild')).toHaveCount(0)
+  await shot(page, 'usb-conflicts-de')
+  await scan(page)
+  await dialog.getByRole('button', { name: 'Zurück', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(panel.getByLabel('Erkannte Geräte')).not.toHaveValue('')
+  await expect(panel.getByRole('checkbox')).not.toBeChecked()
+  const state = (await (await page.request.get('/api/status')).json()).machine
+  expect(state.connected).toBe(false)
+  expect(state.profileId).toBe(example)
+  expect(actions).toEqual(['/api/machine/usb/survey'])
+})
+
+test('Recheck the device list before a survey save, keeping measurements on a transient failure', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const example = await importExample(page)
+  expect((await page.request.post('/api/profiles/' + example + '/select', { headers })).ok()).toBe(
+    true,
+  )
+  await page.goto('/#/machine')
+  const actions: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET') actions.push(new URL(req.url()).pathname)
+  })
+  const panel = page.getByRole('group', { name: 'USB-Profil auslesen', exact: true })
+  await panel.getByRole('button', { name: 'Anschluss übernehmen' }).click()
+  await panel.getByRole('checkbox').check()
+  await panel.getByRole('button', { name: 'Controller auslesen' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Modell und Modul laut Typenschild').selectOption({ label: 'S30 · 5 W' })
+  const width = dialog.getByLabel('Breite (mm)')
+  await width.fill('375,5')
+  await dialog.getByLabel('Höhe (mm)').fill('375')
+  await dialog.getByLabel(/Ich habe die XY-Schalter/).check()
+  await dialog.getByLabel(/Ich habe XY-Verfahrweg/).check()
+  const save = dialog.getByRole('button', { name: 'Als Kopie speichern' })
+  await expect(save).toBeEnabled()
+  let state = 'unreachable'
+  await page.route('**/api/machine/ports', async (route) => {
+    if (state === 'unreachable') return route.abort()
+    if (state === 'changed')
+      return route.fulfill({ json: { ports: [], generation: 'different-port' } })
+    return route.continue()
+  })
+  await save.click()
+  await expect(dialog.getByText(/USB-Geräteliste konnte/)).toBeVisible()
+  await expect(width).toHaveValue('375,5')
+  state = 'available'
+  await dialog.locator('.survey-footer button').first().click()
+  await expect(save).toBeEnabled()
+  state = 'changed'
+  await save.click()
+  await expect(dialog.getByText(/Seit dem Auslesen/)).toBeVisible()
+  await expect(save).toHaveCount(0)
+  expect(actions).toEqual(['/api/machine/usb/survey'])
+  expect((await (await page.request.get('/api/status')).json()).machine.profileId).toBe(example)
+})

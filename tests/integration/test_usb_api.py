@@ -1079,3 +1079,23 @@ def test_second_identification_failure_precedes_motion_and_preserves_stop_order(
     assert summary["kind"] == "text" and summary["bytes"] == len("PRIVATE-MESSAGE\r\n")
     assert s.peer.events[-3:] == ["$I", "!", "\x18"]
     assert "PRIVATE-MESSAGE" not in s.client.get("/api/status").text
+
+
+def test_profile_conflicts_are_specific_private_read_only_and_clear_on_recovery(station):
+    s = station
+    s.peer.settings.update({30: 255, 130: 80, 110: 7000})
+    ok(s.call("open", present=True, isolated=True))
+    wait(lambda: s.state()["fault"])
+    state = s.state()
+    assert state["fault"] == "usbSettings"
+    assert state["usb"]["settingIssues"] == {
+        "profileScale": [30],
+        "profileWidth": [130],
+        "profileFeed": [110, 111],
+    }
+    assert set(s.peer.events) <= {"?", "$I", "$N", "$$", "$G", "$#"}
+    assert not state["connected"] and state["usb"]["readback"] is None
+    app = s.client.app.state.service
+    assert s.client.portal.call(app.snapshot)["machine"]["usb"]["settingIssues"] is None
+    ok(s.call("recover", present=True, isolated=True))
+    assert s.state()["usb"]["settingIssues"] is None

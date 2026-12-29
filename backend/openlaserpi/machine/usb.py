@@ -12,6 +12,7 @@ from openlaserpi.controllers import esp32
 from openlaserpi.controllers.grbl import HOLD, RESUME, Report
 from openlaserpi.controllers.qualification import (
     Evidence,
+    SettingProblem,
     close_to,
     context,
     stationary,
@@ -107,6 +108,7 @@ class Mailbox:
         self.failure: str | None = None
         self.incident: Incident | None = None
         self.readback: dict[str, Any] | None = None
+        self.setting_issues: dict[str, list[int]] | None = None
         self.trace: Trace | None = None
 
 
@@ -524,6 +526,8 @@ def serve(
     except Problem as exc:
         box.failure = exc.code
         controller.wire.stop()
+        if isinstance(exc, SettingProblem):
+            box.setting_issues = exc.failures
         if controller.failed_query:
             box.readback = controller.failed_query.summary(exc)
     except (OSError, ValueError):

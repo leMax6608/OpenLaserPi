@@ -4,6 +4,7 @@ export class ApiError extends Error {
     public status = 400,
     public line?: number,
     public usb?: unknown,
+    public settingIssues?: unknown,
   ) {
     super(code)
   }
@@ -82,7 +83,13 @@ export async function request(
       if (started !== generation) throw new PreviousSession()
       window.dispatchEvent(new Event('sessionexpired'))
     }
-    throw new ApiError(detail.code ?? 'internal', response.status, detail.line, detail.usb)
+    throw new ApiError(
+      detail.code ?? 'internal',
+      response.status,
+      detail.line,
+      detail.usb,
+      detail.settingIssues,
+    )
   }
   return response
 }

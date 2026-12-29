@@ -6,6 +6,7 @@ import { Button, IconButton, KeyValue, Modal, Notice, Panel } from '../../compon
 import { describe, useLang } from '../../locales'
 import { usePortWatch } from './usePortWatch'
 import { Enrollment, utility, type SetupInfo } from './Enrollment'
+import { SettingIssues } from './SettingIssues'
 import { FailedRequest } from './ReadIssue'
 import { ControllerIncident } from './ControllerIncident'
 import { UsbTrace } from './UsbTrace'
@@ -300,6 +301,7 @@ export function UsbPanel() {
         action={canOperate && usb?.incident && <UsbTrace />}
       >
         {!online && <Notice tone="error">{t('usbUncertain')}</Notice>}
+        {canOperate && <SettingIssues issues={usb?.settingIssues} />}
         {canOperate && <FailedRequest value={usb?.readback} />}
         {usb?.incident && <ControllerIncident info={usb.incident} />}
         <p>{t(recoveryText(usb?.incident?.phase))}</p>

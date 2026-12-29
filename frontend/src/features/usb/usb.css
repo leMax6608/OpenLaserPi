@@ -563,3 +563,30 @@
     flex-basis: 100%;
   }
 }
+
+.usb-setting-issues {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.usb-setting-issues ul {
+  padding: 0;
+  margin: 4px 0;
+  list-style: none;
+}
+.usb-setting-issues li {
+  color: var(--text);
+  padding: 5px 0;
+  line-height: 1.45;
+}
+.usb-setting-issues code {
+  display: inline-block;
+  max-width: 100%;
+  margin-inline-end: 3px;
+  white-space: normal;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.usb-setting-issues summary {
+  cursor: pointer;
+  padding-block: 4px;
+}

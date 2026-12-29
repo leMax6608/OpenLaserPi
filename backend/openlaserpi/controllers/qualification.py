@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.controllers import esp32
 from openlaserpi.controllers.grbl import Grbl, IdentityIssue, ReplyProblem, Report, numbers
-from openlaserpi.core import check, digest
+from openlaserpi.core import Problem, check, digest
 from openlaserpi.gcode.model import Context, Point, Resolution
 from openlaserpi.safety.commission import Installation, settings_digest
 
@@ -82,41 +82,72 @@ def offsets(records: list[str]) -> Point:
     return (round(a[0] + b[0], 3), round(a[1] + b[1], 3), round(a[2] + b[2], 3))
 
 
+class SettingProblem(Problem):
+    """Fixed reason codes and setting numbers only. Never include a device reply."""
+
+    def __init__(self, failures: dict[str, list[int]], *, missing: bool = False):
+        self.failures = failures
+        super().__init__(
+            "reportIncomplete" if missing else "usbSettings",
+            400 if missing else 409,
+            settingIssues=failures,
+        )
+
+
 def validate_limits(settings: dict[int, float]) -> None:
-    check(REQUIRED <= settings.keys(), "reportIncomplete")
-    check(
-        settings[13] == 0
-        and settings[10] in (1, 3)
-        and settings[32] == 1
-        and settings[31] == 0
-        and 1 <= settings[30] <= 65535
-        and float(settings[30]).is_integer()
-        and all(settings[k] in (0, 1) for k in (20, 21, 22))
-        and (not settings[20] or settings[22])
-        and all(0 <= settings[k] <= 7 and float(settings[k]).is_integer() for k in (3, 23))
-        and (not settings[22] or 0 < settings[27] <= min(settings[130], settings[131]))
-        and all(1 <= settings[k] <= 100000 for k in (100, 101, 110, 111, 120, 121))
-        and 0 < settings[130] <= 5000
-        and 0 < settings[131] <= 5000,
-        "usbSettings",
-        409,
-    )
+    if absent := sorted(REQUIRED - settings.keys()):
+        raise SettingProblem({"missing": absent}, missing=True)
+    s = settings
+    failures: dict[str, list[int]] = {}
+    if s[13] != 0:
+        failures["units"] = [13]
+    if s[10] not in (1, 3):
+        failures["status"] = [10]
+    if s[32] != 1:
+        failures["laser"] = [32]
+    if s[31] != 0:
+        failures["minimum"] = [31]
+    if not (1 <= s[30] <= 65535 and float(s[30]).is_integer()):
+        failures["scale"] = [30]
+    if switches := [k for k in (20, 21, 22) if s[k] not in (0, 1)]:
+        failures["switches"] = switches
+    if s[20] and not s[22]:
+        failures["soft"] = [20, 22]
+    if masks := [k for k in (3, 23) if not (0 <= s[k] <= 7 and float(s[k]).is_integer())]:
+        failures["direction"] = masks
+    if s[22] and not 0 < s[27] <= min(s[130], s[131]):
+        failures["pullOff"] = [27]
+    for category, axes in (
+        ("steps", (100, 101)),
+        ("feed", (110, 111)),
+        ("acceleration", (120, 121)),
+    ):
+        if invalid := [k for k in axes if not 1 <= s[k] <= 100000]:
+            failures[category] = invalid
+    if travel := [k for k in (130, 131) if not 0 < s[k] <= 5000]:
+        failures["travel"] = travel
+    if failures:
+        raise SettingProblem(failures)
 
 
 def validate_settings(settings: dict[int, float], profile: Profile) -> None:
     validate_limits(settings)
-    check(
-        settings[30] == profile.maxPower
-        and bool(settings[22]) == profile.capabilities.homing
-        and (not profile.capabilities.homing or profile.capabilities.limits)
-        and (not settings[21] or profile.capabilities.limits)
-        and 0 < (profile.width or 0) <= settings[130] <= 5000
-        and 0 < (profile.height or 0) <= settings[131] <= 5000
-        and profile.maxFeed
-        and max(settings[110], settings[111]) == profile.maxFeed,
-        "usbSettings",
-        409,
-    )
+    s, caps = settings, profile.capabilities
+    failures: dict[str, list[int]] = {}
+    if s[30] != profile.maxPower:
+        failures["profileScale"] = [30]
+    if bool(s[22]) != caps.homing:
+        failures["profileHoming"] = [22]
+    if (caps.homing or s[21]) and not caps.limits:
+        failures["profileLimits"] = [21, 22]
+    if not 0 < (profile.width or 0) <= s[130]:
+        failures["profileWidth"] = [130]
+    if not 0 < (profile.height or 0) <= s[131]:
+        failures["profileHeight"] = [131]
+    if not profile.maxFeed or max(s[110], s[111]) != profile.maxFeed:
+        failures["profileFeed"] = [110, 111]
+    if failures:
+        raise SettingProblem(failures)
 
 
 def verified_window(
@@ -136,7 +167,8 @@ def verified_window(
             ):
                 low, high, home = esp32.travel(settings, fields, axis)
                 top = lower + (size or 0)
-                check(low <= lower <= top <= high, "usbSettings", 409)
+                if not low <= lower <= top <= high:
+                    raise SettingProblem({"window": [130 + axis]})
                 if settings[22]:
                     check(lower <= home <= top, "espHoming", 409)
     elif named:
@@ -144,14 +176,16 @@ def verified_window(
     elif settings[20]:
         # Standard GRBL soft limits occupy negative machine space. Never
         # guess a positive-space firmware modification from a profile.
-        check(
-            -settings[130] <= record.minX
-            and record.minX + (profile.width or 0) <= 0
-            and -settings[131] <= record.minY
-            and record.minY + (profile.height or 0) <= 0,
-            "usbSettings",
-            409,
-        )
+        axes = [
+            code
+            for code, lower, span in (
+                (130, record.minX, profile.width),
+                (131, record.minY, profile.height),
+            )
+            if not (-settings[code] <= lower and lower + (span or 0) <= 0)
+        ]
+        if axes:
+            raise SettingProblem({"window": axes})
     return Resolution(
         record.minX,
         record.minY,

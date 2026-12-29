@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { settingIssues } from '../src/features/usb/settingConcerns'
 import { readback } from '../src/features/usb/readback'
 
 describe('USB report export', () => {
@@ -76,4 +77,21 @@ it('only reports an allow-listed build issue on the identity query', () => {
   expect(readback({ ...reason, build: 'private' })).toEqual(reason)
   expect(readback({ ...reason, identityIssue: 'secret' })).toEqual(values)
   expect(readback({ ...reason, stage: 'status' })).toEqual({ ...values, stage: 'status' })
+})
+
+it('shows only allow-listed setting problems with the relevant GRBL setting numbers', () => {
+  expect(
+    settingIssues({
+      profileScale: [30],
+      missing: [131, 10],
+      profileWidth: [131],
+      profileFeed: [110, 110],
+      extra: ['private'],
+      laser: ['32'],
+    }),
+  ).toEqual([
+    { reason: 'missing', ids: [10, 131] },
+    { reason: 'profileScale', ids: [30] },
+  ])
+  expect(settingIssues(null)).toEqual([])
 })
