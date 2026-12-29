@@ -140,8 +140,8 @@ export function draftProfile(
   return { profile, valid, notes, area, error: measured ? error : null, needsLimits }
 }
 
-// In-place completion is offered only for a basic identification form. An
-// existing calibrated setup must never be silently replaced by survey output.
+// Nameplate data may already be present. Keep calibrated geometry, controller
+// settings and reviewed capabilities on the copy-only path.
 export function unmeasured(p: Profile) {
   return (
     p.protocol === 'grbl' &&
@@ -150,14 +150,11 @@ export function unmeasured(p: Profile) {
     p.xDirection === 1 &&
     p.yDirection === 1 &&
     !p.firmware &&
-    !p.module &&
-    !p.variant &&
     p.width == null &&
     p.height == null &&
     p.maxFeed == null &&
     p.maxPower == null &&
     p.zTravel == null &&
-    p.watts == null &&
     !Object.values(p.capabilities).some(Boolean)
   )
 }

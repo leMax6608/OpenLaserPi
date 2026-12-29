@@ -2,9 +2,11 @@
 
 [Zurück zum Schnellstart](schnellstart.md) · [MQTT](../integrations/mqtt.md) · [Kameras](../integrations/cameras.md)
 
-Wähle im letzten Einrichtungsschritt bei Bedarf Kamera oder MQTT mit Home Assistant. Speichere die jeweiligen Einstellungen vor „Weiter“. Über „Einstellungen → Verbindungen einrichten“ kannst du die Schritte jederzeit wiederholen. Die Übersicht zeigt den lokalen Server, das Maschinenprofil, aktivierte Kameras und den Verbindungszustand des Brokers.
+Unter **Einstellungen → Verbindungen einrichten** kannst du nach der Ersteinrichtung eine Kamera oder MQTT mit Home Assistant hinzufügen. Die Übersicht zeigt Server, Maschinenprofil, Kameras und Brokerstatus.
 
-Die USB-Diagnose ist auf neuen Installationen gesperrt. Die Geräteauswahl erstellt eine Profilkopie. Das Auflisten öffnet keine Schnittstelle. Schon das Öffnen kann eine Steuerung zurücksetzen und Startbefehle der Platine auslösen. Lass die Abfrage aus, solange Gerät, Firmware, Stromtrennung und Schutzmaßnahmen vor Ort ungeklärt sind. Eine Freigabe zur Leseabfrage gilt höchstens zwei Minuten und nur einmal für die überprüfte Anmeldung, das Profil und die Gerätekennung. Es werden keine gemeldeten Werte in das Profil übernommen. Siehe [Diagnoseablauf](../hardware/controllers.md).
+**Laser bearbeiten** aktualisiert die Geräteliste automatisch. Die Auswahl im Formular ändert sich erst, wenn du ein Gerät übernimmst. Das Auflisten öffnet keine Schnittstelle. Schon das Öffnen kann eine Steuerung zurücksetzen und Startbefehle der Platine auslösen. Lies den Controller erst nach der [Prüfung vor Ort](usb-steuerung.md) aus. Eine Freigabe zur Leseabfrage gilt höchstens zwei Minuten und nur einmal für die überprüfte Anmeldung, das Profil und die Gerätekennung.
+
+Auf einem Server mit USB-Steuerung kannst du ein neues GRBL-Profil um geprüfte Werte ergänzen. Profile mit bereits hinterlegten Maschinengrenzen oder Kalibrierung bleiben dabei erhalten. Siehe [Diagnoseablauf](../hardware/controllers.md).
 
 ## Kamera mit dem Prüfraster ausrichten
 

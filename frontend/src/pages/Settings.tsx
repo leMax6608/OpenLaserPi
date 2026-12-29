@@ -1,3 +1,4 @@
+import { frameBrightness, remember } from '../utils/preferences'
 import { NameOnlyChoice } from '../components/DeviceLogin'
 import { useEffect, useState } from 'react'
 import { KeyRound, Plus, UserRound, UserCog } from 'lucide-react'
@@ -26,7 +27,7 @@ export default function Settings() {
   const [users, listUsers] = useState<(User & { disabled: boolean })[]>([])
   const [tokens, listTokens] = useState<Token[]>([])
   const [secret, setSecret] = useState('')
-  const [level, setLevel] = useState(() => Number(localStorage.getItem('framePreview')) || 0)
+  const [level, setLevel] = useState(() => frameBrightness())
   const [editing, edit] = useState<User>()
   const [target, changeRole] = useState<User>()
   const [modal, open] = useState('')
@@ -147,7 +148,7 @@ export default function Settings() {
                 value={level}
                 onChange={(e) => {
                   setLevel(+e.target.value)
-                  localStorage.setItem('framePreview', e.target.value)
+                  remember('framePreview', e.target.value)
                 }}
               />
             </Field>

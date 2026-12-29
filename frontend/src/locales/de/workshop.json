@@ -94,7 +94,7 @@
   "reviewShort": "Prüfen",
   "queuedAgainChecked": "Dieses Programm ist schon vorgemerkt. Du prüfst denselben Auftrag.",
   "studioNameNeeded": "Gib einen Projektnamen ohne Schrägstriche ein.",
-  "studioFinishPath": "Schließe den Pfad ab oder drücke vor der Prüfung Esc.",
+  "studioFinishPath": "Schließe den Pfad ab oder brich ihn mit Esc ab.",
   "studioNeedsIdle": "Warte, bis die Maschine bereit ist.",
   "reviewStart": "Start prüfen",
   "reviewFrame": "Rahmenfahrt prüfen",
@@ -159,5 +159,13 @@
   "laserEquipment": "Zubehör und Schutzeingänge",
   "laserTools": "Weitere Aktionen",
   "laserEditBlocked": "Vor dem Bearbeiten den Vorgang beenden und USB trennen.",
-  "laserSurveyHint": "Firmware, Verfahrweg und PWM-Skala nach Bestätigung auslesen. Nutzbare Fläche selbst prüfen."
+  "laserSurveyHint": "Firmware, Verfahrweg und PWM-Skala nach Bestätigung auslesen. Nutzbare Fläche selbst prüfen.",
+  "studioLeaveRisk": "Dieser Tab kann deine letzten Änderungen nicht sichern. Beim Abmelden gehen sie verloren. Speichere das Projekt zuerst oder lade es herunter.",
+  "studioBrokenDraft": "Studio kann den Entwurf in diesem Tab nicht lesen. Lade ihn zur Wiederherstellung herunter, bevor du ihn verwirfst. Gespeicherte Projekte bleiben unverändert.",
+  "stockNotCurrent": "Materialvorgaben sind gerade nicht verfügbar. Deine Ebeneneinstellungen bleiben erhalten.",
+  "stockChoicesChanged": "Die Bibliothek hat sich geändert. Prüfe die aktuellen Vorgaben vor dem Übernehmen.",
+  "watchUSB": "Stecke das USB-Kabel ein. Die Geräteliste aktualisiert sich automatisch.",
+  "profileStablePort": "Für dasselbe Gerät gibt es einen festen USB-Pfad.",
+  "duplicateLaser": "Laser duplizieren",
+  "logoutFailed": "Abmeldung nicht bestätigt. Lass den Browser nicht unbeaufsichtigt und versuche es erneut."
 }

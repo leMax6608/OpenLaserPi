@@ -54,11 +54,17 @@ Unter **Weiterarbeiten** erscheinen Entwürfe in diesem Tab vor den zuletzt gesp
 
 Klicke oben auf den Maschinennamen und dann auf den Stift neben dem Laser. Die Auswahl bleibt dabei erhalten. Ist dein Laser bereits ausgewählt und USB getrennt, geht es auch direkt über **Übersicht → Laser bearbeiten**.
 
-Name, USB-Anschluss, Breite und Höhe stehen oben. **Anschluss übernehmen** trägt einen einzelnen Vorschlag ein. Wenn ein gespeicherter Anschluss fehlt, bleibt der Pfad erhalten. Über das Kreissymbol aktualisierst du die Liste. **Speichern** öffnet keine Verbindung.
+Name, USB-Anschluss, Breite und Höhe stehen oben. Die Geräteliste aktualisiert sich automatisch, solange das Formular sichtbar ist. **Anschluss übernehmen** wählt den Vorschlag oder ersetzt einen vorläufigen USB-Pfad durch den passenden festen Gerätenamen. Wenn ein gespeicherter Anschluss fehlt, bleibt der Pfad erhalten. Über das Kreissymbol aktualisierst du die Liste. **Speichern** öffnet keine Verbindung.
 
 Bei einem neuen GRBL-Profil ohne Messdaten bietet die USB-Steuerung **USB-Profil auslesen** an. Die [Prüfung vor Ort](usb-steuerung.md) ist ein eigener Schritt. Das Ergebnis enthält unter anderem die Firmware, den Verfahrweg und die PWM-Skala. Prüfe Modell, Lasermodul und nutzbare Fläche selbst. Unter **Maschinenprofile → Weitere Aktionen** findest du unter anderem den Profilverlauf und den Export.
 
 ![Laser im Beispielprofil bearbeiten](../screenshots/edit-laser-de.png)
+
+## Änderungen speichern
+
+Drücke **⌘S** am Mac oder **Strg+S** unter Windows und Linux. Das funktioniert auch im Eingabefeld für Breite, Geschwindigkeit oder Leistung. Korrigiere markierte Zahlen und schließe angefangene Pfade vorher ab. **Kopie speichern** behält Auswahl und Verlauf bei.
+
+Wenn der Browser keine Zwischenkopie sichern kann, speichere das Projekt auf dem Pi oder lade es direkt in der Warnung herunter. Öffne die Datei mit **Importieren** wieder im Studio. Ein beschädigter Zwischenstand lässt sich vor dem Verwerfen separat herunterladen.
 
 ## Ein anderes Projekt öffnen
 

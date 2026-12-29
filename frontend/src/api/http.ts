@@ -19,6 +19,12 @@ export class PreviousSession extends ApiError {
 }
 
 let generation = 0
+let account: string | undefined
+// This is an account precondition, never an authentication token.
+export function bindAccount(id?: string) {
+  account = id
+  generation++
+}
 let renewal: Promise<void> | undefined
 
 export async function changeSignIn<T>(data: {
@@ -59,6 +65,7 @@ export async function request(
       credentials: 'same-origin',
       headers: {
         'X-OpenLaserPi': '1',
+        ...(account ? { 'X-OpenLaserPi-Account': account } : {}),
         ...(!upload && body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body === undefined ? undefined : upload ? body : JSON.stringify(body),
@@ -68,7 +75,7 @@ export async function request(
   }
   if (!response.ok) {
     const detail = await response.json().catch(() => ({ code: 'internal' }))
-    if (response.status === 401 && url !== '/login' && url !== '/me') {
+    if (response.status === 401 && url !== '/login' && (url !== '/me' || !!account)) {
       // The renewal cannot wait on itself. Its own failure and any 401
       // issued under the current credential still end the session.
       if (url !== '/me/password' && renewal) await renewal

@@ -1,3 +1,4 @@
+import { preference, remember } from '../utils/preferences'
 import { useCallback, useEffect, useState } from 'react'
 import { Archive, ShieldCheck, Download, Trash2, RotateCw, Power } from 'lucide-react'
 import { api, post, jsonFile } from '../api/http'
@@ -89,7 +90,7 @@ export default function System() {
   const [word, setWord] = useState('')
   const [outcome, setOutcome] = useState('')
   const [channel, setChannel] = useState(() =>
-    localStorage.getItem('release-channel') === 'preview' ? 'preview' : 'stable',
+    preference('release-channel') === 'preview' ? 'preview' : 'stable',
   )
   const refresh = useCallback(async () => {
     const [stats, items] = await Promise.all([api<Diagnostics>('/system'), api<Copy[]>(base)])
@@ -257,7 +258,7 @@ export default function System() {
                 onChange={(e) => {
                   setChannel(e.target.value)
                   setResult(undefined)
-                  localStorage.setItem('release-channel', e.target.value)
+                  remember('release-channel', e.target.value)
                 }}
               >
                 <option value="stable">{t('sysStable')}</option>

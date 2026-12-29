@@ -1,3 +1,4 @@
+import { usePortWatch } from './usePortWatch'
 import { baudRates, surveySelection, onTicketExpiry } from './serialOptions'
 import { useState, useEffect, useCallback } from 'react'
 import { Cable, RefreshCw } from 'lucide-react'
@@ -71,6 +72,25 @@ export function ProfileSurvey({
   useEffect(() => {
     void load()
   }, [load])
+  usePortWatch<Inventory>(
+    `/machine/usb/inventory?${query}`,
+    fresh &&
+      !busy &&
+      !expired &&
+      !result &&
+      !reply &&
+      !error &&
+      !m.inspection &&
+      inventory?.ports.length === 0,
+    (list) => {
+      if (!list.ports.length) return
+      isolate(false)
+      display(list)
+      select(surveySelection(list.ports, savedPort))
+    },
+    fail,
+    !inline,
+  )
   useEffect(() => {
     if (!inventory?.ports.length) return
     return onTicketExpiry(() => {
@@ -178,7 +198,9 @@ export function ProfileSurvey({
           ) : busy ? (
             <p role="status">{t('loading')}</p>
           ) : (
-            <Notice>{t('surveyNoPort')}</Notice>
+            <Notice>
+              {t('surveyNoPort')} {inventory && !error && t('watchUSB')}
+            </Notice>
           )}
           {port && (
             <>

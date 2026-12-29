@@ -270,6 +270,7 @@ test('Profile versions show differences and reject stale restoration without act
   const start = page.locator('.profile-row').filter({ hasText: 'Prüfprofil' })
   await expect(start).toContainText('Version 1')
   await go('Bearbeiten · Prüfprofil')
+  await expect(modal.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled()
   await modal.locator('summary').filter({ hasText: 'Modell und Lasermodul' }).click()
   await modal.getByLabel('Variante', { exact: true }).fill('Muster B')
   await modal.getByLabel('Breite (mm)', { exact: true }).fill('203.5')

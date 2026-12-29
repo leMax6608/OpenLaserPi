@@ -1,3 +1,4 @@
+import { copiedName } from '../features/studio/projectList'
 import { EditProfile } from '../features/machine/EditProfile'
 import { selectProfile, canRevise, updateProfile } from '../features/machine/profileActions'
 import { canSelect } from '../features/machine/profileDraft'
@@ -174,7 +175,7 @@ export default function Profiles() {
                       variant="ghost"
                       aria-label={t('duplicate') + ' · ' + row.name}
                       onClick={() =>
-                        edit({ data: { ...row.data, name: row.name.slice(0, 93) + ' 2' } })
+                        edit({ data: { ...row.data, name: copiedName(row.name, list) } })
                       }
                     >
                       <Copy />
@@ -234,7 +235,7 @@ export default function Profiles() {
       {draft && (
         <EditProfile
           selected={draft.selected ? draft.row : undefined}
-          mode={draft.adding ? 'add' : 'manage'}
+          mode={draft.adding ? 'add' : draft.row ? 'manage' : 'duplicate'}
           goToMachine
           draft={draft.data}
           save={save}

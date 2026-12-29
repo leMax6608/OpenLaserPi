@@ -6,6 +6,8 @@ Use a private, authenticated connection. The native default is [loopback](http:/
 
 The web app uses an HttpOnly session cookie. Cookie clients send `X-OpenLaserPi: 1` for every non-read request, including first run, login and logout. Browser origins must match the configured origin. Third-party sites have no general CORS access.
 
+The web app includes `X-OpenLaserPi-Account` with the signed-in user ID from `GET /api/me`. A stale browser tab receives HTTP 401 if the session cookie now belongs to a different account. This optional precondition never grants access. Browser session event frames also carry `viewerId` so a reconnect cannot silently switch the account behind an open editor. Reauthenticate before trying a failed write again. The client never replays it.
+
 A local script can send `Authorization: Bearer <secret>` with a scoped token created under **Settings → API tokens**. Start with read-only access. Tokens cannot administer the server or issue or list credentials. See [accounts](../configuration/accounts.md) for role and revocation semantics. Never pass a credential in the URL or a command-line argument.
 
 ```sh

@@ -94,7 +94,7 @@
   "reviewShort": "Review",
   "queuedAgainChecked": "This exact program was already queued. Using the same entry.",
   "studioNameNeeded": "Enter a project name without slashes.",
-  "studioFinishPath": "Finish the path or press Esc before review.",
+  "studioFinishPath": "Finish the path or press Esc to cancel it.",
   "studioNeedsIdle": "Wait until the machine is idle.",
   "reviewStart": "Review start",
   "reviewFrame": "Review frame",
@@ -159,5 +159,13 @@
   "laserEquipment": "Accessories & safety inputs",
   "laserTools": "More actions",
   "laserEditBlocked": "Disconnect USB and finish the current operation before editing.",
-  "laserSurveyHint": "Read firmware, travel and power scale after confirmation. Verify the usable area yourself."
+  "laserSurveyHint": "Read firmware, travel and power scale after confirmation. Verify the usable area yourself.",
+  "studioLeaveRisk": "This tab cannot keep your latest changes. Signing out will lose them. Save or download the project first.",
+  "studioBrokenDraft": "Studio could not read this tab’s draft. Download it for recovery before discarding it. Saved projects are unchanged.",
+  "stockNotCurrent": "Material presets are unavailable. Your layer settings are unchanged.",
+  "stockChoicesChanged": "The library changed. Review the current presets before applying them.",
+  "watchUSB": "Plug in the USB cable. The device list updates automatically.",
+  "profileStablePort": "The same device has a persistent USB path.",
+  "duplicateLaser": "Duplicate laser",
+  "logoutFailed": "Sign-out could not be confirmed. Keep this browser private and try again."
 }

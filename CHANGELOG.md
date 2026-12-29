@@ -4,6 +4,10 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Save focused Studio fields with Ctrl+S or ⌘S, keep editing after saving a copy and recover tab drafts when browser storage fails.
+- Refresh the USB device list while editing a laser. Complete a new GRBL profile even if the nameplate and wattage are already filled in. Prevent unchanged edits from creating profile revisions.
+- Keep the latest material list after concurrent changes and retry failed requests in place. Reject requests from a tab that still shows a different account after a login change.
+
 - Edit a laser directly from Overview or the machine switcher. Review detected ports and basic GRBL settings without changing the selected device. Find secondary profile tools under **More actions**.
 
 - Set up a local account and simulator on one page. Add or select a laser directly from Overview. Empty job and file panels stay hidden until the first item.

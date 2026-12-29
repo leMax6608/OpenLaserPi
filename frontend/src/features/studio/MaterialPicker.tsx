@@ -129,10 +129,11 @@ export function MaterialPicker({
 }) {
   const { t, language } = useLang()
   const {
-    status: { machine: m, instance },
+    status: { machine: m, instance, materialsRevision },
     notify,
   } = useApp()
   const [creating, create] = useState(fromLayer)
+  const [reviewed, review] = useState(materialsRevision)
   const [initial] = useState({ profile: m.profileId, revision: m.revision, instance })
   const changed =
     initial.profile !== m.profileId ||
@@ -163,6 +164,13 @@ export function MaterialPicker({
       <Modal title={t('stockUse')} close={close}>
         <Notice tone="error">{t('stockProfileChange')}</Notice>
         <Button onClick={close}>{t('close')}</Button>
+      </Modal>
+    )
+  if (reviewed !== materialsRevision)
+    return (
+      <Modal title={t('stockUse')} close={close}>
+        <Notice tone="warning">{t('stockChoicesChanged')}</Notice>
+        <Button onClick={() => review(materialsRevision)}>{t('stockUse')}</Button>
       </Modal>
     )
   const suitable = rows.filter((row) =>

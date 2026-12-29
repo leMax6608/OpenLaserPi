@@ -88,3 +88,17 @@ def test_assign_role_requires_admin_password_and_revokes_access(client, setup_da
     client.cookies.clear()
     assert login(client, credentials).json()["role"] == "monitor"
     assert client.post("/api/machine/control", json={"action": "home"}).status_code == 403
+
+
+def test_another_tab_replaced_the_login(client):
+    first = client.get("/api/me").json()
+    bound = {"X-OpenLaserPi-Account": first["id"]}
+    assert client.get("/api/status", headers=bound).status_code == 200
+    other = {"name": "other", "password": secrets.token_urlsafe(16)}
+    second = client.post("/api/users", json={**other, "role": "operator"}).json()["id"]
+    assert login(client, other).json()["id"] == second
+    assert client.get("/api/status", headers=bound).status_code == 401
+    assert client.post("/api/logout", headers=bound).status_code == 401
+    assert client.get("/api/me").json()["id"] == second
+    with client.websocket_connect("/api/events", headers={"origin": "http://testserver"}) as socket:
+        assert socket.receive_json()["viewerId"] == second

@@ -1,3 +1,4 @@
+import { frameBrightness } from '../../utils/preferences'
 import { useEffect, useState } from 'react'
 import { useReviewWindow } from '../useReviewWindow'
 import { ArrowRight, Scan, Download, FileCode2 } from 'lucide-react'
@@ -36,9 +37,7 @@ export function Review({
     online,
   } = useApp()
   const [present, agree] = useState(false)
-  const level = m.simulation
-    ? Math.max(0, Math.min(100, Number(localStorage.getItem('framePreview')) || 0))
-    : 0
+  const level = m.simulation ? frameBrightness() : 0
   const [preview, set] = useState<StudioReport>()
   const [error, fail] = useState<unknown>()
   const [busy, wait] = useState(false)

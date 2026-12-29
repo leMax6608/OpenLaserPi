@@ -203,3 +203,26 @@ test('An already paired administrator can opt in without the old key and add a l
   expect((await (await page.request.get('/api/me')).json()).role).toBe('monitor')
   expect((await page.request.get('/api/users')).status()).toBe(403)
 })
+
+test('A failed logout leaves Studio open and the next request stays bound to its account', async ({
+  page,
+}) => {
+  await signed(page)
+  const owner = await (await page.request.get('/api/me')).json()
+  await page.goto('/#/workspace/new')
+  const title = page.getByLabel('Project name')
+  await title.fill('All my work')
+  const logout = page.getByRole('button', { name: 'Sign out', exact: true }).first()
+  await page.route('**/api/logout', (route) => route.abort(), { times: 1 })
+  await logout.click()
+  await expect(page.getByText('Sign-out could not be confirmed.', { exact: false })).toBeVisible()
+  await expect(title).toHaveValue('All my work')
+  const saved = page.waitForRequest(
+    (req) => req.url().endsWith('/api/projects') && req.method() === 'POST',
+  )
+  await page.getByRole('button', { name: 'Save project', exact: true }).click()
+  expect((await saved).headers()['x-openlaserpi-account']).toBe(owner.id)
+  await expect(page).toHaveURL(/workspace\/[0-9a-f]{32}$/)
+  await logout.click()
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+})

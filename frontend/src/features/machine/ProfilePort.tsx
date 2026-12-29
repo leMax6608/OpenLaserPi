@@ -4,6 +4,8 @@ import { api } from '../../api/http'
 import type { Port } from '../../api/types'
 import { useLang, describe } from '../../locales'
 import { Button, Field, IconButton } from '../../components/ui'
+import { usePortWatch } from '../usb/usePortWatch'
+import { useApp } from '../../components/context'
 import { portSuggestion } from '../usb/serialOptions'
 
 // Inventory is passive. Only a deliberate selection may change the draft.
@@ -17,33 +19,49 @@ export function ProfilePort({
   choose: (path: string) => void
 }) {
   const { t } = useLang()
+  const { online } = useApp()
   const [ports, found] = useState<Port[]>([])
   const [manual, setManual] = useState(false)
   const [request, refresh] = useState(0)
   const [loading, pending] = useState(true)
   const [error, fail] = useState<unknown>()
   useEffect(() => {
-    let current = true
-    pending(true)
+    const controller = new AbortController()
+    const { signal } = controller
+    pending(online)
     fail(undefined)
     found([])
-    void api<{ ports: Port[] }>('/machine/ports')
+    if (!online) return
+    void api<{ ports: Port[] }>('/machine/ports', 'GET', undefined, signal)
       .then((result) => {
-        if (current) found(result.ports)
+        if (!signal.aborted) found(result.ports)
       })
       .catch((e) => {
-        if (current) fail(e)
+        if (!signal.aborted) fail(e)
       })
       .finally(() => {
-        if (current) pending(false)
+        if (!signal.aborted) pending(false)
       })
     return () => {
-      current = false
+      controller.abort()
     }
-  }, [request])
+  }, [request, online])
+  usePortWatch<{ ports: Port[] }>(
+    '/machine/ports',
+    online && !loading && !manual && !error,
+    (result) => {
+      if (JSON.stringify(ports) !== JSON.stringify(result.ports)) found(result.ports)
+    },
+    (e) => {
+      found([])
+      fail(e)
+    },
+    true,
+  )
   const match = portSuggestion(ports, value)
   const absent = !!value && !manual && !match
-  const suggested = !value && !manual && match && ports[0]
+  const stable = value && match !== value && match.startsWith('/dev/serial/by-id/')
+  const suggested = !manual && (!value || stable) && match && ports.find((p) => p.path === match)
   return (
     <div className="stack small-gap">
       <div className="port-picker">
@@ -72,7 +90,7 @@ export function ProfilePort({
         </Field>
         <IconButton
           label={t('surveyRetry')}
-          disabled={loading}
+          disabled={loading || !online}
           onClick={() => refresh(request + 1)}
         >
           <RefreshCw />
@@ -88,7 +106,7 @@ export function ProfilePort({
           />
         </Field>
       )}
-      {error != null ? (
+      {!online ? null : error != null ? (
         <small role="alert" className="profile-error">
           {describe(error, t)}
         </small>
@@ -98,11 +116,19 @@ export function ProfilePort({
           <small role="status">{t('profileAbsent')}</small>
         ) : suggested ? (
           <div className="row wrap port-suggestion">
-            <small>
+            <small role="status">
+              {stable && (
+                <>
+                  {t('profileStablePort')}
+                  <br />
+                </>
+              )}
               {suggested.description} · {suggested.path}
             </small>
             <Button onClick={() => choose(suggested.path)}>{t('profileUsePort')}</Button>
           </div>
+        ) : !manual && !ports.length ? (
+          <small role="status">{t('watchUSB')}</small>
         ) : null)
       )}
     </div>
