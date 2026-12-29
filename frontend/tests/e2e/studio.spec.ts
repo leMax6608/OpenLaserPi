@@ -360,7 +360,8 @@ test('File library pages, Unicode search, selected links and atomic folder renam
   const headers = { 'X-OpenLaserPi': '1' }
   expect((await page.request.post('/api/profiles/grbl/select', { headers })).ok()).toBe(true)
   await expect(dialog.locator('canvas')).toHaveCount(0)
-  await expect(dialog.getByText(/Physical operation is locked/)).toBeVisible()
+  await expect(dialog.getByText(/Connect the reviewed USB profile/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'View G-code' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Add to queue' })).toBeDisabled()
   expect((await page.request.post('/api/profiles/simulator/select', { headers })).ok()).toBe(true)
   await expect(dialog.locator('canvas')).toBeVisible()
