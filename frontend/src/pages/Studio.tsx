@@ -1,5 +1,7 @@
 import { flushSync } from 'react-dom'
 import { useReviewWindow } from '../features/useReviewWindow'
+import { batchIssue, readArtwork } from '../features/studio/importSet'
+import { BatchImport } from '../features/studio/BatchImport'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import {
   CopyPlus,
@@ -23,9 +25,10 @@ import {
   Type,
   Undo2,
   Upload,
+  X,
 } from 'lucide-react'
 import { designTypes, isProgram, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
-import { api, ApiError, jsonFile, post } from '../api/http'
+import { api, ApiError, jsonFile } from '../api/http'
 import type { Entry, Asset } from '../api/types'
 import { prepareDesign } from '../features/studio/job'
 import { readyForWork } from '../features/usb/review'
@@ -79,10 +82,7 @@ async function importFile(source: File | string, unit: string) {
       name: row.name,
     }
   }
-  const body = new FormData()
-  body.append('file', source)
-  body.append('unit', unit)
-  return { data: await post<Imported>('/studio/import', body), name: source.name }
+  return { data: await readArtwork(source, unit), name: source.name }
 }
 export default function Studio() {
   const { t } = useLang()
@@ -235,6 +235,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     }
   }, [])
   const [project, set] = useState(initial.project)
+  const renaming = useRef<Design | null>(null)
   const [row, record] = useState(initial.row)
   const [saved, mark] = useState(initial.dirty ? initial.focus?.saved : initial.project)
   const dirty = project !== saved
@@ -264,6 +265,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [busy, wait] = useState(false)
   const [dxf, units] = useState<File>()
   const [pdf, documentFile] = useState<File>()
+  const [batch, importMany] = useState<File[]>()
+  const [importProblem, reportImport] = useState<string>()
   const layer = project.layers.find((l) => l.id === active) ?? project.layers[0]
   const objects = project.objects.filter((o) => selected.includes(o.id))
   const [outdated, detach] = useState(!!initial.outdated)
@@ -325,6 +328,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     after([])
     return true
   }
+  const generatedName = !row && project.name === t('untitled')
   function history(redo: boolean) {
     const source = redo ? future : past
     if (!source.length || !canOperate) return
@@ -512,9 +516,18 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     documentFile(undefined)
     units(undefined)
   }
-  const drop = useFileDrop(canOperate && online && !busy && !path && !errors.invalid, (files) => {
-    if (files.length !== 1) {
-      notify(t('fileDropOne'), true)
+  function receive(files: File[]) {
+    if (!files.length || busy || !canOperate || !online || path || batch) return
+    if (errors.invalid) {
+      errors.focus()
+      return
+    }
+    reportImport(undefined)
+    if (files.length > 1) {
+      const problem =
+        batchIssue(files) || placeIssue || (project.sheet && sheetIssue(project.sheet, bed))
+      if (problem) reportImport(problem)
+      else importMany(files)
       return
     }
     const file = files[0]
@@ -524,7 +537,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         if (mounted.current) navigate(libraryRoute(saved))
       })
     } else void upload(file)
-  })
+  }
+  const drop = useFileDrop(
+    canOperate && online && !busy && !path && !errors.invalid && !batch,
+    receive,
+  )
   async function upload(file: File, unit = '') {
     if (file.name.toLowerCase().endsWith('.pdf')) {
       documentFile(file)
@@ -723,7 +740,33 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             value={project.name}
             disabled={!canOperate || busy}
             maxLength={96}
-            onChange={(e) => change({ ...project, name: e.target.value })}
+            onFocus={(event) => {
+              if (generatedName) event.currentTarget.select()
+            }}
+            onMouseDown={(event) => {
+              const input = event.currentTarget
+              if (!generatedName || event.button !== 0 || document.activeElement === input) return
+              // WebKit can collapse a selection made during focus after the
+              // click. Handle only the first press on the generated title.
+              event.preventDefault()
+              input.focus()
+            }}
+            onChange={(event) => {
+              if (!canOperate || review || busy) return
+              const next = { ...project, name: event.target.value }
+              // One title edit is one undo step. Saving or editing anything
+              // else starts a new step even when focus has not moved.
+              if (renaming.current === project && dirty) set(next)
+              else if (!change(next)) return
+              renaming.current = next
+            }}
+            onBlur={() => {
+              renaming.current = null
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing)
+                event.currentTarget.blur()
+            }}
           />
           {dirty && (
             <span className="dirty" title={t('draftHelp')} aria-label={t('dirty')} role="img" />
@@ -753,7 +796,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             </IconButton>
             <FileButton
               accessibleName={t('importDesign')}
-              disabled={busy}
+              multiple
+              disabled={busy || !!path || !online}
               label={
                 <>
                   <Upload />
@@ -762,7 +806,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                 </>
               }
               accept={designTypes + ',.pdf'}
-              choose={(files) => void upload(files[0])}
+              choose={receive}
             />
             <Button
               aria-label={t('saveProject')}
@@ -852,6 +896,16 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           {focusMode ? <PanelRightOpen /> : <PanelRightClose />}
         </IconButton>
       </header>
+      {importProblem && (
+        <Notice tone="error" alert>
+          <div className="row between">
+            {t(importProblem)}
+            <IconButton label={t('close')} onClick={() => reportImport(undefined)}>
+              <X />
+            </IconButton>
+          </div>
+        </Notice>
+      )}
       {outdated && <Notice>{t('draftOutdated')}</Notice>}
       {!canOperate && <Notice tone="info">{t('readOnly')}</Notice>}
       {(!m.profile.width || !m.profile.height) && <Notice>{t('areaUnknown')}</Notice>}
@@ -1009,6 +1063,41 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       )}
       {review && (
         <Review project={project} framing={review === 'frame'} close={() => preview(null)} />
+      )}
+      {batch && (
+        <BatchImport
+          files={batch}
+          project={project}
+          layer={layer}
+          area={project.sheet ? sheetArea(project.sheet) : bed}
+          stamp={[
+            instance,
+            m.epoch,
+            m.profileId,
+            m.revision,
+            minX,
+            minY,
+            w,
+            h,
+            known,
+            planning,
+          ].join(':')}
+          available={
+            canOperate &&
+            online &&
+            !placeIssue &&
+            !(project.sheet && sheetIssue(project.sheet, bed))
+          }
+          close={() => importMany(undefined)}
+          apply={({ project: next, selected, active }) => {
+            if (!change(next)) return
+            setLayer(active)
+            choose(selected)
+            show('objects')
+            draw(null)
+            importMany(undefined)
+          }}
+        />
       )}
       {pdf && <PdfImport file={pdf} close={() => documentFile(undefined)} add={addShape} />}
       {dxf && <Units close={() => units(undefined)} select={(unit) => void upload(dxf, unit)} />}

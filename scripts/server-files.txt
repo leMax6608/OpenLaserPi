@@ -177,6 +177,7 @@ docs/installation/setup.md
 docs/integrations/cameras.md
 docs/integrations/lightburn.md
 docs/integrations/mqtt.md
+docs/screenshots/batch-de.png
 docs/screenshots/bed-offset.png
 docs/screenshots/camera-check-de.png
 docs/screenshots/controls.png

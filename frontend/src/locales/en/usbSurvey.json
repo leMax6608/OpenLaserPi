@@ -1,6 +1,6 @@
 {
   "surveyTitle": "Read USB profile",
-  "surveyDescription": "Choose the USB device and baud rate. Read controller includes the status check. You can also test only the status (?). Opening the port may reset the controller.",
+  "surveyDescription": "Choose the device and baud rate. Read controller checks status, firmware and settings together.",
   "surveyNoPort": "No unique USB serial port was found. Check the cable, USB identity and local permissions.",
   "surveyRetry": "Rescan devices",
   "surveyChoose": "Choose a USB device",
@@ -31,5 +31,7 @@
   "surveyOnly": "Read-only queries",
   "surveyModelRef": "Manufacturer information",
   "surveyEdit": "Review machine details",
-  "surveyLimitReason": "A firmware setting does not prove that switches are fitted or working."
+  "surveyLimitReason": "A firmware setting does not prove that switches are fitted or working.",
+  "surveyWarning": "Opening USB may reset the controller. Keep the motors and laser independently isolated.",
+  "surveyExpired": "Device list expired. Scan again and check the selected device."
 }

@@ -2,6 +2,22 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Project titles, account changes and import diagnostics · 2026-12-29
+
+On macOS arm64, an input trace exposed WebKit moving the caret to the end of the generated title after a click. Two rapid keyboard journeys failed on each of three repetitions. All six repetitions then passed after handling the first press directly, including save, undo and two distinct unsaved drawings. All 22 focused Firefox journeys passed after the change. The tests check that device sign-in keeps the current document, clears the recovery key from the dialog and pairs a second browser, and that an earlier file-count warning cannot mask an invalid SVG. A low disk space check blocked 24 installer tests during an earlier parallel run. All 125 installer tests passed with sufficient space.
+
+## Arrange multiple design files in Studio · 2026-12-29
+
+On macOS, 21 journeys passed in each of Chromium, Firefox and WebKit using isolated state. Coverage includes SVG, unit-less DXF in inches, bitmap import, a shifted origin, placement around an existing rectangle, German decimal entry, a distinct opt-in for powered layers, scaling confirmation, one undo and redo, rejected mixtures with programs, invalid SVG and no job creation. Inspected desktop, tablet and phone screenshots and tested with axe. All 211 frontend tests passed, including 8 new geometry and resource tests. The search reserves object bounds and can miss available space. This is a layout preview, not a kerf or materials test.
+
+## USB setup directly on Machine · 2026-12-29
+
+A regression against the previous client reproduced a controller enrollment POST after the operator left during the passive ticket lookup. Rechecking the active view after that lookup prevented the POST. On macOS, 20 focused journeys passed in each of Chromium, Firefox and WebKit. Coverage includes an isolated GRBL pseudo-terminal, in-place profile completion, lost tabs, a missing port, refresh and reconnect, and a disconnected profile after reading. A separate two-minute Chromium run observed the real client ticket expiry and a fresh unchecked selection on rescan. Reviewed the 320 and 360 pixel phone screens and the desktop view. 203 client tests and 272 USB integration tests passed. No physical port, keyboard or GPIO was used.
+
+## Material library to Studio · 2026-12-29
+
+Local macOS testing with private simulator state covered starting from a 4 mm birch preset, retaining an unsaved design, independent cut and engraving values, preview and queue without automatic start. A separate image journey saved a dithered first layer and verified zero PWM on the next import. After updating two mobile filter interactions, all 21 material and draft journeys passed in each of Chromium, Firefox and WebKit. Reviewed responsive screenshots at 320, 768 and 1440 CSS pixels. The suite also checked search, favorite and filter reset, axe scans, disabled examples and incompatible profiles. All 202 client tests passed, including unavailable storage, stale draft copies, image layer isolation and translation collisions. No real material or machine tests.
+
 ## Phone focus and review timing · 2026-12-29
 
 A full WebKit run caught a lost edit during a fast jump to the process controls. The trace showed that the field still held zero when the previous design was checked again. Five immediate repeats passed, but a new same-frame navigation check reproduced the focus loss on demand before the fix. Studio now moves focus when it reveals the controls. The corrected test changes distance and process panels before a repaint and verifies that the server receives the new feed and power together. All six review and mobile journeys passed in Chromium and Firefox, and passed three times in WebKit (18 runs). All 197 frontend checks, lint and type checks passed on macOS arm64.

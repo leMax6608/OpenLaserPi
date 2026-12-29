@@ -416,6 +416,13 @@ export function recipeLabel(d: Recipe, t: Translate) {
 }
 export type Imported = Pick<Shape, 'kind' | 'width' | 'height'> &
   Partial<Pick<Shape, 'paths' | 'image'>>
+export function importedObject(asset: Imported, name: string, layer: string): Shape {
+  return {
+    ...makeShape(asset.kind, name.slice(0, 96), layer, 0, 0),
+    ...asset,
+    source: name.slice(0, 160),
+  }
+}
 export function importShape(
   project: Design,
   layer: Layer,
@@ -424,18 +431,33 @@ export function importShape(
   t: Translate,
 ) {
   const raster = asset.kind === 'image'
-  const dedicated = raster || layer[layer.process].operation === 'raster'
-  const target = dedicated ? newLayer(raster ? t('image') : t('newLayer')) : layer
-  if (raster) target.engrave = newProcess('raster')
-  const o = {
-    ...makeShape(asset.kind, name.slice(0, 96), target.id, 0, 0),
-    ...asset,
-    source: name.slice(0, 160),
-  }
+  const current = layer[layer.process]
+  // A deliberately prepared raster layer is a destination for one image.
+  // Never apply it silently to subsequent images or mutate a history entry.
+  const reuseImageLayer =
+    raster &&
+    layer.visible &&
+    layer.process === 'engrave' &&
+    current.operation === 'raster' &&
+    !!current.stock &&
+    project.layers.includes(layer) &&
+    !project.objects.some((o) => o.layer === layer.id)
+  const dedicated = !reuseImageLayer && (raster || current.operation === 'raster')
+  const target = dedicated
+    ? newLayer(raster ? t('image') : t('newLayer'))
+    : reuseImageLayer
+      ? { ...layer, engrave: { ...layer.engrave } }
+      : layer
+  if (raster && dedicated) target.engrave = newProcess('raster')
+  const o = importedObject(asset, name, target.id)
   return {
     project: {
       ...project,
-      layers: dedicated ? [...project.layers, target] : project.layers,
+      layers: dedicated
+        ? [...project.layers, target]
+        : reuseImageLayer
+          ? project.layers.map((l) => (l === layer ? target : l))
+          : project.layers,
       objects: [...project.objects, o],
     },
     object: o,

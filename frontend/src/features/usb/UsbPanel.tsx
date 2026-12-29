@@ -9,6 +9,7 @@ import { ControllerIncident } from './ControllerIncident'
 import { UsbTrace } from './UsbTrace'
 import { ConnectionReport } from './ConnectionReport'
 import { needsProfile } from './survey'
+import { useReviewWindow } from '../useReviewWindow'
 import { ProfileSurvey } from './ProfileSurvey'
 import './usb.css'
 
@@ -32,6 +33,7 @@ function Begin({
   const [stamp] = useState({ epoch: m.epoch, instance })
   const [installation] = useState(config?.installation)
   const [isolated, isolate] = useState(false)
+  const visit = useReviewWindow(isolate)
   const [busy, working] = useState(false)
   const fresh =
     online &&
@@ -39,6 +41,9 @@ function Begin({
     stamp.instance === instance &&
     (recover || (!!installation && installation === config?.installation))
   const send = async () => {
+    const current = visit()
+    if (!fresh || busy || !isolated || !current()) return
+    isolate(false)
     working(true)
     if (
       await action(() =>
@@ -79,7 +84,12 @@ function Begin({
           </Notice>
         )}
         <label className="check">
-          <input type="checkbox" checked={isolated} onChange={(e) => isolate(e.target.checked)} />
+          <input
+            type="checkbox"
+            disabled={busy || !fresh}
+            checked={isolated}
+            onChange={(e) => isolate(e.target.checked)}
+          />
           {t('usbSetupIsolated')}
         </label>
         <div className="row between">
@@ -265,6 +275,7 @@ export function UsbPanel() {
       </Panel>
     )
   if (!enabled) return null
+  const inline = admin && check && step === 0 && config?.custom && m.state === 'disconnected'
   const surveyButton = admin && config && !config.stage && (
     <Button
       variant={step === 0 ? 'primary' : 'secondary'}
@@ -285,7 +296,8 @@ export function UsbPanel() {
         </span>
       }
       action={
-        check && (
+        check &&
+        !inline && (
           <IconButton
             label={t('usbReload')}
             disabled={loading || m.inspection}
@@ -309,75 +321,85 @@ export function UsbPanel() {
                 </li>
               ))}
             </ol>
-            <div className="usb-overview">
-              <KeyValue
-                items={[
-                  [t('profile'), m.profile.name],
-                  [
-                    t('mode'),
-                    config.stage
-                      ? t(config.stage === 'laser' ? 'usbLaser' : 'usbMotion')
-                      : t('usbNotSet'),
-                  ],
-                  [t('port'), m.profile.port || '—'],
-                ]}
+            {inline ? (
+              <ProfileSurvey
+                key={[instance, m.epoch, m.profileId, m.revision].join(':')}
+                inline
+                close={close}
               />
-            </div>
-            {config.stage ? (
-              <Notice tone="info">
-                {t(
-                  config.stage === 'laser'
-                    ? 'usbLaserReview'
-                    : config.tested
-                      ? 'usbReviewed'
-                      : 'usbCheckMotion',
-                )}
-              </Notice>
             ) : (
-              <p>
-                {t(
-                  !config.custom
-                    ? 'usbNeedCopy'
-                    : config.issue && config.issue !== 'physicalLocked'
-                      ? 'error.' + config.issue
-                      : incomplete
-                        ? 'usbReadFirst'
-                        : 'usbPrepareNext',
-                )}
-              </p>
-            )}
-            <div className="row">
-              {config.stage && (
-                <Button
-                  variant="primary"
-                  disabled={!check || m.inspection || loading}
-                  onClick={() => open('open')}
-                >
-                  <Cable />
-                  {t('usbOpen')}
-                </Button>
-              )}
-              {step === 0 && surveyButton}
-              {admin &&
-                (config.custom ? (
-                  <Button
-                    variant={step === 1 ? 'primary' : 'secondary'}
-                    title={incomplete ? t('usbReadFirst') : t('usbSetupHelp')}
-                    disabled={!check || m.inspection || loading || incomplete}
-                    onClick={() => open('setup')}
-                  >
-                    <SlidersHorizontal />
-                    {t('usbEnroll')}
-                  </Button>
+              <>
+                <div className="usb-overview">
+                  <KeyValue
+                    items={[
+                      [t('profile'), m.profile.name],
+                      [
+                        t('mode'),
+                        config.stage
+                          ? t(config.stage === 'laser' ? 'usbLaser' : 'usbMotion')
+                          : t('usbNotSet'),
+                      ],
+                      [t('port'), m.profile.port || '—'],
+                    ]}
+                  />
+                </div>
+                {config.stage ? (
+                  <Notice tone="info">
+                    {t(
+                      config.stage === 'laser'
+                        ? 'usbLaserReview'
+                        : config.tested
+                          ? 'usbReviewed'
+                          : 'usbCheckMotion',
+                    )}
+                  </Notice>
                 ) : (
-                  <Button onClick={() => navigate('connections')}>
-                    <SlidersHorizontal />
-                    {t('configureCopy')}
-                  </Button>
-                ))}
-              {step !== 0 && surveyButton}
-              {!admin && !config.stage && <small>{t('usbAskAdmin')}</small>}
-            </div>
+                  <p>
+                    {t(
+                      !config.custom
+                        ? 'usbNeedCopy'
+                        : config.issue && config.issue !== 'physicalLocked'
+                          ? 'error.' + config.issue
+                          : incomplete
+                            ? 'usbReadFirst'
+                            : 'usbPrepareNext',
+                    )}
+                  </p>
+                )}
+                <div className="row">
+                  {config.stage && (
+                    <Button
+                      variant="primary"
+                      disabled={!check || m.inspection || loading}
+                      onClick={() => open('open')}
+                    >
+                      <Cable />
+                      {t('usbOpen')}
+                    </Button>
+                  )}
+                  {step === 0 && surveyButton}
+                  {admin &&
+                    (config.custom ? (
+                      <Button
+                        variant={step === 1 ? 'primary' : 'secondary'}
+                        title={incomplete ? t('usbReadFirst') : t('usbSetupHelp')}
+                        disabled={!check || m.inspection || loading || incomplete}
+                        onClick={() => open('setup')}
+                      >
+                        <SlidersHorizontal />
+                        {t('usbEnroll')}
+                      </Button>
+                    ) : (
+                      <Button onClick={() => navigate('connections')}>
+                        <SlidersHorizontal />
+                        {t('configureCopy')}
+                      </Button>
+                    ))}
+                  {step !== 0 && surveyButton}
+                  {!admin && !config.stage && <small>{t('usbAskAdmin')}</small>}
+                </div>
+              </>
+            )}
             {config.method === 'key' && admin && (
               <details open={config.issue === 'keyAccess' || undefined}>
                 <summary>{t('usbRestoreKey')}</summary>
@@ -388,7 +410,7 @@ export function UsbPanel() {
                 </pre>
               </details>
             )}
-            {dialog === 'survey' && <ProfileSurvey close={close} />}
+            {!inline && dialog === 'survey' && <ProfileSurvey close={close} />}
             {dialog === 'setup' && (
               <Enrollment config={config} close={close} installed={installed} />
             )}

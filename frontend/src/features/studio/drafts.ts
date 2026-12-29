@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import type { Entry } from '../../api/types'
-import type { Design } from './model'
+import { id, type Design } from './model'
 
 // Shared immutable design references keep the 40-step history bounded.
 // Selection is local UI state and never goes into a project or a job.
@@ -56,6 +56,30 @@ export function localKey(user: string, key?: string, asset?: string) {
         : key || 'new'
   return prefix(user) + part
 }
+// A library shortcut creates its own local drawing. Do not evict an older
+// memory-only edit if storage was disabled or the tab ran out of space.
+export function beginDraft(
+  storage: Storage,
+  memory: StudioMemory,
+  user: string,
+  instance: string,
+  project: Design,
+) {
+  const token = id()
+  const stored = localKey(user, 'new', token)
+  const previous = memory.last.current
+  if (previous?.dirty) {
+    const saved = readDraft(storage, previous.stored)
+    if (!saved || JSON.stringify(saved.project) !== JSON.stringify(previous.project))
+      throw new Error('Unsaved drawing')
+  }
+  if (storage.getItem(stored) !== null || previous?.stored === stored)
+    throw new Error('Duplicate draft')
+  storage.setItem(stored, JSON.stringify({ project, updated: Date.now() / 1000 }))
+  memory.last.current = { instance, stored, project, dirty: true }
+  return 'workspace/new/' + token
+}
+
 function draftPath(suffix: string) {
   if (suffix === 'new' || /^[a-zA-Z0-9_-]+$/.test(suffix)) return 'workspace/' + suffix
   if (/^asset\.[0-9a-f]{32}$/.test(suffix) || /^new\.[0-9a-f]{16}$/.test(suffix))

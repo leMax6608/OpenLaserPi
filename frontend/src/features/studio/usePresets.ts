@@ -10,13 +10,14 @@ export function usePresets() {
     online,
     status: { instance, materialsRevision },
   } = useApp()
-  const [rows, list] = useState<Entry<Recipe>[]>()
+  const [catalog, list] = useState<{ rows: Entry<Recipe>[]; revision?: number; instance: string }>()
   const pending = useRef({ version: 0 })
   const reload = useCallback(async () => {
     const version = ++pending.current.version
     const entries = await api<Entry<Recipe>[]>('/materials')
-    if (pending.current.version === version) list(entries)
-  }, [])
+    if (pending.current.version === version)
+      list({ rows: entries, revision: materialsRevision, instance })
+  }, [materialsRevision, instance])
   useEffect(() => {
     const counter = pending.current
     if (online) void action(reload)
@@ -24,5 +25,6 @@ export function usePresets() {
       counter.version++
     }
   }, [action, online, instance, materialsRevision, reload])
-  return { rows, reload }
+  const current = online && catalog?.instance === instance && catalog.revision === materialsRevision
+  return { rows: catalog?.rows, reload, current }
 }

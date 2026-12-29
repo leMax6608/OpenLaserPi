@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useReviewWindow } from '../useReviewWindow'
 import { LocalCommand, LocalInstallation, ReviewedInputs } from './LocalInstallation'
 import { ReadIssue } from './ReadIssue'
 import { PinFields } from './PinFields'
@@ -96,19 +97,25 @@ export function Enrollment({
     reviewed &&
     isolated &&
     (promoting ? tested : valid && (gpio ? reviewedInputs && !!pinCheck.values : !!key))
-  function reset() {
+  const reset = useCallback(() => {
     review(false)
     isolate(false)
-  }
+  }, [])
+  const visit = useReviewWindow(reset)
   const command = file ? utility + (language === 'de' ? ' --de ' : ' ') + file.code : ''
   const inTime = file && time < file.expires
   const [issue, fail] = useState<unknown>()
   const send = async () => {
-    if (!ready) return
+    const current = visit()
+    if (!ready || !current()) return
+    reset()
     fail(undefined)
     working(true)
     try {
       const { ticket } = await api<{ ticket: string | null }>('/machine/ports?epoch=' + m.epoch)
+      // Do not turn a late, passive inventory response into a controller read
+      // after the operator has left, even if they returned to the same URL.
+      if (!current()) return
       if (!ticket) throw new ApiError('serialReview')
       const proposal = await post<Proposal>('/machine/usb/enroll', {
         instance,

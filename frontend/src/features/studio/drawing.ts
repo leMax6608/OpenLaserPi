@@ -1,4 +1,4 @@
-import type { Shape } from './model'
+import type { Shape, Raster } from './model'
 
 export function localPath(o: Shape) {
   if (o.kind === 'rect') return 'M0 0H1V1H0Z'
@@ -32,4 +32,21 @@ export function objectTransform(o: Shape) {
     (o.mirrorY ? -o.height : o.height) +
     ') translate(-.5 -.5)'
   )
+}
+
+// Draw only the bounded, decoded grayscale pixels returned by the importer.
+export function sourcePixels(image: Raster) {
+  const canvas = document.createElement('canvas')
+  canvas.width = image.cols
+  canvas.height = image.rows
+  const ctx = canvas.getContext('2d')!
+  const bitmap = ctx.createImageData(image.cols, image.rows)
+  const values = atob(image.pixels)
+  for (let i = 0; i < values.length; i++) {
+    const j = i * 4
+    bitmap.data[j] = bitmap.data[j + 1] = bitmap.data[j + 2] = values.charCodeAt(i)
+    bitmap.data[j + 3] = 255
+  }
+  ctx.putImageData(bitmap, 0, 0)
+  return canvas.toDataURL()
 }

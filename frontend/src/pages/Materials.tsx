@@ -4,7 +4,9 @@ import {
   Download,
   FlaskConical,
   History,
+  ListFilter,
   PenLine,
+  PenTool,
   Plus,
   Star,
   Trash2,
@@ -19,6 +21,8 @@ import { useLang } from '../locales'
 import { stamp } from '../utils/format'
 import {
   compatible,
+  newDesign,
+  applyPreset,
   profileChanged,
   copySettings,
   newRecipe,
@@ -33,21 +37,51 @@ import { RecipeEditor } from '../features/studio/RecipeEditor'
 import { usePresets } from '../features/studio/usePresets'
 import { MaterialSet } from '../features/studio/MaterialSet'
 import { matchesMaterial, stockLabel, stockNumber } from '../features/studio/materials'
+import { beginDraft } from '../features/studio/drafts'
+import { activeProfile, selectedBinding } from '../features/studio/target'
 import { Pattern } from '../features/studio/Pattern'
 export default function Materials() {
   const { t, language } = useLang()
   const {
     action,
+    user,
+    studio,
+    navigate,
+    notify,
     canOperate,
-    status: { machine: m },
+    status: { machine: m, instance },
   } = useApp()
-  const { rows, reload } = usePresets()
+  const { rows, reload, current } = usePresets()
+  const profile = activeProfile(m)
+  function draw(row: Entry<Recipe>) {
+    if (
+      !canOperate ||
+      !current ||
+      row.data.status === 'illustrative' ||
+      !compatible(row.data.settings, profile, m.profileId, m.revision)
+    )
+      return
+    const base = newDesign(t, m.profileId)
+    const project = {
+      ...base,
+      name: row.data.name,
+      machineBinding: selectedBinding(m),
+      layers: [applyPreset(base.layers[0], row.data, row)],
+    }
+    try {
+      navigate(beginDraft(sessionStorage, studio, user.id, instance, project))
+    } catch {
+      notify(t('stockDraftFailed'), true)
+    }
+  }
   const [search, find] = useState('')
   const [filter, choose] = useState('')
   const [favorites, toggle] = useState(false)
   const [thickness, selectThickness] = useState('')
   const [library, pickLibrary] = useState('')
   const [match, compatibleOnly] = useState(false)
+  const [expanded, expand] = useState(false)
+  const count = [filter, thickness, library, match].filter(Boolean).length
   const [incoming, inspect] = useState<Recipe[]>()
   const [newStock, create] = useState(false)
   const [versions, history] = useState<string>()
@@ -59,7 +93,7 @@ export default function Materials() {
       (!library || !!r.data.personal === (library === 'personal')) &&
       (!filter || r.data.settings.operation === filter) &&
       (!thickness || r.data.thickness === Number(thickness)) &&
-      (!match || compatible(r.data.settings, m.profile, m.profileId, m.revision)) &&
+      (!match || compatible(r.data.settings, profile, m.profileId, m.revision)) &&
       matchesMaterial(r.data, search, t),
   )
   function reveal(scope = '', thickness = '') {
@@ -102,8 +136,8 @@ export default function Materials() {
           </>
         )}
       </Header>
-      <Panel>
-        <div className="stock-fields">
+      <Panel className="material-library">
+        <div className="material-toolbar">
           <input
             className="grow"
             type="search"
@@ -112,6 +146,61 @@ export default function Materials() {
             value={search}
             onChange={(e) => find(e.target.value)}
           />
+
+          <Button
+            aria-pressed={favorites}
+            aria-label={t('favorites')}
+            onClick={() => toggle(!favorites)}
+          >
+            <Star fill={favorites ? 'currentColor' : 'none'} />
+            <span>{t('favorites')}</span>
+          </Button>
+          <Button
+            className="stock-toggle"
+            aria-expanded={expanded}
+            aria-controls="material-filters"
+            onClick={() => expand(!expanded)}
+          >
+            <ListFilter /> {t('stockFilters')}
+            {count > 0 && ' (' + count + ')'}
+          </Button>
+          {canOperate && (
+            <FileButton
+              accessibleName={t('import')}
+              label={
+                <>
+                  <Upload />
+                  <span>{t('import')}</span>
+                </>
+              }
+              accept=".json"
+              choose={(files) =>
+                void action(async () => {
+                  const response = await post<{ presets: Recipe[] }>(
+                    '/materials/inspect',
+                    await loadJson(files[0]),
+                  )
+                  inspect(response.presets)
+                })
+              }
+            />
+          )}
+          <Button
+            aria-label={t('export')}
+            disabled={!shown?.length}
+            onClick={() => {
+              for (let i = 0; shown && i < shown.length; i += 100)
+                jsonFile(
+                  { version: 1, presets: shown.slice(i, i + 100).map((r) => r.data) },
+                  'openlaserpi-presets-' + (1 + i / 100),
+                )
+            }}
+          >
+            <Download />
+            <span>{t('export')}</span>
+          </Button>
+        </div>
+        <div id="material-filters" className="stock-fields" data-expanded={expanded}>
           <select
             aria-label={t('stockAnyThickness')}
             value={thickness}
@@ -143,180 +232,161 @@ export default function Materials() {
               </option>
             ))}
           </select>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={match}
+              onChange={(e) => compatibleOnly(e.target.checked)}
+            />
+            {t('stockAvailable')}
+          </label>
         </div>
-        <div className="row between">
-          <div className="row">
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={match}
-                onChange={(e) => compatibleOnly(e.target.checked)}
-              />
-              {t('stockAvailable')}
-            </label>
-            <Button aria-pressed={favorites} onClick={() => toggle(!favorites)}>
-              <Star />
-              {t('favorites')}
-            </Button>
+        {!!(count || search || favorites) && rows && (
+          <div className="row between">
+            <small role="status">
+              {t('stockFound', { count: shown?.length ?? 0, total: rows.length })}
+            </small>
+            <button type="button" className="link" onClick={() => reveal()}>
+              {t('clearStockFilters')}
+            </button>
           </div>
-          <div className="row">
-            {canOperate && (
-              <FileButton
-                label={
-                  <>
-                    <Upload />
-                    {t('import')}
-                  </>
-                }
-                accept=".json"
-                choose={(files) =>
-                  void action(async () => {
-                    const response = await post<{ presets: Recipe[] }>(
-                      '/materials/inspect',
-                      await loadJson(files[0]),
-                    )
-                    inspect(response.presets)
-                  })
-                }
-              />
-            )}
-            <Button
-              disabled={!shown?.length}
-              onClick={() => {
-                for (let i = 0; shown && i < shown.length; i += 100)
-                  jsonFile(
-                    { version: 1, presets: shown.slice(i, i + 100).map((r) => r.data) },
-                    'openlaserpi-presets-' + (1 + i / 100),
-                  )
-              }}
-            >
-              <Download />
-              {t('export')}
-            </Button>
-          </div>
-        </div>
+        )}
         {!shown ? (
           <p>{t('loading')}</p>
         ) : !shown.length ? (
           <div className="blank">{t('empty')}</div>
         ) : (
-          shown.map((r) => {
-            const d = r.data,
-              p = d.settings,
-              ok = compatible(p, m.profile, m.profileId, m.revision)
-            const title = recipeLabel(d, t)
-            return (
-              <div className="library-line" key={r.id}>
-                <div className="row">
-                  {canOperate && (
-                    <IconButton
-                      label={t('favorite') + ' · ' + title}
-                      aria-pressed={d.favorite}
-                      onClick={() => favorite(r)}
-                    >
-                      <Star fill={d.favorite ? 'currentColor' : 'none'} />
-                    </IconButton>
-                  )}
-                  <div className="grow">
-                    <b>{title}</b>
-                    <small>
-                      {stockLabel(d, language)} ·{' '}
-                      {t(d.personal ? 'personalLibrary' : 'workshopLibrary')} · {t(d.status)}
-                      {p.profileId &&
-                        ' · ' + t('processRevision', { number: p.profileRevision ?? 1 })}
-                    </small>
+          <div className="material-rows">
+            {shown.map((r) => {
+              const d = r.data,
+                p = d.settings,
+                ok = compatible(p, profile, m.profileId, m.revision)
+              const title = recipeLabel(d, t)
+              return (
+                <div className="library-line" key={r.id}>
+                  <div className="row">
+                    {canOperate && (
+                      <IconButton
+                        label={t('favorite') + ' · ' + title}
+                        aria-pressed={d.favorite}
+                        onClick={() => favorite(r)}
+                      >
+                        <Star fill={d.favorite ? 'currentColor' : 'none'} />
+                      </IconButton>
+                    )}
+                    <div className="grow">
+                      <b>{title}</b>
+                      <small>
+                        {stockLabel(d, language)} ·{' '}
+                        {t(d.personal ? 'personalLibrary' : 'workshopLibrary')} · {t(d.status)}
+                        {p.profileId &&
+                          ' · ' + t('processRevision', { number: p.profileRevision ?? 1 })}
+                      </small>
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <b className={p.operation === 'cut' ? 'cut-text' : 'engrave-text'}>
-                    {t(operationName(p.operation))}
-                  </b>
-                  <small>
-                    {stockNumber(p.speed, language)} {p.unit} · {stockNumber(p.power, language)}% ·{' '}
-                    {p.passes}× {p.air ? ' · ' + t('air') : ''}
-                  </small>
-                  {!ok && (
-                    <small className="caution">
-                      {t(
-                        profileChanged(p, m.profileId, m.revision)
-                          ? 'processOutdated'
-                          : 'incompatible',
-                      )}
+                  <div>
+                    <b className={p.operation === 'cut' ? 'cut-text' : 'engrave-text'}>
+                      {t(operationName(p.operation))}
+                    </b>
+                    <small>
+                      {stockNumber(p.speed, language)} {p.unit} · {stockNumber(p.power, language)}%
+                      · {p.passes}× {p.air ? ' · ' + t('air') : ''}
                     </small>
-                  )}
-                </div>
-                <div className="row">
-                  {canOperate && (
-                    <>
-                      {ok && (m.simulation || readyForWork(m)) && p.operation !== 'raster' && (
+                    {!ok && (
+                      <small className="caution">
+                        {t(
+                          profileChanged(p, m.profileId, m.revision)
+                            ? 'processOutdated'
+                            : 'incompatible',
+                        )}
+                      </small>
+                    )}
+                  </div>
+                  <div className="row stock-tools">
+                    {canOperate && (
+                      <>
+                        {ok && d.status !== 'illustrative' && (
+                          <Button
+                            className="stock-draw"
+                            aria-label={t('stockDraw') + ' · ' + title}
+                            title={t('stockDrawHint')}
+                            disabled={!current}
+                            onClick={() => draw(r)}
+                          >
+                            <PenTool />
+                            {t('stockDraw')}
+                          </Button>
+                        )}
+                        {ok && (m.simulation || readyForWork(m)) && p.operation !== 'raster' && (
+                          <IconButton
+                            label={t('patternLaunch', { name: title })}
+                            onClick={() => generate({ initial: copySettings(d, r) })}
+                          >
+                            <FlaskConical />
+                          </IconButton>
+                        )}
                         <IconButton
-                          label={t('patternLaunch', { name: title })}
-                          onClick={() => generate({ initial: copySettings(d, r) })}
+                          label={t('edit') + ' · ' + title}
+                          onClick={() => show({ data: d, row: r })}
                         >
-                          <FlaskConical />
+                          <PenLine />
                         </IconButton>
-                      )}
-                      <IconButton
-                        label={t('edit') + ' · ' + title}
-                        onClick={() => show({ data: d, row: r })}
-                      >
-                        <PenLine />
-                      </IconButton>
-                      {r.revision > 1 && (
+                        {r.revision > 1 && (
+                          <IconButton
+                            label={t('materialHistory') + ' · ' + title}
+                            onClick={() => history(r.id)}
+                          >
+                            <History />
+                          </IconButton>
+                        )}
                         <IconButton
-                          label={t('materialHistory') + ' · ' + title}
-                          onClick={() => history(r.id)}
-                        >
-                          <History />
-                        </IconButton>
-                      )}
-                      <IconButton
-                        label={t('duplicate')}
-                        onClick={() =>
-                          show({
-                            data: {
-                              ...d,
-                              personal: true,
-                              name: title.slice(0, 83) + ' (2)',
-                              status: 'untested',
-                            },
-                          })
-                        }
-                      >
-                        <Copy />
-                      </IconButton>
-                      <IconButton
-                        label={t('delete')}
-                        onClick={() => {
-                          if (confirm(t('materialDeleteHistory', { name: title })))
-                            void action(async () => {
-                              await api(
-                                '/studio/materials/' + r.id + '?revision=' + r.revision,
-                                'DELETE',
-                              )
-                              await reload()
+                          label={t('duplicate')}
+                          onClick={() =>
+                            show({
+                              data: {
+                                ...d,
+                                personal: true,
+                                name: title.slice(0, 83) + ' (2)',
+                                status: 'untested',
+                              },
                             })
-                        }}
-                      >
-                        <Trash2 />
-                      </IconButton>
-                    </>
-                  )}
-                  <IconButton
-                    label={t('download')}
-                    onClick={() => jsonFile({ version: 1, presets: [d] }, title)}
-                  >
-                    <Download />
-                  </IconButton>
+                          }
+                        >
+                          <Copy />
+                        </IconButton>
+                        <IconButton
+                          label={t('delete')}
+                          onClick={() => {
+                            if (confirm(t('materialDeleteHistory', { name: title })))
+                              void action(async () => {
+                                await api(
+                                  '/studio/materials/' + r.id + '?revision=' + r.revision,
+                                  'DELETE',
+                                )
+                                await reload()
+                              })
+                          }}
+                        >
+                          <Trash2 />
+                        </IconButton>
+                      </>
+                    )}
+                    <IconButton
+                      label={t('download')}
+                      onClick={() => jsonFile({ version: 1, presets: [d] }, title)}
+                    >
+                      <Download />
+                    </IconButton>
+                  </div>
+                  <small className="full">
+                    {[d.supplier, d.description, d.notes, d.source, stamp(r.updated, language)]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
                 </div>
-                <small className="full">
-                  {[d.supplier, d.description, d.notes, d.source, stamp(r.updated, language)]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
-              </div>
-            )
-          })
+              )
+            })}
+          </div>
         )}
       </Panel>
       <Notice>{t('materialHint')}</Notice>

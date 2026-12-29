@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, it, expect } from 'vitest'
-import { localKey, localDrafts, readDraft } from '../src/features/studio/drafts'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
+import {
+  beginDraft,
+  localKey,
+  localDrafts,
+  readDraft,
+  type StudioMemory,
+} from '../src/features/studio/drafts'
 import { newDesign } from '../src/features/studio/model'
 import { translator } from '../src/locales'
 
@@ -52,5 +58,59 @@ describe('Tab drafts', () => {
       path: 'workspace/new',
       count: 0,
     })
+  })
+})
+
+describe('Starting from the material library', () => {
+  const stored = localKey('maker', 'new')
+  const before = { project: design, dirty: true, instance: 'one', stored }
+  const memory = (): StudioMemory => ({
+    path: 'workspace/new',
+    remember: vi.fn(),
+    last: { current: before },
+  })
+  const next = { ...design, name: 'Birch 4 mm' }
+
+  it('refuses to evict a newer dirty edit when the stored copy is missing or stale', () => {
+    const studio = memory()
+    expect(() => beginDraft(sessionStorage, studio, 'maker', 'one', next)).toThrow(
+      'Unsaved drawing',
+    )
+    sessionStorage.setItem(stored, JSON.stringify({ project: next }))
+    expect(() => beginDraft(sessionStorage, studio, 'maker', 'one', next)).toThrow(
+      'Unsaved drawing',
+    )
+    expect(studio.last.current).toBe(before)
+    expect(sessionStorage.length).toBe(1)
+  })
+  it('retains the current draft when there is no quota for a second one', () => {
+    const studio = memory()
+    sessionStorage.setItem(stored, JSON.stringify({ project: design }))
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage full', 'QuotaExceededError')
+    })
+    try {
+      expect(() => beginDraft(sessionStorage, studio, 'maker', 'one', next)).toThrow('Storage full')
+      expect(studio.last.current).toBe(before)
+    } finally {
+      full.mockRestore()
+    }
+    expect(localDrafts(sessionStorage, 'maker')).toHaveLength(1)
+    expect(readDraft(sessionStorage, stored)?.project).toEqual(design)
+  })
+  it('opens a unique route with independent account-local copies', () => {
+    const studio = memory()
+    sessionStorage.setItem(stored, JSON.stringify({ project: design }))
+    const first = beginDraft(sessionStorage, studio, 'maker', 'one', next)
+    const second = beginDraft(sessionStorage, studio, 'maker', 'one', next)
+    expect(first).not.toEqual(second)
+    expect(
+      localDrafts(sessionStorage, 'maker')
+        .map((item) => item.path)
+        .sort(),
+    ).toEqual(['workspace/new', first, second].sort())
+    expect(localDrafts(sessionStorage, 'other')).toEqual([])
+    expect(readDraft(sessionStorage, stored)?.project).toEqual(design)
+    expect(studio.last.current?.project).toEqual(next)
   })
 })

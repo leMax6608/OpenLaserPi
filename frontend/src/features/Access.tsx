@@ -41,9 +41,9 @@ function PasswordField({
 
 function PasswordChange({ close }: { close: () => void }) {
   const { t } = useLang()
-  const { action, user } = useApp()
+  const { action, user, setUser } = useApp()
   const [device, chooseDevice] = useState(false)
-  const [recovery, showRecovery] = useState('')
+  const [recovery, showRecovery] = useState<{ key: string; user: User }>()
   const [password, old] = useState('')
   const [replacement, update] = useState('')
   const [confirmation, repeat] = useState('')
@@ -53,14 +53,22 @@ function PasswordChange({ close }: { close: () => void }) {
     wait(true)
     const success = await action(async () => {
       if (!device && replacement !== confirmation) throw new ApiError('passwordMismatch')
-      const result = await post<{ recoveryKey?: string }>('/me/password', {
-        password,
-        replacement: device ? '' : replacement,
-        passwordless: device,
-      })
-      if (result.recoveryKey) {
+      const result = await post<{ ok: boolean } | (User & { recoveryKey: string })>(
+        '/me/password',
+        {
+          password,
+          replacement: device ? '' : replacement,
+          passwordless: device,
+        },
+      )
+      if ('recoveryKey' in result) {
         old('')
-        showRecovery(result.recoveryKey)
+        update('')
+        repeat('')
+        // The server already renewed this session. Keep the one-time key
+        // inside this dialog and pass only public account data to the shell.
+        const { recoveryKey, ...updated } = result
+        showRecovery({ key: recoveryKey, user: updated })
         return
       }
       location.hash = ''
@@ -70,8 +78,14 @@ function PasswordChange({ close }: { close: () => void }) {
   }
   if (recovery)
     return (
-      <Modal requireAction title={t('withoutPassword')} close={() => location.reload()}>
-        <Recovery value={recovery} done={() => location.reload()} />
+      <Modal requireAction title={t('withoutPassword')} close={close}>
+        <Recovery
+          value={recovery.key}
+          done={() => {
+            setUser(recovery.user)
+            close()
+          }}
+        />
       </Modal>
     )
   return (
@@ -218,7 +232,7 @@ export function Sessions({ edit }: { edit: () => void }) {
   const refresh = useCallback(async () => set(await api('/me/sessions')), [])
   useEffect(() => {
     void action(refresh)
-  }, [action, refresh])
+  }, [action, refresh, user])
   const revoke = () =>
     void action(async () => {
       await api('/me/sessions', 'DELETE')
