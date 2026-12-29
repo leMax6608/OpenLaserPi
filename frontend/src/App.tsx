@@ -1,3 +1,7 @@
+import { ViewBoundary } from './components/ViewBoundary'
+import type { StudioMemory } from './features/studio/drafts'
+import type { Preparation } from './features/preparation'
+import { hasFiles } from './features/openFile'
 import { replyCode } from './features/usb/diagnostic'
 import { machineMode, plan, type Review } from './features/usb/review'
 import { useLive } from './hooks/useLive'
@@ -17,6 +21,7 @@ import {
   Check,
   CircleHelp,
   Cpu,
+  ChevronDown,
   FlaskConical,
   LayoutDashboard,
   LogOut,
@@ -37,7 +42,8 @@ import { AppContext } from './components/context'
 import { Brand, Button, IconButton, Modal, Notice } from './components/ui'
 import { JobControls, MachineState, SurfaceStatus } from './components/Status'
 import { Welcome } from './pages/Welcome'
-import Dashboard from './pages/Dashboard'
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const MachinePicker = lazy(() => import('./features/machine/MachinePicker'))
 const Control = lazy(() => import('./pages/Control'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Profiles = lazy(() => import('./pages/Profiles'))
@@ -104,11 +110,20 @@ function Shell({
 }) {
   const { t } = useLang()
   const { status, online, refresh, pending } = useLive()
-  const [path, show] = useState(route)
+  const [{ path, view }, show] = useState(() => ({ path: route(), view: 0 }))
+  // Never put preflight receipts in a URL, browser history or storage.
+  const [prepared, stage] = useState<Preparation>()
+  const [studioPath, rememberStudio] = useState('workspace')
+  const lastStudio = useRef<StudioMemory['last']['current']>(null)
+  const studio = useMemo(
+    () => ({ path: studioPath, remember: rememberStudio, last: lastStudio }),
+    [studioPath],
+  )
   const page = path.split('/')[0]
   const [rail, setRail] = useState(() => localStorage.getItem('sidebar'))
   const compact = rail === null ? page === 'workspace' : rail === 'compact'
   const [drawer, toggle] = useState(false)
+  const [choosingMachine, chooseMachine] = useState(false)
   const [review, reviewOnDevice] = useState<Review>()
   const [signingOut, askToLeave] = useState(false)
   const planning = useRef(false)
@@ -149,7 +164,10 @@ function Shell({
   }, [notice])
   useEffect(() => {
     const change = () => {
-      show(route())
+      const destination = route()
+      stage((current) => (current && destination === 'jobs/' + current.id ? current : undefined))
+      show((prev) => ({ path: destination, view: prev.view + 1 }))
+      chooseMachine(false)
       toggle(false)
       requestAnimationFrame(() => content.current?.focus({ preventScroll: true }))
       window.scrollTo(0, 0)
@@ -186,10 +204,23 @@ function Shell({
       window.removeEventListener('keydown', key)
     }
   }, [drawer, closeMenu])
-  const navigate = useCallback((to: string) => {
+  const navigate = useCallback((to: string, preparation?: Preparation) => {
+    stage(preparation)
     location.hash = '/' + to
     toggle(false)
   }, [])
+  // The first save names the current editor. Keep the canvas, focus, history
+  // and selection alive. Real hash navigation always mounts a fresh view.
+  const savedProject = useCallback(
+    (id: string) => {
+      if (page !== 'workspace' || route() !== path || !/^[a-f0-9]{32}$/.test(id)) return false
+      const target = 'workspace/' + id
+      window.history.replaceState(window.history.state, '', '#/' + target)
+      show((prev) => ({ ...prev, path: target }))
+      return true
+    },
+    [page, path],
+  )
   const control = useCallback(
     (cmd: string, extra?: Record<string, unknown>) => {
       if (status && !status.machine.simulation && !['abort', 'pause'].includes(cmd)) {
@@ -228,6 +259,19 @@ function Shell({
       </main>
     )
   const m = status.machine
+  const currentMachine = (
+    <>
+      {' '}
+      <span className="machine-name">
+        <Cpu />
+        <span>{m.profile.name}</span>
+      </span>
+      <span className={'mode ' + (!m.simulation ? 'physical' : '')}>
+        {m.simulation ? <FlaskConical /> : <Usb />}
+        {t(machineMode(m))}
+      </span>
+    </>
+  )
   const exit = () => {
     if (m.usb?.active && m.usb.owned) {
       toggle(false)
@@ -241,6 +285,7 @@ function Shell({
   return (
     <AppContext.Provider
       value={{
+        path,
         user,
         setUser,
         status,
@@ -253,11 +298,20 @@ function Shell({
         notify,
         dismissSuccess,
         navigate,
+        prepared,
+        studio,
+        savedProject,
         refresh,
         logout: exit,
       }}
     >
       <div
+        onDragOver={(e) => {
+          if (hasFiles(e)) e.preventDefault()
+        }}
+        onDrop={(e) => {
+          if (hasFiles(e)) e.preventDefault()
+        }}
         className={
           'shell ' +
           (compact ? 'compact-rail ' : '') +
@@ -302,7 +356,7 @@ function Shell({
                   .filter(([id]) => id !== 'system' || admin)
                   .map(([id, Icon]) => (
                     <a
-                      href={'#/' + id}
+                      href={'#/' + (id === 'workspace' && canOperate ? studioPath : id)}
                       key={id}
                       title={t(id)}
                       aria-label={t(id)}
@@ -355,14 +409,21 @@ function Shell({
                   {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
                 </IconButton>
               </div>
-              <span className="machine-name">
-                <Cpu />
-                {m.profile.name}
-              </span>
-              <span className={'mode ' + (!m.simulation ? 'physical' : '')}>
-                {m.simulation ? <FlaskConical /> : <Usb />}
-                {t(machineMode(m))}
-              </span>
+              {admin ? (
+                <button
+                  className="machine-switch"
+                  type="button"
+                  onClick={() => chooseMachine(true)}
+                  title={t('profileChange')}
+                  aria-haspopup="dialog"
+                >
+                  <span className="visually-hidden">{t('profileChange')} · </span>
+                  {currentMachine}
+                  <ChevronDown />
+                </button>
+              ) : (
+                currentMachine
+              )}
               <MachineState />
               <div className="spacer" />
               {m.job && online && (
@@ -400,12 +461,21 @@ function Shell({
             )}
           </div>
           <main id="content" ref={content} tabIndex={-1} className="content">
-            <ExtensionAlerts />
-            <Suspense fallback={<p>{t('loading')}</p>}>
-              <Page key={path} />
-            </Suspense>
+            <ViewBoundary key={view}>
+              <ExtensionAlerts />
+              <Suspense fallback={<p role="status">{t('loading')}</p>}>
+                <Page />
+              </Suspense>
+            </ViewBoundary>
           </main>
         </div>
+        {choosingMachine && admin && (
+          <ViewBoundary close={() => chooseMachine(false)}>
+            <Suspense fallback={null}>
+              <MachinePicker close={() => chooseMachine(false)} />
+            </Suspense>
+          </ViewBoundary>
+        )}
         {signingOut && (
           <Modal title={t('logout')} close={() => askToLeave(false)}>
             <div className="stack">
@@ -422,13 +492,11 @@ function Shell({
           </Modal>
         )}
         {review && (
-          <Suspense fallback={null}>
-            <Confirmation
-              key={review.requestId}
-              review={review}
-              close={() => reviewOnDevice(undefined)}
-            />
-          </Suspense>
+          <ViewBoundary key={review.requestId} close={() => reviewOnDevice(undefined)}>
+            <Suspense fallback={null}>
+              <Confirmation review={review} close={() => reviewOnDevice(undefined)} />
+            </Suspense>
+          </ViewBoundary>
         )}
         {notice &&
           createPortal(

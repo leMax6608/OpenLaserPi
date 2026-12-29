@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 
 @contextmanager
-def peer():
+def peer(*, comma=False):
     import pty
 
     master, slave = pty.openpty()
@@ -30,6 +30,9 @@ def peer():
         b"$$\n": b"$13=0\n$30=1000\n$31=0\n$32=1\nok\n",
         b"$G\n": b"[GC:G0 G54 G17 G21 G90 G94 M5 M9 T0 F0 S0]\r\nok\r\n",
     }
+
+    if comma:
+        responses = {b"?": b"<Idle,MPos:42,18,0,WPos:40,15,0>\r\n"}
 
     def run():
         pending = b""

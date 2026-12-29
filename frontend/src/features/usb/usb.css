@@ -307,3 +307,135 @@
     max-height: 55dvh;
   }
 }
+
+.usb-setup .pin-error {
+  color: var(--red);
+}
+
+.usb-progress {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+.usb-progress li {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  padding-block: 8px;
+  border-bottom: 2px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.usb-progress li span {
+  width: 21px;
+  height: 21px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.83rem;
+  flex: none;
+}
+.usb-progress li[aria-current] {
+  color: var(--accent-strong);
+  border-color: var(--accent);
+  font-weight: 590;
+}
+.usb-progress li[aria-current] span {
+  background: var(--active);
+  border-color: var(--accent);
+}
+.usb-extra > summary {
+  font-size: 0.95rem;
+  padding-block: 8px;
+}
+.usb-setup .usb-heading {
+  overflow-wrap: anywhere;
+}
+.usb-setup .field {
+  min-width: 0;
+}
+@media (max-width: 620px) {
+  .usb-progress {
+    font-size: 0.85rem;
+    gap: 6px;
+  }
+  .usb-progress li {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .usb-setup > .stack > .row:not(.usb-heading) > .btn {
+    flex-grow: 1;
+    white-space: normal;
+  }
+}
+
+.usb-overview .kv {
+  display: grid;
+  gap: 5px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.usb-overview .kv > div {
+  padding: 0;
+  display: block;
+  border-bottom: none;
+}
+
+.usb-overview .kv dd {
+  text-align: left;
+}
+
+@media (max-width: 620px) {
+  .usb-overview .kv > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .usb-overview .kv dd {
+    text-align: right;
+  }
+}
+
+.usb-read-error {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  scroll-margin-block: 100px;
+}
+.usb-read-error .usb-stage {
+  font-variant-numeric: tabular-nums;
+  margin: 3px 0;
+}
+.usb-read-error details {
+  margin-top: 6px;
+}
+.usb-read-error details > .row {
+  margin-block: 8px;
+}
+.usb-read-error .btn {
+  white-space: normal;
+}
+
+.usb-reader :is(p, dd, code, pre) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.usb-reader .kv {
+  margin-bottom: 8px;
+}
+.usb-reader .usb-extra {
+  margin-top: 12px;
+}
+.usb-reader .usb-read-error {
+  margin-top: 12px;
+}

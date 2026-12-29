@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import type { Asset, Job, Library, Preview } from '../api/types'
 import { api, post, ApiError } from '../api/http'
+import { libraryTypes, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
+import { prepareJob } from '../features/preparation'
 import { readyForWork } from '../features/usb/review'
 import { useApp } from '../components/context'
 import { ProgramSource } from '../features/path/ProgramSource'
@@ -75,7 +77,7 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
       })
     return () => request.abort()
   }, [key, file.kind, file.revision, file.id, ready, instance, m.epoch])
-  async function enqueue() {
+  async function enqueue(inspect: boolean) {
     if (!preview || busy || !ready || !expected.valid || changed) return
     queueing(true)
     const { epoch, revision, instance: server } = preview
@@ -87,39 +89,65 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
         project: checks.project.trim(),
         preview: { epoch, revision, instance: server },
       })
+      const prepared = inspect
+        ? await prepareJob(job, { epoch, instance: server }, preview)
+        : undefined
       close()
-      navigate('jobs/' + job.id)
+      navigate('jobs/' + job.id, prepared)
     })
     if (!success) queueing(false)
   }
+  const metadata = (
+    <KeyValue
+      items={[
+        [t('created'), stamp(file.created, language)],
+        [t('size'), bytes(file.size)],
+        [t('lastUse'), file.used ? stamp(file.used, language) : '—'],
+        ['SHA-256', <code>{file.hash}</code>],
+      ]}
+    />
+  )
   return (
-    <Modal title={file.name} close={close} wide>
+    <Modal title={file.name} close={close} requireAction={busy} wide>
       {file.kind === 'gcode' &&
         (!ready ? (
           <Notice>{t(m.simulation ? 'previewIdle' : 'usbPrepare')}</Notice>
         ) : preview ? (
-          <>
-            <Toolpath
-              report={preview}
-              profile={m.profile}
-              source={{ kind: 'files', record: file }}
-            />
-            <PreviewSummary report={preview} profile={m.profile} />
-            {changed ? (
-              <Notice>
-                {t('error.exportPreview')}{' '}
-                <Button onClick={() => replace(undefined)}>{t('refresh')}</Button>
-              </Notice>
-            ) : (
-              <ProgramInfo report={preview} profile={m.profile} hash={file.hash}>
-                <ExportCheck
-                  report={preview}
-                  value={checks}
-                  change={(value) => replace({ key, value })}
-                />
-              </ProgramInfo>
-            )}
-          </>
+          <div className="job-review">
+            <div className="stack job-drawing">
+              <Toolpath
+                report={preview}
+                profile={m.profile}
+                source={{ kind: 'files', record: file }}
+              />
+            </div>
+            <div className="stack job-options">
+              <PreviewSummary report={preview} profile={m.profile} concise />
+              {changed ? (
+                <Notice>
+                  {t('error.exportPreview')}{' '}
+                  <Button onClick={() => replace(undefined)}>{t('refresh')}</Button>
+                </Notice>
+              ) : (
+                <ProgramInfo report={preview} profile={m.profile} hash={file.hash}>
+                  <ExportCheck
+                    report={preview}
+                    value={checks}
+                    change={(value) => replace({ key, value })}
+                  />
+                </ProgramInfo>
+              )}
+              <details>
+                <summary>{t('fileInfoMore')}</summary>
+                {metadata}
+              </details>
+              {canOperate && (
+                <small>
+                  {t(!m.simulation && !m.usb?.owned ? 'usbOtherOwner' : 'prepareFileHint')}
+                </small>
+              )}
+            </div>
+          </div>
         ) : error ? (
           <Notice tone="error" alert>
             {describe(error, t)}
@@ -138,18 +166,11 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
             alt={file.name}
           />
         ))}
-      <KeyValue
-        items={[
-          [t('created'), stamp(file.created, language)],
-          [t('size'), bytes(file.size)],
-          [t('lastUse'), file.used ? stamp(file.used, language) : '—'],
-          ['SHA-256', <code>{file.hash}</code>],
-        ]}
-      />
+      {!preview && metadata}
       {preview && !changed && !expected.valid && (
         <small className="invalid-export">{t('error.exportScale')}</small>
       )}
-      <div className="row end wrap">
+      <div className="row job-actions">
         {file.kind === 'gcode' && (
           <ProgramSource
             source={{ kind: 'files', record: file }}
@@ -165,7 +186,7 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
             variant="primary"
             onClick={() => {
               close()
-              navigate('workspace/asset/' + file.id)
+              navigate(libraryRoute(file))
             }}
           >
             {t('openStudio')}
@@ -173,14 +194,30 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
           </Button>
         )}
         {canOperate && file.kind === 'gcode' && (
-          <Button
-            variant="primary"
-            disabled={!ready || !preview || busy || !expected.valid || changed}
-            onClick={() => void enqueue()}
-          >
-            {t('addQueue')}
-            <ArrowRight />
-          </Button>
+          <>
+            <Button
+              disabled={!ready || !preview || busy || !expected.valid || changed}
+              onClick={() => void enqueue(false)}
+            >
+              {t('addQueue')}
+            </Button>
+            <Button
+              variant="primary"
+              title={t('prepareFileHint')}
+              disabled={
+                !ready ||
+                !preview ||
+                busy ||
+                !expected.valid ||
+                changed ||
+                (!m.simulation && !m.usb?.owned)
+              }
+              onClick={() => void enqueue(true)}
+            >
+              {t(busy ? 'loading' : 'prepareJob')}
+              <ArrowRight />
+            </Button>
+          </>
         )}
       </div>
     </Modal>
@@ -194,6 +231,7 @@ export default function Files() {
     action,
     canOperate,
     notify,
+    path,
     status: { catalogRevision, instance },
   } = useApp()
   const [library, setLibrary] = useState<Library>()
@@ -215,7 +253,7 @@ export default function Files() {
     folder: string
   }>()
   const [file, select] = useState<Asset>()
-  const [selectedId, open] = useState<string | undefined>(location.hash.split('/')[2])
+  const [selectedId, open] = useState<string | undefined>(path.split('/')[1])
   const [busy, uploading] = useState(false)
   const [version, refresh] = useState(0)
   const reload = () => refresh((n) => n + 1)
@@ -289,19 +327,22 @@ export default function Files() {
     if (!canOperate || busy) return
     uploading(true)
     const errors: string[] = []
+    let single: Asset | undefined
     try {
       for (const f of files) {
-        const data = new FormData()
-        data.append('file', f)
-        data.append('folder', folder === '*' ? '' : folder)
         try {
-          await post('/files', data)
+          const saved = await uploadFile(f, folder === '*' ? '' : folder)
+          if (files.length === 1 && saved.kind === 'gcode') single = saved
         } catch (err) {
           errors.push(f.name + ' · ' + describe(err, t))
         }
       }
       show(0)
       reload()
+      if (single) {
+        select(single)
+        return
+      }
       const message =
         errors.length > 3
           ? [t('filesUploadFailed', { count: errors.length }), ...errors.slice(0, 3)]
@@ -311,6 +352,7 @@ export default function Files() {
       uploading(false)
     }
   }
+  const drop = useFileDrop(canOperate && !busy, (files) => void action(() => upload(files)))
   async function save() {
     if (!draft) return
     if (draft.file)
@@ -348,7 +390,7 @@ export default function Files() {
                   {t(busy ? 'loading' : 'upload')}
                 </>
               }
-              accept=".gc,.gcode,.nc,.svg,.dxf,.bmp,.png,.jpg,.jpeg"
+              accept={libraryTypes}
               multiple
               choose={(files) => void action(() => upload(files))}
             />
@@ -357,20 +399,7 @@ export default function Files() {
       </Header>
       <Panel>
         {canOperate && (
-          <div
-            className="drop"
-            onDragOver={(e) => {
-              e.preventDefault()
-              e.currentTarget.classList.add('over')
-            }}
-            onDragLeave={(e) => e.currentTarget.classList.remove('over')}
-            onDrop={(e) => {
-              e.preventDefault()
-              e.currentTarget.classList.remove('over')
-              const items = Array.from(e.dataTransfer.files)
-              void action(() => upload(items))
-            }}
-          >
+          <div className={'drop' + (drop.over ? ' over' : '')} {...drop.handlers}>
             <Upload />
             <b>{t('drop')}</b>
             <small>

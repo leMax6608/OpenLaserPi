@@ -231,7 +231,7 @@ class Lab:
     def __init__(self, record=None):
         self.record = record or installation()
         self.keys = Keys()
-        self.enable = LocalKey(self.keys, self.record.stage)
+        self._enable: LocalKey | None = None
         self.master, self.slave = pty.openpty()
         self.link = serial.Serial(
             os.ttyname(self.slave), 115200, timeout=0.012, write_timeout=0.1, exclusive=True
@@ -242,12 +242,23 @@ class Lab:
         self.thread = threading.Thread(target=self.peer.run, daemon=True)
         self.thread.start()
 
+    @property
+    def enable(self):
+        # The test PTY exists before an API connection. Acquire the local key
+        # on the owning worker, just as Hardware does during actual opening.
+        if self._enable is None:
+            self._enable = LocalKey(self.keys, self.record.stage)
+        return self._enable
+
     def unchanged(self, *, force=False):
         if self.changed:
             raise Problem("commissionChanged", 409)
 
     def close(self):
-        self.enable.close()
+        if self._enable is not None:
+            self._enable.close()
+        else:
+            self.keys.close()
         self.link.close()
 
     def unplug(self):

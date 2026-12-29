@@ -3,13 +3,15 @@
 A check means there is an implementation and recorded software evidence. See the [validation matrix](docs/development/validation.md) before relying on any target.
 
 ### A · Foundation
-- [x] Local build, versioned storage, access control, bilingual setup and diagnostics
+- [x] Local build, versioned storage, access control, two-step bilingual setup and diagnostics
 - [x] GRBL protocol, single owner, safe simulator and failure injection
 - [x] Responsive control surface, original branding and CI
 
 ### B · Control
 - [x] Machine profiles, read-only USB inspection, simulated controls and interlocks
+- [x] Add and select custom profiles in one step, revise disconnected lasers and complete an empty profile from a reviewed survey
 - [x] Strict parsing, preview, approvals, persistent queue and history
+- [x] Direct file opening on Overview, design drop into Studio and collision-safe uploads
 - [x] Native installation and recovery
 - [x] Revision comparison, privacy-aware sharing and explicit local profile restore after alpha.1
 - [x] Isolated virtual beds with reviewed S30 dimensions and private copies of compatible presets
@@ -19,12 +21,16 @@ A check means there is an implementation and recorded software evidence. See the
 
 ### C · Studio
 - [x] Design editing, imports, projects and deterministic transforms
+- [x] Separate tab drafts, return from job review and recover conflicts as new projects
+- [x] Nine-point placement on the bed or measured material with inset, transformed bounds and undo
 - [x] Drag handles, numeric group transforms, direct node editing and separation of imported contours
 - [x] Explicit transfer between profiles, position-aware previews and USB-specific exports
 - [x] Material library, per-layer settings, raster and vector generation, test patterns
 - [x] Private and workshop preset history, comparison, new copies and reviewed restore
+- [x] Create and apply paired material presets on a selection, with separate engraving and cutting values
 - [x] Personal presets, workshop copies, individual favorites and import review
 - [x] Browser workflow through simulated completion
+- [x] Prepare once from a drawing or program, retry preflight on the same queued job and review the frame with zero output
 - [x] Review saved job settings and reuse a layer or object as a separate preset after alpha.1
 
 ### D · Ecosystem

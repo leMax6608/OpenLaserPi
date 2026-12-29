@@ -24,6 +24,8 @@ from usb_lab import (
     wait,
 )
 
+pytestmark = pytest.mark.usefixtures("collect_before_usb")
+
 USB_JOB = b"; External test program\n" + MIXED.split(b"\n", 1)[1]
 FIRST_MOVE = "G1X7Y6F600S300"
 

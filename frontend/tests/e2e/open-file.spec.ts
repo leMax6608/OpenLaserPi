@@ -1,0 +1,129 @@
+import { test, expect } from './isolated'
+import { signed, scan, shot } from './helpers'
+import type { Page } from '@playwright/test'
+
+const vector =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="55mm" height="31mm" viewBox="0 0 55 31"><rect x="3" y="2" width="47" height="25" fill="none" stroke="black"/></svg>'
+const program = '; Fixture\nG21 G90\nM5\nG0 X2 Y2\nM4 S70\nG1 X18 F1500\nM5\n'
+async function drop(
+  page: Page,
+  selector: string,
+  files: { name: string; body: string }[],
+  capture?: string,
+) {
+  const dataTransfer = await page.evaluateHandle((files) => {
+    const data = new DataTransfer()
+    for (const f of files)
+      data.items.add(
+        new File([f.body], f.name, {
+          type: f.name.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : 'text/plain',
+        }),
+      )
+    return data
+  }, files)
+  const target = page.locator(selector)
+  await target.dispatchEvent('dragover', { dataTransfer })
+  if (capture) {
+    await expect(page.locator('.studio-drop, .start-upload.over')).toBeVisible()
+    await shot(page, capture)
+  }
+  await target.dispatchEvent('drop', { dataTransfer })
+  await dataTransfer.dispose()
+}
+test('A drawing on Overview opens selected in Studio and a dropped program goes to a separate immutable preview', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const writes: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/api/') && req.method() !== 'GET')
+      writes.push(new URL(req.url()).pathname)
+  })
+  await page.goto('/#/dashboard')
+  await expect(page.getByRole('button', { name: 'Datei öffnen' })).toBeVisible()
+  await shot(page, 'quick-open-de')
+  await scan(page)
+  await page.setViewportSize({ width: 375, height: 800 })
+  await shot(page, 'quick-open-mobile-de')
+  await scan(page)
+  await page.setViewportSize({ width: 1280, height: 840 })
+  await drop(page, '.overview .bed', [{ name: 'Tag.svg', body: vector }])
+  await expect(page).toHaveURL(/workspace\/asset\/[a-f0-9]{32}$/)
+  await expect(page.getByLabel('Projektname')).toHaveValue('Tag.svg')
+  await expect(page.locator('.design-shape')).toHaveCount(1)
+  await expect(page.getByLabel('Breite', { exact: true })).toHaveValue('47')
+  await page.getByLabel('Projektname').fill('Neuer Anhänger')
+  const bed = 'svg.design-bed'
+  await drop(page, bed, [{ name: 'Detail.svg', body: vector }], 'drop-studio')
+  await expect(page.locator('.design-shape')).toHaveCount(2)
+  await drop(page, bed, [{ name: 'Transfer.NC', body: program }])
+  await expect(page).toHaveURL(/files\/[a-f0-9]{32}$/)
+  const modal = page.getByRole('dialog')
+  await expect(modal.getByRole('button', { name: 'Auftrag vorbereiten' })).toBeEnabled()
+  const asset = page.url().split('/').at(-1)
+  expect(await (await page.request.get('/api/files/' + asset + '/download')).text()).toBe(program)
+  expect(writes).toEqual(['/api/files', '/api/studio/import', '/api/files'])
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'Studio' }).click()
+  await expect(page.getByLabel('Projektname')).toHaveValue('Neuer Anhänger')
+  await expect(page.locator('.design-shape')).toHaveCount(2)
+  const list = await (await page.request.get('/api/files')).json()
+  expect(list.total).toBe(2)
+  expect((await (await page.request.get('/api/jobs')).json()).stats.queued).toBe(0)
+})
+
+test('Choosing a program on Overview goes straight to review; failed uploads and multi-file drops stay on the page', async ({
+  page,
+}) => {
+  await signed(page)
+  await page.goto('/')
+  const file = page.locator('.start-upload input[type=file]')
+  await drop(page, '.start-upload', [
+    { name: 'a.gc', body: program },
+    { name: 'b.svg', body: vector },
+  ])
+  await expect(page.getByRole('alert')).toContainText('Choose one file')
+  await file.setInputFiles({
+    name: 'Executable.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(vector.replace('</svg>', '<script>alert(42)</script></svg>')),
+  })
+  await expect(page.getByRole('alert')).not.toContainText('Choose one file')
+  await expect(page.locator('.start-upload')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open a file' })).toBeEnabled()
+  expect((await (await page.request.get('/api/files')).json()).total).toBe(0)
+  await file.setInputFiles('../examples/outline.gcode')
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Prepare job' })).toBeEnabled()
+  await expect(page.getByRole('heading', { name: 'outline.gcode' })).toBeVisible()
+  expect((await (await page.request.get('/api/jobs')).json()).stats.queued).toBe(0)
+})
+
+test('A single program opens on upload while multiple uploads leave the library usable', async ({
+  page,
+}) => {
+  await signed(page)
+  await page.goto('/#/files')
+  const modal = page.getByRole('dialog')
+  const input = page.locator('input[type=file]')
+  await input.setInputFiles('../examples/outline.gcode')
+  await expect(modal.getByRole('button', { name: 'Prepare job' })).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await input.setInputFiles(['../examples/outline.gcode', '../examples/summit.svg'])
+  await expect(page.locator('.list-item')).toHaveCount(2)
+  await expect(modal).toHaveCount(0)
+  await input.setInputFiles({
+    name: 'outline.gcode',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(program),
+  })
+  await expect(modal.getByRole('heading', { name: 'outline (2).gcode' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.list-item')).toHaveCount(3)
+  await input.setInputFiles({
+    name: 'outline.gcode',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(program),
+  })
+  await expect(modal.getByRole('heading', { name: 'outline (2).gcode' })).toBeVisible()
+  expect((await (await page.request.get('/api/files')).json()).total).toBe(3)
+})

@@ -127,9 +127,10 @@ class Service:
             "camerasRevision": self.cameras.generation,
             "materialsRevision": self.materials_revision,
             "profilesRevision": self.profiles_revision,
-            "machine": self.machine.snapshot(
-                viewer.key if viewer and viewer.scope == "session" else ""
-            ),
+            "machine": {
+                **self.machine.snapshot(viewer.key if viewer and viewer.scope == "session" else ""),
+                "profileBuiltin": self.machine.key in self.builtins,
+            },
             "host": self.host,
             "camera": camera,
             "tools": tools,

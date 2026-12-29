@@ -1,6 +1,6 @@
 {
   "surveyTitle": "Read USB profile",
-  "surveyDescription": "Create a new GRBL profile from a read-only check. Choose the exact machine and its baud rate. Opening the port may reset the controller.",
+  "surveyDescription": "Choose the USB device and baud rate. A status test sends only ?. Reading the controller also checks the firmware and its settings. Opening the port may reset the controller.",
   "surveyNoPort": "No unique USB serial port was found. Check the cable, USB identity and local permissions.",
   "surveyRetry": "Rescan devices",
   "surveyChoose": "Choose a USB device",
@@ -27,7 +27,6 @@
   "surveyFeedback": "Independent guard, emergency stop and local enable feedback are installed.",
   "surveyNoHome": "Homing is off. A power switch cannot establish a reference. Direct control requires an independently sensed XY fixture in this configuration.",
   "surveySave": "Save and select a disconnected copy",
-  "surveySaved": "Profile saved. USB is disconnected. Continue with the separate local review.",
   "surveyNext": "This saves a new profile and leaves the device disconnected. The original profile and firmware stay unchanged.",
   "surveyOnly": "Read-only queries",
   "surveyModelRef": "Manufacturer information",

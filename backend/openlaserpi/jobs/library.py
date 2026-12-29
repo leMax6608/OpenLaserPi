@@ -42,6 +42,15 @@ def extension(name: str) -> str:
     return Path(safe_name(name)).suffix.lower()
 
 
+def numbered_name(name: str, index: int) -> str:
+    """Preserve the accepted extension and both character and UTF-8 limits."""
+    suffix = Path(name).suffix
+    ending = f" ({index}){suffix}"
+    head = name[: -len(suffix)][: 150 - len(ending)]
+    head = head.encode()[: 240 - len(ending.encode())].decode("utf-8", "ignore").rstrip()
+    return safe_name(head + ending)
+
+
 COMMAND = re.compile(r"G0*(?:0|1|2|3|20|21|90|91)(?=[^0-9.]|$)", re.I)
 FORBIDDEN = re.compile(r"[^\x09\x0a\x0d\x20-\x7e]")
 
@@ -168,20 +177,54 @@ class Library:
         who: Principal,
         source: dict[str, Any] | None = None,
         validate: Callable[[], None] | None = None,
+        *,
+        keep: bool = False,
     ) -> dict[str, Any]:
         self.target(name, folder)
         tmp = self.root / (".incoming-" + uid())
         try:
             intake = await finish(asyncio.to_thread(self.stage, tmp, name, stream, source))
+            reuse = keep and source is None
+            if reuse and self.db.one("SELECT 1 FROM files WHERE hash=? LIMIT 1", intake.sha):
+                await finish(asyncio.to_thread(self.verify, intake.sha))
             who.recheck(self.db)
             who.allow("operate")
             if validate:
                 validate()
+            # Resolve names after the last await on the single owner loop.
+            if reuse:
+                name, existing = self.upload_target(name, folder, intake)
+                if existing:
+                    return self.file(existing)
             return self.commit(tmp, name, folder, intake, who.id)
         except OSError as exc:
             raise Problem("storage", 507) from exc
         finally:
             tmp.unlink(missing_ok=True)
+
+    def upload_target(self, name: str, folder: str, intake: Intake) -> tuple[str, str | None]:
+        """Only reuse plain uploads. Generated programs carry a distinct source."""
+        if not self.db.one("SELECT 1 FROM files WHERE folder=? AND name=?", folder, name):
+            return name, None
+        records = self.db.all(
+            """SELECT name,
+            CASE WHEN hash=? AND size=? AND kind=? AND source IS NULL AND design_hash IS NULL
+            THEN id END AS candidate FROM files WHERE folder=?""",
+            intake.sha,
+            intake.size,
+            intake.kind,
+            folder,
+        )
+        occupied = {r["name"]: r["candidate"] for r in records}
+        if occupied[name]:
+            return name, occupied[name]
+        # One bounded folder query avoids thousands of individual SQL lookups.
+        number = 2
+        while True:
+            candidate = numbered_name(name, number)
+            if candidate not in occupied or occupied[candidate]:
+                return candidate, occupied.get(candidate)
+            number += 1
 
     def commit(
         self, tmp: Path, name: str, folder: str, intake: Intake, actor: str

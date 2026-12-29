@@ -2,7 +2,8 @@ import { Customize } from '../features/DashboardLayout'
 import type { Layout } from '../features/DashboardLayout'
 import { HostExtensions } from '../components/Extensions'
 import { DashboardCamera } from '../features/cameras/Preview'
-import { useEffect, useState } from 'react'
+import { libraryTypes, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
+import { useEffect, useState, useRef } from 'react'
 import { api } from '../api/http'
 import type { JobsList, Library, Preview } from '../api/types'
 import { Toolpath } from '../components/Toolpath'
@@ -16,12 +17,13 @@ import {
   Server,
   SlidersHorizontal,
   PenTool,
+  FileUp,
   Thermometer,
 } from 'lucide-react'
 import { useApp } from '../components/context'
 import { JobReadout, MachineState } from '../components/Status'
 import { Position } from '../components/Position'
-import { Button, Header, Panel, KeyValue, Notice } from '../components/ui'
+import { Button, FileButton, Header, Panel, KeyValue, Notice } from '../components/ui'
 import { useLang } from '../locales'
 import { duration } from '../utils/format'
 import { Metrics } from '../components/Position'
@@ -262,12 +264,36 @@ export default function Dashboard() {
   const {
     status: { machine: m },
     navigate,
+    studio,
+    notify,
     canOperate,
     action,
     online,
   } = useApp()
   const { t } = useLang()
   const [layout, setLayout] = useState<Layout>()
+  const [busy, working] = useState(false)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const accepts = canOperate && online && !m.job
+  function open(files: File[]) {
+    if (!accepts || busy) return
+    if (files.length !== 1) {
+      notify(t('fileDropOne'), true)
+      return
+    }
+    working(true)
+    void action(async () => {
+      const file = await uploadFile(files[0])
+      if (mounted.current) navigate(libraryRoute(file))
+    }).finally(() => working(false))
+  }
+  const drop = useFileDrop(accepts && !busy, open)
   useEffect(() => {
     void action(async () => setLayout(await api<Layout>('/me/dashboard')))
   }, [action])
@@ -286,7 +312,7 @@ export default function Dashboard() {
         )}
       >
         {canOperate && (
-          <Button variant="primary" onClick={() => navigate('workspace')}>
+          <Button variant="primary" onClick={() => navigate(studio.path)}>
             <PenTool />
             {t('openStudio')}
           </Button>
@@ -297,7 +323,7 @@ export default function Dashboard() {
         </Button>
         {layout && <Customize current={layout} change={setLayout} />}
       </Header>
-      <div className="overview">
+      <div className="overview" {...drop.handlers}>
         <Panel title={m.profile.name} action={<MachineState />} className="main-bed">
           {online ? <LiveBed key={m.job?.id} /> : <Bed />}
           <div className="row between">
@@ -314,8 +340,29 @@ export default function Dashboard() {
           </div>
         </Panel>
         <div className="stack">
-          <Panel title={t('activeJob')}>
-            {m.job && online ? (
+          <Panel
+            title={t(accepts ? 'fileOpenTask' : 'activeJob')}
+            action={accepts ? <small>{t('noJob')}</small> : undefined}
+          >
+            {accepts ? (
+              <div className={'start-upload' + (drop.over ? ' over' : '')}>
+                <FileButton
+                  disabled={busy}
+                  label={
+                    <>
+                      <FileUp />
+                      {t(busy ? 'loading' : 'fileStart')}
+                    </>
+                  }
+                  accept={libraryTypes}
+                  choose={open}
+                />
+                <small>{t('fileStartHelp')}</small>
+                <small>
+                  {t('fileStartDesign')} · {t('fileStartCode')}
+                </small>
+              </div>
+            ) : m.job && online ? (
               <JobReadout />
             ) : (
               <>

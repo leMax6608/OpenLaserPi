@@ -25,7 +25,8 @@ class BrowserServer(uvicorn.Server):
         self.should_exit = True
 
 
-with_serial = sys.argv[1:] == ["--serial-fixture"]
+with_comma = sys.argv[1:] == ["--legacy-serial-fixture"]
+with_serial = with_comma or sys.argv[1:] == ["--serial-fixture"]
 with_control = sys.argv[1:] == ["--usb-fixture"]
 if with_serial:
     from browser_serial import peer
@@ -34,7 +35,7 @@ if with_control:
 
 with (
     TemporaryDirectory(prefix="olp-browser-") as data,
-    peer() if with_serial else nullcontext(),
+    peer(comma=with_comma) if with_serial else nullcontext(),
     laboratory(Path(data)) if with_control else nullcontext() as lab,
 ):
     web = Path(__file__).resolve().parents[1] / "frontend/dist"

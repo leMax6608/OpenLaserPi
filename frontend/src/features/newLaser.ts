@@ -34,3 +34,10 @@ export function newLaser(): Profile {
     },
   }
 }
+
+export function suggestedName(p: Profile) {
+  return [p.manufacturer.trim(), p.model.trim()].filter(Boolean).join(' ').slice(0, 96).trim()
+}
+export function namedLaser(p: Profile) {
+  return p.name.trim() ? p : { ...p, name: suggestedName(p) }
+}

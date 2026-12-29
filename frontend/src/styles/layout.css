@@ -100,7 +100,7 @@
   color: var(--muted);
   font-weight: 550;
 }
-.setup-progress > div {
+.setup-progress > div:not(.lang) {
   display: flex;
   width: 44%;
   gap: 5px;
@@ -151,6 +151,89 @@
 .setup-body footer .btn {
   min-height: 42px;
   padding-inline: 18px;
+}
+.enroll {
+  gap: 20px;
+  padding-block: 28px;
+}
+.enroll .setup-content {
+  gap: 15px;
+}
+.enroll .setup-content > p,
+.enroll .setup-content > .notice,
+.enroll .setup-content > .check {
+  font-size: 0.94rem;
+}
+.enroll .setup-content > p {
+  overflow-wrap: anywhere;
+}
+.enroll details[open] .stack {
+  margin-top: 10px;
+}
+.enroll footer {
+  padding-top: 16px;
+}
+.enroll .field small {
+  overflow-wrap: anywhere;
+}
+.setup-machine,
+.setup-profile {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.setup-profile {
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.setup-machine .choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.setup-machine .choice {
+  align-items: center;
+  font-weight: 570;
+  font-size: 0.95rem;
+  padding: 11px 12px;
+  gap: 8px;
+}
+.setup-machine .choice svg.lucide {
+  width: 17px;
+  height: 17px;
+}
+.setup-machine .form-grid > :last-child {
+  grid-column: 1 / -1;
+}
+.setup-machine .profile-error {
+  color: var(--red);
+}
+@media (max-width: 440px), (min-width: 761px) and (max-width: 895px) {
+  .setup-machine .choice {
+    flex-direction: column;
+    padding: 10px 4px;
+    gap: 4px;
+    text-align: center;
+  }
+  .setup-machine .choice {
+    position: relative;
+  }
+  .setup-machine .choice svg:last-child {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+  }
+  .enroll .switch button {
+    padding-inline: 5px;
+  }
+  .enroll .switch svg.lucide {
+    display: none;
+  }
+}
+@media (max-width: 374px) {
+  .enroll .forward svg {
+    display: none;
+  }
 }
 .forward {
   margin-left: auto;
@@ -915,4 +998,126 @@ dialog > .surface-status {
 }
 .account-link:hover b {
   text-decoration: underline;
+}
+
+.machine-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(48%, 530px);
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  padding: 5px 6px;
+  margin: -5px -6px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.machine-switch:hover {
+  background: var(--hover);
+}
+.machine-switch > .lucide {
+  width: 16px;
+  flex: none;
+  color: var(--muted);
+}
+.machine-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.machine-name > .lucide {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .machine-switch {
+    max-width: 100%;
+    gap: 2px;
+    min-height: 44px;
+  }
+}
+.machine-options {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  flex-shrink: 0;
+}
+.machine-option {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 10px 12px;
+  gap: 14px;
+  font: inherit;
+  cursor: pointer;
+}
+.machine-option span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.machine-option:enabled:hover {
+  background: var(--hover);
+}
+.machine-option[aria-pressed='true'] {
+  color: var(--accent-strong);
+  border-color: var(--accent);
+  background: var(--active);
+  opacity: 1;
+  cursor: default;
+}
+.machine-option svg {
+  flex-shrink: 0;
+}
+
+.start-upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 6px;
+  padding: 15px;
+  color: var(--text);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.start-upload .btn {
+  justify-self: start;
+  margin-bottom: 3px;
+  color: var(--accent-strong);
+}
+.start-upload.over,
+.studio-drop {
+  border-color: var(--accent);
+  background: var(--active);
+}
+.studio-grid {
+  position: relative;
+}
+.studio-drop {
+  position: absolute;
+  inset: 10px;
+  z-index: 8;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 18px;
+  border: 2px dashed var(--accent);
+  color: var(--accent-strong);
+  border-radius: 5px;
+  max-height: 60dvh;
+}
+.studio-drop .lucide {
+  width: 30px;
+  height: 30px;
 }

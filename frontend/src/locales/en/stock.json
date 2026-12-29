@@ -40,7 +40,7 @@
   "stockLimit": "Use a value from {min} to {max}.",
   "stockAvailable": "Compatible only",
   "stockNamePreview": "Preset names",
-  "stockHelpNew": "Create presets for a material and thickness in Materials.",
+  "stockHelpNew": "Add a material and enter your own speed and power values.",
   "stockSingleDescription": "One process and all advanced settings",
   "stockReset": "Changed material or process values start as untested. Record any new tests separately."
 }

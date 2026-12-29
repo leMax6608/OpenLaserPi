@@ -1,15 +1,15 @@
 import { SettingValue as Value } from './SettingValue'
 import { RecipeVisibility } from './RecipeVisibility'
 import { activeProfile } from './target'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { BookmarkPlus, Star } from 'lucide-react'
 import { post } from '../../api/http'
 import type { Entry, Profile } from '../../api/types'
 import { useApp } from '../../components/context'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { useLang } from '../../locales'
-import type { Recipe } from './model'
-import { pwmTarget } from './model'
+import type { Layer, Process, Recipe } from './model'
+import { compatible, newProcess, operationName, pwmTarget } from './model'
 import {
   blankChoice,
   convertSpeed,
@@ -20,18 +20,20 @@ import {
   validChoice,
   validStockText,
 } from './materials'
-import type { Choice, Family } from './materials'
+import type { Artwork, Choice, Family } from './materials'
 import './materials.css'
 
 function Parameters({
   family,
   profile,
   value,
+  engraving,
   update,
 }: {
   family: Family
   profile: Profile
   value: Choice
+  engraving?: Process
   update: (data: Choice) => void
 }) {
   const { t, language } = useLang()
@@ -57,7 +59,9 @@ function Parameters({
           onChange={(e) => patch({ active: e.target.checked })}
         />
         <strong className={family + '-text'}>{t(family)}</strong>
-        <small>{t(cut ? 'stockVector' : 'stockLine')}</small>
+        <small>
+          {t(cut ? 'stockVector' : engraving ? operationName(engraving.operation) : 'stockLine')}
+        </small>
       </label>
       {value.active && (
         <div className="stack">
@@ -108,6 +112,16 @@ function Parameters({
               {t('error.powerResolution')}
             </small>
           )}
+          {engraving && ['fill', 'raster'].includes(engraving.operation) && (
+            <small>
+              {t('interval')} · {stockNumber(engraving.interval, language)} mm
+              {engraving.operation === 'raster' &&
+                ' · ' +
+                  t(engraving.mode) +
+                  (engraving.mode === 'threshold' ? ' ' + engraving.threshold : '') +
+                  (engraving.invert ? ' · ' + t('invert') : '')}
+            </small>
+          )}
           {numeric(value.power) === 0 && <small>{t('outputZero')}</small>}
         </div>
       )}
@@ -117,16 +131,21 @@ function Parameters({
 
 export function MaterialSet({
   rows,
+  layer,
+  kind,
   close,
   done,
 }: {
   rows: Entry<Recipe>[]
+  layer?: Layer
+  kind?: Artwork
   close: () => void
-  done: (rows: Entry<Recipe>[]) => Promise<void>
+  done: (rows: Entry<Recipe>[], mode: Family) => Promise<void> | void
 }) {
   const { t, language } = useLang()
   const {
     action,
+    notify,
     online,
     status: { machine: m, instance },
   } = useApp()
@@ -142,8 +161,17 @@ export function MaterialSet({
     [thickness, measure] = useState('')
   const [supplier, company] = useState(''),
     [notes, note] = useState('')
-  const [cut, cutSettings] = useState(() => blankChoice(true)),
-    [engrave, engraveSettings] = useState(() => blankChoice(false))
+  const image = kind === 'image'
+  const engraving = image
+    ? layer?.engrave.operation === 'raster'
+      ? layer.engrave
+      : newProcess('raster')
+    : kind === 'vector' && layer?.engrave.operation === 'raster'
+      ? undefined
+      : layer?.engrave
+  const [mode, activate] = useState<Family>(image ? 'engrave' : (layer?.process ?? 'cut'))
+  const [cut, cutSettings] = useState(() => blankChoice(mode === 'cut')),
+    [engrave, engraveSettings] = useState(() => blankChoice(mode === 'engrave'))
   const [personal, visibility] = useState(true)
   const [favorite, star] = useState(false),
     [busy, working] = useState(false)
@@ -159,6 +187,13 @@ export function MaterialSet({
     target.revision !== m.revision ||
     target.instance !== instance ||
     profile.maxFeed !== activeProfile(m).maxFeed
+  const current = useRef(false)
+  useLayoutEffect(() => {
+    current.current = online && !changed
+    return () => {
+      current.current = false
+    }
+  }, [online, changed])
   const options = { cut, engrave }
   const presets = (['cut', 'engrave'] as const)
     .filter((key) => options[key].active)
@@ -174,6 +209,7 @@ export function MaterialSet({
         language,
         t,
         target.revision,
+        engraving,
       ),
       personal,
     }))
@@ -189,19 +225,26 @@ export function MaterialSet({
     !nameError &&
     !!presets.length &&
     validChoice(cut, profile) &&
-    validChoice(engrave, profile)
+    validChoice(engrave, profile) &&
+    (!layer || presets.every((p) => compatible(p.settings, profile, target.key, target.revision)))
   async function submit() {
     if (!enabled || busy || !online || changed) return
     working(true)
     await action(async () => {
       const saved = await post<Entry<Recipe>[]>('/materials/import', { version: 1, presets })
+      if (layer && !current.current) {
+        notify(t('stockSavedOnly'), true)
+        close()
+        return
+      }
       close()
-      await done(saved)
-    }, t('saved'))
+      await done(saved, mode)
+      notify(t('saved'))
+    })
     working(false)
   }
   return (
-    <Modal title={t('stockSetTitle')} close={close} wide>
+    <Modal title={t('stockSetTitle')} close={close} wide requireAction={busy}>
       <form
         noValidate
         className="stack"
@@ -211,7 +254,8 @@ export function MaterialSet({
         }}
       >
         <div>
-          <p>{t('stockHelp')}</p>
+          <p>{image ? t('stockImageOnly') : t('stockHelp')}</p>
+          {layer && <b>{t('stockApplyLayer', { name: layer.name })} · </b>}
           <small>
             {t('profile')} · {profile.name}
             {profile.module ? ' · ' + profile.module : ''}
@@ -252,10 +296,24 @@ export function MaterialSet({
             update={measure}
           />
         </div>
-        <div className="stock-pair">
-          <Parameters family="cut" profile={profile} value={cut} update={cutSettings} />
-          <Parameters family="engrave" profile={profile} value={engrave} update={engraveSettings} />
+        <div className={image ? 'stock-single' : 'stock-pair'}>
+          {!image && <Parameters family="cut" profile={profile} value={cut} update={cutSettings} />}
+          <Parameters
+            family="engrave"
+            profile={profile}
+            value={engrave}
+            engraving={engraving}
+            update={engraveSettings}
+          />
         </div>
+        {layer && cut.active && engrave.active && (
+          <Field label={t('stockTarget')}>
+            <select value={mode} onChange={(e) => activate(e.target.value as Family)}>
+              <option value="cut">{t('cut')}</option>
+              <option value="engrave">{t('engrave')}</option>
+            </select>
+          </Field>
+        )}
         <RecipeVisibility personal={personal} change={visibility} />
         <div className="row between">
           <label className="check">
@@ -296,10 +354,12 @@ export function MaterialSet({
           )}
         </small>
         <div className="row end">
-          <Button onClick={close}>{t('cancel')}</Button>
+          <Button disabled={busy} onClick={close}>
+            {t('cancel')}
+          </Button>
           <Button type="submit" variant="primary" disabled={!enabled || busy || changed || !online}>
             <BookmarkPlus />
-            {t(presets.length > 1 ? 'stockSaveBoth' : 'stockSave')}
+            {t(layer ? 'stockSaveUse' : presets.length > 1 ? 'stockSaveBoth' : 'stockSave')}
           </Button>
         </div>
       </form>

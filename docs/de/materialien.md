@@ -2,7 +2,13 @@
 
 [Zurück zum Schnellstart](schnellstart.md) · [English](../getting-started/studio.md#material-workflow)
 
-## Holz mit 4 mm Stärke anlegen
+## Direkt am Entwurf
+
+Im Entwicklungsstand nach Alpha 1 wählst du im Studio eine Form aus und dann **Schneiden** oder **Gravieren**. Öffne **Material wählen → Neues Material**, trage etwa *Holz* und *4 mm* ein und ergänze deine Werte. Mit **Speichern und anwenden** entsteht eine persönliche Vorlage für jedes aktivierte Verfahren. Du bleibst am Entwurf.
+
+Über der Auswahl steht, wie viele Objekte sich die Werte der Ebene teilen. Direkt darunter lässt sich die Kopie für dieses Projekt ändern. **Geändert** zeigt eine Abweichung von der gespeicherten Vorlage an. Öffne das Reglersymbol neben der Ebene für Durchgänge, Druckluft und weitere Optionen. **Objektwerte** löst ein einzelnes Objekt von den Ebenenwerten. Bilder brauchen eine Rastervorlage. Die Zahlen in den Abbildungen sind Simulationsdaten.
+
+## Holz mit 4 mm Stärke in der Bibliothek anlegen
 
 1. Öffne **Materialien → Neues Material**. Trage beispielsweise **Holz** und **4 mm** ein. Mit **Sorte oder Qualität** und **Lieferant** unterscheidest du verschiedene Platten. Es gibt keine universellen Schnittwerte für eine Materialstärke.
 2. Lass **Schneiden** aktiviert, wenn du eine Schnittvorlage erstellen möchtest. Aktiviere bei Bedarf zusätzlich **Gravieren**. Du kannst jedes Verfahren einzeln speichern. Trage pro Verfahren eigene Werte für Geschwindigkeit, Einheit, Leistung und Durchgänge ein. Druckluft steht nur bei entsprechendem Profil zur Verfügung. Beim Anlegen sind Geschwindigkeit und Leistung leer.

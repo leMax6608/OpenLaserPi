@@ -15,6 +15,7 @@ from openlaserpi.safety import commission, local_key
 from openlaserpi.safety.commission import Installation, settings_digest
 from openlaserpi.transport.grbl_channel import Channel
 from openlaserpi.transport.local import attach
+from openlaserpi.transport.readback import Readback
 from openlaserpi.transport.serial import ports
 
 PENDING = "usb-review.json"
@@ -84,15 +85,17 @@ def measure(
             link = attach(profile, expected)
             try:
                 wire = Channel(link, lambda: None, lambda _: None)
+                report = wire.readback = Readback(profile.baud)
                 try:
                     if status_only:
                         status = wire.read_only_status()
                     else:
                         found = wire.identify()
                 except Problem as exc:
-                    if exc.code == "badFrame":
-                        raise Problem(wire.phase, 409) from exc
-                    raise
+                    issue = report.issue(exc, wire.phase)
+                    if issue is exc:
+                        raise
+                    raise issue from exc
             finally:
                 link.close()
         check(expected in ports(), "serialReview", 409)

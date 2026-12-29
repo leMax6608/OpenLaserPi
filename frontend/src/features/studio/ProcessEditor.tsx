@@ -9,6 +9,65 @@ import { useLang } from '../../locales'
 import { useApp } from '../../components/context'
 import type { Profile } from '../../api/types'
 
+export function ProcessValues({
+  settings: p,
+  profile,
+  change,
+  showPower,
+  compact = false,
+}: {
+  settings: Process
+  profile: Profile
+  change: (patch: Partial<Process>) => void
+  showPower?: (power: number | undefined) => void
+  compact?: boolean
+}) {
+  const { t } = useLang()
+  return (
+    <div className={compact ? 'quick-values' : 'form-grid'}>
+      <Decimal
+        label={compact ? t('quickSpeed') + ' (' + p.unit + ')' : t('speed')}
+        min={p.unit === 'mm/s' ? 0.01 / 60 : 0.01}
+        max={(profile.maxFeed || 100000) / (p.unit === 'mm/s' ? 60 : 1)}
+        value={p.speed}
+        change={(speed) => change({ speed })}
+      />
+      {!compact && (
+        <Field label={t('units')}>
+          <select
+            value={p.unit}
+            onChange={(e) => {
+              const unit = e.target.value as Process['unit']
+              change({ unit, speed: convertSpeed(p.speed, unit) })
+            }}
+          >
+            <option>mm/min</option>
+            <option>mm/s</option>
+          </select>
+        </Field>
+      )}
+      <Decimal
+        label={t('power') + ' (%)'}
+        min={0}
+        max={100}
+        value={p.power}
+        change={(power) => change({ power })}
+        preview={showPower}
+      />
+      {!compact && (
+        <Decimal
+          label={t('passes')}
+          min={1}
+          max={20}
+          step={1}
+          value={p.passes}
+          change={(passes) => change({ passes })}
+        />
+      )}
+    </div>
+  )
+}
+
 export function ProcessEditor({
   settings: p,
   update,
@@ -85,43 +144,7 @@ export function ProcessEditor({
           </select>
         </Field>
       )}
-      <div className="form-grid">
-        <Decimal
-          label={t('speed')}
-          min={p.unit === 'mm/s' ? 0.01 / 60 : 0.01}
-          max={(profile.maxFeed || 100000) / (p.unit === 'mm/s' ? 60 : 1)}
-          value={p.speed}
-          change={(speed) => change({ speed })}
-        />
-        <Field label={t('units')}>
-          <select
-            value={p.unit}
-            onChange={(e) => {
-              const unit = e.target.value as Process['unit']
-              change({ unit, speed: convertSpeed(p.speed, unit) })
-            }}
-          >
-            <option>mm/min</option>
-            <option>mm/s</option>
-          </select>
-        </Field>
-        <Decimal
-          label={t('power') + ' (%)'}
-          min={0}
-          max={100}
-          value={p.power}
-          change={(power) => change({ power })}
-          preview={showPower}
-        />
-        <Decimal
-          label={t('passes')}
-          min={1}
-          max={20}
-          step={1}
-          value={p.passes}
-          change={(passes) => change({ passes })}
-        />
-      </div>
+      <ProcessValues settings={p} profile={profile} change={change} showPower={showPower} />
       <input
         aria-label={t('pwm')}
         type="range"

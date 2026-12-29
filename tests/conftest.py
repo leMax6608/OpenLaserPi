@@ -1,3 +1,4 @@
+import gc
 import secrets
 from pathlib import Path
 
@@ -5,6 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 from openlaserpi.core import Config
 from openlaserpi.main import create_app
+
+
+@pytest.fixture(scope="module")
+def collect_before_usb():
+    # Hundreds of previous FastAPI test apps leave cycles. Schedule a full
+    # collection on the idle side of the PTY fixture. GC remains enabled,
+    # including during the deliberate stall and watchdog tests.
+    gc.collect()
 
 
 @pytest.fixture

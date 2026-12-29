@@ -1,11 +1,20 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Cable, ExternalLink, RefreshCw, Check } from 'lucide-react'
 import { api, post } from '../../api/http'
-import type { Entry, Profile } from '../../api/types'
+import type { Profile } from '../../api/types'
 import { useApp } from '../../components/context'
-import { describe, useLang } from '../../locales'
+import { ReadIssue, ReadStatus } from './ReadIssue'
+import { useLang } from '../../locales'
 import { Field, KeyValue, Notice, Button, Modal } from '../../components/ui'
-import { draftProfile, labelFor, type Inventory, type Survey, type Measurements } from './survey'
+import { reviseLaser } from '../machine/profileActions'
+import {
+  draftProfile,
+  unmeasured,
+  labelFor,
+  type Inventory,
+  type Survey,
+  type Measurements,
+} from './survey'
 import type { Stamp } from './review'
 import './usb.css'
 
@@ -80,14 +89,15 @@ function Copy({
   baud: number
   busy: boolean
   back: () => void
-  save: (profile: Profile) => void
+  save: (profile: Profile, update: boolean) => void
 }) {
   const { t, decimal } = useLang()
   const {
     status: {
-      machine: { profile },
+      machine: { profile, profileBuiltin },
     },
   } = useApp()
+  const completable = profileBuiltin === false && unmeasured(profile)
   const [id, select] = useState(inventory.frames.length ? '' : 'other')
   const [label, edit] = useState(() => labelFor(profile))
   const [values, set] = useState(blank)
@@ -212,7 +222,7 @@ function Copy({
                 ))}
               </div>
               <Notice tone="info">
-                <strong>{label.name}</strong> · {t('surveyNext')}
+                <strong>{label.name}</strong> · {t(completable ? 'surveyUpdateHelp' : 'surveyNext')}
               </Notice>
             </>
           )}
@@ -223,10 +233,35 @@ function Copy({
           {t('back')}
         </Button>
         {!report.issue && id && (
-          <Button disabled={busy || !inRange} variant="primary" onClick={() => save(draft.profile)}>
-            <Check />
-            {t('surveySave')}
-          </Button>
+          <>
+            <Button
+              disabled={busy || !inRange}
+              variant={completable ? 'secondary' : 'primary'}
+              onClick={() => save(draft.profile, false)}
+            >
+              {t('surveySave')}
+            </Button>
+            {completable && (
+              <Button
+                disabled={busy || !inRange}
+                variant="primary"
+                onClick={() =>
+                  save(
+                    {
+                      ...draft.profile,
+                      name:
+                        label.name === labelFor(profile, frame).name ? profile.name : label.name,
+                      notes: profile.notes,
+                    },
+                    true,
+                  )
+                }
+              >
+                <Check />
+                {t('surveyUpdate')}
+              </Button>
+            )}
+          </>
         )}
       </div>
     </>
@@ -243,6 +278,7 @@ export function ProfileSurvey({ close }: { close: () => void }) {
   const [error, fail] = useState<unknown>()
   const [reply, received] = useState('')
   const [stamp] = useState<Stamp>({ instance, epoch: m.epoch })
+  const [savedPort] = useState(m.profile.port)
   const [inventory, display] = useState<Inventory>()
   const [selected, select] = useState('')
   const [baud, choose] = useState(m.profile.baud)
@@ -263,11 +299,18 @@ export function ProfileSurvey({ close }: { close: () => void }) {
     show(undefined)
     working(true)
     try {
-      await action(async () => display(await api<Inventory>('/machine/usb/inventory?' + query)))
+      await action(async () => {
+        const list = await api<Inventory>('/machine/usb/inventory?' + query)
+        display(list)
+        if (savedPort.startsWith('/dev/serial/by-id/')) {
+          const match = list.ports.filter((p) => p.path === savedPort)
+          if (match.length === 1) select(match[0].ticket)
+        }
+      })
     } finally {
       working(false)
     }
-  }, [action, query])
+  }, [action, query, savedPort])
   useEffect(() => {
     void load()
   }, [load])
@@ -280,7 +323,7 @@ export function ProfileSurvey({ close }: { close: () => void }) {
     try {
       if (statusOnly) {
         const result = await post<{ state: string }>('/machine/usb/survey', query)
-        received(port.path + ' · ' + baud + ' · ' + result.state)
+        received(result.state)
         await load()
       } else show(await post<Survey>('/machine/usb/survey', query))
     } catch (e) {
@@ -291,13 +334,14 @@ export function ProfileSurvey({ close }: { close: () => void }) {
       working(false)
     }
   }
-  async function save(profile: Profile) {
+  async function save(profile: Profile, update: boolean) {
     if (!fresh || busy || !result || result.issue) return
     working(true)
-    const done = await action(async () => {
-      const saved = await post<Entry<Profile>>('/profiles', profile)
-      await post('/profiles/' + saved.id + '/select?revision=' + saved.revision + '&' + query)
-    }, t('surveySaved'))
+    const done = await action(() =>
+      update
+        ? reviseLaser(m.profileId, m.revision, stamp, profile)
+        : post('/profiles/select-new', { ...stamp, profile }),
+    )
     working(false)
     if (done) close()
   }
@@ -321,21 +365,13 @@ export function ProfileSurvey({ close }: { close: () => void }) {
             baud={baud}
             port={port.path}
             busy={busy}
-            save={(p) => void save(p)}
+            save={(p, update) => void save(p, update)}
             back={() => void load()}
           />
         ) : (
           <>
-            {error != null && (
-              <Notice tone="error" alert>
-                {describe(error, t)}
-              </Notice>
-            )}
-            {reply && (
-              <Notice tone="info">
-                {t('usbReply')} · {reply}
-              </Notice>
-            )}
+            {error != null && <ReadIssue error={error} />}
+            {reply && <ReadStatus state={reply} />}
             <p>{t('surveyDescription')}</p>
             {inventory && inventory.ports.length > 0 ? (
               <div className="form-grid">
@@ -345,6 +381,7 @@ export function ProfileSurvey({ close }: { close: () => void }) {
                     disabled={busy}
                     onChange={(e) => {
                       select(e.target.value)
+                      received('')
                       isolate(false)
                     }}
                   >
@@ -362,6 +399,7 @@ export function ProfileSurvey({ close }: { close: () => void }) {
                     disabled={busy}
                     onChange={(e) => {
                       choose(Number(e.target.value))
+                      received('')
                       isolate(false)
                     }}
                   >
@@ -384,6 +422,7 @@ export function ProfileSurvey({ close }: { close: () => void }) {
                     [t('port'), port.path],
                   ]}
                 />
+                {port.path === savedPort && <small>{t('usbDeviceHint')}</small>}
                 <details>
                   <summary>{t('surveyOnly')}</summary>
                   <p>

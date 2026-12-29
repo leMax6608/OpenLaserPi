@@ -588,3 +588,101 @@ test('Transfer a virtual design to an experimental USB profile without inheritin
   )
   expect((await machine()).connected).toBe(false)
 })
+
+test('A user-created S30 5 W profile can be completed in place without opening a session', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const modal = page.getByRole('dialog')
+  const actions: string[] = []
+  page.on('request', (req) => {
+    const route = new URL(req.url()).pathname
+    if (route.startsWith('/api/machine/') && req.method() !== 'GET') actions.push(route)
+  })
+  await page.goto('/#/machine')
+  await go('Laser hinzufügen')
+  await modal.getByLabel('Hersteller').fill('SCULPFUN')
+  await modal.getByLabel('Modell').fill('S30')
+  await modal.getByLabel('Name', { exact: true }).fill('Werkbank')
+  await modal.getByLabel('USB-Verbindung').selectOption('/dev/serial/by-id/integration')
+  await go('Speichern und weiter')
+  const read = page.getByRole('button', { name: 'USB-Profil auslesen', exact: true })
+  const setup = page.getByRole('button', { name: 'USB-Steuerung einrichten', exact: true })
+  await expect(read).toBeEnabled()
+  await expect(setup).toBeDisabled()
+  await expect(page.getByText('Weitere Diagnose und Statusbeobachtung')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'USB-Schnittstellen suchen' })).toHaveCount(0)
+  const machine = async () => (await (await page.request.get('/api/status')).json()).machine
+  const created = await machine()
+  expect(created.profile.name).toBe('Werkbank')
+  await shot(page, 'usb-setup-first')
+  await go('USB-Profil auslesen')
+  await expect(modal.getByLabel('Erkannte Geräte')).not.toHaveValue('')
+  await expect(modal.getByRole('checkbox')).not.toBeChecked()
+  await expect(modal.getByRole('button', { name: 'Controller auslesen' })).toBeDisabled()
+  await scan(page)
+  expect(actions).toEqual([])
+  await modal.getByRole('checkbox').check()
+  await go('Controller auslesen')
+  await modal.getByLabel('Modell und Modul laut Typenschild').selectOption({ label: 'S30 · 5 W' })
+  await modal.getByLabel('Breite (mm)').fill('370')
+  await modal.getByLabel('Höhe (mm)').fill('375,5')
+  await modal.getByLabel(/Ich habe die XY-Schalter/).check()
+  await modal.getByLabel(/Ich habe XY-Verfahrweg/).check()
+  await go('Dieses Profil ergänzen')
+  await expect(modal).toHaveCount(0)
+  await expect(setup).toBeEnabled()
+  expect(await machine()).toMatchObject({
+    profileId: created.profileId,
+    revision: 2,
+    state: 'disconnected',
+    connected: false,
+    profile: {
+      name: 'Werkbank',
+      height: 375.5,
+      watts: 5,
+      variant: 'S30 5 W',
+      firmware: '1.1h.20220925',
+    },
+  })
+  expect(await (await page.request.get('/api/profiles')).json()).toHaveLength(2)
+  expect(actions).toEqual(['/api/machine/usb/survey'])
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect(setup).toBeInViewport({ ratio: 1 })
+  await setup.click({ trial: true, timeout: 2000 })
+  await shot(page, 'usb-setup-complete-mobile')
+  await scan(page)
+})
+
+test('GPIO entries validate line conflicts and changing an input cancels previous confirmations', async ({
+  page,
+}) => {
+  await station(page)
+  await page.getByRole('button', { name: 'Set up USB control' }).click()
+  const modal = page.getByRole('dialog')
+  const button = modal.getByRole('button', { name: 'Read and prepare local review' })
+  await modal.getByLabel('Lower left X (mm)').fill('9000')
+  await expect(modal.getByText(/Enter coordinates from/)).toBeVisible()
+  await modal.getByLabel('Lower left X (mm)').fill('-100')
+  await modal.getByLabel('Lower left Y (mm)').fill('-100')
+  await modal.getByRole('combobox', { name: /Dedicated USB keyboard/ }).selectOption({ index: 1 })
+  for (const check of await modal.getByRole('checkbox').all()) await check.check()
+  await expect(button).toBeEnabled()
+  await modal
+    .getByRole('combobox', { name: 'Local confirmation', exact: true })
+    .selectOption('gpio')
+  await expect(modal.getByRole('checkbox').first()).not.toBeChecked()
+  await expect(button).toBeDisabled()
+  await expect(modal.getByText(/Check the local emergency stop/)).toBeVisible()
+  await modal.getByLabel('Safety circuit', { exact: true }).fill('3')
+  await modal.getByLabel('Local enable', { exact: true }).fill('03')
+  await expect(modal.getByText('Use a separate input for each signal.')).toHaveCount(2)
+  await modal.getByLabel('Local enable', { exact: true }).fill('2')
+  await expect(modal.getByText('Use a separate input for each signal.')).toHaveCount(0)
+  await expect(modal.locator('textarea')).toHaveCount(0)
+  await scan(page)
+  await page.setViewportSize({ width: 340, height: 780 })
+  await shot(page, 'gpio-entry-mobile')
+  await scan(page)
+})

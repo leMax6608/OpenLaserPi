@@ -28,14 +28,46 @@ make demo
 
 Öffne [127.0.0.1:8787](http://127.0.0.1:8787). Mit Strg+C beendest du den Server. Deine Daten bleiben in `.local/demo`.
 
+## Beim ersten Start
+
+Im Entwicklungsstand führen zwei Seiten zur Oberfläche. Wähle **Deutsch**, lege deinen Benutzernamen fest und wähle ein Passwort oder auf einem privaten Gerät **Ohne Passwort**. Falls die Seite einen Einrichtungscode verlangt, lies ihn auf dem Pi mit `sudo cat /var/lib/openlaserpi/private/setup-code` aus. Klicke **Weiter**.
+
+Lass für einen Probelauf **Simulation** ausgewählt. Prüfe die Zusammenfassung und die Sicherheitshinweise, bestätige und wähle **Einrichtung abschließen**. Bewahre bei der Anmeldung ohne Passwort deinen Wiederherstellungsschlüssel sicher auf.
+
+Für deinen eigenen Laser wählst du stattdessen **USB-Diagnose**. Hersteller und Modell genügen für ein neues Profil. Ohne weitere Optionen kommst du direkt zu **Maschine**. Der USB-Anschluss bleibt geschlossen, bis du vor Ort eine Prüfung anforderst. Weitere Schritte stehen in der [Anleitung zur USB-Steuerung](usb-steuerung.md). Ein bestehendes Konto behält seine Einstellungen.
+
+## Eine Datei öffnen
+
+Wenn kein Auftrag läuft, wähle auf der **Übersicht → Datei öffnen** oder ziehe eine Datei in die Übersicht. Im Entwicklungsstand landet eine Zeichnung direkt ausgewählt im Studio. Ein fertiges Programm wie eine `.nc`-Datei öffnet sich in der Vorschau. Beides wird unter **Dateien** abgelegt. Gleicher Name und Inhalt öffnen einen vorhandenen Upload erneut. Bei verändertem Inhalt bekommt die neue Datei einen Zusatz wie `(2)`.
+
+Im Studio kannst du SVG, DXF oder ein Bild direkt in die Zeichnung ziehen. Abgelegter G-Code öffnet sich getrennt in der Vorschau. PDF-Seiten wählst du über **Entwurf importieren** aus. Unter **Dateien** ist auch das Hochladen mehrerer Dateien gleichzeitig möglich.
+
+## Am Entwurf weiterarbeiten
+
+Im Entwicklungsstand bringt dich **Studio** zum letzten Entwurf der Sitzung zurück. Nach **Auftrag vorbereiten** kannst du mit **Zurück zum Entwurf** die Zeichnung weiterbearbeiten. Der angelegte Auftrag bleibt unverändert. Für die spätere Ausführung ist eine neue Vorprüfung nötig.
+
+Unter **Projekte → Entwürfe in diesem Tab** findest du ungespeicherte Zeichnungen, wenn der Browser das Speichern im Tab erlaubt. Mit **Neues Projekt** beginnst du einen eigenen Entwurf. Speichere wichtige Arbeiten auf dem Server, bevor du den Tab schließt. Lokale Entwürfe sind unverschlüsselt. Wurde das Original inzwischen geändert oder gelöscht, legt das nächste Speichern ein separates Projekt an.
+
+## Studio auf dem Handy
+
+Im Entwicklungsstand bleibt die Leiste am unteren Rand erreichbar. **Zeichnung** bringt dich zur Arbeitsfläche. **Verfahren** öffnet die Ebenenwerte oder die eigenen Werte des markierten Objekts. Mit **Maße** erreichst du Position und Größe. **G-Code** zeigt die Vorschau. Die Zahlen in den Bildern gelten nur für den Simulator.
+
+![Zeichnung am Handy](../screenshots/studio-phone-de.png) ![Schnittwerte am Handy](../screenshots/studio-settings-de.png)
+
 ## Den ersten Auftrag simulieren
 
 1. Wähle **Deutsch** und lege ein lokales Administratorkonto mit einem eigenen Passwort oder über **Ohne Passwort** an. Wähle **Simulation** und bestätige das virtuelle Profil.
 2. Öffne **Hilfe → Übungsprojekt anlegen**. Du erhältst eine eigene Kompassrose. Beide Ebenen sind auf 0 % Leistung eingestellt.
-3. Wähle in Studio **G-Code erzeugen**. Prüfe Grenzen und Fahrwege, speichere das Programm und stelle es in die Warteschlange.
-4. Öffne unter **Aufträge** die **Vorprüfung**. Prüfe die Angaben, bestätige deine Anwesenheit und klicke auf **Simulation starten**. Jeder weitere Auftrag braucht eine neue Bestätigung.
+3. Wähle in Studio **G-Code erzeugen**. Prüfe Grenzen und Fahrwege. Im Entwicklungsstand speichert **Auftrag vorbereiten** das Programm, merkt es vor und öffnet direkt das Prüfergebnis. In Alpha 1 speicherst du das Programm und stellst es in die Warteschlange.
+4. Falls die Prüfung fehlt oder abgelaufen ist, wähle unter **Aufträge** die **Vorprüfung**. Prüfe die Angaben, bestätige deine Anwesenheit und klicke auf **Simulation starten**. Jeder weitere Auftrag braucht eine neue Bestätigung.
 
 Du kannst auch [outline.gcode](../../examples/outline.gcode) unter **Dateien** hochladen und in der Vorschau ansehen.
+
+![Auftrag im Simulator vorbereiten](../screenshots/prepare-de.png)
+
+## Einen eigenen Laser anlegen
+
+Öffne **Maschine → Laser hinzufügen** und gib Hersteller und Modell ein. Du kannst den Anschluss später auswählen. **Speichern und weiter** wählt das Profil aus. Der Anschluss bleibt geschlossen. Über den Maschinennamen oben wechselst du zwischen deinem Laser und dem Simulator. Für die [Prüfung der Hardware](usb-steuerung.md) gelten eigene Voraussetzungen.
 
 ## Konturen bearbeiten
 
@@ -66,9 +98,17 @@ Der Regler folgt den eingeblendeten Strecken. Bei großen Dateien überspringt e
 
 Klicke in der Seitenleiste auf deinen Namen oder öffne **Einstellungen → Konto**. Du kannst deinen Namen bearbeiten oder über **Passwort ändern** auf die Anmeldung ohne Passwort umstellen. Speichere den Wiederherstellungsschlüssel privat. Administratoren können unter **Benutzer → Bearbeiten** andere Konten umbenennen und Passwörter zurücksetzen. Ein neues Passwort beendet die Sitzungen dieses Benutzers und widerruft seine API-Token.
 
+## Entwurf platzieren
+
+Öffne **Studio → Platzieren**. Du kannst die Auswahl oder alle sichtbaren Objekte gemeinsam verschieben. Wähle **Arbeitsfläche** oder gib unter **Material** die Breite und Höhe deines Werkstücks ein. Bei der zweiten Variante liegt die linke untere Ecke des Materials am Werkstücknullpunkt.
+
+Wähle die gewünschte Ecke, Kante oder Mitte und gib einen Mindestrand ein. **Position übernehmen** verschiebt nur den Entwurf. Die Änderung lässt sich mit einem Schritt rückgängig machen.
+
+![Rechteck auf Material mit 4,5 mm Mindestrand platzieren](../screenshots/placement-de.png)
+
 ## Werkstück ausrichten
 
-Im Entwicklungsstand öffnet das Rahmensymbol im Studio **Werkstück umfahren**. Prüfe die Maße und bestätige deine Anwesenheit. Der Server speichert den Auftrag und prüft die Grenzen. Der Auftrag bleibt nach der Rahmenfahrt in der Warteschlange. Die Helligkeit unter **Einstellungen → Werkstück umfahren** betrifft ausschließlich die Vorschau. Die Rahmenfahrt erfolgt ohne Laserleistung.
+Wähle im Entwicklungsstand **Studio → Rahmenfahrt**. Die gestrichelte Umrandung zeigt die Lage des Werkstücks. Prüfe Maße und Anfahrt und bestätige deine Anwesenheit. Der Server speichert den Auftrag und prüft die Grenzen. Der Auftrag bleibt nach der Rahmenfahrt in der Warteschlange. Die Helligkeit unter **Einstellungen → Rahmenfahrt** betrifft ausschließlich die Vorschau. Die Rahmenfahrt erfolgt ohne Laserleistung.
 
 Wähle im Simulator **Maschine → Position und Rahmen**. Setze einen Zielpunkt auf der Karte oder gib X und Y direkt ein. So kannst du die Position kontrollieren, bevor du **Bewegung simulieren** wählst. Mit den Pfeiltasten verschiebst du die Auswahl auf der Karte. **Nullpunkt setzen** übernimmt die aktuelle Kopfposition als Werkstücknullpunkt.
 

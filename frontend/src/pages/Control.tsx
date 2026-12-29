@@ -5,6 +5,8 @@ import {
   ArrowRight,
   ArrowUp,
   Crosshair,
+  Plus,
+  Pencil,
   Home,
   LocateFixed,
   RefreshCw,
@@ -14,10 +16,14 @@ import { api, post } from '../api/http'
 import { useApp } from '../components/context'
 import { Field, Header, Panel, Button } from '../components/ui'
 import { Position, Metrics } from '../components/Position'
-import { JobReadout, MachineState } from '../components/Status'
+import { JobReadout } from '../components/Status'
 import { useLang } from '../locales'
 import { stamp } from '../utils/format'
 import { UsbPanel } from '../features/usb/UsbPanel'
+import { EditProfile } from '../features/machine/EditProfile'
+import { newLaser } from '../features/newLaser'
+import { canRevise } from '../features/machine/profileActions'
+import { canSelect } from '../features/machine/profileDraft'
 import { Inspection } from '../features/Inspection'
 import { jogIssue } from '../features/machine/travel'
 import { TravelPicker } from '../features/machine/TravelPicker'
@@ -33,6 +39,8 @@ export default function Control() {
     status: { machine: m },
     navigate,
   } = useApp()
+  const [adding, add] = useState(false)
+  const [editing, edit] = useState<{ id: string; revision: number }>()
   const [delta, increment] = useState(1)
   const [speed, feed] = useState(Math.min(600, m.profile.maxFeed ?? 600))
   const [unit, setUnit] = useState('mm/min')
@@ -66,9 +74,37 @@ export default function Control() {
   return (
     <>
       <Header title={t('machine')} subtitle={m.profile.name}>
-        <MachineState />
         {admin && <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>}
+        {admin && canRevise(m) && (
+          <Button
+            disabled={!online}
+            onClick={() => edit({ id: m.profileId, revision: m.revision })}
+          >
+            <Pencil />
+            {t('profileRevise')}
+          </Button>
+        )}
+        {admin && m.simulation && (
+          <Button
+            variant="primary"
+            disabled={!online || !canSelect(m)}
+            title={!online ? t('offline') : !canSelect(m) ? t('profileSwitchBusy') : undefined}
+            onClick={() => add(true)}
+          >
+            <Plus />
+            {t('addLaser')}
+          </Button>
+        )}
       </Header>
+      {admin && adding && <EditProfile mode="add" draft={newLaser()} close={() => add(false)} />}
+      {admin && editing && (
+        <EditProfile
+          mode="manage"
+          draft={m.profile}
+          selected={editing}
+          close={() => edit(undefined)}
+        />
+      )}
       {!m.simulation && <UsbPanel />}
       {!m.simulation
         ? !m.usb?.active &&

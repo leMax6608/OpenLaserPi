@@ -1,8 +1,11 @@
+import { EditProfile } from '../features/machine/EditProfile'
+import { selectProfile, canRevise } from '../features/machine/profileActions'
+import { canSelect } from '../features/machine/profileDraft'
 import { newLaser } from '../features/newLaser'
 import { useEffect, useState } from 'react'
 import { ClipboardCheck, Copy, Download, Pencil, Plus, Trash2, Upload, Monitor } from 'lucide-react'
 import { api, post, loadJson } from '../api/http'
-import type { Entry, Profile, Port } from '../api/types'
+import type { Entry, Profile } from '../api/types'
 import { useApp } from '../components/context'
 import { useLang } from '../locales'
 import { ProfileHistory, ExportProfile, VersionsButton } from '../features/ProfileVersions'
@@ -10,196 +13,14 @@ import { FirmwareReport } from '../features/FirmwareReport'
 import { SimulationCopy } from '../features/SimulationCopy'
 import { HardwareLog } from '../features/hardware/HardwareLog'
 import type { Observation } from '../features/hardware/model'
-import {
-  Button,
-  Field,
-  FileButton,
-  Header,
-  IconButton,
-  Notice,
-  Modal,
-  Panel,
-} from '../components/ui'
-
-export function EditProfile({
-  draft,
-  copy = false,
-  save,
-  close,
-}: {
-  draft: Profile
-  copy?: boolean
-  save: (data: Profile) => void
-  close: () => void
-}) {
-  const { t } = useLang()
-  const { action } = useApp()
-  const [p, update] = useState(draft)
-  const [ports, found] = useState<Port[]>([])
-  const sim = p.protocol === 'simulator'
-  const change = (key: keyof Profile, v: unknown) => update({ ...p, [key]: v })
-  useEffect(() => {
-    if (!sim) void action(async () => found((await api<{ ports: Port[] }>('/machine/ports')).ports))
-  }, [sim, action])
-  return (
-    <Modal title={t('profile')} close={close} wide>
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          save(p)
-        }}
-      >
-        <p>{t('profileHelp')}</p>
-        <div className="form-grid">
-          {(['name', 'manufacturer', 'model', 'variant', 'firmware', 'module'] as const).map(
-            (k) => (
-              <Field key={k} label={t(k)}>
-                <input
-                  required={['name', 'manufacturer', 'model'].includes(k)}
-                  value={p[k]}
-                  maxLength={96}
-                  onChange={(e) => change(k, e.target.value)}
-                />
-              </Field>
-            ),
-          )}
-          {!sim && (
-            <>
-              <Field label={t('protocol')}>
-                <select value={p.protocol} onChange={(e) => change('protocol', e.target.value)}>
-                  {['grbl', 'grblhal', 'fluidnc'].map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </select>
-              </Field>
-              {ports.length > 0 && (
-                <Field label={t('setupPortChoice')}>
-                  <select
-                    value={ports.some((v) => v.path === p.port) ? p.port : ''}
-                    onChange={(e) => change('port', e.target.value)}
-                  >
-                    <option value="">{t('setupManual')}</option>
-                    {ports.map((port) => (
-                      <option key={port.path} value={port.path}>
-                        {port.description} · {port.path}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              )}
-              <Field label={t('port')}>
-                <input
-                  list="ports"
-                  value={p.port}
-                  onChange={(e) => change('port', e.target.value)}
-                />
-                <datalist id="ports">
-                  {ports.map((port) => (
-                    <option key={port.path} value={port.path}>
-                      {port.description}
-                    </option>
-                  ))}
-                </datalist>
-              </Field>
-              <Field label={t('baud')}>
-                <select value={p.baud} onChange={(e) => change('baud', +e.target.value)}>
-                  {[9600, 19200, 38400, 57600, 115200, 230400, 250000].map((n) => (
-                    <option key={n}>{n}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label={t('originLabel')}>
-                <select value={p.origin} onChange={(e) => change('origin', e.target.value)}>
-                  {['unknown', 'bottom-left', 'top-left', 'bottom-right', 'top-right'].map((v) => (
-                    <option key={v} value={v}>
-                      {t(v)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {(['xDirection', 'yDirection'] as const).map((k) => (
-                <Field label={t(k)} key={k}>
-                  <select value={p[k]} onChange={(e) => change(k, +e.target.value)}>
-                    <option value={1}>+1</option>
-                    <option value={-1}>−1</option>
-                  </select>
-                </Field>
-              ))}
-            </>
-          )}
-          <Field label={t('axes')}>
-            <select
-              value={p.axes}
-              onChange={(e) =>
-                update({
-                  ...p,
-                  axes: e.target.value as Profile['axes'],
-                  capabilities: { ...p.capabilities, rotary: e.target.value === 'XYA' },
-                })
-              }
-            >
-              {['XY', 'XYZ', 'XYA'].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </Field>
-          {(['width', 'height', 'maxFeed', 'maxPower', 'watts', 'zTravel'] as const)
-            .filter((k) => k !== 'zTravel' || p.axes === 'XYZ')
-            .map((k) => (
-              <Field
-                key={k}
-                label={
-                  t(k) +
-                  (['width', 'height', 'zTravel'].includes(k)
-                    ? ' (mm)'
-                    : k === 'maxFeed'
-                      ? ' (mm/min)'
-                      : '')
-                }
-              >
-                <input
-                  type="number"
-                  step={k === 'maxPower' ? 1 : 'any'}
-                  placeholder={t('unknown')}
-                  value={p[k] ?? ''}
-                  onChange={(e) => change(k, e.target.value === '' ? null : +e.target.value)}
-                />
-              </Field>
-            ))}
-        </div>
-        <h3>{t('capabilities')}</h3>
-        <div className="form-grid">
-          {(Object.keys(p.capabilities) as (keyof Profile['capabilities'])[]).map((k) => (
-            <label key={k} className="check">
-              <input
-                type="checkbox"
-                disabled={k === 'rotary'}
-                checked={p.capabilities[k]}
-                onChange={(e) =>
-                  change('capabilities', { ...p.capabilities, [k]: e.target.checked })
-                }
-              />
-              {t(k === 'homing' ? 'setupHoming' : k === 'door' ? 'setupPinDoor' : k)}
-            </label>
-          ))}
-        </div>
-        <Field label={t('notes')}>
-          <textarea value={p.notes} onChange={(e) => change('notes', e.target.value)} />
-        </Field>
-        <Button variant="primary" type="submit">
-          {t(copy ? 'activateCopy' : 'save')}
-        </Button>
-      </form>
-    </Modal>
-  )
-}
+import { Button, FileButton, Header, IconButton, Notice, Panel } from '../components/ui'
 
 export default function Profiles() {
   const { t, decimal } = useLang()
   const {
     status: { machine: m, profilesRevision, instance },
     admin,
+    online,
     action,
   } = useApp()
   const [versions, compare] = useState<string>()
@@ -207,7 +28,12 @@ export default function Profiles() {
   const [simulation, plan] = useState<Entry<Profile>>()
   const [exporting, share] = useState<Profile>()
   const [list, setList] = useState<Entry<Profile>[]>([])
-  const [draft, edit] = useState<{ row?: Entry<Profile>; data: Profile }>()
+  const [draft, edit] = useState<{
+    row?: Entry<Profile>
+    data: Profile
+    adding?: boolean
+    selected?: boolean
+  }>()
   const refresh = async () => setList(await api('/profiles'))
   useEffect(() => {
     let current = true
@@ -220,12 +46,11 @@ export default function Profiles() {
     }
   }, [action, profilesRevision, instance])
   const save = (data: Profile) =>
-    void action(async () => {
+    action(async () => {
       const row = draft?.row
       if (row) await api('/profiles/' + row.id + '?revision=' + row.revision, 'PUT', data)
       else await post('/profiles', data)
-      await refresh()
-      edit(undefined)
+      void action(refresh)
     }, t('saved'))
   return (
     <>
@@ -249,7 +74,7 @@ export default function Profiles() {
               }
             />
 
-            <Button variant="primary" onClick={() => edit({ data: newLaser() })}>
+            <Button variant="primary" onClick={() => edit({ data: newLaser(), adding: true })}>
               <Plus />
               {t('addLaser')}
             </Button>
@@ -309,47 +134,40 @@ export default function Profiles() {
                   {!row.builtin && <VersionsButton row={row} open={compare} />}
                   <IconButton
                     label={t('duplicate') + ' · ' + row.name}
-                    onClick={() => edit({ data: { ...row.data, name: row.name + ' 2' } })}
+                    onClick={() =>
+                      edit({ data: { ...row.data, name: row.name.slice(0, 93) + ' 2' } })
+                    }
                   >
                     <Copy />
                   </IconButton>
+                  {!row.builtin && (row.id !== m.profileId || canRevise(m)) && (
+                    <IconButton
+                      label={t('edit') + ' · ' + row.name}
+                      onClick={() =>
+                        edit({ row, data: row.data, selected: row.id === m.profileId })
+                      }
+                    >
+                      <Pencil />
+                    </IconButton>
+                  )}
                   {!row.builtin && row.id !== m.profileId && (
-                    <>
-                      <IconButton
-                        label={t('edit') + ' · ' + row.name}
-                        onClick={() => edit({ row, data: row.data })}
-                      >
-                        <Pencil />
-                      </IconButton>
-                      <IconButton
-                        label={t('delete') + ' · ' + row.name}
-                        onClick={() => {
-                          if (confirm(t('profileDelete', { name: row.name })))
-                            void action(async () => {
-                              await api(
-                                '/profiles/' + row.id + '?revision=' + row.revision,
-                                'DELETE',
-                              )
-                              await refresh()
-                            })
-                        }}
-                      >
-                        <Trash2 />
-                      </IconButton>
-                    </>
+                    <IconButton
+                      label={t('delete') + ' · ' + row.name}
+                      onClick={() => {
+                        if (confirm(t('profileDelete', { name: row.name })))
+                          void action(async () => {
+                            await api('/profiles/' + row.id + '?revision=' + row.revision, 'DELETE')
+                            await refresh()
+                          })
+                      }}
+                    >
+                      <Trash2 />
+                    </IconButton>
                   )}
                   <Button
-                    disabled={
-                      m.profileId === row.id ||
-                      !!m.job ||
-                      !!m.fault ||
-                      m.inspection ||
-                      m.usb?.active
-                    }
+                    disabled={m.profileId === row.id || !online || !canSelect(m)}
                     onClick={() =>
-                      void action(() =>
-                        post('/profiles/' + row.id + '/select?revision=' + row.revision),
-                      )
+                      void action(() => selectProfile(row, { instance, epoch: m.epoch }))
                     }
                   >
                     {t(m.profileId === row.id ? 'selected' : 'select')}
@@ -385,7 +203,16 @@ export default function Profiles() {
         />
       )}
       {exporting && <ExportProfile data={exporting} close={() => share(undefined)} />}
-      {draft && <EditProfile draft={draft.data} save={save} close={() => edit(undefined)} />}
+      {draft && (
+        <EditProfile
+          selected={draft.selected ? draft.row : undefined}
+          mode={draft.adding ? 'add' : 'manage'}
+          goToMachine
+          draft={draft.data}
+          save={save}
+          close={() => edit(undefined)}
+        />
+      )}
     </>
   )
 }

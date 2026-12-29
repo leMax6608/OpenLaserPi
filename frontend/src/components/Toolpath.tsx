@@ -1,3 +1,4 @@
+import { workpieceBounds } from '../features/preparation'
 import { Analysis } from './Extensions'
 import type { SourceRecord } from '../features/path/ProgramSource'
 import { PathSteps } from '../features/path/PathSteps'
@@ -10,25 +11,47 @@ import { useApp } from './context'
 import { Button, IconButton, KeyValue, Notice } from './ui'
 import { duration } from '../utils/format'
 
-export function PreviewSummary({ report, profile }: { report: Preview; profile: Profile }) {
+export function PreviewSummary({
+  report,
+  profile,
+  concise = false,
+}: {
+  report: Preview
+  profile: Profile
+  concise?: boolean
+}) {
   const { t, number } = useLang()
-  const b = report.frameBounds ?? report.markBounds ?? report.bounds
+  const b = workpieceBounds(report)
+  const size = number(b[2] - b[0]) + ' × ' + number(b[3] - b[1]) + ' mm'
+  const power = profile.maxPower ? number((100 * report.maxPower) / profile.maxPower, ' %') : '—'
+  const basics: [string, string][] = [
+    [t('bounds'), size],
+    [t('jobProgramTime'), duration(report.seconds)],
+    [t('pwm'), power],
+  ]
+  const detail: [string, string][] = [
+    [t('travel'), number(report.travel, ' mm')],
+    [t('mark'), number(report.burn, ' mm')],
+    [t('jobProgramFeed'), number(report.maxFeed, ' mm/min', 0)],
+  ]
+  const help = (
+    <small>
+      {t('previewInfo')} {t('powerHelp')}
+    </small>
+  )
   return (
     <>
-      <KeyValue
-        items={[
-          [t('bounds'), number(b[2] - b[0]) + ' × ' + number(b[3] - b[1]) + ' mm'],
-          [t('jobProgramTime'), duration(report.seconds)],
-          [t('travel'), number(report.travel, ' mm')],
-          [t('mark'), number(report.burn, ' mm')],
-          [t('jobProgramFeed'), number(report.maxFeed, ' mm/min', 0)],
-          [t('pwm'), number((100 * report.maxPower) / (profile.maxPower || 1), ' %')],
-        ]}
-      />
+      <KeyValue items={concise ? basics : [...basics, ...detail]} />
       <Analysis report={report} />
-      <small>
-        {t('previewInfo')} {t('powerHelp')}
-      </small>
+      {concise ? (
+        <details>
+          <summary>{t('jobDetailsMore')}</summary>
+          <KeyValue items={detail} />
+          {help}
+        </details>
+      ) : (
+        help
+      )}
     </>
   )
 }
@@ -47,6 +70,7 @@ export function Toolpath({
   inspectable = true,
   source,
   highlight,
+  frame,
 }: {
   report: Preview
   profile: Profile
@@ -56,6 +80,7 @@ export function Toolpath({
   inspectable?: boolean
   source?: SourceRecord
   highlight?: { first: number; last: number }
+  frame?: number
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const { t, theme, number, decimal } = useLang()
@@ -191,6 +216,14 @@ export function Toolpath({
           line(mx, my, mx - 6 * Math.cos(phi + delta), my - 6 * Math.sin(phi + delta))
       }
     }
+    if (frame !== undefined) {
+      // The preference affects only this overlay, never the controller command.
+      ctx.setLineDash([7, 4])
+      ctx.strokeStyle = color(frame > 0 ? 'cut' : 'accent-strong')
+      ctx.globalAlpha = 0.85 + frame * 0.0015
+      ctx.lineWidth = 2 + frame / 25
+      ctx.strokeRect(X(a), Y(d), (c - a) * scale, (d - b) * scale)
+    }
     ctx.globalAlpha = 1
     ctx.setLineDash([])
     ctx.lineWidth = 1.5
@@ -249,6 +282,7 @@ export function Toolpath({
     arrows,
     completed,
     highlight,
+    frame,
     open,
     current,
     x,

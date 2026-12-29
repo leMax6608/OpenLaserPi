@@ -1,14 +1,23 @@
 import { activeProfile } from './target'
 import { useState } from 'react'
-import { ChevronRight, Star } from 'lucide-react'
+import { ChevronRight, Plus, Star } from 'lucide-react'
 import type { Entry } from '../../api/types'
 import { useApp } from '../../components/context'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { useLang } from '../../locales'
-import { compatible, copySettings, operationName, recipeLabel } from './model'
+import { compatible, operationName, recipeLabel } from './model'
 import type { Recipe, Layer } from './model'
-import { matchesMaterial, stockId, stockLabel, stockNumber } from './materials'
-import type { Family } from './materials'
+import {
+  appliedEntry,
+  fitsArtwork,
+  matchesMaterial,
+  stockPatch,
+  stockId,
+  stockLabel,
+  stockNumber,
+} from './materials'
+import type { Family, Artwork } from './materials'
+import { MaterialSet } from './MaterialSet'
 import './materials.css'
 
 type Row = Entry<Recipe>
@@ -27,8 +36,10 @@ function Settings({
     group.entries.filter(({ data }) => (data.settings.operation === 'cut') === (family === 'cut'))
   const cuts = byType('cut'),
     lines = byType('engrave')
-  const [cutId, cut] = useState(cuts[0]?.id ?? '')
-  const [lineId, engrave] = useState(lines[0]?.id ?? '')
+  const [cutId, cut] = useState(() => appliedEntry(cuts, layer.cut)?.id ?? cuts[0]?.id ?? '')
+  const [lineId, engrave] = useState(
+    () => appliedEntry(lines, layer.engrave)?.id ?? lines[0]?.id ?? '',
+  )
   const [mode, activate] = useState<Family>(
     cuts.length && lines.length ? layer.process : cuts.length ? 'cut' : 'engrave',
   )
@@ -80,10 +91,11 @@ function Settings({
         variant="primary"
         disabled={!selectedCut && !selectedLine}
         onClick={() => {
-          const patch: Partial<Layer> = { process: target }
-          if (selectedCut) patch.cut = copySettings(selectedCut.data, selectedCut)
-          if (selectedLine) patch.engrave = copySettings(selectedLine.data, selectedLine)
-          apply(patch)
+          const patch = stockPatch(
+            [selectedCut, selectedLine].filter((r): r is Row => !!r),
+            target,
+          )
+          if (patch) apply(patch)
         }}
       >
         {t('stockSelect')}
@@ -95,25 +107,55 @@ function Settings({
 export function MaterialPicker({
   rows,
   layer,
+  kind,
   apply,
   close,
 }: {
   rows: Row[]
   layer: Layer
+  kind: Artwork
   apply: (patch: Partial<Layer>) => void
   close: () => void
 }) {
   const { t, language } = useLang()
   const {
-    status: { machine: m },
+    status: { machine: m, instance },
     notify,
   } = useApp()
+  const [creating, create] = useState(false)
+  const [initial] = useState({ profile: m.profileId, revision: m.revision, instance })
+  const changed =
+    initial.profile !== m.profileId ||
+    initial.revision !== m.revision ||
+    initial.instance !== instance
   const [search, find] = useState(''),
     [thickness, filter] = useState('')
   const [selection, choose] = useState<string>()
-  const available = rows.filter((row) =>
+  if (creating)
+    return (
+      <MaterialSet
+        rows={rows}
+        layer={layer}
+        kind={kind}
+        close={() => create(false)}
+        done={(saved, mode) => {
+          const patch = stockPatch(saved, mode)
+          if (patch) apply(patch)
+          close()
+        }}
+      />
+    )
+  if (changed)
+    return (
+      <Modal title={t('stockUse')} close={close}>
+        <Notice tone="error">{t('stockProfileChange')}</Notice>
+        <Button onClick={close}>{t('close')}</Button>
+      </Modal>
+    )
+  const suitable = rows.filter((row) =>
     compatible(row.data.settings, activeProfile(m), m.profileId, m.revision),
   )
+  const available = suitable.filter((row) => fitsArtwork(kind, row.data.settings.operation))
   const groups = new Map<string, StockGroup>()
   for (const row of available) {
     const d = row.data
@@ -137,33 +179,45 @@ export function MaterialPicker({
         Number(b.favorite) - Number(a.favorite) ||
         a.title.localeCompare(b.title, language, { numeric: true }),
     )
-  const active = visible.find((g) => g.id === selection) ?? visible[0]
+  const current = appliedEntry(available, layer[layer.process])
+  const active =
+    visible.find((g) => g.id === selection) ??
+    visible.find((g) => current && g.entries.includes(current)) ??
+    visible[0]
   return (
     <Modal title={t('stockUse') + ' · ' + layer.name} close={close} wide>
-      <p>{t('stockSelections')}</p>
-      <div className="stock-search">
-        <input
-          type="search"
-          aria-label={t('stockSearch')}
-          value={search}
-          placeholder={t('stockQuery')}
-          onChange={(e) => find(e.target.value)}
-        />
-        <select
-          aria-label={t('stockAnyThickness')}
-          value={thickness}
-          onChange={(e) => filter(e.target.value)}
-        >
-          <option value="">{t('stockAnyThickness')}</option>
-          {[...new Set(available.map((r) => r.data.thickness))]
-            .sort((a, b) => a - b)
-            .map((n) => (
-              <option value={n} key={n}>
-                {stockNumber(n, language)} mm
-              </option>
-            ))}
-        </select>
+      <div className="row between stock-new-row">
+        <p>{t('stockSelections')}</p>
+        <Button variant={available.length ? 'secondary' : 'primary'} onClick={() => create(true)}>
+          <Plus />
+          {t('stockNew')}
+        </Button>
       </div>
+      {available.length > 0 && (
+        <div className="stock-search">
+          <input
+            type="search"
+            aria-label={t('stockSearch')}
+            value={search}
+            placeholder={t('stockQuery')}
+            onChange={(e) => find(e.target.value)}
+          />
+          <select
+            aria-label={t('stockAnyThickness')}
+            value={thickness}
+            onChange={(e) => filter(e.target.value)}
+          >
+            <option value="">{t('stockAnyThickness')}</option>
+            {[...new Set(available.map((r) => r.data.thickness))]
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option value={n} key={n}>
+                  {stockNumber(n, language)} mm
+                </option>
+              ))}
+          </select>
+        </div>
+      )}
       {active ? (
         <div className="stock-selection">
           <div className="stock-list" role="group" aria-label={t('stockMatch')}>
@@ -212,9 +266,10 @@ export function MaterialPicker({
           />
         </div>
       ) : (
-        <p>{t(rows.length ? 'empty' : 'stockHelpNew')}</p>
+        <p>{t(available.length ? 'empty' : 'stockHelpNew')}</p>
       )}
-      {available.length < rows.length && <Notice>{t('stockOtherProfiles')}</Notice>}
+      {available.length < suitable.length && <small>{t('stockKindNote')}</small>}
+      {suitable.length < rows.length && <Notice>{t('stockOtherProfiles')}</Notice>}
       <div className="row end">
         <Button onClick={close}>{t('cancel')}</Button>
       </div>

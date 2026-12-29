@@ -215,12 +215,14 @@ export function KeyValue({ items }: { items: [ReactNode, ReactNode][] }) {
 }
 export function FileButton({
   label,
+  accessibleName,
   accept,
   multiple = false,
   choose,
   disabled = false,
 }: {
   label: ReactNode
+  accessibleName?: string
   accept: string
   multiple?: boolean
   choose: (files: File[]) => void
@@ -229,7 +231,11 @@ export function FileButton({
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
-      <Button disabled={disabled} onClick={() => input.current?.click()}>
+      <Button
+        aria-label={accessibleName}
+        disabled={disabled}
+        onClick={() => input.current?.click()}
+      >
         {label}
       </Button>
       <input

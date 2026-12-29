@@ -38,6 +38,33 @@ def wait_for(client, route, state):
     raise AssertionError(row)
 
 
+def test_preparing_from_a_preview_requires_the_same_machine_state(client):
+    file = upload(client)
+    job = queue(client, file)
+    snap = client.get("/api/status").json()
+    origin = {"instance": snap["instance"], "epoch": snap["machine"]["epoch"]}
+    endpoint = job + "/preflight"
+    for change in ({"instance": "f" * 32}, {"epoch": origin["epoch"] + 1}):
+        stale = client.post(endpoint, json={**origin, **change})
+        assert stale.status_code == 409 and stale.json()["code"] == "changedState"
+    assert client.post(endpoint, json={"instance": origin["instance"]}).is_error
+    response = client.post(endpoint, json=origin)
+    assert response.status_code == 200 and response.json()["approval"]
+    assert client.get(job).json()["state"] == "queued"
+    assert client.get("/api/status").json()["machine"]["state"] == "idle"
+    assert client.post("/api/profiles/simulator/select").status_code == 200
+    assert client.post(endpoint, json=origin).status_code == 409
+    assert (
+        client.post(
+            job + "/start", json={"approval": response.json()["approval"], "present": True}
+        ).status_code
+        == 409
+    )
+    # Fresh explicit review of the same queue entry is still possible.
+    check_job(client, job)
+    assert client.get("/api/jobs").json()["stats"]["queued"] == 1
+
+
 def test_lifecycle_and_immutable_history(client):
     f = upload(client)
     first = queue(client, f)

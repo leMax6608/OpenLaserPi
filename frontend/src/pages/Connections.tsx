@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { ArrowRight, ArrowLeft, Cable, Plus } from 'lucide-react'
-import { api, post } from '../api/http'
-import type { Entry, Profile } from '../api/types'
+import { api } from '../api/http'
 import { useApp } from '../components/context'
 import { Header, Panel, Button, Notice, KeyValue } from '../components/ui'
 import { useLang } from '../locales'
@@ -9,7 +8,8 @@ import { UsbPanel } from '../features/usb/UsbPanel'
 import { Inspection } from '../features/Inspection'
 import { Mqtt } from './Integrations'
 import { newLaser } from '../features/newLaser'
-import { EditProfile } from './Profiles'
+import { canRevise } from '../features/machine/profileActions'
+import { EditProfile } from '../features/machine/EditProfile'
 import { Configure } from '../features/cameras/Configure'
 import { Preview } from '../features/cameras/Preview'
 import type { Camera } from '../features/cameras/model'
@@ -17,18 +17,12 @@ import type { Camera } from '../features/cameras/model'
 function ProfileStep() {
   const { t } = useLang()
   const {
-    action,
     status: { machine: m },
     online,
   } = useApp()
   const [dialog, open] = useState(false)
   const p = m.profile
-  const save = (value: Profile) =>
-    void action(async () => {
-      const row = await post<Entry<Profile>>('/profiles', value)
-      open(false)
-      await post('/profiles/' + row.id + '/select?revision=' + row.revision)
-    }, t('saved'))
+  const edit = canRevise(m)
   return (
     <div className="two-col">
       <Panel title={t('profile')}>
@@ -54,15 +48,17 @@ function ProfileStep() {
           disabled={!online || !!m.job || !!m.fault || m.inspection || m.usb?.active}
         >
           <Cable />
-          {t(m.simulation ? 'addLaser' : 'configureCopy')}
+          {t(m.simulation ? 'addLaser' : edit ? 'profileRevise' : 'configureCopy')}
         </Button>
         <small>{t('profileHelp')}</small>
         {dialog && (
           <EditProfile
-            copy={!m.simulation}
-            draft={m.simulation ? newLaser() : { ...p, name: p.name.slice(0, 93) + ' 2' }}
+            mode={m.simulation ? 'add' : edit ? 'manage' : 'copy'}
+            selected={edit ? { id: m.profileId, revision: m.revision } : undefined}
+            draft={
+              m.simulation ? newLaser() : edit ? p : { ...p, name: p.name.slice(0, 93) + ' 2' }
+            }
             close={() => open(false)}
-            save={save}
           />
         )}
       </Panel>
@@ -176,10 +172,10 @@ function Summary() {
 
 export default function Connections() {
   const { t } = useLang()
-  const { admin, navigate } = useApp()
+  const { admin, navigate, path } = useApp()
   const [index, show] = useState(0)
   const heading = useRef<HTMLSpanElement>(null)
-  const plan = location.hash.split('/')[2]?.split('-') ?? ['profile', 'camera', 'mqtt']
+  const plan = path.split('/')[1]?.split('-') ?? ['profile', 'camera', 'mqtt']
   const order = [...['profile', 'camera', 'mqtt'].filter((k) => plan.includes(k)), 'summary']
   const step = order[index] ?? 'summary'
   const title =

@@ -45,14 +45,20 @@ test('USB setup uses enumeration only, and snapshots stay separate from live sta
   })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/#/connections/profile')
-  await expect(page.getByText('Choose a serial device in a profile copy first.')).toBeVisible()
+  await expect(page.getByText('Choose the USB device under Edit laser.')).toBeVisible()
   await expect(button('Inspect controller')).toBeDisabled()
-  await button('Configure a profile copy').click()
+  await button('Edit laser').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Detected devices').selectOption(device.path)
   await dialog.getByLabel('Baud rate').selectOption('115200')
   await scan(page)
-  await button('Save and select copy').click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  expect((await (await page.request.get('/api/status')).json()).machine).toMatchObject({
+    profileId: example,
+    revision: 2,
+  })
+  expect(await (await page.request.get('/api/profiles')).json()).toHaveLength(2)
   await expect(page.getByText('Fixture 01')).toBeVisible()
   await expect(button('Inspect controller')).toBeDisabled()
   expect(probes).toBe(0)

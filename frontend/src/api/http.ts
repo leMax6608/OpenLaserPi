@@ -3,6 +3,7 @@ export class ApiError extends Error {
     public code: string,
     public status = 400,
     public line?: number,
+    public usb?: unknown,
   ) {
     super(code)
   }
@@ -34,7 +35,7 @@ export async function request(
     const detail = await response.json().catch(() => ({ code: 'internal' }))
     if (response.status === 401 && url != '/login' && url != '/me')
       window.dispatchEvent(new Event('sessionexpired'))
-    throw new ApiError(detail.code ?? 'internal', response.status, detail.line)
+    throw new ApiError(detail.code ?? 'internal', response.status, detail.line, detail.usb)
   }
   return response
 }

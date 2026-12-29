@@ -2,8 +2,11 @@ import { useEffect, useState, useRef } from 'react'
 import {
   CopyPlus,
   Circle,
+  Scaling,
+  SlidersHorizontal,
   FileCode2,
-  Frame,
+  Move,
+  Scan,
   PanelRightOpen,
   PanelRightClose,
   FolderOpen,
@@ -18,6 +21,7 @@ import {
   Undo2,
   Upload,
 } from 'lucide-react'
+import { designTypes, isProgram, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
 import { api, ApiError, jsonFile, post } from '../api/http'
 import type { Entry, Asset } from '../api/types'
 import { readyForWork } from '../features/usb/review'
@@ -37,6 +41,7 @@ import { usePresets } from '../features/studio/usePresets'
 import { RecipeEditor } from '../features/studio/RecipeEditor'
 import { GridSettings } from '../features/studio/GridSettings'
 import { Review } from '../features/studio/Review'
+import { PlaceDialog } from '../features/studio/PlaceDialog'
 import {
   duplicate,
   id,
@@ -53,8 +58,7 @@ import {
 } from '../features/studio/model'
 import type { Design, Imported, Kind, Point, Recipe, Shape } from '../features/studio/model'
 
-type Draft = { project: Design; revision?: number }
-type EditorInitial = { project: Design; row?: Entry<Design>; dirty: boolean }
+import { localKey, readDraft, type EditorInitial } from '../features/studio/drafts'
 type TextValue = { text: string; object?: Shape }
 const validName = (s: string) => !!s.trim() && !s.includes('/') && !s.includes('\\')
 const keyValid = (key: string) => /^[a-zA-Z0-9_-]+$/.test(key)
@@ -81,38 +85,61 @@ export default function Studio() {
     canOperate,
     notify,
     navigate,
-    status: { machine: m },
+    status: { machine: m, instance },
+    studio,
+    path: viewPath,
   } = useApp()
   const [initial, show] = useState<EditorInitial>()
   const [error, failed] = useState(false)
   const [unit, choose] = useState<string>()
-  const key = location.hash.split('/')[2],
-    asset = location.hash.split('/')[3]
+  const key = viewPath.split('/')[1],
+    asset = viewPath.split('/')[2]
   const [profile] = useState(() => ({ key: m.profileId, binding: selectedBinding(m) }))
-  const stored = 'studio.' + user.id + '.' + (key === 'asset' ? 'asset.' + asset : key || 'new')
+  const stored = localKey(user.id, key, asset)
   useEffect(() => {
+    if (initial) return
     let alive = true
     void action(async () => {
       let project: Design = { ...newDesign(t, profile.key), machineBinding: profile.binding }
       let row: Entry<Design> | undefined
-      if (key && key !== 'new' && key !== 'asset') {
+      const editing = key && key !== 'new' && key !== 'asset'
+      const previous = studio.last.current
+      const cached =
+        canOperate && previous?.instance === instance && previous.stored === stored
+          ? previous
+          : null
+      let draft
+      if (canOperate && !cached) {
+        try {
+          draft = readDraft(sessionStorage, stored)
+        } catch {
+          notify(t('error.unsaved'), true)
+        }
+      }
+      if (editing) {
         if (!keyValid(key)) throw new ApiError('invalid')
-        row = await api('/projects/' + key)
-        project = row!.data
+        try {
+          row = await api<Entry<Design>>('/projects/' + key)
+          project = row.data
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 404 && (cached?.dirty || draft))) throw e
+        }
       }
       if (!alive) return
-      const draft = canOperate ? sessionStorage.getItem(stored) : null
-      if (draft) {
-        const value = JSON.parse(draft) as Draft
-        if (confirm(t('confirmDraft'))) {
-          if (row && row.revision !== value.revision) {
-            notify(t('draftOutdated'), true)
-            row = undefined
-          } else notify(t('recovered'))
-          show({ project: value.project, dirty: true, row })
-          return
-        }
-        sessionStorage.removeItem(stored)
+      if (
+        cached &&
+        (cached.dirty || cached.row) &&
+        (!editing || (row && cached.row?.revision === row.revision))
+      ) {
+        show(cached)
+        return
+      }
+      const restored = cached?.dirty ? cached : draft
+      if (restored) {
+        const outdated = !!editing && (!row || row.revision !== draft?.revision)
+        if (!outdated) notify(t('recovered'))
+        show({ project: restored.project, dirty: true, row: outdated ? undefined : row, outdated })
+        return
       }
       if (key === 'asset' && asset) {
         try {
@@ -134,14 +161,20 @@ export default function Studio() {
           throw e
         }
       }
-      if (alive) show({ project, row, dirty: key === 'asset' })
+      if (alive)
+        show({
+          project,
+          row,
+          dirty: key === 'asset',
+          imported: key === 'asset' ? project.objects.at(-1) : undefined,
+        })
     }).then((ok) => {
       if (alive && !ok) failed(true)
     })
     return () => {
       alive = false
     }
-  }, [action, t, key, asset, unit, stored, profile, canOperate, notify])
+  }, [initial, action, t, key, asset, unit, stored, profile, canOperate, notify, studio, instance])
   return initial ? (
     <Editor initial={initial} stored={stored} />
   ) : unit === '' ? (
@@ -175,26 +208,40 @@ function Units({ close, select }: { close: () => void; select: (unit: string) =>
 function Editor({ initial, stored }: { initial: EditorInitial; stored: string }) {
   const { t } = useLang()
   const {
-    status: { machine: m },
+    status: { machine: m, instance },
+    studio,
+    path: viewPath,
     action,
     canOperate,
     notify,
     navigate,
+    savedProject,
     online,
   } = useApp()
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const [project, set] = useState(initial.project)
   const [row, record] = useState(initial.row)
-  const [saved, mark] = useState(initial.dirty ? undefined : initial.project)
+  const [saved, mark] = useState(initial.dirty ? initial.focus?.saved : initial.project)
   const dirty = project !== saved
-  const [past, before] = useState<Design[]>([])
-  const [future, after] = useState<Design[]>([])
+  const [past, before] = useState<Design[]>(initial.focus?.past ?? [])
+  const [future, after] = useState<Design[]>(initial.focus?.future ?? [])
   const clipboard = useRef<{ objects: Shape[]; machine: string; step: number } | undefined>(
     undefined,
   )
-  const [locked, lock] = useState(false)
-  const [selected, choose] = useState<string[]>([])
-  const [active, setLayer] = useState(project.layers[0].id)
-  const [tab, show] = useState('layers')
+  const [locked, lock] = useState(initial.focus?.locked ?? false)
+  const [selected, choose] = useState<string[]>(
+    initial.focus?.selected ?? (initial.imported ? [initial.imported.id] : []),
+  )
+  const [active, setLayer] = useState(
+    initial.focus?.active ?? initial.imported?.layer ?? project.layers[0].id,
+  )
+  const [tab, show] = useState(initial.focus?.tab ?? (initial.imported ? 'objects' : 'layers'))
   const [path, draw] = useState<Point[] | null>(null)
   const { rows: recipes, reload } = usePresets()
   const [recipe, savePreset] = useState<Recipe>()
@@ -204,16 +251,52 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [transfer, adapt] = useState(false)
   const [review, preview] = useState<'program' | 'frame' | null>(null)
   const [focusMode, focusCanvas] = useState(false)
+  const [placing, place] = useState(false)
   const [busy, wait] = useState(false)
   const [dxf, units] = useState<File>()
   const [pdf, documentFile] = useState<File>()
   const layer = project.layers.find((l) => l.id === active) ?? project.layers[0]
   const objects = project.objects.filter((o) => selected.includes(o.id))
+  const [outdated, detach] = useState(!!initial.outdated)
+  useEffect(() => {
+    if (!canOperate) return
+    // The URL can already point at the next page while this editor is still mounted.
+    studio.remember(viewPath)
+    studio.last.current = {
+      instance,
+      stored,
+      project,
+      row,
+      dirty,
+      outdated,
+      focus: { active, selected, tab, locked, past, future, saved },
+    }
+  }, [
+    studio,
+    viewPath,
+    canOperate,
+    instance,
+    stored,
+    project,
+    row,
+    dirty,
+    outdated,
+    active,
+    selected,
+    tab,
+    locked,
+    past,
+    future,
+    saved,
+  ])
   useEffect(() => {
     if (!canOperate) return
     try {
       if (dirty)
-        sessionStorage.setItem(stored, JSON.stringify({ revision: row?.revision, project }))
+        sessionStorage.setItem(
+          stored,
+          JSON.stringify({ revision: row?.revision, project, updated: Date.now() / 1000 }),
+        )
       else sessionStorage.removeItem(stored)
     } catch {
       notify(t('error.unsaved'), true)
@@ -353,19 +436,48 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     }
     await exclusive(async () => {
       const updating = row && !copy
-      const value = await api<Entry<Design>>(
-        updating ? '/projects/' + row.id + '?revision=' + row.revision : '/projects',
-        updating ? 'PUT' : 'POST',
-        project,
-      )
-      if (!updating) {
-        sessionStorage.removeItem(stored)
-        navigate('workspace/' + value.id)
-      } else {
-        record(value)
-        mark(project)
+      let value: Entry<Design>
+      try {
+        value = await api<Entry<Design>>(
+          updating ? '/projects/' + row.id + '?revision=' + row.revision : '/projects',
+          updating ? 'PUT' : 'POST',
+          project,
+        )
+      } catch (error) {
+        if (
+          updating &&
+          error instanceof ApiError &&
+          ['conflict', 'notFound'].includes(error.code)
+        ) {
+          if (mounted.current) {
+            record(undefined)
+            mark(undefined)
+            detach(true)
+            notify(t('draftOutdated'), true)
+          }
+          return
+        }
+        throw error
       }
-    }, t('saved'))
+      if (!mounted.current) return
+      if (copy) {
+        notify(t('saved'))
+        navigate('workspace/' + value.id)
+        return
+      }
+      if (!updating) {
+        if (!savedProject(value.id)) return
+        try {
+          sessionStorage.removeItem(stored)
+        } catch {
+          notify(t('error.unsaved'), true)
+        }
+      }
+      record(value)
+      mark(project)
+      detach(false)
+      notify(t('saved'))
+    })
   }
   function addShape(data: Imported, name: string, interval?: number) {
     const result = importShape(project, layer, data, name, t)
@@ -380,6 +492,19 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     documentFile(undefined)
     units(undefined)
   }
+  const drop = useFileDrop(canOperate && online && !busy && !path && !errors.invalid, (files) => {
+    if (files.length !== 1) {
+      notify(t('fileDropOne'), true)
+      return
+    }
+    const file = files[0]
+    if (isProgram(file.name)) {
+      void exclusive(async () => {
+        const saved = await uploadFile(file)
+        if (mounted.current) navigate(libraryRoute(saved))
+      })
+    } else void upload(file)
+  })
   async function upload(file: File, unit = '') {
     if (file.name.toLowerCase().endsWith('.pdf')) {
       documentFile(file)
@@ -480,10 +605,47 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
   })
+  function jump(to: 'drawing' | 'process' | 'size') {
+    if (to === 'drawing') {
+      document.querySelector<HTMLElement>('.studio-actions')?.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+      return
+    }
+    focusCanvas(false)
+    if (errors.invalid) {
+      requestAnimationFrame(() => errors.focus())
+      return
+    }
+    if (to === 'size') show('objects')
+    else {
+      nodes.exit()
+      const useSelection =
+        objects.length === 1 ||
+        (objects.length > 1 && objects.every((o) => o.layer === layer.id && !o.override))
+      show(useSelection ? 'objects' : 'layers')
+    }
+    requestAnimationFrame(() => {
+      const panel = document.querySelector<HTMLElement>('.inspector')
+      const target = panel?.querySelector<HTMLElement>('[data-studio-jump="' + to + '"]') ?? panel
+      if (!target) return
+      target.focus({ preventScroll: true })
+      const top = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0
+      window.scrollBy(0, target.getBoundingClientRect().top - top - 12)
+    })
+  }
   const available = project.objects.some(
     (o) => project.layers.find((l) => l.id === o.layer)?.visible,
   )
   const mismatch = !fitsMachine(project, m)
+  const placeIssue = !available
+    ? 'placeEmpty'
+    : mismatch
+      ? 'transferChange'
+      : !workArea(m, online).known
+        ? 'placeUnknown'
+        : errors.invalid
+          ? 'studioInputError'
+          : null
   const blocked =
     !online ||
     busy ||
@@ -495,7 +657,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
 
   return (
     <>
-      <header className="studio-actions row">
+      <header tabIndex={-1} className="studio-actions row">
         <h1>{t('workspace')}</h1>
         <div className="project-id grow">
           <input
@@ -532,22 +694,26 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               <Ruler />
             </IconButton>
             <FileButton
+              accessibleName={t('importDesign')}
               disabled={busy}
               label={
                 <>
                   <Upload />
-                  {t('importDesign')}
+                  <span className="wide-action">{t('importDesign')}</span>
+                  <span className="narrow-action">{t('import')}</span>
                 </>
               }
-              accept=".svg,.dxf,.png,.jpeg,.jpg,.bmp,.pdf"
+              accept={designTypes + ',.pdf'}
               choose={(files) => void upload(files[0])}
             />
             <Button
+              aria-label={t('saveProject')}
               disabled={busy || errors.invalid || !validName(project.name)}
               onClick={() => void save()}
             >
               <Save />
-              {t('saveProject')}
+              <span className="wide-action">{t('saveProject')}</span>
+              <span className="narrow-action">{t('save')}</span>
             </Button>
             {row && (
               <IconButton
@@ -558,30 +724,57 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                 <CopyPlus />
               </IconButton>
             )}
-            <IconButton
-              label={t('frameStudio')}
+            <Button
+              aria-label={t('placeTitle')}
+              title={t(placeIssue ?? 'placeTitle')}
+              disabled={!!placeIssue || busy || !!path}
+              onClick={() => place(true)}
+            >
+              <Move />
+              {t('placeShort')}
+            </Button>
+            <Button
+              aria-label={t('frameStudio')}
+              title={t('frameStudio')}
               disabled={blocked}
               onClick={() => preview('frame')}
             >
-              <Frame />
-            </IconButton>
-            <Button
-              variant="primary"
-              title={
-                !available
-                  ? t('studioHint')
-                  : mismatch
-                    ? t('transferChange')
-                    : !m.simulation && !readyForWork(m)
-                      ? t('usbPrepare')
-                      : t('review')
-              }
-              disabled={blocked}
-              onClick={() => preview('program')}
-            >
-              <FileCode2 />
-              {t('generate')}
+              <Scan />
+              {t('frameShort')}
             </Button>
+            <div className="studio-dock">
+              <Button variant="ghost" disabled={busy} onClick={() => jump('drawing')}>
+                <PenTool />
+                {t('drawing')}
+              </Button>
+              <Button variant="ghost" disabled={busy} onClick={() => jump('process')}>
+                <SlidersHorizontal />
+                {t('process')}
+              </Button>
+              <Button variant="ghost" disabled={busy} onClick={() => jump('size')}>
+                <Scaling />
+                {t('mobileSize')}
+              </Button>
+              <Button
+                variant="primary"
+                aria-label={t('generate')}
+                title={
+                  !available
+                    ? t('studioHint')
+                    : mismatch
+                      ? t('transferChange')
+                      : !m.simulation && !readyForWork(m)
+                        ? t('usbPrepare')
+                        : t('review')
+                }
+                disabled={blocked}
+                onClick={() => preview('program')}
+              >
+                <FileCode2 />
+                <span className="wide-action">{t('generate')}</span>
+                <span className="narrow-action">{t('gcode')}</span>
+              </Button>
+            </div>
           </>
         )}
         {!canOperate && (
@@ -597,6 +790,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           {focusMode ? <PanelRightOpen /> : <PanelRightClose />}
         </IconButton>
       </header>
+      {outdated && <Notice>{t('draftOutdated')}</Notice>}
       {!canOperate && <Notice tone="info">{t('readOnly')}</Notice>}
       {(!m.profile.width || !m.profile.height) && <Notice>{t('areaUnknown')}</Notice>}
       {errors.invalid && (
@@ -624,7 +818,18 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           )}
         </Notice>
       )}
-      <div className={'studio-grid' + (focusMode ? ' focus-canvas' : '')} inert={busy}>
+      <div
+        className={'studio-grid' + (focusMode ? ' focus-canvas' : '')}
+        inert={busy}
+        {...drop.handlers}
+      >
+        {drop.over && (
+          <div className="studio-drop" role="status">
+            <Upload />
+            <b>{t('fileDropStudio')}</b>
+            <small>{t('fileDropProgram')}</small>
+          </div>
+        )}
         <Bed
           nodes={nodes}
           locked={locked}
@@ -692,6 +897,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           dirty={dirty}
           recipes={recipes ?? []}
           close={() => adapt(false)}
+        />
+      )}
+      {placing && (
+        <PlaceDialog
+          project={project}
+          selected={selected}
+          change={change}
+          close={() => place(false)}
         />
       )}
       {grid && <GridSettings project={project} change={change} close={() => configure(false)} />}

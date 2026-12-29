@@ -2,6 +2,52 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Two-step setup · 2026-12-29
+
+On macOS arm64, Chromium completed four first-run workflows. Covered a signed-in simulator, optional camera and MQTT steps, trusted-browser recovery, an imported profile, correction of a rejected setup code, and creating a custom profile without an extra connection wizard. The USB case issued only the setup POST and remained disconnected. The LAN code rejection was injected at the browser boundary. The 37 API, device-login and account tests exercised server behavior separately. Reviewed English and German screens at desktop, 390 px and 320 px, including dark mode, keyboard focus and axe checks. Production build, static checks and 140 client tests passed.
+
+## Navigation and recovery · 2026-12-29
+
+On macOS arm64, the original 79-test Chromium suite passed. A longer WebKit run exposed a race between updating the location and retiring the Studio editor. The sidebar could remember a job URL as the last drawing. Views now use the mounted route. Two Firefox workflows now wait for the intended page and use the mobile menu after sign-in. Regression tests interleaved navigation with an edit, blocked a page bundle, verified that machine status and menu stayed accessible, then retried explicitly. After the fixes 12 selected Chromium, seven WebKit and four Firefox tests passed. Static checks and isolated Vite builds passed.
+
+## Opening files directly · 2026-12-29
+
+On macOS arm64, 29 targeted storage tests and three Chromium journeys passed. Covered dashboard and Studio drops, reusing an unchanged upload, numbered copies for different files with the same name, Unicode limits, concurrent saves and a generated program with matching bytes. The original source and its recorded process stayed intact. The full server suite passed 1,482 tests with one Linux-only device check skipped. All 140 client tests, 10 AVR emulator tests and 15 selected browser journeys each in WebKit and Firefox passed. These checks used simulation, fixtures and pseudo-terminals only.
+
+## Returning to a design · 2026-12-29
+
+On macOS arm64, 140 client tests, seven selected Chromium journeys, lint, formatting, type checks and build passed. Covered two independent tab drafts, reload, cancellation and confirmed discard, preserving selection across pages, job return without approval reuse or duplicate queue entries, and three concurrent changes. A deleted or edited server project and a write conflict each required a separate explicit save. The other editor's revision stayed intact.
+
+## Mobile Studio and first save · 2026-12-29
+
+On macOS arm64, Chromium passed 14 targeted journeys. Both languages passed toolbar layout checks at 320, 360, 375, 430, 540 and 740 CSS pixels. Verified 125% zoom, selection and undo history survived first save, invalid input redirected focus, and geometry and process shortcuts stayed in view. Reviewed actual phone captures and fixed two German accessible name mismatches. Desktop and tablet used the full toolbar. Production build, static checks, 138 client tests and 12 package tests passed. These are emulated viewport sizes, not physical touch device results.
+
+## Material settings on the selection · 2026-12-29
+
+On macOS arm64, 138 client tests and 28 targeted Chromium tests passed. Created a personal pair for *Holz, 4 mm* without leaving Studio. Changing the layer copy to 12.5% and 970 mm/min generated `S125` and `F970` at the simulator's scale of 1000. The stored cut preset stayed at 13.5% and 980 mm/min. The engraving slot retained 5% and 23 mm/s. These are software fixtures only. Also exercised an independent object override, a changed machine during entry, raster-only selection, German phone and desktop layouts and automated accessibility checks. Format, lint, type checks and the production build passed.
+
+## Studio placement · 2026-12-29
+
+On macOS arm64, 136 client tests passed, including nine anchors on a shifted bed and repeated placement of a rotated shape across 360 angles on material in inches. Chromium verified an 80 × 50 mm design at X 69.5, Y 44.5 on 154 × 99 mm material. The compiled frame ended at X 149.5, Y 94.5. Undo restored the old position. Another test rejected applying a placement after a second client changed work zero. Reviewed 360 px and desktop screenshots and ran accessibility checks.
+
+The ten recent USB and preparation journeys also passed on WebKit and Firefox 162.0.1. On macOS 27 the bundled Firefox initially failed before launching. Used a separate app-data name in a private test copy following [Playwright issue 42768](https://github.com/microsoft/playwright/issues/42768). No access to existing Firefox profiles was required.
+
+## USB failure reports · 2026-12-29
+
+On macOS arm64 with Python 3.12.16 the full suite passed **1,475 tests** with one Linux-specific device test skipped. **156 focused tests** covered inspection, survey and isolated status, including a valid ordered ESP32 prefix, incomplete and repeated startup lines, alarms before output, partial and legacy frames, ticket replay and redaction. Ten tests passed on emulated GRBL 1.1h. The simulated frame reported PWM zero.
+
+**124 client tests** and five targeted Chromium journeys passed after the USB changes. The private terminal returned a comma-separated status. The German phone view identified the phase and baud rate, and the downloaded JSON contained only version, stage, class, counts and baud. Checked the phone screenshot. Format, lint, type, build and dependency checks passed under the documented audit policy. No physical device or actual S30 reply was available.
+
+## Shorter preparation and setup · 2026-12-29
+
+- macOS arm64, Chromium. **62 browser tests passed** in 4.9 minutes. Checked the two required laser fields, a disconnected profile revision, a preserved drawing during a profile change, in-place completion of a custom S30 5 W record on a PTY, a 360 px USB setup, independent GPIO input validation and duplicate-free preflight retry. Confirmed no automatic connection, motion or job start. Reviewed actual desktop and phone screenshots, including the [German review dialog](../screenshots/prepare-de.png).
+- TypeScript. **122 tests passed**. Format, lint, type checks and production build passed. Python 3.12.16 on macOS. **1,438 passed**, one Linux-only test skipped and one packaging assertion failed because the new screenshot was added during the run. Updated the release inventory and reran all **60 documentation tests** successfully.
+- The rerun on main also reported `uncertain` before an injected alarm. We could not establish the underlying fault from that report. Local instrumentation measured a 132 ms full collection during a PTY test after hundreds of other FastAPI instances. The PTY modules now schedule garbage collection before acquiring the first local input. Collection remains enabled. During a repeat of the full suite, both full collections in these modules occurred during setup. A failed test start now reports the worker fault separately. No production timer or authorization check changed.
+
+## USB test timing · 2026-12-29
+
+The [main run after PR 32](https://github.com/leMax6608/OpenLaserPi/actions/runs/52435973854) hit a stale local sample in the private PTY fixture before the logout test could start. A delay longer than the 250 ms sample interval reproduced the fault locally before worker acquisition. The fixture now constructs its input on the USB worker. The watchdog and all production limits are unchanged. On macOS arm64, 215 local USB API, worker and input tests then passed, including a deliberate stall after acquisition, which must still raise `localStale`.
+
 ## USB diagnostics, accounts and framing · 2026-12-29
 
 | Environment | Result |

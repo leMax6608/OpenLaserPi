@@ -5,6 +5,9 @@ import { cellRecipe, cellValues, cellId, moveCell } from '../src/features/studio
 import { translator } from '../src/locales'
 import {
   appliedEntry,
+  artwork,
+  fitsArtwork,
+  stockPatch,
   blankChoice,
   convertSpeed,
   changedSettings,
@@ -21,6 +24,7 @@ import {
   makeShape,
   newDesign,
   newRecipe,
+  newProcess,
   pwmTarget,
 } from '../src/features/studio/model'
 import type { Recipe } from '../src/features/studio/model'
@@ -211,5 +215,89 @@ describe('unit changes preserve the compiled feed', () => {
     const draft = { ...blankChoice(true), speed: '400', power: '0,01' }
     expect(validChoice(draft, { ...profile, maxPower: 1000 })).toBe(false)
     expect(validChoice(draft, { ...profile, maxPower: 10000 })).toBe(true)
+  })
+})
+
+describe('Direct Studio material selection', () => {
+  it('updates both slots in one edit, never mutates the stock records and rejects ambiguity', () => {
+    const line = quickRecipe(
+      'engrave',
+      stock,
+      { ...choice, power: '2' },
+      profile,
+      'simulator',
+      false,
+      '',
+      'en',
+      translator('en'),
+    )
+    const second = { ...row, data: line, id: 'b' }
+    const patch = stockPatch([second, row], 'cut')
+    expect(patch).toMatchObject({
+      process: 'cut',
+      cut: { power: 9.5, stock: { id: 'a' } },
+      engrave: { power: 2, stock: { id: 'b' } },
+    })
+    patch!.cut!.power = 12
+    expect(single.settings.power).toBe(9.5)
+    expect(stockPatch([second], 'cut')).toEqual({ process: 'engrave', engrave: patch!.engrave })
+    expect(stockPatch([row], 'engrave')).toEqual({
+      process: 'cut',
+      cut: expect.objectContaining({ power: 9.5 }),
+    })
+    expect(stockPatch([], 'engrave')).toBeUndefined()
+    expect(stockPatch([second, second], 'engrave')).toBeUndefined()
+    expect(stockPatch([second, row], 'engrave')?.process).toBe('engrave')
+  })
+  it('distinguishes inherited geometry from object overrides and enforces raster intent', () => {
+    const image = makeShape('image', 'Sky', 'a', 0, 0)
+    const shape = makeShape('ellipse', 'Plate', 'a', 0, 0)
+    expect(artwork([image, shape])).toBe('mixed')
+    expect(artwork([{ ...image, override: newProcess('raster') }, shape])).toBe('vector')
+    expect(artwork([image, { ...shape, override: newProcess('line') }])).toBe('image')
+    expect(artwork([])).toBe('empty')
+    for (const kind of ['empty', 'image', 'vector', 'mixed'] as const) {
+      expect(fitsArtwork(kind, 'raster')).toBe(kind === 'image' || kind === 'empty')
+      for (const op of ['cut', 'line', 'fill'] as const)
+        expect(fitsArtwork(kind, op)).toBe(kind === 'vector' || kind === 'empty')
+    }
+    const original = {
+      ...newProcess('raster'),
+      power: 90,
+      interval: 0.31,
+      mode: 'dither' as const,
+      invert: true,
+      passes: 2,
+      air: true,
+    }
+    const recipe = quickRecipe(
+      'engrave',
+      stock,
+      choice,
+      profile,
+      'simulator',
+      false,
+      '',
+      'de',
+      t,
+      3,
+      original,
+    )
+    expect(recipe.settings).toMatchObject({
+      power: 9.5,
+      speed: 42,
+      passes: 1,
+      air: false,
+      operation: 'raster',
+      interval: 0.31,
+      mode: 'dither',
+      invert: true,
+      profileRevision: 3,
+    })
+    expect(recipe.name).toMatch(/Rastergravur$/)
+    expect(
+      quickRecipe('cut', stock, choice, profile, 'simulator', false, '', 'de', t, 3, original)
+        .settings.operation,
+    ).toBe('cut')
   })
 })

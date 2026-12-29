@@ -31,6 +31,7 @@ from openlaserpi.controllers.qualification import (
 )
 from openlaserpi.core import Problem, check
 from openlaserpi.gcode.model import Point
+from openlaserpi.transport.readback import Readback
 from openlaserpi.transport.trace import Trace
 
 INTERVAL = 0.235
@@ -43,6 +44,13 @@ ROM_LINE = re.compile(
     rb"(?:ets [A-Za-z]{3} +[0-9]{1,2} [0-9]{4} [0-9:]{8}|rst:0x[0-9a-fA-F]+ ?\([A-Z0-9_]+\),boot:0x[0-9a-fA-F]+ ?\([A-Z0-9_]+\)|"
     rb"configsip: [0-9]+, SPIWP:0x[0-9a-fA-F]+|clk_drv:0x[0-9a-fA-F]+(?:,[a-z0-9_]+:0x[0-9a-fA-F]+){1,6}|"
     rb"mode:[A-Z]+, clock div:[0-9]+|load:0x[0-9a-fA-F]+,len:[0-9]+|entry 0x[0-9a-fA-F]+)"
+)
+# The public S30 source emits this ordered prefix in a non-compatibility
+# build. Only an isolated one-shot status test may recognize the prefix.
+ESP_INFO = (
+    re.compile(rb"\[MSG:Grbl_ESP32 Ver 1\.1h Date 20220925\]"),
+    re.compile(rb"\[MSG:Compiled with ESP32 SDK:[vV]?[0-9][A-Za-z0-9._+-]{1,63}\]"),
+    re.compile(rb"\[MSG:Using machine:[A-Za-z0-9][A-Za-z0-9_. -]{0,62}\]"),
 )
 LOCK_NOTICE = "[MSG:'$H'|'$X' to unlock]"
 QUERIES = {"$I", "$$", "$G", "$#", "$N"}
@@ -75,6 +83,7 @@ class Channel:
         self.link = link
         self.phase = "usbGreeting"
         self.trace = Trace()
+        self.readback: Readback | None = None
         self.poll_ns = 0
         self.pulse = pulse
         self.observe = observe
@@ -96,6 +105,8 @@ class Channel:
             check(0 <= waiting <= MAX_BUFFER - len(self.buffer), "badFrame")
             raw = self.link.read(max(1, waiting))
             check(len(raw) <= max(1, waiting), "badFrame")
+            if self.readback:
+                self.readback.received(raw)
             self.buffer.extend(raw)
         index = self.buffer.find(b"\n")
         if index == -1:
@@ -104,6 +115,8 @@ class Channel:
         check(index < MAX_FRAME, "badFrame")
         raw = bytes(self.buffer[: index + 1])
         del self.buffer[: index + 1]
+        if self.readback:
+            self.readback.complete(raw)
         check(b"\r" not in raw.removesuffix(b"\r\n"), "badFrame")
         return raw
 
@@ -128,6 +141,8 @@ class Channel:
             raise Problem("badFrame", 409)
 
     def _write(self, data: bytes) -> None:
+        if self.readback:
+            self.readback.begin(data)
         check(not self.closed and self.link.write(data) == len(data), "linkLost", 503)
 
     def _send(self, line: str, source: int | None = None) -> None:
@@ -241,11 +256,12 @@ class Channel:
     def origin(self) -> Point:
         return offsets([e.value for e in self._query("$#")])
 
-    def _boot(self, settle: float) -> None:
+    def _boot(self, settle: float, *, status_test: bool = False) -> None:
         """Only tolerate a single startup banner during the isolated opening window."""
         deadline = time.monotonic() + settle
         count = 0
         rom = False
+        info = 0
         while time.monotonic() < deadline:
             self.pulse()
             raw = self._frame()
@@ -255,14 +271,22 @@ class Channel:
             check(count <= 24, "badFrame")
             if raw in (b"\n", b"\r\n"):
                 continue
-            if not self.received_banner and ROM_LINE.fullmatch(
-                raw.removesuffix(b"\n").removesuffix(b"\r")
-            ):
-                rom = True
-                continue
+            line = raw.removesuffix(b"\n").removesuffix(b"\r")
+            if not self.received_banner:
+                if not info and ROM_LINE.fullmatch(line):
+                    rom = True
+                    continue
+                if status_test and info < len(ESP_INFO) and ESP_INFO[info].fullmatch(line):
+                    info += 1
+                    continue
             event = self.adapter.parse(raw)
             if event.kind == "reset" and not self.received_banner:
                 check(event.value.startswith("Grbl 1.1"), "firmware", 409)
+                if info:
+                    check(
+                        info >= 2 and line == b"Grbl 1.1h ['$' for help]",
+                        "badFrame",
+                    )
                 self.received_banner = True
             elif (
                 event.kind == "message"
@@ -275,11 +299,11 @@ class Channel:
                 self._event(raw)
                 raise Problem("badFrame")
 
-        check(not rom or self.received_banner, "badFrame")
+        check(not (rom or info) or self.received_banner, "badFrame")
 
     def read_only_status(self, settle: float = 2.0) -> str:
         """One status poll for diagnostics, with no identity or motion authority."""
-        self._boot(settle)
+        self._boot(settle, status_test=True)
         self.phase = "usbFirstStatus"
         self._boundary()
         self._poll()

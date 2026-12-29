@@ -4,6 +4,26 @@ Use a simulator profile for this walkthrough. USB compilation in the development
 
 ![Simulated coaster with separate line engraving and cut layers](../screenshots/studio.png)
 
+## Open a file
+
+In the development build, **Overview → Open a file** saves one file in the library. You can also drop it on the overview when no job is active. Drawings open selected in Studio and compiled G-code opens in preview. Reopening the same upload reuses its file record. Changed content under the same name receives a numbered copy. Use **Files** for batches.
+
+Drop a design on the canvas to add it to the current project. A dropped G-code file goes to a separate preview and does not change the design. PDF conversion stays in Studio.
+
+## Leave Studio and return
+
+**Studio** returns to the last editor in this signed-in session. From a newly prepared Studio job, **Back to design** returns to the same selection and undo history. This does not change the queued instructions. Returning to the queue requires another preflight. Use **Edit a copy** on an older job to retrieve its archived design instead.
+
+**Projects → New project** starts a separate draft. Unsaved drafts appear under **Projects → Drafts in this tab** if the browser allows tab storage. Discarding a draft requires confirmation. Closing the tab or clearing browser data can remove drafts. Save on the server for durable storage. Local drafts are scoped by account in the UI and are not encrypted browser storage. Use a private device and close the tab on a shared device.
+
+When the saved project has changed or disappeared, Studio keeps local edits separate. A further explicit save creates another project. A profile change still requires a reviewed transfer. Recovery never carries a job authorization.
+
+## Studio on a phone
+
+In the development build the bottom bar stays in reach. Use **Drawing** to return to the bed, **Process** for material, speed and power, **Size** for positioning and dimensions, and **G-code** to review. The examples below show a virtual controller. The first save keeps the selection, zoom and undo history.
+
+![Studio drawing on a phone](../screenshots/studio-phone-en.png) ![Studio selection on a phone](../screenshots/studio-settings-en.png)
+
 ## Make the Summit coaster
 
 1. Open **Projects → New project**. Name the project and the first layer.
@@ -11,7 +31,7 @@ Use a simulator profile for this walkthrough. USB compilation in the development
 3. Choose **Layers → Add layer → Cut**. Pick the virtual cut example. Change the power locally. Switch back to **Engrave** to see its separate speed, power and passes.
 4. Insert an ellipse. Set width and height to 100 mm, then X and Y to 150 mm. Use **Fit design**. The first layer engraves the mountain, the second cuts the circle. The processing order follows the layer list from top to bottom. Hidden layers are omitted.
 5. Save, reopen and inspect. Use **Generate G-code** to review actual compiled paths. Enable direction arrows or isolate one layer. Move the pointer near a segment to read its programmed feed and power. Compare the effective per-object settings and bounds.
-6. Save a separate G-code file and download it or add it to the queue. Open **Preflight** for that job. Confirm only after reviewing the selected file, position, profile and safety requirements. Each run needs a new approval.
+6. Select **Prepare job** to save the generated file, queue it and open the checked job. **Save G-code** keeps a separate file for download. If the check fails, retry **Preflight** on the existing job. Confirm only after reviewing the selected file, position, profile and safety requirements. Each run needs a new approval.
 
 Studio keeps a temporary draft per user and project in this tab's session storage. Browser storage may be unavailable, limited or cleared. Use Save for durable server storage. Edits use revision checks. Save a copy if another editor saved first. Use a private browser profile on shared machines and close the tab after signing out.
 
@@ -29,9 +49,15 @@ Use **View G-code** in a file, saved Studio export or archived job. From a selec
 
 ![Read-only source inspection for the selected move](../screenshots/source-browser.png)
 
+## Position on the bed or on material
+
+Use **Position** to move the selection or all visible objects as a single unit. Choose the machine bed or enter the material width and height in your project units. For material, the lower-left corner is at work zero. Nine anchors place the design along an edge, at a corner or in the center. Set a minimum margin on all four sides. The material itself must fit on the bed.
+
+**Apply position** is a single undoable design edit. The preview uses the actual transformed contours, with the full image rectangle for a bitmap. It shows the lower-left work coordinates and object dimensions. Verify the generated toolpath before use. Placement does not move the head, account for clamps or compensate for kerf. A change to the work zero while the dialog is open requires a fresh preview.
+
 ## Frame the workpiece
 
-Choose **Frame workpiece** next to **Generate G-code**. Check the dimensions and stock, then confirm your presence. The server saves a queued job and checks it before any movement. Physical framing still requires the separate local approval. A completed frame leaves the job queued and requires fresh preflight before starting.
+Choose **Frame** next to **Generate G-code**. The dashed outline and machine coordinates show the rectangle. Check the entire approach as well as the edges. Check the dimensions and stock, then confirm your presence. The server saves a queued job and checks it before any movement. Physical framing still requires the separate local approval. A completed frame leaves the job queued and requires fresh preflight before starting.
 
 The rectangle uses powered paths. When all output is zero, M4 feed paths define the outline without the rapid approach. Programs without either fall back to all travel. The full motion envelope remains subject to validation. **Settings → Frame workpiece** changes only the preview stroke brightness in this browser. Every machine frame uses zero laser output.
 
@@ -81,6 +107,10 @@ The Studio editor stores a design in work coordinates. The preview and backend v
 Changing work zero keeps the design coordinates. Review the placement again. **Objects → Center on bed** moves the selected design objects together, without motion commands. Undo reverses this edit. Oversized selection frames cannot be centered. Frame warnings use the enclosing boxes of rotated shapes. The compiler checks the actual transformed paths, including travel. A frame warning alone cannot determine whether a job will pass. Changing the origin after a successful review invalidates it.
 
 ## Material workflow
+
+In the development build, select a shape and choose **Cut** or **Engrave**. **Choose material → New material** creates a personal preset without leaving Studio. Enter a material, thickness and your process values. If you enable both processes, choose the active one before **Save and apply**. Switching processes recalls their independent settings.
+
+The selection panel shows how many objects inherit the layer settings. Edits there change the project copy. Open **Layer settings** for passes, air assist or advanced options. Use **Object settings** for an individual exception. Images use raster engraving. For a border cut, draw a separate outline on a vector layer.
 
 For a matched pair, use **Materials → New material**. Enter the material, thickness in millimeters, optional grade and supplier once. For example, enter *Wood* and *4 mm*. Activate Cut, Engrave or both. Supply independent speeds, units, powers, pass counts and optional Air Assist. There are no power or speed defaults in this form. Saving both produces two independent entries or neither if validation fails. A category and thickness alone do not describe the composition or qualify a process.
 
