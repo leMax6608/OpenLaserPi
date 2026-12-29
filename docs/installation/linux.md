@@ -2,7 +2,7 @@
 
 Start with the [official Raspberry Pi Imager and headless setup guide](https://www.raspberrypi.com/documentation/computers/getting-started.html). Select [Raspberry Pi OS Lite 64-bit](https://www.raspberrypi.com/software/operating-systems/), configure the hostname, time zone, a personal user, Wi-Fi if required and SSH with your public key. Inspect the removable media selection before writing. Imager erases that device. This project does not write SD cards.
 
-For a fresh, disconnected installation, see the experimental [local image builder](image.md).
+For a fresh, disconnected installation, see the experimental [local image builder](image.md). For the development build with optional native serial control, read the [supervised USB guide](../hardware/usb-control.md) before installation. The public alpha.1 archive below has no physical control path.
 
 Use a separate, trusted 64-bit Debian-family host with systemd, a supported Python (3.11–3.14), at least 512 MiB of free storage and enough space for your work. The standard package accepts arm64 and amd64. [Offline dependencies](offline.md) cover Debian 12 and 13, including experimental ARMv7 armhf builds. A Zero 2 W or Pi 3, 4, 5 or Compute Module remains a **target** until measured on a named board and OS. No Pi desktop or Node runtime is required on the server.
 

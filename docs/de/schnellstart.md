@@ -5,7 +5,7 @@
 Mit OpenLaserPi entwirfst du Werkstücke im Browser, legst eigene Werte für Schnitt und Gravur fest und prüfst den Auftrag im Simulator. Deine Projekte bleiben auf deinem Rechner oder Raspberry Pi.
 
 > [!IMPORTANT]
-> Die veröffentlichte Version 0.1.0-alpha.1 unterstützt ausschließlich den Simulator und optionale USB-Diagnosen. Der Entwicklungsstand enthält außerdem eine experimentelle, separat einzurichtende GRBL-Steuerung. Für diese Anleitung bleibt der Laser getrennt.
+> Die veröffentlichte Version 0.1.0-alpha.1 unterstützt ausschließlich den Simulator und optionale USB-Diagnosen. Der Entwicklungsstand enthält außerdem eine [experimentelle USB-Steuerung für GRBL](usb-steuerung.md). Für diese Anleitung bleibt der Laser getrennt.
 
 ## Auf dem Raspberry Pi
 

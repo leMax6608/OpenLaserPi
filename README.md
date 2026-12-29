@@ -9,7 +9,7 @@
 [Download](docs/installation/downloads.md) · [Start here](#getting-started) · [Docs](docs/README.md) · [Deutsch](docs/de/schnellstart.md)
 
 > [!IMPORTANT]
-> **Alpha · Simulation only.** Physical motion and laser output are disabled. Keep your laser disconnected during setup. [Hardware status](docs/hardware/validation.md)
+> **Alpha · Start with simulation.** The alpha.1 download supports simulation and inspection. The development server adds [experimental USB control](docs/hardware/usb-control.md) for selected GRBL controllers. It can move a machine and emit laser energy. No physical laser has been qualified. [Hardware checklist](docs/hardware/validation.md)
 
 ![OpenLaserPi running a simulated compass engraving with a live toolpath, work coordinates and job progress](docs/screenshots/overview.png)
 
@@ -28,7 +28,8 @@ Create your local administrator account, select **Simulation** and open **Help �
 - Draw shapes and text in [Studio](docs/getting-started/studio.md) or import SVG, DXF and bitmap files.
 - Keep separate **Cut** and **Engrave** settings for each [material and thickness](docs/getting-started/studio.md#material-workflow).
 - Preview G-code, including [compatible LightBurn exports](docs/integrations/lightburn.md), and check bounds before each job.
-- Track simulated jobs from your phone or computer. Review settings and results in the job history.
+- Inspect planned moves and original G-code, monitor a job and review its history.
+- Connect a [GRBL 1.1 XY controller](docs/hardware/usb-control.md) on an approved Linux installation with independent protection and local supervision.
 - Add a [camera](docs/integrations/cameras.md) or monitor the server with [Home Assistant](docs/integrations/mqtt.md).
 
 <details>

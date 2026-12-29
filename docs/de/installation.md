@@ -2,7 +2,7 @@
 
 [Zurück zum Schnellstart](schnellstart.md) · [Einrichtung mit Setup](setup.md) · [English](../installation/linux.md)
 
-Diese Anleitung installiert den Server direkt auf einem Linux-System. Lass die Maschine getrennt und verwende ausschließlich den Simulator.
+Diese Anleitung installiert den Server direkt auf einem Linux-System. Lass die Maschine für diese Installation getrennt und verwende den Simulator. Die [experimentelle USB-Steuerung](usb-steuerung.md) erfordert ein neueres Serverpaket als die unten verlinkte Alpha 1 und eine gesonderte Prüfung.
 
 ## Auf dem Raspberry Pi
 

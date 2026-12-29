@@ -1,0 +1,55 @@
+# Supervised GRBL control over USB
+
+[Deutsch](../de/usb-steuerung.md) · [Qualification checklist](validation.md) · [SCULPFUN S30](grbl-esp32.md) · [API](../api/http.md#supervised-usb)
+
+**Experimental in the 0.1.0-alpha.2 server.** Alpha 1 can inspect a controller and run simulations. The development build can issue real motion, air and laser commands. It uses the controller's existing firmware. It never flashes the machine or writes GRBL settings.
+
+> [!WARNING]
+> No physical machine has been qualified. A power switch alone cannot establish emergency stop or interlock behavior. Keep the system in simulation until a qualified local person has approved the independent protections and procedures for this exact installation.
+
+## Install on the Pi
+
+Start with a [native systemd host](../installation/linux.md) and leave the machine disconnected. For an update, back up your data and recovery key and select the idle simulator first. From the extracted **server-ubuntu-24.04-arm** development artifact, compare the archive SHA-256 with the independently supplied digest. On a supported online host run the following in a fresh directory containing both files.
+
+```sh
+(
+  set -eu
+  name=openlaserpi-0.1.0-alpha.2
+  sha256sum --check "$name-server.tar.gz.sha256"
+  tar -xzf "$name-server.tar.gz"
+  cd "$name"
+  sha256sum --check --quiet SHA256SUMS
+  sudo bash install.sh --install-deps --serial-control
+  systemctl is-active openlaserpi
+  curl -fsS http://127.0.0.1:8787/api/health
+)
+```
+
+An offline install requires the `acl` system package in addition to the [usual prerequisites](../installation/offline.md). For the default loopback listener verify the host key locally, then use `ssh -N -L 8787:127.0.0.1:8787 YOUR_USER@openlaserpi.local` from your computer. Open [the local app](http://127.0.0.1:8787). Create the administrator, select simulation and complete a practice job. USB control remains disconnected.
+
+## Review the installation
+
+Follow the [physical validation checklist](validation.md) with a qualified local supervisor. Independently verify the enclosure, interlocks, eye protection, emergency stop, ventilation, material, fire precautions and safe starting position. A camera cannot replace the operator. Opening a port may reset the board. USB may supply power even with the machine switch off.
+
+1. Before any USB transaction obtain separate local approval and independently isolate both motion and laser energy. Verify the selected interface and close all other senders. Never proceed with unresolved isolation or unexpected startup behavior.
+2. Select the corresponding GRBL profile, then open **Machine → Read USB profile**. Choose the exact device and documented baud rate. Compare the readback to the board, firmware, limits, reference, distances, power scale, feed rates and accessories. Save a custom profile. The [S30 notes](grbl-esp32.md) explain why travel reported by firmware can differ from usable space.
+3. **Set up USB control** requires a measured lower-left corner in machine coordinates. Use a dedicated keyboard physically attached to the Pi with verified XY homing and switches, or professionally designed isolated guard feedback. A machine without homing needs a separately sensed XY fixture at machine zero. Never assume a datum or bypass an interlock.
+4. The keyboard only verifies a local action. It cannot detect a cover, laser state or emergency stop. Never type passwords on this device. The service receives temporary read access to that specific keyboard. For isolated GPIO feedback see the [input contract](../architecture/0004-local-enable.md) and [schema](../api/schemas/installation-v1.schema.json).
+
+## Qualify motion with emission physically disabled
+
+Select **Motion only** and **Read and prepare local review**. Within 15 minutes a local administrator must review the exact command, device and configuration on the Pi. Decline any discrepancy. The server cannot install its own authorization. Opening USB after enrollment performs fresh checks. Boot, discovery and reconnect never schedule motion.
+
+An authorized motion test requires a separate on-site procedure with the emission source independently isolated throughout. Check the reference, directions, actual travel, fixture clearances, work zero and output-off frame. For each action inspect the request, press and release F8 on the designated keyboard or use the verified local button, then confirm the reviewed action in the session that opened the connection. A local press expires after 15 seconds and cannot initiate movement on its own.
+
+## Supervised jobs
+
+A completed isolated frame is only one prerequisite. Independently verify all protective functions and fault responses and obtain a new qualification decision before considering laser output. Disconnect while confirmed idle, isolate the machine again, and require a second local review for the same installation. Changing a profile or recovering from a fault requires renewed motion qualification.
+
+Use [Studio](../getting-started/studio.md) or an [accepted exported program](../configuration/gcode.md). Verify material settings and clearance, then review the entire program. Each frame, start and authorized normal resume needs its own request and local authorization. A job never starts the next queued file. Remain physically present throughout.
+
+**Treat a fault as an unknown physical state.** Use independent emergency protection and the approved local response procedure. Esc on the dedicated keyboard or a software abort only requests a stop. A disconnected machine can still move or emit. After independent isolation, inspect the cause, source line and USB log before acknowledging the fault. Recovery never unlocks the controller or resumes a job.
+
+## Local access lifecycle
+
+After a reboot or keyboard reconnection, review the exact device with the machine isolated and the control connection closed. A local administrator can renew temporary read permission with `sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py key`. Never add the service to the system input group. Revoke the configuration with `sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py remove` after closing the connection and isolating the machine. Backups exclude local hardware authority.

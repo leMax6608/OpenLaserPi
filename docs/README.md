@@ -4,7 +4,7 @@
 
 ![Open-source laser control. Built for everyone.](../assets/branding/header.svg)
 
-OpenLaserPi runs on a local server. Choose English or German during setup or change language later in Settings. The simulator works without a machine. Physical motion and laser output are locked.
+OpenLaserPi runs on a local server. Choose English or German during setup or change language later in Settings. The simulator works without a machine. The development version adds [experimental GRBL control](hardware/usb-control.md) after separate local qualification. [Deutsche USB-Anleitung](de/usb-steuerung.md).
 
 ## Install
 
