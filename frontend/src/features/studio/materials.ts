@@ -186,6 +186,32 @@ export function validChoice(value: Choice, profile: Profile) {
   )
 }
 
+// Only explicit mm measurements are dimensions. Never infer speed or power.
+export function materialDraft(query: string, filter: string, t: Translate) {
+  const words = query
+    .trim()
+    .replace(/(\d)\s+mm\b/gi, '$1mm')
+    .split(/\s+/)
+  const measures = words.filter((word) => /^\d+(?:[.,]\d+)?mm$/i.test(word))
+  const family = (word: string) =>
+    (['cut', 'engrave'] as const).find((k) => t(k).toLowerCase() === word.toLowerCase())
+  const modes = words.filter(family)
+  const size = numeric(measures[0]?.slice(0, -2) ?? '')
+  const fallback = numeric(filter)
+  if (
+    measures.length > 1 ||
+    modes.length > 1 ||
+    (measures.length && !(size >= 0.001 && size <= 500))
+  )
+    return { category: '' }
+  const name = words.filter((w) => w !== measures[0] && w !== modes[0]).join(' ')
+  return {
+    category: name.length <= 96 && validStockText(name) ? name : '',
+    thickness: measures.length ? size : fallback >= 0.001 && fallback <= 500 ? fallback : undefined,
+    mode: modes.length ? family(modes[0]) : undefined,
+  }
+}
+
 export function matchesMaterial(recipe: Recipe, query: string, t: Translate) {
   const p = recipe.settings
   const sources = [

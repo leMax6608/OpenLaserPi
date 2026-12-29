@@ -12,6 +12,7 @@ import type { Layer, Process, Recipe } from './model'
 import { compatible, newProcess, operationName, pwmTarget } from './model'
 import {
   processChoice,
+  materialDraft,
   fitsArtwork,
   convertSpeed,
   numeric,
@@ -132,6 +133,8 @@ function Parameters({
 
 export function MaterialSet({
   fromLayer = false,
+  search = '',
+  filter = '',
   rows,
   layer,
   kind,
@@ -139,6 +142,8 @@ export function MaterialSet({
   done,
 }: {
   fromLayer?: boolean
+  search?: string
+  filter?: string
   rows: Entry<Recipe>[]
   layer?: Layer
   kind?: Artwork
@@ -160,10 +165,15 @@ export function MaterialSet({
   })
   const profile = target.profile
   const currentStock = fromLayer && layer ? layer[layer.process].stock : undefined
-  const [category, material] = useState(currentStock?.category ?? ''),
+  const [draft] = useState(() => materialDraft(search, filter, t))
+  const [category, material] = useState(currentStock?.category ?? draft.category),
     [variant, grade] = useState(currentStock?.variant ?? ''),
     [thickness, measure] = useState(
-      currentStock ? stockNumber(currentStock.thickness, language) : '',
+      currentStock
+        ? stockNumber(currentStock.thickness, language)
+        : draft.thickness
+          ? stockNumber(draft.thickness, language)
+          : '',
     )
   const [supplier, company] = useState(currentStock?.supplier ?? ''),
     [notes, note] = useState('')
@@ -175,7 +185,9 @@ export function MaterialSet({
     : kind === 'vector' && layer?.engrave.operation === 'raster'
       ? undefined
       : layer?.engrave
-  const [mode, activate] = useState<Family>(image ? 'engrave' : (layer?.process ?? 'cut'))
+  const [mode, activate] = useState<Family>(
+    image ? 'engrave' : (draft.mode ?? layer?.process ?? 'cut'),
+  )
   function source(family: Family) {
     if (!fromLayer || !layer) return
     const process = layer[family]
@@ -296,6 +308,14 @@ export function MaterialSet({
               maxLength={96}
               list="stock-kinds"
               onChange={(e) => material(e.target.value)}
+              onBlur={() => {
+                if (thickness.trim() || fromLayer) return
+                const parsed = materialDraft(category, '', t)
+                if (parsed.category && parsed.thickness && !parsed.mode) {
+                  material(parsed.category)
+                  measure(stockNumber(parsed.thickness, language))
+                }
+              }}
             />
             <datalist id="stock-kinds">
               {[...new Set(rows.map((row) => row.data.category))].map((s) => (

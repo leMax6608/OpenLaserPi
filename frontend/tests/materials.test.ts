@@ -13,6 +13,7 @@ import {
   convertSpeed,
   changedSettings,
   matchesMaterial,
+  materialDraft,
   numeric,
   projectStock,
   quickRecipe,
@@ -369,4 +370,26 @@ describe('remembering the current layer in the material library', () => {
       power: '9.5',
     })
   })
+})
+
+it('extracts explicit thickness and operation but never process parameters from a search', () => {
+  expect(materialDraft('Holz 4mm schneiden', '', t)).toEqual({
+    category: 'Holz',
+    thickness: 4,
+    mode: 'cut',
+  })
+  expect(materialDraft('3,5 mm Birke gravieren', '', t)).toEqual({
+    category: 'Birke',
+    thickness: 3.5,
+    mode: 'engrave',
+  })
+  expect(materialDraft('White oak 4.5 mm engrave', '', translator('en'))).toEqual({
+    category: 'White oak',
+    thickness: 4.5,
+    mode: 'engrave',
+  })
+  expect(materialDraft('A3', '2', t)).toMatchObject({ category: 'A3', thickness: 2 })
+  expect(materialDraft('Holz 4', '', t).thickness).toBeUndefined()
+  for (const q of ['1mm 2mm', 'Holz 900 mm', 'Holz 4mm schneiden gravieren'])
+    expect(materialDraft(q, '', t)).toEqual({ category: '' })
 })
