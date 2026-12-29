@@ -1,3 +1,4 @@
+import { DeviceChoice, Recovery } from '../components/DeviceLogin'
 import { useEffect, useState } from 'react'
 import { KeyRound, Plus, UserRound, UserCog } from 'lucide-react'
 import { api, post, ApiError, jsonFile, loadJson } from '../api/http'
@@ -16,7 +17,7 @@ import {
   ThemeSelect,
 } from '../components/ui'
 import type { Token, User, Language, Theme } from '../api/types'
-import { Sessions, RoleChange } from '../features/Access'
+import { Sessions, RoleChange, EditAccount } from '../features/Access'
 import { stamp } from '../utils/format'
 
 export default function Settings() {
@@ -25,12 +26,15 @@ export default function Settings() {
   const [users, listUsers] = useState<(User & { disabled: boolean })[]>([])
   const [tokens, listTokens] = useState<Token[]>([])
   const [secret, setSecret] = useState('')
+  const [level, setLevel] = useState(() => Number(localStorage.getItem('framePreview')) || 0)
+  const [editing, edit] = useState<User>()
   const [target, changeRole] = useState<User>()
   const [modal, open] = useState('')
   const [name, setName] = useState('')
   const [days, setDays] = useState(30)
   const [scope, setScope] = useState('read')
   const [role, setRole] = useState('monitor')
+  const [device, chooseDevice] = useState(false)
   const [password, setPassword] = useState('')
   useEffect(() => {
     void action(async () => {
@@ -42,13 +46,21 @@ export default function Settings() {
     open('')
     setName('')
     setPassword('')
+    chooseDevice(false)
     setSecret('')
   }
   async function add() {
     if (modal === 'users') {
-      await post('/users', { name, password, role, language })
+      const result = await post<{ recoveryKey?: string }>('/users', {
+        name,
+        password: device ? '' : password,
+        passwordless: device,
+        role,
+        language,
+      })
+      if (result.recoveryKey) setSecret(result.recoveryKey)
+      else close()
       listUsers(await api('/users'))
-      close()
     } else {
       const data = await post<{ token: string }>('/tokens', { name, scope, days })
       setSecret(data.token)
@@ -126,7 +138,25 @@ export default function Settings() {
               </div>
             </details>
           </Panel>
-          <Sessions />
+          <Panel title={t('frameStudio')}>
+            <Field label={t('frameLevel') + ' · ' + level + ' %'}>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value={level}
+                onChange={(e) => {
+                  setLevel(+e.target.value)
+                  localStorage.setItem('framePreview', e.target.value)
+                }}
+              />
+            </Field>
+            <small>{t('frameHint')}</small>
+          </Panel>
+        </div>
+        <div className="stack">
+          <Sessions edit={() => edit(user)} />
           {admin && (
             <Panel
               title={t('users')}
@@ -144,6 +174,7 @@ export default function Settings() {
                     <b>{u.name}</b>
                     <small>{t(u.role)}</small>
                   </div>
+                  <Button onClick={() => edit(u)}>{t('edit')}</Button>
                   {user.id !== u.id && (
                     <IconButton
                       label={t('roleUpdate', { name: u.name })}
@@ -168,40 +199,49 @@ export default function Settings() {
               ))}
             </Panel>
           )}
-        </div>
-        <Panel
-          title={t('tokens')}
-          action={
-            <Button onClick={() => open('tokens')}>
-              <Plus />
-              {t('create')}
-            </Button>
-          }
-        >
-          {!tokens.length && <p>{t('empty')}</p>}
-          {tokens.map((k) => (
-            <div className="list-item" key={k.id}>
-              <KeyRound />
-              <div className="grow">
-                <b>{k.name}</b>
-                <small>
-                  {t(k.scope)} · {t('expires')} {stamp(k.expires, language)}
-                </small>
-              </div>
-              <Button
-                onClick={() =>
-                  void action(async () => {
-                    await api('/tokens/' + k.id, 'DELETE')
-                    listTokens(await api('/tokens'))
-                  })
-                }
-              >
-                {t('revoke')}
+          <Panel
+            title={t('tokens')}
+            action={
+              <Button onClick={() => open('tokens')}>
+                <Plus />
+                {t('create')}
               </Button>
-            </div>
-          ))}
-        </Panel>
+            }
+          >
+            {!tokens.length && <p>{t('empty')}</p>}
+            {tokens.map((k) => (
+              <div className="list-item" key={k.id}>
+                <KeyRound />
+                <div className="grow">
+                  <b>{k.name}</b>
+                  <small>
+                    {t(k.scope)} · {t('expires')} {stamp(k.expires, language)}
+                  </small>
+                </div>
+                <Button
+                  onClick={() =>
+                    void action(async () => {
+                      await api('/tokens/' + k.id, 'DELETE')
+                      listTokens(await api('/tokens'))
+                    })
+                  }
+                >
+                  {t('revoke')}
+                </Button>
+              </div>
+            ))}
+          </Panel>
+        </div>
       </div>
+      {editing && (
+        <EditAccount
+          target={editing}
+          close={() => edit(undefined)}
+          refresh={async () => {
+            if (admin) listUsers(await api('/users'))
+          }}
+        />
+      )}
       {target && (
         <RoleChange
           target={target}
@@ -210,8 +250,10 @@ export default function Settings() {
         />
       )}
       {modal && (
-        <Modal title={t(modal)} close={close}>
-          {secret ? (
+        <Modal requireAction={!!secret && modal === 'users'} title={t(modal)} close={close}>
+          {secret && modal === 'users' ? (
+            <Recovery invite value={secret} done={close} />
+          ) : secret ? (
             <>
               <Notice>{t('copyToken')}</Notice>
               <pre>{secret}</pre>
@@ -244,15 +286,26 @@ export default function Settings() {
                       ))}
                     </select>
                   </Field>
-                  <Field label={t('password')} help={t('adminInfo')}>
-                    <input
-                      type="password"
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                  </Field>
+                  <DeviceChoice
+                    invite
+                    checked={device}
+                    change={(v) => {
+                      chooseDevice(v)
+                      setPassword('')
+                    }}
+                  />
+                  {!device && (
+                    <Field label={t('password')} help={t('adminInfo')}>
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        maxLength={256}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                      />
+                    </Field>
+                  )}
                 </>
               ) : (
                 <>

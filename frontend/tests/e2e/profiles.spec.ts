@@ -1,3 +1,4 @@
+import { importExample } from './helpers'
 import { test, expect } from './isolated'
 import { readFile } from 'node:fs/promises'
 import { shot, signed, scan } from './helpers'
@@ -6,8 +7,9 @@ test('USB setup uses enumeration only, and snapshots stay separate from live sta
   page,
 }) => {
   await signed(page)
+  const example = await importExample(page)
   const headers = { 'X-OpenLaserPi': '1' }
-  expect((await page.request.post('/api/profiles/sculpfun-s30/select', { headers })).ok()).toBe(
+  expect((await page.request.post('/api/profiles/' + example + '/select', { headers })).ok()).toBe(
     true,
   )
   const device = {
@@ -74,9 +76,10 @@ test('Saved reports compare GRBL settings offline and scope Marlin capabilities'
   page,
 }) => {
   await signed(page)
+  const example = await importExample(page, 'grbl')
   const headers = { 'X-OpenLaserPi': '1' }
   const generic = (await (await page.request.get('/api/profiles')).json()).find(
-    (p: { id: string }) => p.id === 'grbl',
+    (p: { id: string }) => p.id === example,
   ).data
   const created = await page.request.post('/api/profiles', {
     headers,
@@ -169,9 +172,10 @@ test.describe('USB observation', () => {
   test.use({ serialRig: true })
   test('GRBL stays read-only across explicit close and leaving the page', async ({ page }) => {
     await signed(page)
+    const example = await importExample(page, 'grbl')
     const headers = { 'X-OpenLaserPi': '1' }
     const profiles = await (await page.request.get('/api/profiles')).json()
-    const base = profiles.find((item: { id: string }) => item.id === 'grbl').data
+    const base = profiles.find((item: { id: string }) => item.id === example).data
     const { ports } = await (await page.request.get('/api/machine/ports')).json()
     expect(ports).toHaveLength(1)
     expect(ports[0].serial).toBe('PTY specimen')
@@ -233,6 +237,7 @@ test('Profile versions show differences and reject stale restoration without act
   page,
 }) => {
   await signed(page, 'de')
+  await importExample(page)
   const unexpected: string[] = []
   page.on('request', (req) => {
     if (req.url().includes('/api/machine/inspect') || req.url().includes('/select'))
@@ -407,6 +412,7 @@ test('Review an S30 frame and its personal 4 mm wood preset in a separate simula
   page,
 }) => {
   await signed(page, 'de')
+  const example = await importExample(page)
   await page.setViewportSize({ width: 1366, height: 900 })
   const modal = page.getByRole('dialog')
   const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
@@ -480,7 +486,7 @@ test('Review an S30 frame and its personal 4 mm wood preset in a separate simula
     items
       .map((e: { data: { settings: { profileId: string } } }) => e.data.settings.profileId)
       .sort(),
-  ).toEqual([state.profileId, 'sculpfun-s30'].sort())
+  ).toEqual([state.profileId, example].sort())
   expect(items[0].data).toMatchObject({
     status: 'untested',
     personal: true,
@@ -501,6 +507,7 @@ test('Simulation review checks manual limits and live changes before copying set
   page,
 }) => {
   await signed(page)
+  const example = await importExample(page)
   const headers = { 'X-OpenLaserPi': '1' }
   const original = await (
     await page.request.post('/api/materials', {
@@ -516,7 +523,7 @@ test('Simulation review checks manual limits and live changes before copying set
           speed: 25,
           unit: 'mm/s',
           power: 0,
-          profileId: 'sculpfun-s30',
+          profileId: example,
         },
       },
     })
@@ -573,7 +580,8 @@ test('Private hardware log in German stores measurements and exports only review
   page,
 }) => {
   await signed(page, 'de')
-  const hardware = '/api/profiles/sculpfun-s30/validation'
+  const example = await importExample(page)
+  const hardware = '/api/profiles/' + example + '/validation'
   const operations: string[] = []
   page.on('request', (req) => {
     if (/\/api\/machine\/(ports|inspect|control)/.test(req.url())) operations.push(req.url())

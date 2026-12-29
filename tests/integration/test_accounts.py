@@ -29,12 +29,7 @@ def test_password_change_invalidates_all_credentials(client, setup_data):
     assert client.post(endpoint, json=params, headers=keys).status_code == 403
     assert client.post(endpoint, json={**params, "password": "bad"}).status_code == 403
     assert (
-        client.post(endpoint, json={**params, "replacement": original}).json()["code"]
-        == "passwordReuse"
-    )
-    assert (
-        client.post(endpoint, json={**params, "replacement": "very short"}).json()["code"]
-        == "passwordShort"
+        client.post(endpoint, json={**params, "replacement": ""}).json()["code"] == "chooseSignIn"
     )
     assert client.get("/api/status", headers=keys).status_code == 200
     with client.websocket_connect("/api/events", headers={"origin": "http://testserver"}) as socket:

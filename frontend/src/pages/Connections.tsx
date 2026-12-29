@@ -8,6 +8,7 @@ import { useLang } from '../locales'
 import { UsbPanel } from '../features/usb/UsbPanel'
 import { Inspection } from '../features/Inspection'
 import { Mqtt } from './Integrations'
+import { newLaser } from '../features/newLaser'
 import { EditProfile } from './Profiles'
 import { Configure } from '../features/cameras/Configure'
 import { Preview } from '../features/cameras/Preview'
@@ -53,13 +54,13 @@ function ProfileStep() {
           disabled={!online || !!m.job || !!m.fault || m.inspection || m.usb?.active}
         >
           <Cable />
-          {t('configureCopy')}
+          {t(m.simulation ? 'addLaser' : 'configureCopy')}
         </Button>
         <small>{t('profileHelp')}</small>
         {dialog && (
           <EditProfile
-            copy
-            draft={{ ...p, name: p.name.slice(0, 93) + ' 2' }}
+            copy={!m.simulation}
+            draft={m.simulation ? newLaser() : { ...p, name: p.name.slice(0, 93) + ' 2' }}
             close={() => open(false)}
             save={save}
           />

@@ -408,7 +408,10 @@ def test_survey_separates_illustrative_dimensions_from_the_controller(
     from usb_lab import ESP_NAMED, ESP_PROFILE, ESP_SETTINGS
 
     c, payload, calls, _ = station
-    state = c.post("/api/profiles/sculpfun-s30/select").json()
+    from openlaserpi.configuration.profiles import builtin_profiles
+
+    pid = c.post("/api/profiles", json=builtin_profiles()["sculpfun-s30"].model_dump()).json()["id"]
+    state = c.post(f"/api/profiles/{pid}/select").json()
     payload.update(epoch=state["machine"]["epoch"])
     listing = catalog(c, payload)
     frame = next(f for f in listing["frames"] if f["id"] == "s30-5")
@@ -495,3 +498,23 @@ def test_new_selection_during_usb_inventory_cannot_label_a_different_profile(sta
         response = future.result()
         assert response.status_code == 409 and response.json()["code"] == "changedState"
     assert not calls
+
+
+def test_status_is_separate_and_consumes_one_ticket(station, monkeypatch):
+    client, payload, calls, _ = station
+
+    def status(profile, expected, *, status_only):
+        assert status_only and profile == PROFILE and expected == PORT
+        calls.append(profile)
+        return {"state": "Alarm", "secret": "omit"}
+
+    monkeypatch.setattr(enrollment, "measure", status)
+    data = inspect_data(payload) | {
+        "ticket": catalog(client, payload)["ports"][0]["ticket"],
+        "statusOnly": True,
+    }
+    assert client.post(API + "survey", json={**data, "isolated": False}).status_code == 409
+    assert client.post(API + "survey", json=data).json() == {"state": "Alarm"}
+    assert client.post(API + "survey", json=data).json()["code"] == "serialReview"
+    assert calls == [PROFILE]
+    assert not client.get("/api/status").json()["machine"]["connected"]

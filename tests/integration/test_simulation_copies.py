@@ -61,6 +61,7 @@ def profile(client, key):
     return next(row for row in client.get(PROFILES_API).json() if row["id"] == key)
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_reference_inventory_is_local_and_non_authoritative(client, monkeypatch):
     def forbidden(*args, **kwargs):
         pytest.fail("No network or serial call in offline planning")
@@ -97,6 +98,7 @@ def test_reference_pages_require_a_clean_https_link(url):
         Frame(id="page", name="A", watts=3, width=30, height=35, url=url)
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_select_only_by_separate_explicit_action(client, monkeypatch):
     def forbidden(*args, **kwargs):
         pytest.fail("Cannot open a physical port")
@@ -133,6 +135,7 @@ def test_select_only_by_separate_explicit_action(client, monkeypatch):
     assert data["watts"] is None and not data["port"]
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_do_not_carry_private_machine_settings_or_trust_into_copy(client):
     original = profile(client, TARGET)["data"]
     saved = client.post(
@@ -222,6 +225,7 @@ def test_do_not_carry_private_machine_settings_or_trust_into_copy(client):
         {"name": ""},
     ],
 )
+@pytest.mark.usefixtures("example_profiles")
 def test_unconfirmed_or_inconsistent_choice_fails_without_writes(client, invalid):
     before = client.get(PROFILES_API).json()
     assert client.post(SIM, json=draft(**invalid)).status_code in (400, 409, 422)
@@ -231,6 +235,7 @@ def test_unconfirmed_or_inconsistent_choice_fails_without_writes(client, invalid
 @pytest.mark.parametrize(
     "cause", ["revision", "duplicate", "feed", "foreign", "generic", "missing", "private"]
 )
+@pytest.mark.usefixtures("example_profiles")
 def test_presets_and_profile_are_committed_together(client, setup_data, cause):
     first = material(client)
     if cause == "private":
@@ -273,6 +278,7 @@ def test_presets_and_profile_are_committed_together(client, setup_data, cause):
 
 
 @pytest.mark.parametrize("role", ["monitor", "operator"])
+@pytest.mark.usefixtures("example_profiles")
 def test_require_admin_session(client, role):
     guest = {"name": "Test", "password": secrets.token_urlsafe(16)}
     client.post("/api/users", json={**guest, "role": role})
@@ -281,6 +287,7 @@ def test_require_admin_session(client, role):
     assert client.post(SIM, json=draft()).status_code == 403
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_generic_machine_uses_explicit_virtual_area_and_limits(client):
     row = client.post(
         PROFILES_API + "/grbl/simulation",

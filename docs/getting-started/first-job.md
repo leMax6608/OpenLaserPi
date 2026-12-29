@@ -7,7 +7,7 @@ Start with the included compass design. It uses two layers at 0% power. You can 
 ## Set up the simulator
 
 1. [Start the server](../../README.md#getting-started) and open its web interface. Keep physical equipment disconnected.
-2. Choose **English** and create a local administrator account. Use a unique password of at least twelve characters. There is no default login.
+2. Choose **English** and create a local administrator account. Use a long, unique password or [pair a private browser](../configuration/accounts.md). There is no default login.
 3. Choose **Simulation** and keep the virtual machine. Leave optional integrations off for now. Check the summary before finishing.
 
 ![Language and appearance settings in a fresh installation](../screenshots/welcome.png)

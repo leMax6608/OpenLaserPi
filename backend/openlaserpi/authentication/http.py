@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, MutableHeaders
@@ -36,9 +36,28 @@ def origin_ok(headers: Headers, cfg: Config, required: bool = False) -> bool:
 class Guard:
     def __init__(self, app: ASGIApp, cfg: Config, pdf_hash: str | None = None):
         self.app, self.cfg = app, cfg
+        self.network = ip_network(cfg.lan_cidr) if cfg.lan_cidr else None
         self.pdf_scripts = f"'sha256-{pdf_hash}' blob:" if pdf_hash else "'none'"
 
+    def permitted(self, scope: Scope) -> bool:
+        if self.network is None:
+            return True
+        client = scope.get("client")
+        if not client:
+            return False
+        try:
+            address = ip_address(client[0])
+            return address.is_loopback or address in self.network
+        except ValueError:
+            return False
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in ("http", "websocket") and not self.permitted(scope):
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 1008})
+            else:
+                await JSONResponse({"code": "forbidden"}, status_code=403)(scope, receive, send)
+            return
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return

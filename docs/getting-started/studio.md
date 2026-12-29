@@ -29,6 +29,14 @@ Use **View G-code** in a file, saved Studio export or archived job. From a selec
 
 ![Read-only source inspection for the selected move](../screenshots/source-browser.png)
 
+## Frame the workpiece
+
+Choose **Frame workpiece** next to **Generate G-code**. Check the dimensions and stock, then confirm your presence. The server saves a queued job and checks it before any movement. Physical framing still requires the separate local approval. A completed frame leaves the job queued and requires fresh preflight before starting.
+
+The rectangle uses powered paths. When all output is zero, M4 feed paths define the outline without the rapid approach. Programs without either fall back to all travel. The full motion envelope remains subject to validation. **Settings → Frame workpiece** changes only the preview stroke brightness in this browser. Every machine frame uses zero laser output.
+
+Use **Focus canvas** to hide the inspector and **Show properties** to bring it back. The top bar toggles sidebar labels on larger screens.
+
 ## Move a design to another profile
 
 Open the project after selecting the new machine. Choose **Adapt a copy**. Check the target area, module, controller scale and feed ceiling. Choose a layer and assign replacements for its cut, engraving and object-specific settings. For USB the list only offers compatible presets explicitly saved for this profile. If the list is empty, create a personal preset in Materials first, or keep the zero-output defaults.

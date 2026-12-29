@@ -43,3 +43,14 @@ def observed():
         )
 
     return command
+
+
+@pytest.fixture
+def example_profiles(client):
+    """Opt in to the old immutable example records for compatibility tests."""
+    from openlaserpi.configuration.profiles import builtin_profiles
+
+    db = client.app.state.service.db
+    for key, model in builtin_profiles().items():
+        if not model.simulated:
+            client.portal.call(db.save, "profiles", key, model.name, model.model_dump(), "fixture")

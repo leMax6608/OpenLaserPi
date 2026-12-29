@@ -81,6 +81,7 @@ def test_pausing_blocks_other_clients_and_requires_resume(client, observed):
     assert client.post(route, json={"action": "resume"}).status_code == 409
 
 
+@pytest.mark.usefixtures("example_profiles")
 def test_invalidate_after_origin_profile_rename_and_tamper(client, tmp_path, observed):
     file = upload(client)
     job = queue(client, file)

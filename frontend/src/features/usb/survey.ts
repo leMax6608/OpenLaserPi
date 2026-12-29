@@ -44,9 +44,9 @@ export function labelFor(profile: Profile, frame?: Frame): Label {
     manufacturer,
     model: frame?.name ?? profile.model,
     name: (frame ? manufacturer + ' ' + module : profile.name + ' · USB').slice(0, 96),
-    variant: module,
-    module,
-    watts: frame ? String(frame.watts) : '',
+    variant: frame ? module : profile.variant,
+    module: frame ? module : profile.module,
+    watts: frame ? String(frame.watts) : profile.watts ? String(profile.watts) : '',
   }
 }
 

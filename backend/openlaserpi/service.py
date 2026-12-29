@@ -91,7 +91,10 @@ class Service:
         )
 
     def profiles(self) -> list[dict[str, Any]]:
-        rows = self.db.all("SELECT id FROM records WHERE kind='profiles' ORDER BY name")
+        rows = self.db.all(
+            "SELECT id FROM records WHERE kind='profiles' AND (owner!='system' OR id='simulator' OR id=?) ORDER BY name",
+            self.machine.key,
+        )
         return [
             {**self.db.record("profiles", row["id"]), "builtin": row["id"] in self.builtins}
             for row in rows

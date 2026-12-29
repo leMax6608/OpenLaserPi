@@ -19,7 +19,7 @@ Use `version: 1` and UTF-8. Dimensions and Z travel are millimetres. Maximum fee
 
 Unconfirmed dimensions, module power, controller scale and maximum feed should stay null. Do not copy spindle values or switch settings from a different machine. The optional module wattage is a separately established optical rating. The controller maximum is a numeric setpoint scale. Capabilities are declarations, never evidence of a working interlock or limit switch. See [the physical checklist](../hardware/validation.md).
 
-Built-ins are protected. Duplicate one to configure your installation. Select a different profile before changing an active custom profile. An imported file creates a new profile. Selecting a profile invalidates current assumptions and never updates controller firmware.
+Only the protected simulator is installed by default. Choose **Machine profiles → Add laser** and supply your own name, manufacturer and model. The JSON files for GRBL and the S30 are optional examples. Upgrades hide inactive system templates and keep the original records for historical references. Select a different profile before changing an active custom profile. An imported file creates a new profile. Selecting a profile invalidates current assumptions and never updates controller firmware.
 
 ### Local version history after alpha.1
 
@@ -38,7 +38,7 @@ Open **Create simulation profile** on an equipment profile. Choose a frame, ente
 
 The new profile always uses the simulator's XY axes with a lower-left origin. Simulation starts with its own offset. There is no serial access. No hardware connection, rating, pin, firmware, module, calibration, or profile note carries over. Feed and S scale can come from the original profile when known, the virtual defaults or manual input. An S value specifies a controller command. A preview cannot predict power delivered to the workpiece or cut quality.
 
-Administrator sessions can request `GET /api/profiles/{id}/simulation` for `revision`, `frames` and `virtual` limits. For example, on a fresh instance with the S30 template at revision 1 send `POST /api/profiles/sculpfun-s30/simulation` with a reviewed selection.
+Administrator sessions can request `GET /api/profiles/{id}/simulation` for `revision`, `frames` and `virtual` limits. For example, after importing the S30 example at revision 1 send `POST /api/profiles/{id}/simulation` using the returned ID with a reviewed selection.
 
 ```json
 {

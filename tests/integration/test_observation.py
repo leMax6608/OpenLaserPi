@@ -178,7 +178,9 @@ def test_opt_in_pty_owns_and_closes_port(tmp_path, setup_data, monkeypatch, end)
             ThreadPoolExecutor(max_workers=1) as pool,
         ):
             assert client.post("/api/setup", json=setup_data).is_success
-            base = next(r["data"] for r in client.get("/api/profiles").json() if r["id"] == "grbl")
+            from openlaserpi.configuration.profiles import builtin_profiles
+
+            base = builtin_profiles()["grbl"].model_dump()
             profile = client.post(
                 "/api/profiles", json={**base, "port": path, "name": "Loopback"}
             ).json()

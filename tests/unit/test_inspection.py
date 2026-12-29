@@ -73,7 +73,9 @@ def test_post_review_substitution_never_gets_a_fast_path(patch):
 
 def test_no_public_constructor_from_preview_numbers():
     with pytest.raises(Problem, match="integrity"):
-        CheckedProgram(None, CTX, digest(DATA), 7, 1.0, (0.0, 0.0, 1.0, 1.0), None)
+        CheckedProgram(
+            None, CTX, digest(DATA), 7, 1.0, (0.0, 0.0, 1.0, 1.0), None, (0.0, 0.0, 1.0, 1.0)
+        )
     checked, _ = review()
     with pytest.raises(FrozenInstanceError):
         checked.seconds = 10
@@ -113,3 +115,11 @@ def test_large_hashes_are_interruptible_and_never_accepted_partially():
     with pytest.raises(Problem, match="abortRequested"):
         tx.verify(pulse)
     assert count == 2
+
+
+def test_zero_power_outline_excludes_approach_without_claiming_emission():
+    checked, report = review(DATA.replace(b"S10", b"S0"))
+    assert checked.bounds == (2, 2, 4, 3)
+    assert checked.frame == (3, 3, 4, 3)
+    assert checked.marks is None and report["markBounds"] is None
+    assert report["frameBounds"] == [3, 3, 4, 3] and report["burn"] == 0

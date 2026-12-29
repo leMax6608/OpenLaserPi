@@ -73,7 +73,9 @@ def available_keys() -> list[dict[str, str]]:
     return choices
 
 
-def measure(profile: Profile, expected: dict[str, str]) -> dict[str, Any]:
+def measure(
+    profile: Profile, expected: dict[str, str], *, status_only: bool = False
+) -> dict[str, Any]:
     """Strictly bounded identifying queries. Never enable the command channel."""
     try:
         # Validate a stable USB identity before opening any descriptor.
@@ -82,12 +84,22 @@ def measure(profile: Profile, expected: dict[str, str]) -> dict[str, Any]:
             link = attach(profile, expected)
             try:
                 wire = Channel(link, lambda: None, lambda _: None)
-                found = wire.identify()
+                try:
+                    if status_only:
+                        status = wire.read_only_status()
+                    else:
+                        found = wire.identify()
+                except Problem as exc:
+                    if exc.code == "badFrame":
+                        raise Problem(wire.phase, 409) from exc
+                    raise
             finally:
                 link.close()
         check(expected in ports(), "serialReview", 409)
     except (OSError, ValueError) as exc:
         raise Problem("linkLost", 503) from exc
+    if status_only:
+        return {"state": status}
     return {
         "firmware": found.firmware,
         "settings": found.settings,

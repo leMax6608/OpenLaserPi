@@ -1,3 +1,4 @@
+import { importExample } from './helpers'
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { test, expect } from './isolated'
@@ -221,7 +222,8 @@ test('German USB review on a phone never treats the power switch as a guard', as
 
 async function surveyS30(page: Page) {
   await signed(page, 'de')
-  const select = await page.request.post('/api/profiles/sculpfun-s30/select', { headers })
+  const example = await importExample(page)
+  const select = await page.request.post('/api/profiles/' + example + '/select', { headers })
   expect(select.ok()).toBe(true)
   await page.goto('/#/machine')
   await page.getByRole('button', { name: 'USB-Profil auslesen', exact: true }).click()
@@ -236,6 +238,12 @@ async function surveyS30(page: Page) {
   await modal.getByLabel('Baudrate').selectOption('57600')
   await expect(modal.getByRole('checkbox')).not.toBeChecked()
   await modal.getByLabel('Baudrate').selectOption('115200')
+  await modal.getByRole('checkbox').check()
+  await button('USB-Status testen (?)').click()
+  await expect(modal.getByText(/Status empfangen.*Idle/)).toBeVisible()
+  expect((await get()).connected).toBe(false)
+  await expect(devices).toHaveValue('')
+  await devices.selectOption({ index: 1 })
   await modal.getByRole('checkbox').check()
   await button('Controller auslesen').click()
   await expect(modal.getByText('1.1h.20220925')).toBeVisible()
@@ -300,7 +308,7 @@ async function surveyS30(page: Page) {
   expect((await check.json()).stage).toBeNull()
   expect(
     (await (await page.request.get('/api/profiles')).json()).find(
-      (p: { id: string }) => p.id === 'sculpfun-s30',
+      (p: { id: string }) => p.id === example,
     ).data,
   ).toMatchObject({ width: null, height: null, watts: null })
 }

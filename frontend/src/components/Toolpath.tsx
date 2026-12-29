@@ -12,7 +12,7 @@ import { duration } from '../utils/format'
 
 export function PreviewSummary({ report, profile }: { report: Preview; profile: Profile }) {
   const { t, number } = useLang()
-  const b = report.markBounds ?? report.bounds
+  const b = report.frameBounds ?? report.markBounds ?? report.bounds
   return (
     <>
       <KeyValue
@@ -66,7 +66,9 @@ export function Toolpath({
   const width = profile.width || 400,
     height = profile.height || 400
   const bed: Bounds = [0, 0, width, height]
-  const [view, setView] = useState<Bounds>(compact ? bed : (report.markBounds ?? report.bounds))
+  const [view, setView] = useState<Bounds>(
+    compact ? bed : (report.frameBounds ?? report.markBounds ?? report.bounds),
+  )
   const [pan, setPan] = useState([0, 0])
   const [zoom, setZoom] = useState(1)
   const [travel, showTravel] = useState(true)
@@ -148,7 +150,7 @@ export function Toolpath({
       const v = n * step
       if (v >= 0 && v <= height) line(ox, Y(v), X(width), Y(v))
     }
-    const [a, b, c, d] = report.markBounds ?? report.bounds
+    const [a, b, c, d] = report.frameBounds ?? report.markBounds ?? report.bounds
     ctx.strokeStyle = color('muted')
     ctx.setLineDash([5, 5])
     ctx.strokeRect(X(a), Y(d), (c - a) * scale, (d - b) * scale)
@@ -273,7 +275,10 @@ export function Toolpath({
           <IconButton label={t('fitBed')} onClick={() => fit(bed)}>
             <Maximize2 />
           </IconButton>
-          <IconButton label={t('fitJob')} onClick={() => fit(report.markBounds ?? report.bounds)}>
+          <IconButton
+            label={t('fitJob')}
+            onClick={() => fit(report.frameBounds ?? report.markBounds ?? report.bounds)}
+          >
             <Focus />
           </IconButton>
           <IconButton label={t('zoomOut')} onClick={() => adjust(0.8)}>

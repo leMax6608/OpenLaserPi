@@ -323,14 +323,14 @@ class Scheduler:
                 # independently bind these immutable bytes to this preflight.
                 content = await asyncio.to_thread(self.library.read, row["hash"])
                 total, seconds = program.count, program.seconds
-                bounds = list(program.marks or program.bounds)
+                bounds = list(program.frame)
             else:
                 content, report = await asyncio.to_thread(
                     prepare, self.library, row["hash"], approval.ctx
                 )
                 check(approval.emitting == bool(report["markBounds"]), "integrity")
                 total, seconds = report["total"], report["seconds"]
-                bounds = report["markBounds"] or report["bounds"]
+                bounds = report["frameBounds"]
         self.verify(approval, key, who)
         if frame:
             if physical:

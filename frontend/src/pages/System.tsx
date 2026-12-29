@@ -74,6 +74,7 @@ export default function System() {
   const { t, language, bytes } = useLang()
   const {
     admin,
+    user,
     status: { host, machine },
     online,
     action,
@@ -392,7 +393,7 @@ export default function System() {
             </Notice>
             {plan.command !== 'DELETE' && (
               <>
-                <Field label={t('password')}>
+                <Field label={t(user.passwordless ? 'recoveryKey' : 'password')}>
                   <input
                     type="password"
                     autoComplete="current-password"

@@ -43,7 +43,7 @@ Für den **S30 mit 5 W** sind 380 × 385 mm eine [Herstellerangabe](https://www.
 
 Erst nach ausdrücklicher lokaler Freigabe und unabhängiger Trennung von Antrieben und Laserquelle darf eine Person vor Ort USB prüfen. USB kann den Controller mit Strom versorgen und beim Öffnen neu starten. Schließe andere Sender einschließlich LightBurn. Bei unklarer Trennung abbrechen.
 
-1. Wähle das passende GRBL-Profil. Öffne **Maschine → USB-Profil auslesen**. Prüfe Anschluss und dokumentierte Baudrate. Wähle erst dann **Controller auslesen**.
+1. Öffne **Maschinenprofile → Laser hinzufügen**. Gib Name, Hersteller und Modell an. Nur der Simulator ist vorinstalliert. Speichere das GRBL-Profil und wähle es aus. Öffne **Maschine → USB-Profil auslesen**. Prüfe Anschluss und dokumentierte Baudrate. Mit **USB-Status testen (?)** kannst du zuerst eine einzelne Statusantwort prüfen. Der Anschluss schließt danach. Für die vollständige Abfrage den Anschluss erneut wählen, die Trennung erneut prüfen und **Controller auslesen** wählen.
 2. Vergleiche Firmware, Meldungen, Schalter, Referenzfahrt, Schrittweite, Leistungsskala und Arbeitsbereich mit der Anlage. Speichere eine eigene Profilkopie. Unklare oder abweichende Werte erfordern eine Prüfung am Gerät. Ändere keine Schutzparameter, um die Prüfung zu bestehen.
 3. Der Tastaturweg benötigt eine geprüfte XY-Referenzfahrt mit Schaltern. Ohne Referenzfahrt ist nur eine fachgerecht eingerichtete, separat rückgemeldete XY-Vorrichtung am Maschinennullpunkt vorgesehen. Das Programm nimmt keinen Startpunkt an.
 

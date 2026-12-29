@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Download, FileCode2 } from 'lucide-react'
-import type { Preview, Job, Asset } from '../../api/types'
+import { ArrowRight, Frame, Download, FileCode2 } from 'lucide-react'
+import type { Preview, Job, Asset, Proof } from '../../api/types'
 import { api, post, ApiError } from '../../api/http'
 import { PreviewSummary, Toolpath } from '../../components/Toolpath'
 import { Button, Field, Modal, Notice } from '../../components/ui'
@@ -17,20 +17,43 @@ export type StudioReport = Preview & {
   review: { instance: string; epoch: number; design: string; program: string }
 }
 
-export function Review({ project, close }: { project: Design; close: () => void }) {
+export function Review({
+  project,
+  close,
+  framing,
+}: {
+  project: Design
+  close: () => void
+  framing: boolean
+}) {
   const { t, language } = useLang()
   const {
     action,
     navigate,
+    control,
     status: { machine: m, instance },
     online,
   } = useApp()
+  const [present, agree] = useState(false)
+  const level = m.simulation
+    ? Math.max(0, Math.min(100, Number(localStorage.getItem('framePreview')) || 0))
+    : 0
   const [preview, set] = useState<StudioReport>()
   const [error, fail] = useState<unknown>()
   const [busy, wait] = useState(false)
   const [origin] = useState({ epoch: m.epoch, instance, profile: m.profile, project })
   const [file, store] = useState<Asset>()
   const [cutIndex, choose] = useState(-1)
+  const bounds = preview?.frameBounds ?? preview?.markBounds ?? preview?.bounds
+  const dx = bounds ? bounds[2] - bounds[0] : 0
+  const dy = bounds ? bounds[3] - bounds[1] : 0
+  const scale = Math.min(76 / Math.max(0.001, dx), 38 / Math.max(0.001, dy))
+  const box = {
+    x: 43 - (dx * scale) / 2,
+    y: 24 - (dy * scale) / 2,
+    width: dx * scale,
+    height: dy * scale,
+  }
   const selected = preview?.cutSequence?.[cutIndex]
   const [stock] = useState(() => projectStock(project))
   const [material, setMaterial] = useState(() =>
@@ -63,6 +86,41 @@ export function Review({ project, close }: { project: Design; close: () => void 
       request.abort()
     }
   }, [origin])
+  async function frame() {
+    if (!present || busy || changed || !preview) return
+    wait(true)
+    await action(async () => {
+      const { epoch, instance: server } = preview.review
+      const asset =
+        file ??
+        (
+          await post<{ file: Asset }>('/studio/generate', {
+            project,
+            material,
+            review: preview.review,
+          })
+        ).file
+      if (asset.hash !== preview.review.program) throw new ApiError('conflict')
+      store(asset)
+      const job = await post<Job>('/jobs', {
+        file: asset.id,
+        preview: { epoch, instance: server, revision: asset.revision },
+      })
+      const proof = await post<Proof>('/jobs/' + job.id + '/preflight')
+      if (
+        JSON.stringify(
+          proof.preview.frameBounds ?? proof.preview.markBounds ?? proof.preview.bounds,
+        ) !== JSON.stringify(bounds)
+      )
+        throw new ApiError('conflict')
+      if (m.simulation)
+        await post('/jobs/' + job.id + '/frame', { approval: proof.approval, present: true })
+      else control('frame', { job: job.id, name: job.name, approval: proof.approval })
+      close()
+      navigate('jobs/' + job.id)
+    })
+    wait(false)
+  }
   async function perform() {
     if (busy || changed || !preview) return
     const { epoch, instance: server } = preview.review
@@ -93,7 +151,7 @@ export function Review({ project, close }: { project: Design; close: () => void 
     wait(false)
   }
   return (
-    <Modal title={t('review') + ' · ' + project.name} close={close} wide>
+    <Modal title={t(framing ? 'frameStudio' : 'review') + ' · ' + project.name} close={close} wide>
       {error ? (
         <Notice tone="error" alert>
           {describe(error, t)}
@@ -108,7 +166,7 @@ export function Review({ project, close }: { project: Design; close: () => void 
             highlight={selected}
             source={file ? { kind: 'files', record: file } : undefined}
           />
-          {preview.cutSequence?.length ? (
+          {!framing && preview.cutSequence?.length ? (
             <CutSequence
               project={origin.project}
               steps={preview.cutSequence}
@@ -124,6 +182,43 @@ export function Review({ project, close }: { project: Design; close: () => void 
             />
           ) : null}
           <PreviewSummary report={preview} profile={origin.profile} />
+          {framing && (
+            <div className="frame-strip">
+              {m.simulation && (
+                <div>
+                  <svg width="86" height="48" aria-hidden="true">
+                    <rect {...box} fill="none" stroke="currentColor" strokeDasharray="3 3" />
+                    {level > 0 && (
+                      <rect
+                        {...box}
+                        fill="none"
+                        stroke="var(--cut)"
+                        strokeWidth={1 + level / 25}
+                        opacity={0.25 + level * 0.0075}
+                      />
+                    )}
+                  </svg>
+                  <small>
+                    {t('simulation')} · {level} %
+                  </small>
+                </div>
+              )}
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={present}
+                  disabled={changed || busy}
+                  onChange={(e) => agree(e.target.checked)}
+                />
+                {t('approveInfo')}
+              </label>
+              <Button disabled={!present || changed || busy} onClick={() => void frame()}>
+                <Frame />
+                {t('frameStudio')}
+              </Button>
+              <small>{t('frameSave')}</small>
+            </div>
+          )}
           <h3>{t('effective')}</h3>
           {preview.maxPower === 0 && <Notice>{t('noOutput')}</Notice>}
           <div className="settings-review">
@@ -169,7 +264,7 @@ export function Review({ project, close }: { project: Design; close: () => void 
               ))}
           </div>
           {stock.length > 1 && <Notice>{t('stockMulti')}</Notice>}
-          {!file && (
+          {!framing && !file && (
             <Field label={t('material') + ' (' + t('optional') + ')'}>
               <input
                 disabled={busy || changed}
@@ -193,19 +288,21 @@ export function Review({ project, close }: { project: Design; close: () => void 
                 {t('download')}
               </a>
             )}
-            <Button variant="primary" disabled={busy || changed} onClick={() => void perform()}>
-              {file ? (
-                <>
-                  {t('addQueue')}
-                  <ArrowRight />
-                </>
-              ) : (
-                <>
-                  <FileCode2 />
-                  {t('saveFile')}
-                </>
-              )}
-            </Button>
+            {!framing && (
+              <Button variant="primary" disabled={busy || changed} onClick={() => void perform()}>
+                {file ? (
+                  <>
+                    {t('addQueue')}
+                    <ArrowRight />
+                  </>
+                ) : (
+                  <>
+                    <FileCode2 />
+                    {t('saveFile')}
+                  </>
+                )}
+              </Button>
+            )}
           </div>
         </>
       ) : (

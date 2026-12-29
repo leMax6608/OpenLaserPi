@@ -157,6 +157,7 @@ def test_stage_verified_package_and_backup(client, setup_data, monkeypatch, tmp_
 
 
 @pytest.mark.parametrize("case", ["first", "later", "digest", "damaged", "capture"])
+@pytest.mark.usefixtures("example_profiles")
 def test_public_upgrade_gate_keeps_the_selected_version(
     client, setup_data, monkeypatch, tmp_path, case
 ):
