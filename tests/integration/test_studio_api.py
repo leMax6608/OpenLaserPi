@@ -176,3 +176,46 @@ def test_sign_labels_are_independent_bounded_outlines_without_side_effects(api, 
     assert api.get("/api/projects").json() == []
     assert api.get("/api/jobs").json()["items"] == []
     assert api.get("/api/status").json()["machine"]["state"] == "idle"
+
+
+def test_optional_drawing_groups_match_for_an_upload_and_saved_asset(client):
+    content = b'<svg><path d="M0 0 H12"/><path stroke="red" d="M0 0 V5"/></svg>'
+    files = {"file": ("sign.svg", content)}
+    result = client.post("/api/studio/import?layers=true", files=files)
+    assert result.status_code == 200 and result.headers["content-type"] == "application/json"
+    item = client.post("/api/files", files=files).json()
+    path = "/api/studio/assets/" + item["id"]
+    grouped = result.json()
+    assert client.get(path + "?layers=true").json() == grouped
+    assert grouped.pop("groups") == {
+        "source": "svg",
+        "labels": ["#000000", "#FF0000"],
+        "indexes": [0, 1],
+    }
+    assert (
+        client.get(path).json() == grouped == client.post("/api/studio/import", files=files).json()
+    )
+
+
+def test_gallery_asset_rejects_an_old_revision_before_and_during_conversion(client, monkeypatch):
+    from openlaserpi.api import studio
+
+    data = b'<svg><path d="M0 0 L12 8"/></svg>'
+    item = client.post("/api/files", files={"file": ("sample.svg", data)}).json()
+    path = "/api/studio/assets/" + item["id"] + "?revision=1"
+    assert client.get(path).status_code == 200
+    assert client.get(path.replace("=1", "=2")).status_code == 409
+    calls = []
+    original = studio.design_response
+
+    async def rename(*args):
+        result = await original(*args)
+        calls.append(True)
+        service = client.app.state.service
+        service.db.execute("UPDATE files SET name='moved.svg', revision=2 WHERE id=?", item["id"])
+        return result
+
+    monkeypatch.setattr(studio, "design_response", rename)
+    assert client.get(path).status_code == 409
+    assert client.get(path).status_code == 409
+    assert calls == [True]

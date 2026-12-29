@@ -16,6 +16,25 @@ In the development build, **Overview → Open a file** saves one file in the lib
 
 Drop a design on the canvas to add it to the current project. A dropped G-code file goes to a separate preview and does not change the design. PDF conversion stays in Studio.
 
+### Reuse artwork
+
+Select the picture icon **Insert from Files** beside **Import**. Pick a thumbnail to insert one drawing, or tick several and arrange them together. The selection follows you across folders and pages. This reads the selected revision from the server. It does not duplicate the original file. If the file changed during selection, open the picker again.
+
+You can also paste an image file directly into the drawing. Click outside text fields first. If you have copied objects inside the current project, Ctrl/⌘ V still pastes those objects. Use Ctrl/⌘ Shift V to let the browser supply an image where supported. Pasting never imports a text snippet, a remote address or G-code. A pasted image goes through the same local server checks as an upload. Save the project to keep the image.
+
+A fresh unnamed project takes its first design file's name. Later imports keep the name and look for free space around existing objects. If no separate space fits, inspect the overlap warning and move, resize or undo the addition. A hidden layer stays hidden and the drawing goes on a new visible layer at zero power.
+
+### Assign colors or layers
+
+Open [harbor.svg](../../examples/harbor.svg) alone in Studio or from Files. This example has artwork, an outline and a rectangular guide. A single-color drawing still opens directly.
+
+1. Leave `#24546A` on **Engrave**. Select **Cut** for `#C14C32` and **Skip** for `#6D62CF`. Use the button next to a color or layer name to highlight just those paths. Dashed lines stay out of the design. **One object** instead includes every path, in source order.
+2. Check the resulting size of 108 × 60 mm. If space is tight, confirm the proposed reduction or cancel. The placement check reserves existing objects and 1 mm clearance.
+3. Choose your own **Saved material** if desired. Check both operations. New layers start at zero power without a preset. Colors and layer names never configure power. Check open paths before applying a fill recipe.
+4. Choose **Insert 2 layers**. Both objects move together. The Layers panel keeps their settings separate. One undo removes the insertion. The source file stays unchanged.
+
+Studio puts new engraving layers before the first existing cut and appends the new cut layers. Review the order of multiple cutting layers and inner contours before generating a job. **Skip** removes a group from the import. Reopen the original to recover it. The [format notes](../api/studio.md#drawing-groups) cover supported labels and limits.
+
 ### Arrange several files together
 
 Select two to twelve SVG, DXF, PNG, JPEG or BMP files in **Import design** or drop them together on the canvas. Studio reads one file at a time. Choose units for each DXF without metadata. If a file fails, correct it and select the set again. Existing objects stay in place. PDF pages and compiled programs open individually.

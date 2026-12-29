@@ -5,7 +5,7 @@ import { useLang, describe } from '../../locales'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { readNumber } from '../../utils/numbers'
 import { arrangeFiles, type Layout, type Size } from './arrangeFiles'
-import { acceptsVectors, insertFiles, readArtwork } from './importSet'
+import { acceptsVectors, insertFiles, readArtwork, type ArtworkFile } from './importSet'
 import {
   bounds,
   importedObject,
@@ -22,7 +22,7 @@ import './batch.css'
 
 type Selection = NonNullable<ReturnType<typeof insertFiles>>
 type Props = {
-  files: File[]
+  files: ArtworkFile[]
   project: Design
   layer: Layer
   area: Region
@@ -281,7 +281,7 @@ function LayoutReview({ project, layer, area, parts, close, apply }: Options) {
   )
 }
 
-// Read one local file at a time through the same parser as single imports.
+// Read one file at a time through the same parser as single imports.
 // Unit-less DXFs pause on their own file. No request writes to the library.
 export function BatchImport({
   files,

@@ -2,6 +2,22 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Insert saved artwork without leaving Studio · 2026-12-29
+
+On macOS arm64, 32 Studio, library and editor journeys passed separately in Chromium, Firefox and WebKit. All 237 frontend tests and 125 targeted Python checks passed along with production build, lint, formatting and type checks. Inspected light desktop and dark phone and desktop views. A mobile thumbnail visibility regression is now covered from 320 to 1440 px.
+
+Tested file selection across pages, simultaneous file rename during conversion, no duplicate upload, explicit image file paste, ignored HTML and G-code, translated search and cancellation, independent layer settings and one-step undo. The browser test supplied a paste event with a generated PNG. It did not use the system clipboard or a real controller.
+
+In the first Ubuntu Firefox run, the paste test counted a debounced pixel preview as an extra upload. The updated assertion waits for both rendered images and checks every other POST for exactly two imports. On macOS arm64 the revised test passed five consecutive runs in Firefox, three in Chromium and three in WebKit. Lint, type checks, formatting and the production build passed.
+
+A separate failure at the pairing screen in Ubuntu Firefox and WebKit prompted a delayed-response test. Returning an old session list with HTTP 401 after the sign-in change reproduced an incorrect logout in Chromium even though the current session remained valid. After guarding the renewed cookie, all three login journeys passed once in Chromium and five times each in Firefox and WebKit on macOS arm64. The browser test also checks a genuine subsequent logout. All 241 frontend tests, 83 selected Python checks, lint, formatting, type checks and production build passed. The earlier CI logs alone do not identify which request reached the server late.
+
+## Map colors and layers on import · 2026-12-29
+
+Validated locally on macOS arm64 with 32 Python tests for Studio, intake and API behavior, 234 frontend tests, 13 package tests, formatting, lint, type checks and a production build. All 15 focused browser scenarios passed independently on Chromium, Firefox and WebKit. Checked accessible labels in both themes and inspected German screenshots at 320, 375, 768, 844 and 1440 px plus an English dark-mode DXF preview.
+
+The Harbor example kept 36 engraving paths and one outline, skipped its guide and generated a two-layer simulator program with separate settings. DXF unit selection, cancellation, source preservation, stale work zero, explicit reduction and one-step undo were also exercised. No real controller was used.
+
 ## Query details on a failed connection · 2026-12-29
 
 On macOS arm64, 279 USB tests, 230 frontend tests, formatting, lint, type checks and production build passed. Fourteen targeted journeys passed in each of Chromium, Firefox and WebKit. A malformed status at connect showed the expected query and field without controller data in the download. The fault survived reload. Physical isolation acknowledgement on the virtual device left the link closed and removed the temporary report. Additional pseudo-terminal tests covered invalid startup, identity and settings responses, operator and monitor sessions, token exclusion and the stop sequence after a failed second identity check. No real serial device was used. The packaged signs build also passed all five isolated Linux guest interruption checks (abort, local stop, reset, controller alarm and USB loss).

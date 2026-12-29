@@ -1,0 +1,190 @@
+dialog.wide:has(> .vector-setup) {
+  width: min(840px, calc(100% - 24px));
+}
+.vector-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  grid-template-areas: 'preview filters' 'preview stock';
+  grid-template-rows: auto 1fr;
+  overflow: auto;
+  min-height: 0;
+  align-items: start;
+  gap: 16px 24px;
+  padding: 3px;
+  scroll-padding: 7px;
+}
+.vector-map {
+  position: sticky;
+  top: 0;
+  grid-area: preview;
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.vector-map .row {
+  justify-content: space-between;
+  gap: 3px;
+}
+.vector-map svg {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  width: 100%;
+  height: clamp(150px, 30vh, 300px);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.vector-map .engrave {
+  stroke: var(--accent);
+}
+.vector-map .cut {
+  stroke: var(--cut);
+}
+.vector-map .omit {
+  stroke: var(--muted);
+  stroke-dasharray: 4 5;
+}
+.vector-map .lit {
+  stroke-width: 3.2;
+}
+.vector-options {
+  grid-area: filters;
+}
+.vector-mode,
+.vector-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.vector-mode .btn {
+  padding: 6px;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+.vector-mode .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.vector-line {
+  padding: 6px 0 11px;
+  border-bottom: 1px solid var(--line);
+}
+.vector-describe {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  border: none;
+  background: none;
+  font-size: 0.96rem;
+  color: var(--text);
+  width: 100%;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 1px 6px;
+  line-height: 1.25;
+}
+.vector-describe svg {
+  color: var(--muted);
+  flex: none;
+}
+.vector-describe[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+.vector-describe strong {
+  overflow-wrap: anywhere;
+}
+.vector-line.focused strong,
+button.vector-describe:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
+}
+.vector-describe i {
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--text) 40%, transparent);
+  flex: 0 0 13px;
+  height: 13px;
+}
+.vector-describe small {
+  margin-left: auto;
+  flex: none;
+}
+.vector-choices button {
+  min-height: 36px;
+  padding: 3px;
+  font-size: 0.91rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.vector-choices .engrave {
+  --op: var(--accent);
+}
+.vector-choices .cut {
+  --op: var(--cut);
+}
+.vector-choices .omit {
+  --op: var(--muted);
+}
+.vector-choices button:hover {
+  border-color: var(--op);
+}
+.vector-choices [aria-pressed='true'] {
+  color: var(--op);
+  border-color: var(--op);
+  font-weight: 650;
+  background: color-mix(in srgb, var(--op) 8%, var(--surface));
+}
+.vector-stock {
+  grid-area: stock;
+  min-width: 0;
+}
+@media (max-width: 710px) {
+  .vector-setup {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'preview' 'filters' 'stock';
+    grid-template-rows: auto;
+    gap: 12px;
+  }
+  .vector-map {
+    position: static;
+  }
+  .vector-map svg {
+    height: clamp(110px, 21vh, 196px);
+  }
+  .vector-choices button {
+    min-height: 40px;
+  }
+  .vector-foot small {
+    max-width: none;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 380px) {
+  .vector-mode .btn svg {
+    display: none;
+  }
+  .vector-choices button {
+    font-size: 0.84rem;
+    padding: 2px 0;
+  }
+  .vector-foot .btn {
+    padding: 5px 7px;
+  }
+}
+@media (max-height: 530px) {
+  .vector-map {
+    position: static;
+  }
+  .vector-map svg {
+    height: 118px;
+  }
+  .vector-foot small {
+    display: none;
+  }
+}

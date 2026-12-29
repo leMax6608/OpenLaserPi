@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import type { Entry } from '../../api/types'
+import type { PendingDrawing } from './vectorLayers'
 import { id, type Design } from './model'
 
 // Shared immutable design references keep the 40-step history bounded.
@@ -15,6 +16,7 @@ export interface EditorInitial {
   project: Design
   row?: Entry<Design>
   dirty: boolean
+  drawing?: PendingDrawing
   imported?: { id: string; layer: string }
   outdated?: boolean
   focus?: {

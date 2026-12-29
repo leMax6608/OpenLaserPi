@@ -237,3 +237,67 @@ def test_pwm_half_steps_match_the_editor():
     assert pwm(16.149999999999995, 1000) == 161
     assert pwm(1e-7, 65535) == 0
     assert pwm(100, 65535) == 65535
+
+
+def test_grouped_svg_keeps_one_copy_of_each_transformed_subpath():
+    drawing = b"""<svg width="100mm" height="100mm" viewBox="0 0 100 100">
+      <g transform="translate(2 10)" stroke="#fa0" fill="#222">
+        <path d="M1 2 H3 M6 7 V8 M1 2"/>
+        <g stroke="inherit"><rect x="4" y="6" width="70" height="33"/></g>
+        <circle stroke="none" fill="blue" cx="16" cy="12" r="2"/>
+        <path stroke="rgb(255, 170, 0)" d="M5 5 L20 20"/>
+        <path visibility="hidden" stroke="red" d="M3 9 L4 4"/>
+        <g display="none"><path stroke="green" d="M3 9 L4 4"/></g>
+      </g>
+      <path fill="#00F" d="M7 7 L8 8"/>
+      <path d="M3 3 V7"/>
+    </svg>"""
+    result = convert("demo.svg", drawing, layers=True)
+    assert result.pop("groups") == {
+        "source": "svg",
+        "labels": ["#FFAA00", "#0000FF", "#000000"],
+        "indexes": [0, 0, 0, 1, 0, 1, 2],
+    }
+    assert result == convert("demo.svg", drawing)
+
+
+def test_svg_groups_are_bounded_and_do_not_return_untrusted_paint():
+    def grouped(*colors):
+        drawing = (
+            "<svg>"
+            + "".join(f'<path stroke="{color}" d="M0 0 H10"/>' for color in colors)
+            + "</svg>"
+        )
+        return convert("demo.svg", drawing.encode(), layers=True)
+
+    assert "groups" not in grouped("red", "#FF0000", "#F00")
+    assert grouped("red", "bad-hint", "rgb(0,999,1)", "A" * 60)["groups"] == {
+        "source": "svg",
+        "labels": ["#FF0000", ""],
+        "indexes": [0, 1, 1, 1],
+    }
+    assert grouped(*(f"#{i:06x}" for i in range(33)))["groups"] == {
+        "source": "svg",
+        "limit": True,
+    }
+    with pytest.raises(Problem, match="unsafeDesign"):
+        grouped("red", "url(https://example.invalid/x)")
+
+
+def test_grouped_dxf_uses_only_valid_entity_layer_names_and_preserves_units():
+    raw = (FIX / "inch.dxf").read_bytes()
+    lines = b"".join(
+        b"0\nLINE\n8\n" + label + b"\n10\n0\n20\n0\n11\n2\n21\n1\n"
+        for label in (b"Contour-2 (A)", b"etch", b"etch", b"<script>", b"0")
+    )
+    drawing = raw.replace(b"0\nENDSEC\n0\nEOF", lines + b"0\nENDSEC\n0\nEOF")
+    result = convert("test.dxf", drawing, layers=True)
+    assert result.pop("groups") == {
+        "source": "dxf",
+        "labels": ["0", "Contour-2 (A)", "etch", ""],
+        "indexes": [0, 1, 2, 2, 3, 0],
+    }
+    assert result == convert("test.dxf", drawing)
+    assert result["width"] == pytest.approx(50.8)
+    with pytest.raises(Problem, match="dxfUnits"):
+        convert("test.dxf", drawing.replace(b"70\n1\n0\nENDSEC", b"70\n0\n0\nENDSEC"), layers=True)

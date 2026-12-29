@@ -1,34 +1,10 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from './isolated'
-import { shot, signed, scan } from './helpers'
+import { shot, signed, scan, woodRecipe as recipe } from './helpers'
 import type { Design } from '../../src/features/studio/model'
 
 const headers = { 'X-OpenLaserPi': '1' }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-async function recipe(page: Page, name: string, operation: string, power: number, personal = true) {
-  const response = await page.request.post('/api/materials', {
-    headers,
-    data: {
-      version: 1,
-      name,
-      category: 'Holz',
-      variant: 'Birke',
-      thickness: 4,
-      personal,
-      favorite: true,
-      settings: {
-        profileId: 'simulator',
-        operation,
-        speed: operation === 'cut' ? 860 : 1380,
-        power,
-        passes: operation === 'cut' ? 2 : 1,
-        interval: 0.35,
-      },
-    },
-  })
-  expect(response.ok()).toBe(true)
-  return response.json()
-}
 test('German name tags use a pair of 4 mm materials, group each part, undo together and engrave before inner and outer cuts', async ({
   page,
 }) => {

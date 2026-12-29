@@ -5,7 +5,7 @@ import {
   id,
   makeShape,
   newLayer,
-  newProcess,
+  insertVectorLayers,
   withinProjectLimits,
   type Design,
   type Layer,
@@ -122,17 +122,6 @@ export function signPlan(
   return { kind, layout, signs }
 }
 
-function stockLayer(layer: Layer, t: Translate) {
-  return (
-    layer.name === t('layer') + ' 1' &&
-    layer.visible &&
-    layer.process === 'engrave' &&
-    !layer.insideFirst &&
-    JSON.stringify(layer.engrave) === JSON.stringify(newProcess('line')) &&
-    JSON.stringify(layer.cut) === JSON.stringify(newProcess('cut'))
-  )
-}
-
 // Called only for a reviewed layout. All text is engraved before any holes
 // are cut. The outside profiles always run last, across the entire set.
 export function insertSigns(project: Design, plan: SignPlan, settings: SignSettings, t: Translate) {
@@ -151,11 +140,7 @@ export function insertSigns(project: Design, plan: SignPlan, settings: SignSetti
     insideFirst: true,
     cut: { ...settings.cut },
   }
-  const layers = [...project.layers]
-  if (!project.objects.length && layers.length === 1 && stockLayer(layers[0], t)) layers.pop()
-  const firstCut = layers.findIndex((l) => l.process === 'cut')
-  layers.splice(firstCut < 0 ? layers.length : firstCut, 0, engraving)
-  layers.push(contours)
+  const layers = insertVectorLayers(project, [engraving, contours], t)
   const parts: Shape[] = []
   for (const [i, { frame, label, holes: circles }] of plan.signs.entries()) {
     const group = id()

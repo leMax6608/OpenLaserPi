@@ -1,18 +1,9 @@
 import { useReviewWindow } from '../features/useReviewWindow'
 import { useEffect, useState, useRef } from 'react'
-import {
-  ArrowRight,
-  Copy,
-  Download,
-  FileCode2,
-  FolderPlus,
-  Image,
-  PenLine,
-  Trash2,
-  Upload,
-} from 'lucide-react'
-import type { Asset, Job, Library, Preview } from '../api/types'
+import { ArrowRight, Copy, Download, FolderPlus, PenLine, Trash2, Upload } from 'lucide-react'
+import type { Asset, Job, Preview } from '../api/types'
 import { api, post, ApiError } from '../api/http'
+import { Thumbnail, useFilePage } from '../features/fileLibrary'
 import { libraryTypes, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
 import { prepareJob } from '../features/preparation'
 import { readyForWork } from '../features/usb/review'
@@ -241,12 +232,6 @@ export default function Files() {
     path,
     status: { catalogRevision, instance },
   } = useApp()
-  const [library, setLibrary] = useState<Library>()
-  const [folder, setFolder] = useState('*')
-  const [search, find] = useState('')
-  const [sort, order] = useState('created')
-  const [kind, filter] = useState('')
-  const [page, show] = useState(0)
   const panel = useRef<HTMLDivElement>(null)
   function turn(value: number) {
     show(value)
@@ -262,21 +247,23 @@ export default function Files() {
   const [file, select] = useState<Asset>()
   const [selectedId, open] = useState<string | undefined>(path.split('/')[1])
   const [busy, uploading] = useState(false)
-  const [version, refresh] = useState(0)
-  const reload = () => refresh((n) => n + 1)
-  const params = new URLSearchParams({
-    limit: String(PAGE_SIZE),
-    offset: String(page * PAGE_SIZE),
+  const {
+    library,
+    list,
+    page,
+    show,
+    pages,
+    search,
+    find,
     sort,
-  })
-  if (folder !== '*') params.set('folder', folder)
-  if (search) params.set('search', search)
-  if (kind) params.set('kind', kind)
-  const query = '/files?' + params.toString()
-  const [problem, failed] = useState<{ query: string; error: unknown }>()
-  const [loaded, updated] = useState('')
-  const list = loaded === query && problem?.query !== query ? library?.files : undefined
-  const pages = Math.ceil((library?.total ?? 0) / PAGE_SIZE)
+    order,
+    folder,
+    setFolder,
+    kind,
+    filter,
+    error: libraryError,
+    reload,
+  } = useFilePage(PAGE_SIZE, busy)
   useEffect(() => {
     if (!selectedId) return
     let current = true
@@ -294,42 +281,6 @@ export default function Files() {
       current = false
     }
   }, [selectedId, action, catalogRevision, instance])
-  useEffect(() => {
-    if (busy) return
-    const request = new AbortController()
-    const timer = setTimeout(
-      () => {
-        void api<Library>(
-          query,
-          'GET',
-          undefined,
-          AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
-        )
-          .then((data) => {
-            if (request.signal.aborted) return
-            if (folder && folder !== '*' && !data.folders.includes(folder)) {
-              setLibrary(data)
-              setFolder('*')
-              show(0)
-              return
-            }
-            if (page && data.total <= data.offset)
-              show(Math.max(0, Math.ceil(data.total / PAGE_SIZE) - 1))
-            failed(undefined)
-            setLibrary(data)
-            updated(query)
-          })
-          .catch((e) => {
-            if (!request.signal.aborted) failed({ query, error: e })
-          })
-      },
-      search ? 175 : 0,
-    )
-    return () => {
-      clearTimeout(timer)
-      request.abort()
-    }
-  }, [query, version, catalogRevision, instance, busy, search, page, folder])
   async function upload(files: File[]) {
     if (!canOperate || busy) return
     uploading(true)
@@ -507,19 +458,12 @@ export default function Files() {
             )}
           </div>
         )}
-        {problem?.query === query ? (
+        {libraryError ? (
           <div className="row">
             <Notice tone="error" alert>
-              {describe(problem.error, t)}
+              {describe(libraryError, t)}
             </Notice>
-            <Button
-              onClick={() => {
-                failed(undefined)
-                reload()
-              }}
-            >
-              {t('retry')}
-            </Button>
+            <Button onClick={reload}>{t('retry')}</Button>
           </div>
         ) : (
           !list?.length && <p>{t(list ? 'empty' : 'loading')}</p>
@@ -651,21 +595,5 @@ export default function Files() {
         </Modal>
       )}
     </>
-  )
-}
-
-function Thumbnail({ item }: { item: Asset }) {
-  const [failed, set] = useState(false)
-  if (failed) return item.kind === 'gcode' ? <FileCode2 /> : <Image />
-  return (
-    <img
-      className="thumbnail"
-      loading="lazy"
-      src={'/api/files/' + item.id + '/thumbnail'}
-      width={65}
-      height={47}
-      alt=""
-      onError={() => set(true)}
-    />
   )
 }

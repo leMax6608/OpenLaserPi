@@ -9,12 +9,46 @@ export class ApiError extends Error {
   }
 }
 
+// Changing to device sign-in renews the HttpOnly cookie. A request still
+// using the previous session can fail after the server has replaced it.
+// Reject such requests without expiring the new login or replaying a write.
+export class PreviousSession extends ApiError {
+  constructor() {
+    super('unauthorized', 401)
+  }
+}
+
+let generation = 0
+let renewal: Promise<void> | undefined
+
+export async function changeSignIn<T>(data: {
+  password: string
+  replacement: string
+  passwordless: boolean
+}) {
+  if (renewal) throw new ApiError('conflict', 409)
+  if (!data.passwordless) return post<T>('/me/password', data)
+  let release!: () => void
+  renewal = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  try {
+    const updated = await post<T>('/me/password', data)
+    generation++
+    return updated
+  } finally {
+    renewal = undefined
+    release()
+  }
+}
+
 export async function request(
   url: string,
   method = 'GET',
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<Response> {
+  const started = generation
   const upload = body instanceof FormData || body instanceof Blob
   let response: Response
   try {
@@ -33,8 +67,13 @@ export async function request(
   }
   if (!response.ok) {
     const detail = await response.json().catch(() => ({ code: 'internal' }))
-    if (response.status === 401 && url != '/login' && url != '/me')
+    if (response.status === 401 && url !== '/login' && url !== '/me') {
+      // The renewal cannot wait on itself. Its own failure and any 401
+      // issued under the current credential still end the session.
+      if (url !== '/me/password' && renewal) await renewal
+      if (started !== generation) throw new PreviousSession()
       window.dispatchEvent(new Event('sessionexpired'))
+    }
     throw new ApiError(detail.code ?? 'internal', response.status, detail.line, detail.usb)
   }
   return response

@@ -76,3 +76,51 @@ test('First-run administrator without a password can sign in using the saved key
   await go('Anmelden')
   await expect(page.locator('.top .state')).toBeVisible()
 })
+
+test('An expired session list from before rotation cannot log the new browser out', async ({
+  page,
+}) => {
+  await signed(page)
+  let release!: () => void
+  const old = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let requested!: () => void
+  const seen = new Promise<void>((resolve) => {
+    requested = resolve
+  })
+  await page.route(
+    '**/api/me/sessions',
+    async (route) => {
+      requested()
+      await old
+      await route.fulfill({ status: 401, json: { code: 'unauthorized' } })
+    },
+    { times: 1 },
+  )
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await page.goto('/#/settings')
+  await seen
+  await go('Change password')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Current password').fill(password)
+  await dialog.getByLabel('Without a password').check()
+  await go('Trust this browser')
+  await expect(dialog.locator('code')).toHaveText(/^olp-recover-/)
+  await dialog.getByRole('checkbox').check()
+  await go('Continue')
+  const pair = page.getByRole('button', { name: 'Pair another browser', exact: true })
+  await expect(pair).toBeVisible()
+  const expired = page.waitForResponse(
+    (r) => r.status() === 401 && r.url().endsWith('/api/me/sessions'),
+  )
+  release()
+  await expired
+  expect((await page.request.get('/api/me')).ok()).toBe(true)
+  await pair.click({ timeout: 2500 })
+  await expect(dialog.locator('code')).toHaveText(/^\d{12}$/, { timeout: 2500 })
+  await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await page.context().clearCookies()
+  await page.locator('summary').filter({ hasText: 'Signed-in sessions' }).click()
+  await expect(page.getByLabel('Username')).toBeVisible()
+})

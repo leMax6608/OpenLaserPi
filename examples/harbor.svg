@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="72mm" viewBox="0 0 120 72" fill="none" stroke-width=".45" stroke-linecap="round" stroke-linejoin="round">
+  <title>Harbor · lighthouse, outline and optional layout guide</title>
+  <g stroke="#24546A">
+    <path d="M12 47 H28 L33 43 H47 L55 49 H108 M26 49 L31 45 M34 46 L36 45 M47 46 L50 49"/>
+    <path d="M34 43 L36 23 H44 L46 43 Z M35.5 28 L44 24 M35 33 L44.5 29 M34.5 38 L45 34 M39 43 V39 Q40 37 41 39 V43"/>
+    <path d="M34 23 H46 V21 H34 Z M36 21 V16 H44 V21 M35 16 L40 12 L45 16 Z M40 12 V10"/>
+    <circle cx="40" cy="18.5" r="1.2"/>
+    <path d="M48 18 L70 12 M48 20 L70 23 M32 18 L15 15 M32 20 L15 23"/>
+    <circle cx="87" cy="24" r="7"/>
+    <path d="M98 24 H102 M72 24 H76 M87 13 V10 M87 35 V37 M94 17 L97 14 M77 34 L80 31 M77 14 L80 17 M94 31 L97 34"/>
+    <path d="M54 33 Q57 32 59 35 Q61 31 65 32 M63 28 Q65 27 67 30 Q69 27 72 27 M18 35 Q21 34 23 37 Q25 34 28 34"/>
+    <path d="M65 47 H108 M75 45 H97 M81 43 H91 M83 41 H88 M12 52 Q18 57 24 52 Q30 57 36 52 Q42 57 48 52 Q54 57 60 52 Q66 57 72 52 Q78 57 84 52 Q90 57 96 52 Q102 57 108 52"/>
+    <path d="M30 58 Q36 62 42 58 Q48 62 54 58 Q60 62 66 58 Q72 62 78 58 Q84 62 90 58"/>
+  </g>
+  <path stroke="#C14C32" d="M12 6 H108 L114 12 V60 L108 66 H12 L6 60 V12 Z"/>
+  <rect stroke="#6D62CF" x="0" y="0" width="120" height="72" stroke-dasharray="2 2"/>
+</svg>

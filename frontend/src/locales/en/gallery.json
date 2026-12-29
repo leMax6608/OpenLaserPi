@@ -1,0 +1,16 @@
+{
+  "studioFiles": "Insert from Files",
+  "galleryHelp": "Click a drawing to insert it. Use the checkboxes to arrange several together.",
+  "galleryPick": "Select {name} in {folder}",
+  "galleryInsert": "Insert {count} drawings",
+  "galleryInsertOne": "Insert drawing",
+  "gallerySelection": "Selected drawings",
+  "galleryRemove": "Remove {name} from the selection",
+  "galleryEmpty": "No drawings in Files yet. Use Import in Studio to choose a design from this device.",
+  "galleryNone": "No drawings match this search.",
+  "galleryClear": "Show all drawings",
+  "galleryChanged": "This selection has changed in Files. Deselect it and choose the current file.",
+  "galleryUnavailable": "The file library is offline. Reconnect and try again.",
+  "studioImportCrowded": "No separate space is available. Check the inserted object for overlaps and fit before reviewing the job.",
+  "studioPasteArt": "With the drawing focused, you can paste an image file. Use Ctrl/⌘ Shift V if you have already copied a Studio object."
+}

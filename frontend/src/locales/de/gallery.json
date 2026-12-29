@@ -1,0 +1,16 @@
+{
+  "studioFiles": "Aus Dateien einfügen",
+  "galleryHelp": "Klicke zum Einfügen auf ein Motiv. Markiere mehrere mit den Kästchen, um sie zusammen anzuordnen.",
+  "galleryPick": "{name} in {folder} auswählen",
+  "galleryInsert": "{count} Motive einfügen",
+  "galleryInsertOne": "Motiv einfügen",
+  "gallerySelection": "Ausgewählte Motive",
+  "galleryRemove": "{name} aus der Auswahl entfernen",
+  "galleryEmpty": "Unter Dateien gibt es noch keine Motive. Wähle im Studio „Importieren“, um eine Grafik von diesem Gerät zu öffnen.",
+  "galleryNone": "Keine passenden Motive gefunden.",
+  "galleryClear": "Alle Motive anzeigen",
+  "galleryChanged": "Die Auswahl hat sich unter Dateien geändert. Entferne das betroffene Motiv aus der Auswahl und wähle es erneut.",
+  "galleryUnavailable": "Die Dateibibliothek ist offline. Verbinde dich erneut und versuche es noch einmal.",
+  "studioImportCrowded": "Kein eigener Platz mehr frei. Prüfe das eingefügte Objekt auf Überlappungen und passe es vor der Auftragsprüfung ein.",
+  "studioPasteArt": "Du kannst eine kopierte Bilddatei in die Zeichnung einfügen. Nutze Strg/⌘ Umschalt V, wenn du schon ein Studio-Objekt kopiert hast."
+}

@@ -10,7 +10,7 @@ import { outlinePath } from './drawing'
 import type { Outline } from './lettering'
 import { bounds, round, type Design, type Recipe } from './model'
 import type { Region } from './placement'
-import { useSignMaterial } from './SignMaterial'
+import { useVectorMaterial } from './VectorMaterial'
 import {
   insertSigns,
   readNames,
@@ -199,7 +199,7 @@ export function SignDialog({ project, area, stamp, available, text, rows, close,
   const { names, current, reload } = useLettering(value, !stale)
   const count = names?.length ?? 0
   const { minX, minY, maxX, maxY } = area
-  const material = useSignMaterial(rows, machine)
+  const material = useVectorMaterial(rows, machine)
   const occupied = useMemo(() => project.objects.map((o) => bounds([o])), [project.objects])
   const letters = current?.letters
   const plan = useMemo(

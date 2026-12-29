@@ -2,6 +2,16 @@
 
 Fetch the authenticated OpenAPI schema for exact request models. File names use the usual JSON extension. Documents are UTF-8. Unknown fields and non-finite numbers fail validation. IDs are local strings of up to 64 ASCII letters, digits, underscores or hyphens.
 
+## Drawing groups
+
+POST `/api/studio/import?layers=true` with a file or GET `/api/studio/assets/{id}?layers=true`. For a supported drawing with several groups, the response adds optional `groups` metadata next to the ordinary normalized `paths`. A request for a saved design may also include `revision` from `GET /api/files`. A stale revision yields HTTP 409 and a removed source yields HTTP 404. The default response is unchanged. For example, `{"source":"svg","labels":["#24546A","#C14C32"],"indexes":[0,0,1]}` identifies the third path as the outline. Indexes refer to labels in first-seen order. A subpath appears once.
+
+- Plain SVG uses the [inherited stroke or, if absent, fill](https://www.w3.org/TR/SVG2/painting.html). The importer handles common named colors, [three or six hexadecimal digits](https://www.w3.org/TR/css-color-4/#hex-notation) and comma-separated integer RGB. Grouping does not simulate a CSS renderer. It does not expand strokes, decide whether to fill a shape, or infer processing settings.
+- ASCII DXF uses [entity layer code 8](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm). Omitted layers use `0`. Simple labels start with an ASCII letter or digit and permit up to 47 further letters, digits, spaces, periods, underscores, parentheses, plus and minus signs.
+- Unsupported paint and label values use the empty label. Check the contours under **Other**. The client never renders the source document. The existing external-reference, script and style checks still apply.
+- At most 32 distinct labels are mapped. A `limit: true` result offers one object. The editor rejects drawings over 5,000 subpaths and checks the total project budget. Files opened as a batch keep the per-file workflow.
+- Mapping lives only in the import dialog. Studio persists ordinary groups, layers, paths and copied material settings. A saved source asset stays unchanged. No file in this workflow is executable.
+
 ## Project
 
 The optional `sheet` object stores the measured material rectangle in **millimetres**, even if `unit` is `in`. Example `{"width":260,"height":130,"margin":5}`. Width and height must be positive and at most 5,000. The non-negative margin defaults to zero and must be less than half of either dimension. The lower-left corner is at work zero. Omit the field for projects that use the full bed.

@@ -45,3 +45,34 @@ export async function importExample(page: Page, key = 'sculpfun-s30'): Promise<s
   expect(record.ok()).toBe(true)
   return (await record.json()).id
 }
+
+export async function woodRecipe(
+  page: Page,
+  name: string,
+  operation: string,
+  power: number,
+  personal = true,
+) {
+  const response = await page.request.post('/api/materials', {
+    headers: { 'X-OpenLaserPi': '1' },
+    data: {
+      version: 1,
+      name,
+      category: 'Holz',
+      variant: 'Birke',
+      thickness: 4,
+      personal,
+      favorite: true,
+      settings: {
+        profileId: 'simulator',
+        operation,
+        speed: operation === 'cut' ? 860 : 1380,
+        power,
+        passes: operation === 'cut' ? 2 : 1,
+        interval: 0.35,
+      },
+    },
+  })
+  expect(response.ok()).toBe(true)
+  return response.json()
+}

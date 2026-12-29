@@ -89,6 +89,7 @@ backend/openlaserpi/projects/cut_order.py
 backend/openlaserpi/projects/fonts/OFL.txt
 backend/openlaserpi/projects/fonts/outline.ttf
 backend/openlaserpi/projects/geometry.py
+backend/openlaserpi/projects/import_groups.py
 backend/openlaserpi/projects/importers.py
 backend/openlaserpi/projects/paths.py
 backend/openlaserpi/projects/schema.py
@@ -186,6 +187,8 @@ docs/screenshots/cut-order-de.png
 docs/screenshots/export-reference-de.png
 docs/screenshots/fit-de.png
 docs/screenshots/frame-checked-de.png
+docs/screenshots/gallery-de.png
+docs/screenshots/harbor-de.png
 docs/screenshots/hardware-log-de.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/label-de.png
@@ -222,6 +225,7 @@ docs/screenshots/usb-survey-de.png
 docs/screenshots/welcome.png
 docs/troubleshooting/README.md
 examples/compass.openlaserpi.json
+examples/harbor.svg
 examples/monitor.py
 examples/outline.gcode
 examples/polyline.csv

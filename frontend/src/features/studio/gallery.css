@@ -1,0 +1,200 @@
+dialog.wide:has(> .art-gallery) {
+  width: min(840px, calc(100% - 24px));
+}
+.art-gallery {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  padding: 4px;
+}
+.art-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.art-search :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.art-search label {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.art-search .lucide {
+  position: absolute;
+  left: 11px;
+  width: 17px;
+  color: var(--muted);
+}
+.art-search input {
+  padding-left: 36px;
+}
+.art-items {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 120px;
+  max-height: 49vh;
+  overflow: auto;
+  padding: 4px;
+  margin: -4px;
+  scroll-padding: 6px;
+}
+.art-items > :is(p, .stack) {
+  grid-column: 1/-1;
+  margin: auto;
+  text-align: center;
+  color: var(--muted);
+}
+.art-tile {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+}
+.art-tile:hover,
+.art-tile.marked {
+  border-color: var(--accent);
+}
+.art-tile.marked {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.art-tile > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 80px auto 1fr;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+  border-radius: 7px;
+}
+.art-tile :is(img.thumbnail, .lucide) {
+  display: block;
+  background: white;
+  width: 100%;
+  height: 80px;
+  object-fit: contain;
+  border-radius: 3px;
+  margin: 0;
+}
+.art-tile > button > .lucide {
+  color: #6b7981;
+  padding: 20px;
+}
+.art-tile > label {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  height: 42px;
+  width: 42px;
+  cursor: pointer;
+}
+.art-tile input {
+  width: 19px;
+  height: 19px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.art-pages {
+  gap: 5px;
+}
+.art-picked {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 3px;
+}
+.art-picked button {
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-weight: 500;
+  color: var(--text);
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  gap: 5px;
+  max-width: min(100%, 230px);
+}
+.art-picked span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.art-picked .lucide {
+  flex: none;
+  width: 16px;
+}
+.art-foot {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  justify-content: flex-end;
+}
+@media (max-width: 680px) {
+  .art-items {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .art-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .art-search {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .art-tile > button {
+    padding: 6px;
+    grid-template-rows: 65px auto 1fr;
+  }
+  .art-tile :is(img.thumbnail, .lucide) {
+    height: 65px;
+  }
+  .art-pages small.grow {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 380px) {
+  .art-foot .btn {
+    padding: 5px;
+    flex: auto;
+  }
+  .art-search {
+    gap: 6px;
+  }
+  .art-search .lucide {
+    display: none;
+  }
+  .art-search input {
+    padding-left: 7px;
+  }
+}
+@media (max-height: 520px) {
+  .art-gallery {
+    display: block;
+  }
+  .art-gallery > * {
+    margin-block: 5px;
+    display: flex;
+  }
+  .art-gallery > .art-search,
+  .art-gallery > .art-items {
+    display: grid;
+  }
+  .art-items {
+    max-height: none;
+    overflow: visible;
+  }
+}

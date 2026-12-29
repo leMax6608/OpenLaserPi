@@ -50,6 +50,27 @@ Wenn kein Auftrag läuft, wähle auf der **Übersicht → Datei öffnen** oder z
 
 Im Studio kannst du SVG, DXF oder ein Bild direkt in die Zeichnung ziehen. Abgelegter G-Code öffnet sich getrennt in der Vorschau. PDF-Seiten wählst du über **Entwurf importieren** aus. Unter **Dateien** kannst du mehrere Originaldateien gleichzeitig speichern.
 
+### Motive wiederverwenden
+
+Wähle im Studio das Bildsymbol **Aus Dateien einfügen** neben **Importieren**. Tippe auf ein Motiv oder markiere mehrere mit den Kästchen. Deine Auswahl bleibt beim Wechsel von Ordner und Seite erhalten. Die Originaldatei bleibt unverändert.
+
+![Gespeicherte Motive direkt im aktuellen Projekt auswählen](../screenshots/gallery-de.png)
+
+Eine kopierte Bilddatei lässt sich auch direkt einfügen. Klicke dazu außerhalb der Eingabefelder. Hast du im Studio bereits Objekte kopiert, fügt Strg/⌘ V diese ein. Mit Strg/⌘ Umschalt V kannst du die Bilddatei einfügen, sofern dein Browser das unterstützt. Ein neues, unbenanntes Projekt übernimmt beim ersten Import den Dateinamen. Prüfe nach dem Einfügen die Position und mögliche Überlappungen.
+
+### SVG-Farben und DXF-Ebenen zuordnen
+
+Öffne [harbor.svg](../../examples/harbor.svg) als einzelne Datei im Studio. Einfarbige Zeichnungen erscheinen weiterhin direkt auf der Arbeitsfläche.
+
+1. Lass den Leuchtturm (`#24546A`) auf **Gravieren**. Wähle **Schneiden** für die Außenkontur (`#C14C32`) und **Auslassen** für den Hilfsrahmen (`#6D62CF`). Tippe zum Hervorheben auf die jeweilige Farbe. Gestrichelte Linien werden ausgelassen.
+2. Prüfe das Ergebnis von 108 × 60 mm. Falls der Platz knapp ist, zeigt das Studio die kleinere Größe an. Erst deine Zustimmung übernimmt die Verkleinerung.
+3. Wähle bei Bedarf dein [gespeichertes Material](materialien.md), etwa Birke mit 4 mm Dicke. Prüfe beide Verfahren. Ohne Vorlage starten die neuen Ebenen mit 0 % Leistung.
+4. Tippe auf **2 Ebenen einfügen**. Beide Teile lassen sich gemeinsam verschieben. Tempo und Leistung änderst du je Ebene. **Rückgängig** entfernt beide Teile zusammen.
+
+**Ein Objekt** übernimmt alle Pfade aus der Originaldatei. Prüfe bei mehreren Schnittebenen die Reihenfolge der Innen- und Außenkonturen. Das Beispiel zeigt ausschließlich den Simulator.
+
+![Leuchtturm mit Gravur, Außenkontur und ausgelassenem Hilfsrahmen](../screenshots/harbor-de.png)
+
 ### Mehrere Motive zusammen anordnen
 
 1. Wähle im Studio **Entwurf importieren** und markiere zwei bis zwölf SVG-, DXF-, PNG-, JPEG- oder BMP-Dateien. Du kannst sie auch gemeinsam auf die Zeichenfläche ziehen. Wähle für jede DXF ohne Einheit **mm** oder **in**.
