@@ -1,9 +1,10 @@
+import { baudRates, surveySelection } from './serialOptions'
 import { useState, useEffect, useCallback } from 'react'
 import { Cable, ExternalLink, RefreshCw, Check } from 'lucide-react'
 import { api, post } from '../../api/http'
 import type { Profile } from '../../api/types'
 import { useApp } from '../../components/context'
-import { ReadIssue, ReadStatus } from './ReadIssue'
+import { ReadIssue, ReadStatus, type StatusReply } from './ReadIssue'
 import { useLang } from '../../locales'
 import { Field, KeyValue, Notice, Button, Modal } from '../../components/ui'
 import { reviseLaser } from '../machine/profileActions'
@@ -12,6 +13,7 @@ import {
   unmeasured,
   labelFor,
   type Inventory,
+  type PortChoice,
   type Survey,
   type Measurements,
 } from './survey'
@@ -276,7 +278,7 @@ export function ProfileSurvey({ close }: { close: () => void }) {
     online,
   } = useApp()
   const [error, fail] = useState<unknown>()
-  const [reply, received] = useState('')
+  const [reply, received] = useState<StatusReply>()
   const [stamp] = useState<Stamp>({ instance, epoch: m.epoch })
   const [savedPort] = useState(m.profile.port)
   const [inventory, display] = useState<Inventory>()
@@ -292,25 +294,25 @@ export function ProfileSurvey({ close }: { close: () => void }) {
   }).toString()
   const fresh =
     online && instance === stamp.instance && m.epoch === stamp.epoch && !m.fault && !m.usb?.active
-  const load = useCallback(async () => {
-    isolate(false)
-    select('')
-    display(undefined)
-    show(undefined)
-    working(true)
-    try {
-      await action(async () => {
-        const list = await api<Inventory>('/machine/usb/inventory?' + query)
-        display(list)
-        if (savedPort.startsWith('/dev/serial/by-id/')) {
-          const match = list.ports.filter((p) => p.path === savedPort)
-          if (match.length === 1) select(match[0].ticket)
-        }
-      })
-    } finally {
-      working(false)
-    }
-  }, [action, query, savedPort])
+  const load = useCallback(
+    async (previous?: PortChoice) => {
+      isolate(false)
+      select('')
+      display(undefined)
+      show(undefined)
+      working(true)
+      try {
+        await action(async () => {
+          const list = await api<Inventory>('/machine/usb/inventory?' + query)
+          display(list)
+          select(surveySelection(list.ports, savedPort, previous))
+        })
+      } finally {
+        working(false)
+      }
+    },
+    [action, query, savedPort],
+  )
   useEffect(() => {
     void load()
   }, [load])
@@ -318,17 +320,17 @@ export function ProfileSurvey({ close }: { close: () => void }) {
     if (!fresh || busy || !isolated || !port) return
     working(true)
     fail(undefined)
-    received('')
+    received(undefined)
     const query = { ...stamp, ticket: port.ticket, baud, isolated, present: true, statusOnly }
     try {
       if (statusOnly) {
-        const result = await post<{ state: string }>('/machine/usb/survey', query)
-        received(result.state)
-        await load()
+        const result = await post<StatusReply>('/machine/usb/survey', query)
+        received(result)
+        await load(port)
       } else show(await post<Survey>('/machine/usb/survey', query))
     } catch (e) {
       fail(e)
-      await load()
+      await load(port)
     } finally {
       isolate(false)
       working(false)
@@ -371,7 +373,7 @@ export function ProfileSurvey({ close }: { close: () => void }) {
         ) : (
           <>
             {error != null && <ReadIssue error={error} />}
-            {reply && <ReadStatus state={reply} />}
+            {reply && <ReadStatus reply={reply} />}
             <p>{t('surveyDescription')}</p>
             {inventory && inventory.ports.length > 0 ? (
               <div className="form-grid">
@@ -381,7 +383,8 @@ export function ProfileSurvey({ close }: { close: () => void }) {
                     disabled={busy}
                     onChange={(e) => {
                       select(e.target.value)
-                      received('')
+                      fail(undefined)
+                      received(undefined)
                       isolate(false)
                     }}
                   >
@@ -399,11 +402,12 @@ export function ProfileSurvey({ close }: { close: () => void }) {
                     disabled={busy}
                     onChange={(e) => {
                       choose(Number(e.target.value))
-                      received('')
+                      fail(undefined)
+                      received(undefined)
                       isolate(false)
                     }}
                   >
-                    {[9600, 19200, 38400, 57600, 115200, 230400, 250000].map((n) => (
+                    {baudRates.map((n) => (
                       <option key={n}>{n}</option>
                     ))}
                   </select>
@@ -443,18 +447,25 @@ export function ProfileSurvey({ close }: { close: () => void }) {
               </>
             )}
             <div className="row between">
-              <Button disabled={busy} onClick={() => void load()}>
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  fail(undefined)
+                  received(undefined)
+                  void load(port)
+                }}
+              >
                 <RefreshCw />
                 {t('surveyRetry')}
               </Button>
               <Button
-                variant="primary"
                 disabled={!port || !isolated || busy || m.inspection}
                 onClick={() => void read(true)}
               >
                 {t('usbTest')}
               </Button>
               <Button
+                variant="primary"
                 disabled={!port || !isolated || busy || m.inspection}
                 onClick={() => void read()}
               >

@@ -10,6 +10,7 @@ from pydantic import Field, StrictBool, ValidationError, model_validator
 
 from openlaserpi.core import Model, Problem, check
 from openlaserpi.gcode.model import Context, Point
+from openlaserpi.projects.schema import Sheet
 
 Maximum = Annotated[int, Field(strict=True, ge=1, le=65535)]
 
@@ -58,6 +59,17 @@ class Expectations(Model):
                 "exportPlacement",
                 409,
             )
+
+
+def measured_sheet(source: Any) -> Sheet | None:
+    """Read the extra restriction on Studio files, including archived copies."""
+    check(isinstance(source, dict), "integrity", 409)
+    if "sheet" not in source:
+        return None
+    try:
+        return Sheet.model_validate(source["sheet"])
+    except ValidationError as exc:
+        raise Problem("integrity", 409) from exc
 
 
 def compare(review: Any, ctx: Context, key: str, revision: int) -> None:

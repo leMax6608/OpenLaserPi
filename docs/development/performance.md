@@ -4,6 +4,14 @@ Run `make benchmark` after [installing the development dependencies](../../READM
 
 The script launches a new, isolated uvicorn process bound to an OS-assigned loopback port with the production SPA. Time to health includes the Python imports, migrations and first health request. It samples process memory and CPU over a ten-second idle interval before setup. It then creates a temporary administrator with a random password, uploads alternating 1 mm simulated travel moves with zero output, queues them and measures a full preflight. It never starts a job. While waiting it reads status repeatedly, using a fresh local HTTP connection per request. No measurements leave the host. The server process removes its state on shutdown.
 
+## Initial web transfer
+
+On 2026-12-29, in the development build based on `da348e1`, the production entry, runtime and initial stylesheet occupied 545,064 bytes. Both loopback HTTP runs with `Accept-Encoding: gzip` received 175,996 bytes of response bodies, a reduction of 67.7%. The server read prebuilt streams from disk. The browser can reuse unchanged content-addressed modules across sessions. An upgrade fetches a fresh HTML entry even if the packaged timestamps match.
+
+Reproduce with `make benchmark`. The `firstLoad` fields follow the Vite entry's static import graph, compare every decoded body with its build output, and count immutable responses. This excludes fonts, header bytes, images, API calls and lazy pages. It measures bytes rather than end-to-end page load time. The separate `jsGzipKiB` metric compresses every JS module, even those skipped at sign-in.
+
+The same sessions ran the zero-output preflight workload on macOS 27 arm64, ten logical CPUs, Python 3.12.16 with ten seconds idle. The 60,002-block input took 0.581 s, with 73.9 MiB idle and 114.0 MiB sampled peak RSS. The 240,002-block input took 2.113 s, with 73.9 MiB idle and 116.1 MiB sampled peak RSS. Both returned 7,501 sampled segments. Timings depend on other activity and cannot be extrapolated to a Pi.
+
 ## Observations
 
 Local baseline on 2026-12-28 at `42cad9c`, macOS 27 arm64, ten logical CPUs, Python 3.12.16. One process per row on a shared workstation under variable load. These are individual samples. Compare timings only with similar hardware and workload.

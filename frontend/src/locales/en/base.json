@@ -245,6 +245,6 @@
   "frameHint": "Preview only. Physical framing always uses 0% output.",
   "frameSave": "Saves and checks the job. The machine traces the bounding box with the laser off. Starting the job requires a separate approval.",
   "usbTest": "Test USB status (?)",
-  "usbReply": "Status received. Port closed. No control permission. Last report",
+  "usbReply": "Status received",
   "focusCanvas": "Focus canvas"
 }

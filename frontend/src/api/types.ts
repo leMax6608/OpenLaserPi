@@ -287,6 +287,7 @@ export interface JobDetails extends Job {
     material: string
     project: string
     size: number
+    repeat?: string
     incident?: UsbIncident
     simulationRate?: number | null
     review?: ExportReview

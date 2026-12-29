@@ -1,6 +1,6 @@
 import { bounds, type Design, type Shape, withinProjectLimits } from './model'
 import { visibleShapes } from './selection'
-import type { WorkArea } from './workArea'
+import { canPlace, type WorkArea } from './workArea'
 
 export const anchors = ['nw', 'n', 'ne', 'w', 'center', 'e', 'sw', 's', 'se'] as const
 export type Anchor = (typeof anchors)[number]
@@ -24,7 +24,7 @@ function contains(box: Region, inner: Region) {
 
 // Translate by the same increment for every object. Round toward the inside
 // of the chosen region so a rotated or mirrored edge never crosses the inset.
-function shift(low: number, high: number, side: number) {
+export function shift(low: number, high: number, side: number) {
   const scale = 10000
   const first = Math.ceil((low - epsilon) * scale)
   const last = Math.floor((high + epsilon) * scale)
@@ -38,11 +38,41 @@ export function placementObjects(p: Design, selected: readonly string[]) {
   return visibleShapes(p).filter((o) => !ids.size || ids.has(o.id))
 }
 
-export function positionDesign(p: Design, objects: Shape[], bed: WorkArea, options: Placement) {
+// Normalize the selected contour bounds before scaling. A single positive
+// factor preserves rotations, mirrors, offsets and raster aspect ratios. Keep
+// the outer edge inside the 0.0001 mm grid used by the program writer.
+function fitSource(objects: Shape[], input: ReturnType<typeof bounds>, inside: Region) {
+  function space(low: number, high: number) {
+    return shift(low, high, 2) - shift(low, high, 0)
+  }
+  const w = space(inside.minX, inside.maxX)
+  const h = space(inside.minY, inside.maxY)
+  if (!(w > 0 && h > 0)) return
+  const factor = Math.min(w / input.width, h / input.height)
+  if (!(factor > 0 && factor < 1)) return
+  return {
+    factor,
+    objects: objects.map((o) => ({
+      ...o,
+      x: (o.x - input.minX) * factor,
+      y: (o.y - input.minY) * factor,
+      width: o.width * factor,
+      height: o.height * factor,
+    })),
+  }
+}
+
+export function positionDesign(
+  p: Design,
+  objects: Shape[],
+  bed: WorkArea,
+  options: Placement,
+  resize = false,
+) {
   const { margin, sheet, anchor } = options
   const index = anchors.indexOf(anchor)
   if (
-    !bed.known ||
+    !canPlace(bed) ||
     !Number.isFinite(bed.minX + bed.minY + bed.maxX + bed.maxY) ||
     bed.maxX <= bed.minX ||
     bed.maxY <= bed.minY
@@ -63,19 +93,42 @@ export function positionDesign(p: Design, objects: Shape[], bed: WorkArea, optio
     maxX: target.maxX - margin,
     maxY: target.maxY - margin,
   }
-  const input = bounds(objects)
+  if (inside.minX >= inside.maxX || inside.minY >= inside.maxY)
+    return { issue: 'placeTooLarge' } as const
+  const original = bounds(objects)
+  const resized = resize ? fitSource(objects, original, inside) : undefined
+  const input = resized ? bounds(resized.objects) : original
   const dx = shift(inside.minX - input.minX, inside.maxX - input.maxX, index % 3)
   const dy = shift(inside.minY - input.minY, inside.maxY - input.maxY, 2 - Math.floor(index / 3))
   if (!Number.isFinite(dx + dy)) return { issue: 'placeTooLarge' } as const
+  const updates = new Map(
+    (resized?.objects ?? objects).map((o) => [
+      o.id,
+      {
+        ...o,
+        x: +(o.x + dx).toFixed(10),
+        y: +(o.y + dy).toFixed(10),
+      },
+    ]),
+  )
   const result = {
     ...p,
-    objects: p.objects.map((o) =>
-      ids.has(o.id) ? { ...o, x: +(o.x + dx).toFixed(10), y: +(o.y + dy).toFixed(10) } : o,
-    ),
+    objects: p.objects.map((o) => updates.get(o.id) ?? o),
   }
   const moved = result.objects.filter((o) => ids.has(o.id))
   const box = bounds(moved)
   if (!contains(inside, box) || !withinProjectLimits(result))
     return { issue: 'placeTooLarge' } as const
-  return { issue: null, target, box, inside, dx, dy, result, moved } as const
+  return {
+    issue: null,
+    target,
+    box,
+    inside,
+    dx,
+    dy,
+    result,
+    moved,
+    original,
+    factor: resized?.factor ?? 1,
+  } as const
 }

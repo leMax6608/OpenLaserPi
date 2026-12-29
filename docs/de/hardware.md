@@ -36,6 +36,16 @@ Unter **Profilverlauf** sehen Administratoren nach der ersten Bearbeitung bis zu
 
 Die Diagnose zeigt vor der Bestätigung die serverseitig festgelegte Folge an. GRBL 1.1 wird nach Status, Identität, ausgewählten numerischen Einstellungen und Parserzustand gefragt. Beim experimentellen grblHAL-Profil wird die erweiterte Identitätsabfrage verwendet. Bei FluidNC wird die numerische Firmwareversion aus der Meldung herausgelesen. Für diese beiden experimentellen Familien werden keine Einstellungen abgefragt. Ohne bekannte Meldeeinheit sind Positionswerte nur Rohwerte. Bei Abweichungen zur Anleitung des konkreten Controllers bleibt der Anschluss geschlossen. [Technische Einzelheiten und Quellen](../hardware/controllers.md#diagnostic-transaction).
 
+## Unerwartete Controller-Antwort
+
+Lies zuerst die fett markierte Meldung in der USB-Diagnose und den Prüfschritt darunter. **Zuvor empfangen** zeigt die Antwortgruppen, die in diesem Versuch schon vorlagen. Wenn etwa der Status und die Firmware gelesen wurden, aber die Einstellungen fehlschlagen, musst du keinen zweiten Statustest starten.
+
+- Bei **Statusabfrage (?)** beachte den Hinweis zu Positionswerten, Achsen, Versatz oder Vorschub. Vergleiche das Protokoll mit dem Handbuch der eingebauten Platine.
+- Meldet der Controller nur die Werkstückposition (WPos), fehlt der Steuerung die Maschinenposition (MPos). Ein einzelner Status kann lesbar sein, obwohl der vollständige Test scheitert.
+- Unter **Details zur Diagnose → USB-Bericht speichern** erhältst du einen lokalen Bericht ohne Gerätenamen, Anschlusspfad oder Originalantwort. Er enthält feste Kategorien und Zähler. Prüfe ihn vor dem Teilen.
+
+Die App sucht nach dem Versuch erneut nach USB-Geräten. Das öffnet den Anschluss nicht. Prüfe die Maschine vor Ort und lass die Schutzmaßnahmen aktiv. Verändere keine Firmwareeinstellungen, um eine Prüfung zu umgehen.
+
 ## Zeitlich begrenzte Beobachtung
 
 Nur ein ausdrücklich freigegebener, von Motor- und Laserenergie unabhängig getrennter GRBL-1.1-Aufbau kommt für diese Diagnose infrage. Die normale Abfrage liefert einen einzelnen Bericht. Bei ausgewählter Beobachtung folgen nach der Erkennung höchstens 30 Sekunden lang Statusabfragen mit maximal einer Abfrage pro Sekunde. Das Verlassen der Diagnose, ein abgemeldetes Konto, unerwartete Aktivität und ein geänderter Positionswert beenden die Abfrage. Über **Beobachtung beenden** kann ein Administrator den Anschluss schließen lassen. Aufträge bleiben gesperrt. Prüfe jede Unsicherheit vor Ort anhand des unabhängigen Schutzkonzepts. Der gemeldete Zustand kann die tatsächliche Abschaltung der Laserquelle nicht nachweisen. Die Funktion wurde ausschließlich mit Softwaregegenstellen und virtuellen Anschlüssen getestet.

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { ProgramSource } from '../features/path/ProgramSource'
 import { ControllerIncident } from '../features/usb/ControllerIncident'
+import { useJobReview, canRepeat } from '../features/useJobReview'
 import { readyForWork } from '../features/usb/review'
 import { inspectJob, type Checked } from '../features/preparation'
 import { JobProcesses } from '../features/JobProcesses'
@@ -46,12 +47,14 @@ function JobView({ id }: { id: string }) {
   const [proof, approve] = useState<Checked | undefined>(initial?.proof)
   const [archived, render] = useState<Preview>()
   const [present, agree] = useState(false)
-  const [busy, working] = useState(false)
+  const [saving, working] = useState(false)
+  const { prepare, pending, ready } = useJobReview()
+  const busy = saving || !!pending
   const route = '/jobs/' + id
   const active = m.job?.id === id
   const stale = !online && (active || ['running', 'paused', 'aborting'].includes(item?.state ?? ''))
   const queued = item?.state === 'queued'
-  const allowReview = readyForWork(m) && (m.simulation || !!m.usb?.owned)
+  const allowReview = ready
   const valid =
     proof &&
     (!initial || initial.hash === item?.hash) &&
@@ -146,8 +149,38 @@ function JobView({ id }: { id: string }) {
       {item && (
         <div className="two-col">
           <div className="stack">
+            {canOperate && !active && canRepeat(item) && (
+              <div className="row repeat-actions">
+                {ready && (
+                  <Button
+                    variant="primary"
+                    title={t('prepareAgainHint')}
+                    disabled={busy}
+                    onClick={() => prepare(item)}
+                  >
+                    <Repeat />
+                    {t(pending ? 'loading' : 'prepareAgain')}
+                  </Button>
+                )}
+                <Button disabled={busy || !online} onClick={() => prepare(item, false)}>
+                  <FilePlus2 />
+                  {t('repeat')}
+                </Button>
+              </div>
+            )}
             {queued && canOperate && (
               <Panel title={t('preflight')}>
+                {item.metadata.repeat && (
+                  <div className="row between">
+                    <small>{t('repeatStart')}</small>
+                    <button
+                      className="link"
+                      onClick={() => navigate('jobs/' + item.metadata.repeat)}
+                    >
+                      {t('repeatSource')}
+                    </button>
+                  </div>
+                )}
                 {valid ? (
                   <>
                     <Notice tone="ok">
@@ -350,19 +383,6 @@ function JobView({ id }: { id: string }) {
                   </Button>
                 </div>
               </details>
-              {canOperate && !queued && !active && (
-                <Button
-                  onClick={() =>
-                    void action(async () => {
-                      const job = await post<Job>(route + '/repeat')
-                      navigate('jobs/' + job.id)
-                    })
-                  }
-                >
-                  <Repeat />
-                  {t('repeat')}
-                </Button>
-              )}
             </Panel>
             {preview && !stale && (
               <Panel title={t('bounds')}>
@@ -387,6 +407,7 @@ export default function Jobs() {
     navigate,
     action,
   } = useApp()
+  const { prepare, pending, ready } = useJobReview()
   const [list, set] = useState<JobsList>()
   const [queue, setQueue] = useState<Job[]>([])
   const [page, show] = useState(0)
@@ -424,7 +445,7 @@ export default function Jobs() {
       <p>{t('empty')}</p>
     ) : (
       items.map((j) => (
-        <div key={j.id} className="list-item wrap">
+        <div key={j.id} className="list-item wrap job-row" role="group" aria-label={j.name}>
           <div className="grow">
             <button className="link" onClick={() => navigate('jobs/' + j.id)}>
               {j.name}
@@ -440,7 +461,31 @@ export default function Jobs() {
             <i />
             {t(state(j))}
           </span>
-          <Button onClick={() => navigate('jobs/' + j.id)}>{t('open')}</Button>
+          <div className="row">
+            <Button
+              variant="ghost"
+              title={t('jobOpenAction', { name: j.name })}
+              onClick={() => navigate('jobs/' + j.id)}
+            >
+              {t('open')}
+            </Button>
+            {ready && (j.state === 'queued' || j.state === 'completed') && (
+              <Button
+                disabled={!!pending}
+                title={j.state === 'queued' ? t('jobInfo') : t('prepareAgainHint')}
+                onClick={() => prepare(j)}
+              >
+                {j.state === 'queued' ? <CheckCheck /> : <Repeat />}
+                {t(
+                  pending === j.id
+                    ? 'loading'
+                    : j.state === 'queued'
+                      ? 'reviewQueued'
+                      : 'prepareAgain',
+                )}
+              </Button>
+            )}
+          </div>
         </div>
       ))
     )

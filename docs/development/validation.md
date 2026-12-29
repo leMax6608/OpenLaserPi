@@ -2,6 +2,56 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Daily workflow and serial diagnosis · 2026-12-29
+
+On macOS arm64, all 100 journeys before the field-specific messages passed in each of Chromium, Firefox and WebKit after the setup regression fix. The additional diagnostic changes passed eight targeted journeys per engine, including two new private pseudo-terminal cases. The tests covered a two-value position on the three-axis GRBL adapter, valid status and build replies followed by malformed settings, one request per approval, redaction and a fresh port list. Reviewed German 360 px and English 390 px results. The 174 client tests, 95 targeted Python checks, static checks and production build passed. The full Python suite passed 1,549 tests with one Linux-header skip.
+
+The packed server started as UID 981 on an isolated ARM64 Linux guest with two virtual CPUs, 1 GiB RAM and an in-memory filesystem. The virtual serial and input endpoints used the kernel's dummy USB controller. Six cold boots covered a normal virtual ESP32 workflow and one fault per boot. Unplug, local stop, alarm, reset and abort each retained the queued job without auto-resume or false completion. These runs used the application code before the final documentation edits, with no physical USB passthrough. They do not qualify a Raspberry Pi or laser.
+
+## Proportional placement and editor history · 2026-12-29
+
+On macOS arm64, 173 client tests and static checks passed. Tested nine anchors across 33 rotations, with mirrored shapes, asymmetric image content, a fractional inset, horizontal contours and preserved object overrides. Three browser scenarios passed in each of Chromium, Firefox and WebKit. An 800 × 400 mm SVG stayed unchanged on cancel. An explicit reduction to 25% produced [5, 13.5, 205, 113.5] mm frame bounds on a simulated 210 × 127 mm sheet. Undo restored the original object and redo restored the new size. Tested the selection and active layer through undo and redo of a deletion. Reviewed desktop and 360 px screenshots and checked axe output.
+
+## Planning with a disconnected profile · 2026-12-29
+
+On macOS arm64, 162 client tests, five Chromium journeys and three each on Firefox and WebKit passed. A disconnected, user-created profile allowed editing a 240 × 120 mm sheet and placing an 80 × 50 mm rectangle at (154, 64) with a 6 mm margin. The only write was the new project. No camera or control authority was inferred, the reported offset remained null and the backend refused a direct program preview request. Covered unknown dimensions, faults and offline data. Static checks and build passed. Reviewed 320, 360 and 1,440 px screenshots. No device was attached.
+
+## USB connection setup regression · 2026-12-29
+
+On macOS arm64, full runs of Chromium, Firefox and WebKit each passed 95 journeys and failed the same stale assertion about opening the advanced editor first. The revised test verifies the inline device and baud setup, the absence of an inspection action before saving, the independent advanced editor path, explicit isolation and the disconnected snapshot. It passed separately in all three engines. No live serial port was opened. The full Python suite passed 1,531 tests with one Linux-header skip. Ten GRBL emulator cases passed.
+
+## Measured sheets · 2026-12-29
+
+On macOS arm64, 81 Studio, archive, file, export and scheduling tests and 160 client tests passed. Six journeys passed in each of Chromium, Firefox and WebKit. Covered units, material dimensions on reopen, undo, corrections, multi-piece layouts, clipped and rotated work, coordinate rounding, hidden layers, raster corners and legacy designs. A simulated origin change invalidated file preview, new queue entries, pending preflight and repeat when only the sheet extended beyond the bed. The completed job remained viewable at its original placement. Reviewed the desktop and phone screenshots. No motion tests on hardware.
+
+## Multi-piece layout · 2026-12-29
+
+On macOS arm64, 157 client tests, nine Chromium, four WebKit and four Firefox checks passed. Covered all nine anchors, rotated and mirrored shapes, hidden layers, group identity, raster and point limits, unavailable space, invalid gaps, stale state, undo and save/reopen. The browser test arranged five 80 × 50 mm rectangles on 260 × 130 mm material with 5 mm clearance and margin. Both the generated path and the frame measured [5, 20, 255, 125] mm, and the simulator's scale of 1,000 mapped 13.5% to S135. The job remained queued. Reviewed desktop and 360 px screenshots and checked axe output. Static checks and production build passed.
+
+## Overview shortcuts · 2026-12-29
+
+On macOS arm64, 66 API, session, Studio and job tests, 142 client tests, 11 Chromium, six WebKit and six Firefox journeys passed. Covered a zero-power practice design, draft recovery, review of a queued program, compact session-only responses, project changes from outside the page, monitors, preferences, and SVG and G-code routing. Reviewed German 320, 350, 375 and 1,440 px screenshots and checked axe output. Production build and static checks passed.
+
+## Repeat from history and check queued jobs · 2026-12-29
+
+On macOS arm64, 112 job, export, API and USB tests passed. Checked relative placement after source deletion, expired state, a different simulator profile, alarms and approval isolation. Three new journeys passed per engine in Chromium, Firefox and WebKit, including double-clicks, a delayed check after leaving the page and retry of a forced preflight conflict on the same queued ID. Reviewed German 360 px screens and ran axe checks. Production build and static checks passed.
+
+## Browser USB fixture · 2026-12-29
+
+The S30 survey browser test initially failed because its isolated USB fixture still treated the status and field summary as a single string. Updated the fixture and verified the MPos field in the dialog. The end-to-end survey, Studio and supervised-job test passed in Chromium, Firefox and WebKit on macOS arm64. Two more Chromium USB checks and static checks passed. No physical device was involved. This simulated failure does not diagnose a user's actual serial connection.
+
+## Static web delivery · 2026-12-29
+
+On macOS arm64, two independent SPA builds produced byte-identical server archives. Thirty packaging and HTTP tests passed, including encoding negotiation, range requests, conditional requests with identical timestamps, tampered sidecars and unchanged API caching. Five Chromium, four Firefox and four WebKit journeys verified compressed module loading, a fresh HTML response on reload and PDF isolation. Chromium also recovered from an unavailable lazy page. Static checks passed. [Measured transfers and workloads](performance.md#initial-web-transfer) used a loopback simulator.
+
+## Interpreting one status response · 2026-12-29
+
+On macOS arm64, 230 serial, survey, enrollment and worker tests, 142 client tests and five targeted workflows per browser (Chromium, Firefox and WebKit) passed. The fixture returned `Idle` together with a nonzero spindle field, accessory and input flags and a private extension. The UI showed a warning and the API returned only fixed field labels and boolean indicators. Also checked missing rate and offset fields, startup lock, single-use tickets and connection state after the port closed. Production build and static checks passed. None of these tests measures optical output.
+
+## USB device selection · 2026-12-29
+
+On macOS arm64, 142 client tests and five targeted workflows in each of Chromium, Firefox and WebKit passed. With a private pseudo-terminal the operator selected the port on a disconnected custom profile, cancelled a baud change and requested one full inspection directly. No earlier status test was needed. Review after an optional test retained the unique stable path and replaced both ticket and consent. Covered missing, transient, ambiguous and changed paths. Checked the primary action was in view at 360 × 780. Static checks and build passed.
+
 ## Two-step setup · 2026-12-29
 
 On macOS arm64, Chromium completed four first-run workflows. Covered a signed-in simulator, optional camera and MQTT steps, trusted-browser recovery, an imported profile, correction of a rejected setup code, and creating a custom profile without an extra connection wizard. The USB case issued only the setup POST and remained disconnected. The LAN code rejection was injected at the browser boundary. The 37 API, device-login and account tests exercised server behavior separately. Reviewed English and German screens at desktop, 390 px and 320 px, including dark mode, keyboard focus and axe checks. Production build, static checks and 140 client tests passed.

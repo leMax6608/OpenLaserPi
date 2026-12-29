@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 
 @contextmanager
-def peer(*, comma=False):
+def peer(*, comma=False, activity=False, bad_axes=False, bad_settings=False):
     import pty
 
     master, slave = pty.openpty()
@@ -31,7 +31,13 @@ def peer(*, comma=False):
         b"$G\n": b"[GC:G0 G54 G17 G21 G90 G94 M5 M9 T0 F0 S0]\r\nok\r\n",
     }
 
-    if comma:
+    if bad_axes:
+        responses = {b"?": b"<Idle|MPos:42,18|FS:0,0|Extra:private-fixture>\r\n"}
+    elif bad_settings:
+        responses[b"$$\n"] = b"$30=private-fixture\r\n"
+    elif activity:
+        responses = {b"?": b"<Idle|WPos:4,9,0|FS:0,100|Pn:X|A:S|Extra:private-fixture>\r\n"}
+    elif comma:
         responses = {b"?": b"<Idle,MPos:42,18,0,WPos:40,15,0>\r\n"}
 
     def run():

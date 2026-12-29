@@ -13,7 +13,7 @@ from openlaserpi.database.store import now
 from openlaserpi.gcode.model import Context, Resolution
 from openlaserpi.jobs.library import VISIBLE, safe_name
 from openlaserpi.jobs.processes import settings_page
-from openlaserpi.jobs.review import ExportReview
+from openlaserpi.jobs.review import ExportReview, measured_sheet
 from openlaserpi.jobs.scheduler import COLUMNS, evaluate
 from openlaserpi.jobs.source import SourceQuery, excerpt
 
@@ -37,6 +37,12 @@ class Change(Folder):
 class CheckOrigin(Model):
     instance: str = Field(min_length=32, max_length=32)
     epoch: StrictInt = Field(ge=0)
+
+    def verify(self, request: Request) -> None:
+        svc = request.app.state.service
+        check(
+            self.instance == svc.instance and self.epoch == svc.machine.epoch, "changedState", 409
+        )
 
 
 class PreviewStamp(Model):
@@ -222,6 +228,8 @@ async def file_preview(request: Request, who: Reader, key: str):
     row = svc.library.file(key)
     check(row["kind"] == "gcode", "compiled")
     ctx = svc.machine.ctx()
+    if sheet := measured_sheet(svc.library.origin(key)[0]):
+        check(sheet.fits(ctx), "sheetBed", 409)
     epoch = svc.machine.epoch
     async with svc.worker:
         report = await asyncio.to_thread(evaluate, svc.library, row["hash"], ctx)
@@ -357,19 +365,20 @@ async def job_preview(request: Request, who: Reader, key: str):
 
 
 @router.post("/jobs/{key}/repeat")
-async def repeat(request: Request, who: Operator, key: str):
-    return request.app.state.service.jobs.repeat(key, who.id)
+async def repeat(request: Request, who: Operator, key: str, origin: CheckOrigin | None = None):
+    svc = request.app.state.service
+    if origin is not None:
+        origin.verify(request)
+        if not svc.machine.profile.simulated:
+            svc.machine.usb.require_owner(who)
+    return svc.jobs.repeat(key, who.id, for_review=origin is not None)
 
 
 @router.post("/jobs/{key}/preflight")
 async def preflight(request: Request, who: Operator, key: str, origin: CheckOrigin | None = None):
     svc = request.app.state.service
     if origin is not None:
-        check(
-            origin.instance == svc.instance and origin.epoch == svc.machine.epoch,
-            "changedState",
-            409,
-        )
+        origin.verify(request)
     return JSONResponse(await svc.jobs.preflight(key, who))
 
 

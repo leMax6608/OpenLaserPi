@@ -8,6 +8,7 @@ from pydantic import Field, StrictInt, StringConstraints, model_validator
 
 from openlaserpi.configuration.profiles import Name
 from openlaserpi.core import Model
+from openlaserpi.gcode.model import Context
 from openlaserpi.materials.schema import Process
 
 Id = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")]
@@ -98,11 +99,36 @@ class MachineBinding(Model):
     profileDigest: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class Sheet(Model):
+    """Measured rectangle in work coordinates. Independent of a recipe's stock metadata."""
+
+    width: float = Field(strict=True, gt=0, le=5000)
+    height: float = Field(strict=True, gt=0, le=5000)
+    margin: float = Field(default=0, strict=True, ge=0, lt=2500)
+
+    @model_validator(mode="after")
+    def interior(self):
+        if 2 * self.margin >= min(self.width, self.height):
+            raise ValueError("Material has no usable interior")
+        return self
+
+    def fits(self, ctx: Context) -> bool:
+        x, y, _ = ctx.offset
+        return ctx.valid(x, y) and ctx.valid(x + self.width, y + self.height)
+
+    def covers(self, x: float, y: float) -> bool:
+        return (
+            self.margin - 1e-8 <= x <= self.width - self.margin + 1e-8
+            and self.margin - 1e-8 <= y <= self.height - self.margin + 1e-8
+        )
+
+
 class Project(Model):
     version: Literal[1]
     name: Name
     machineId: Id
     machineBinding: MachineBinding | None = None
+    sheet: Sheet | None = Field(default=None, exclude_if=lambda value: value is None)
     unit: Literal["mm", "in"] = "mm"
     grid: float = Field(default=5, ge=0.1, le=100)
     snap: bool = True

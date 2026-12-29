@@ -4,6 +4,10 @@ Fetch the authenticated OpenAPI schema for exact request models. File names use 
 
 ## Project
 
+The optional `sheet` object stores the measured material rectangle in **millimetres**, even if `unit` is `in`. Example `{"width":260,"height":130,"margin":5}`. Width and height must be positive and at most 5,000. The non-negative margin defaults to zero and must be less than half of either dimension. The lower-left corner is at work zero. Omit the field for projects that use the full bed.
+
+An unfinished design may be saved outside the sheet. The compiler checks the sheet against the current machine envelope and the visible paths against its usable interior, including rounded coordinates and all image corners. The initial approach may begin outside the sheet with output disabled. Sheet changes invalidate the design review. Generated library files and archived jobs retain the extra sheet constraint. Preflight checks it again with the live offset, including on repeats. Standalone G-code does not carry this project field. No software check can sense the physical stock, clamps or available clearance.
+
 A project includes a version, name, machineId, unit, grid in mm, snap flag, guides, notes, layers and objects. The unit is a display preference. Project coordinates are always mm. Every object references one layer. Layers have separate cut and engrave processes and a selector called process. IDs must be unique within each list. The service accepts up to 64 layers, 1,000 objects, 80 guides, 80,000 vector points and 2,400,000 base64 characters across images per document, subject to the 5 MiB JSON body cap.
 
 ```json

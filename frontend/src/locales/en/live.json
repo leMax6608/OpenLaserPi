@@ -2,12 +2,19 @@
   "layoutTitle": "Customize overview",
   "layoutInfo": "The machine, current job, position and warnings always remain visible. These settings are saved for your account.",
   "layoutCamera": "Configured camera preview",
-  "layoutRecent": "Recent jobs and files",
+  "layoutRecent": "Recent projects, jobs and files",
   "layoutTools": "Dashboard extensions",
   "historyPage": "Page {page} of {total}",
   "nextPage": "Next page",
   "prevPage": "Previous page",
   "estimation": "Estimate",
   "statusPending": "Connecting to the local server…",
-  "attemptStop": "Try to stop. If the link is down, a stop cannot be confirmed."
+  "attemptStop": "Try to stop. If the link is down, a stop cannot be confirmed.",
+  "continueDesign": "Continue editing",
+  "localWork": "Tab draft",
+  "tryCompass": "Compass · simulator only · 0% power",
+  "overviewDesign": "Edit in Studio",
+  "overviewCode": "Preview program",
+  "overviewEmptyJobs": "Prepared jobs appear here.",
+  "overviewEmptyFiles": "Files you open or save appear here."
 }

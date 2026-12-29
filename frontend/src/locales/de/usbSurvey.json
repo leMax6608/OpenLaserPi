@@ -1,6 +1,6 @@
 {
   "surveyTitle": "USB-Profil auslesen",
-  "surveyDescription": "Wähle USB-Gerät und Baudrate. Der Statustest sendet nur ein Fragezeichen. Beim Auslesen prüft die App zusätzlich Firmware und Einstellungen. Das Öffnen des Anschlusses kann den Controller neu starten.",
+  "surveyDescription": "Wähle USB-Gerät und Baudrate. „Controller auslesen“ prüft den Status gleich mit. Bei Bedarf kannst du nur den Status testen (?). Das Öffnen des Anschlusses kann den Controller neu starten.",
   "surveyNoPort": "Kein eindeutiger serieller USB-Anschluss gefunden. Prüfe Kabel, USB-Gerätekennung und lokale Berechtigungen.",
   "surveyRetry": "Geräte neu suchen",
   "surveyChoose": "USB-Gerät auswählen",

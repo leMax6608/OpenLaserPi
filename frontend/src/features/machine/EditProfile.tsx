@@ -1,3 +1,4 @@
+import { baudRates } from '../usb/serialOptions'
 import { useState, useEffect, useRef } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { api, post } from '../../api/http'
@@ -120,7 +121,7 @@ export function EditProfile({
             </Field>
             <Field label={t('baud')}>
               <select value={p.baud} onChange={(e) => change('baud', +e.target.value)}>
-                {[9600, 19200, 38400, 57600, 115200, 230400, 250000].map((n) => (
+                {baudRates.map((n) => (
                   <option key={n}>{n}</option>
                 ))}
               </select>

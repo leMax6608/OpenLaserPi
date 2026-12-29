@@ -21,6 +21,9 @@ A check means there is an implementation and recorded software evidence. See the
 
 ### C · Studio
 - [x] Design editing, imports, projects and deterministic transforms
+- [x] Plan with a disconnected profile, preview proportional reductions and restore selection on undo
+- [x] Persist a measured sheet, show its margin on the canvas and recheck it at the current work zero
+- [x] Place repeated parts on measured stock with a preview, margins, clearance and one-step undo
 - [x] Separate tab drafts, return from job review and recover conflicts as new projects
 - [x] Nine-point placement on the bed or measured material with inset, transformed bounds and undo
 - [x] Drag handles, numeric group transforms, direct node editing and separation of imported contours

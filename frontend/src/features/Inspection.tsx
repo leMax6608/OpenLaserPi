@@ -1,7 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { RefreshCw, PlugZap } from 'lucide-react'
 import { api } from '../api/http'
-import { ReadIssue, ReadStatus } from './usb/ReadIssue'
+import { PortSetup } from './usb/PortSetup'
+import { canRevise } from './machine/profileActions'
+import { ReadIssue, ReadStatus, type StatusReply } from './usb/ReadIssue'
 import { useApp } from '../components/context'
 import { Panel, Notice, Button, IconButton, KeyValue } from '../components/ui'
 import { useLang } from '../locales'
@@ -73,6 +75,10 @@ function StatusSample({ data }: { data: Observation }) {
 
 function Snapshot({ result }: { result: Report }) {
   const { t, language } = useLang()
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    heading.current?.scrollIntoView({ block: 'nearest' })
+  }, [result])
   const keys = ['20', '21', '22', '30', '31', '32', '110', '111', '130', '131'].filter(
     (k) => k in result.settings,
   )
@@ -80,7 +86,7 @@ function Snapshot({ result }: { result: Report }) {
     v?.map((n) => n.toLocaleString(language, { maximumFractionDigits: 5 })).join(' · ')
   return (
     <section className="stack" aria-label={t('setupProbe')}>
-      <h3>{t('setupProbe')}</h3>
+      <h3 ref={heading}>{t('setupProbe')}</h3>
       <Notice>
         {result.stopped && t('watchEnd') + ' '}
         {t('setupProbeWarning')}
@@ -120,10 +126,11 @@ function Snapshot({ result }: { result: Report }) {
 export function Inspection() {
   const { t } = useLang()
   const {
-    status: { machine: m },
+    status: { machine: m, instance },
   } = useApp()
+  const identity = [instance, m.profileId, m.epoch].join('.')
   const [open, toggle] = useState(false)
-  if (m.profile.protocol !== 'grbl' || !m.usb?.enabled) return <Reader />
+  if (m.profile.protocol !== 'grbl' || !m.usb?.enabled) return <Reader key={identity} />
   return (
     <details
       className="usb-extra"
@@ -131,7 +138,7 @@ export function Inspection() {
       onToggle={(e) => toggle(e.currentTarget.open)}
     >
       <summary>{t('usbMoreTests')}</summary>
-      {(open || m.observation) && <Reader />}
+      {(open || m.observation) && <Reader key={identity} />}
     </details>
   )
 }
@@ -144,6 +151,7 @@ function Reader() {
     online,
     status: { machine: m },
   } = useApp()
+  const [editing, edit] = useState(false)
   const [isolated, setIsolated] = useState(false)
   const [watch, setWatch] = useState(false)
   const active = useRef<AbortController | null>(null)
@@ -154,7 +162,7 @@ function Reader() {
     [],
   )
   const [devices, setDevices] = useState<Discovery>()
-  const [reply, received] = useState<string>()
+  const [reply, received] = useState<StatusReply>()
   const [failure, fail] = useState<unknown>()
   const [result, setResult] = useState<Report>()
   const [loading, setLoading] = useState(false)
@@ -187,7 +195,10 @@ function Reader() {
     return () => clearTimeout(id)
   }, [devices])
   const match = devices?.ports.find((p) => p.path === m.profile.port || p.device === m.profile.port)
+  const adjustable = !!(admin && devices?.enabled && devices.ports.length && canRevise(m))
+  const picking = adjustable && (!match || editing)
   const ready =
+    !picking &&
     !!match &&
     !!devices?.ticket &&
     !!devices.queries?.length &&
@@ -211,13 +222,13 @@ function Reader() {
         const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(45000)])
         const request = { isolated, ticket: devices.ticket }
         if (statusOnly) {
-          const check = await api<{ state: string }>(
+          const check = await api<StatusReply>(
             '/machine/inspect',
             'POST',
             { ...request, statusOnly },
             signal,
           )
-          received(check.state)
+          received(check)
         } else {
           setResult(
             await api<Report>(
@@ -231,9 +242,8 @@ function Reader() {
       } catch (error) {
         if (!ctrl.signal.aborted) fail(error)
       } finally {
-        // Refresh only the inventory after a one-shot status request. A new
-        // inspection still requires an unchecked, explicit isolation review.
-        if (statusOnly && !ctrl.signal.aborted) await search(true)
+        // A refresh enumerates ports only. A retry always needs fresh consent.
+        if (!ctrl.signal.aborted) await search(true)
         active.current = null
         setLoading(false)
       }
@@ -256,23 +266,43 @@ function Reader() {
       }
     >
       <p>{t('usbReadOnly')}</p>
-      <div className={m.observation ? 'usb-sampling' : ''}>
-        <KeyValue
-          items={[
-            [t('profile'), m.profile.name],
-            [t('port'), m.profile.port || '—'],
-            [t('baud'), m.profile.baud],
-            [t('serialNumber'), match?.serial || '—'],
-          ]}
-        />
-        {m.observation && <StatusSample data={m.observation} />}
-      </div>
+      {!picking && (
+        <div className={m.observation ? 'usb-sampling' : ''}>
+          <KeyValue
+            items={[
+              [t('profile'), m.profile.name],
+              [t('port'), m.profile.port || '—'],
+              [t('baud'), m.profile.baud],
+              [t('serialNumber'), match?.serial || '—'],
+            ]}
+          />
+          {m.observation && <StatusSample data={m.observation} />}
+        </div>
+      )}
       {admin && !m.observation && (
         <>
           {scanning && <small role="status">{t('loading')}</small>}
           {devices && (
             <>
-              {!match && (
+              {picking && (
+                <PortSetup ports={devices.ports} cancel={match ? () => edit(false) : undefined} />
+              )}
+              {adjustable && !picking && (
+                <Button
+                  disabled={!online || scanning || loading}
+                  onClick={() => {
+                    setIsolated(false)
+                    setWatch(false)
+                    received(undefined)
+                    setResult(undefined)
+                    fail(undefined)
+                    edit(true)
+                  }}
+                >
+                  {t('usbPortEdit')}
+                </Button>
+              )}
+              {!match && !picking && (
                 <div>
                   <h3>{t('setupPortChoice')}</h3>
                   {devices.ports.map((p) => (
@@ -284,7 +314,8 @@ function Reader() {
                 </div>
               )}
               {!devices.enabled && <Notice>{t('diagnosticOff')}</Notice>}
-              {devices.ticket &&
+              {!picking &&
+                devices.ticket &&
                 (devices.queries?.length ? (
                   <div>
                     <small>{t('diagnosticRequestPlan')}</small>
@@ -294,69 +325,72 @@ function Reader() {
                 ) : (
                   <Notice>{t('diagnosticReviewNew')}</Notice>
                 ))}
-              {devices.enabled && (!match || m.inspection || loading || !devices.ticket) && (
-                <p>
-                  {t(
-                    !m.profile.port
-                      ? m.profileBuiltin
-                        ? 'setupNoPort'
-                        : 'usbChoosePort'
-                      : !match
-                        ? 'setupOffPort'
-                        : m.inspection || loading
-                          ? 'serialPending'
-                          : 'serialExpired',
-                  )}
-                </p>
-              )}
+              {devices.enabled &&
+                !picking &&
+                devices.ports.length > 0 &&
+                (!match || m.inspection || loading || (!devices.ticket && !scanning)) && (
+                  <p>
+                    {t(
+                      !m.profile.port
+                        ? m.profileBuiltin
+                          ? 'setupNoPort'
+                          : 'usbChoosePort'
+                        : !match
+                          ? 'setupOffPort'
+                          : m.inspection || loading
+                            ? 'serialPending'
+                            : 'serialExpired',
+                    )}
+                  </p>
+                )}
             </>
           )}
-          {m.profile.protocol === 'grbl' && devices?.enabled && match && (
+          {!picking && devices?.enabled && match && (
             <>
+              {m.profile.protocol === 'grbl' && (
+                <>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={watch}
+                      disabled={!ready}
+                      onChange={(e) => {
+                        setWatch(e.target.checked)
+                        setIsolated(false)
+                      }}
+                    />
+                    {t('watchOption')}
+                  </label>
+                  {watch && <Notice>{t('watchHint')}</Notice>}
+                </>
+              )}
               <label className="check">
                 <input
                   type="checkbox"
-                  checked={watch}
+                  checked={isolated}
                   disabled={!ready}
-                  onChange={(e) => {
-                    setWatch(e.target.checked)
-                    setIsolated(false)
-                  }}
+                  onChange={(e) => setIsolated(e.target.checked)}
                 />
-                {t('watchOption')}
+                {t('isolate')}
               </label>
-              {watch && <Notice>{t('watchHint')}</Notice>}
+              {m.profile.protocol === 'grbl' && devices?.ticket && !watch && (
+                <small>{t('usbCheckOnce')}</small>
+              )}
+              <div className="row">
+                {m.profile.protocol === 'grbl' && devices?.enabled && !watch && (
+                  <Button onClick={() => inspect(true)} disabled={!isolated || !ready}>
+                    {t('usbTest')}
+                  </Button>
+                )}
+                <Button variant="primary" onClick={() => inspect()} disabled={!isolated || !ready}>
+                  <PlugZap />
+                  {t(loading ? 'loading' : watch ? 'watchAction' : 'inspection')}
+                </Button>
+              </div>
             </>
           )}
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={isolated}
-              disabled={!ready}
-              onChange={(e) => setIsolated(e.target.checked)}
-            />
-            {t('isolate')}
-          </label>
-          {m.profile.protocol === 'grbl' && devices?.ticket && !watch && (
-            <small>{t('usbCheckOnce')}</small>
-          )}
-          <div className="row">
-            {m.profile.protocol === 'grbl' && devices?.enabled && !watch && (
-              <Button
-                onClick={() => inspect(true)}
-                disabled={!isolated || !ready}
-                variant="primary"
-              >
-                {t('usbTest')}
-              </Button>
-            )}
-            <Button onClick={() => inspect()} disabled={!isolated || !ready}>
-              <PlugZap />
-              {t(loading ? 'loading' : watch ? 'watchAction' : 'inspection')}
-            </Button>
-          </div>
           {failure != null && <ReadIssue error={failure} />}
-          {reply && <ReadStatus state={reply} />}
+          {reply && <ReadStatus reply={reply} />}
         </>
       )}
       {result && !m.inspection && <Snapshot result={result} />}

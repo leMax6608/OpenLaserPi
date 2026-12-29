@@ -1,4 +1,4 @@
-import { workArea, ticks } from './workArea'
+import { drawingArea, ticks } from './workArea'
 import { localPath, objectTransform } from './drawing'
 import { cameraId, useCameras, useFrame } from '../cameras/model'
 import { memo, useEffect, useRef, useState } from 'react'
@@ -10,6 +10,7 @@ import {
   Hand,
   Magnet,
   Maximize2,
+  Ruler,
   Minus,
   MousePointer2,
   SquareDashedMousePointer,
@@ -178,6 +179,7 @@ const ObjectView = memo(function ObjectView({
 })
 interface Props {
   project: Design
+  editSheet?: () => void
   nodes: NodeTool
   change: (p: Design) => void
   selected: string[]
@@ -190,6 +192,7 @@ interface Props {
 }
 export function Bed({
   project: p,
+  editSheet,
   nodes,
   change,
   selected,
@@ -215,7 +218,7 @@ export function Bed({
   const [opacity, fade] = useState(0.4)
   const source = cameras.find((c) => cameraId(c) === camera)
   const { picture, error } = useFrame(source, true, online && !!m.offset)
-  const { w, h, minX, minY, maxX, maxY, known } = workArea(m, online)
+  const { w, h, minX, minY, maxX, maxY, known, planning } = drawingArea(m, online)
   const shifted = known && (minX !== 0 || minY !== 0)
   const margin = Math.max(w, h) * 0.085
   const bed = { x: minX - margin, y: minY - margin, width: w + margin * 2, height: h + margin * 2 }
@@ -390,6 +393,21 @@ export function Bed({
         )}
       </g>
       <g transform="scale(1 -1)">
+        {p.sheet && (
+          <g className="material-area" pointerEvents="none">
+            <title>{t('sheetOnBed')}</title>
+            <rect width={p.sheet.width} height={p.sheet.height} />
+            {p.sheet.margin > 0 && (
+              <rect
+                className="material-inset"
+                x={p.sheet.margin}
+                y={p.sheet.margin}
+                width={p.sheet.width - p.sheet.margin * 2}
+                height={p.sheet.height - p.sheet.margin * 2}
+              />
+            )}
+          </g>
+        )}
         {p.guides.map((g, i) => (
           <line
             key={i}
@@ -645,6 +663,36 @@ export function Bed({
         )}
       </div>
       <div className="zoom-row row">
+        {p.sheet && (
+          <div className="row sheet-line">
+            <Button
+              variant="ghost"
+              disabled={!editSheet}
+              title={t('sheetAdjust')}
+              onClick={editSheet}
+            >
+              <Ruler />
+              {t('placeStock')} · {decimal(round(p.sheet.width / units))} ×{' '}
+              {decimal(round(p.sheet.height / units))} {p.unit}
+              <span className="visually-hidden">{t('sheetAdjust')}</span>
+            </Button>
+            <IconButton
+              label={t('sheetFit')}
+              onClick={() => {
+                if (!p.sheet) return
+                const gap = Math.max(0.5, Math.max(p.sheet.width, p.sheet.height) * 0.095)
+                setView({
+                  x: -gap,
+                  y: -gap,
+                  width: p.sheet.width + gap * 2,
+                  height: p.sheet.height + gap * 2,
+                })
+              }}
+            >
+              <Scan />
+            </IconButton>
+          </div>
+        )}
         {shifted && (
           <small className="bed-limits mono">
             <span>{t('studioBedWork')}</span>{' '}
@@ -662,7 +710,7 @@ export function Bed({
               number(pointer[1] / units, '', 2) +
               ' ' +
               p.unit
-            : known
+            : known || planning
               ? decimal(round(w / units)) + ' × ' + decimal(round(h / units)) + ' ' + p.unit
               : t('studioNominal')}
         </small>

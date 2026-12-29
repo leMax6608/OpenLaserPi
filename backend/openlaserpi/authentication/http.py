@@ -75,6 +75,7 @@ class Guard:
         elif url.startswith(
             (
                 "/api/projects",
+                "/api/studio/projects",
                 "/api/studio/",
                 "/api/plugins",
                 "/api/materials/import",
@@ -110,7 +111,14 @@ class Guard:
                     method in ("POST", "PUT", "DELETE")
                     and 200 <= message["status"] < 300
                     and url.startswith(
-                        ("/api/files", "/api/folders", "/api/jobs", "/api/studio/generate")
+                        (
+                            "/api/files",
+                            "/api/folders",
+                            "/api/jobs",
+                            "/api/studio/generate",
+                            "/api/projects",
+                            "/api/studio/projects",
+                        )
                     )
                 ):
                     scope["app"].state.service.catalog_revision += 1

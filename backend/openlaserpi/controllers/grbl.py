@@ -3,6 +3,7 @@
 import math
 import re
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Any, Protocol
 
 from openlaserpi.core import Problem, check
@@ -70,6 +71,38 @@ def numbers(value: str, low: int, high: int) -> tuple[float, ...]:
     return result
 
 
+class FieldIssue(StrEnum):
+    """Fixed diagnostic vocabulary. Never use a controller value as a label."""
+
+    STATE = "state"
+    FIELD = "field"
+    POSITION = "position"
+    AXES = "axes"
+    COORDINATES = "coordinates"
+    OFFSET = "offset"
+    RATES = "rates"
+    MACHINE = "machine"
+    OUTPUT = "output"
+    EXTENSION = "extension"
+
+
+class ReplyProblem(Problem):
+    """An existing protocol error with a safe hint for isolated diagnostics."""
+
+    def __init__(self, hint: FieldIssue, code: str = "badFrame"):
+        super().__init__(code)
+        self.hint = hint
+
+
+def status_values(value: str, low: int, high: int, field: FieldIssue) -> tuple[float, ...]:
+    try:
+        return numbers(value, low, high)
+    except Problem as exc:
+        if field == FieldIssue.COORDINATES and not low <= value.count(",") + 1 <= high:
+            field = FieldIssue.AXES
+        raise ReplyProblem(field) from exc
+
+
 class Grbl:
     family = "grbl"
     max_axes = 3
@@ -94,18 +127,24 @@ class Grbl:
     def status(self, line: str) -> Report:
         fields = line[1:-1].split("|")
         state, sep, sub = fields[0].partition(":")
-        check(state in self.states and (not sep or sub.isdecimal()), "badFrame")
+        if state not in self.states or (sep and not sub.isdecimal()):
+            raise ReplyProblem(FieldIssue.STATE)
         report = Report(state, int(sub) if sep else None)
         for token in fields[1:]:
             name, delimiter, value = token.partition(":")
-            check(delimiter and name and name not in report.fields, "badFrame")
+            if not delimiter or not name or name in report.fields:
+                raise ReplyProblem(FieldIssue.FIELD)
             report.fields[name] = value
         raw = report.fields
-        check(("MPos" in raw) ^ ("WPos" in raw), "badFrame")
-        pos = numbers(raw.get("MPos", raw.get("WPos", "")), 3, self.max_axes)
+        if ("MPos" in raw) == ("WPos" in raw):
+            raise ReplyProblem(FieldIssue.POSITION)
+        pos = status_values(
+            raw.get("MPos", raw.get("WPos", "")), 3, self.max_axes, FieldIssue.COORDINATES
+        )
         if "WCO" in raw:
-            self.offset = numbers(raw["WCO"], len(pos), len(pos))
-        check(self.offset is None or len(self.offset) == len(pos), "badFrame")
+            self.offset = status_values(raw["WCO"], len(pos), len(pos), FieldIssue.OFFSET)
+        if self.offset is not None and len(self.offset) != len(pos):
+            raise ReplyProblem(FieldIssue.OFFSET)
         report.offset = self.offset
         if "MPos" in raw:
             report.machine = pos
@@ -115,11 +154,12 @@ class Grbl:
             report.work = pos
             if self.offset is not None:
                 report.machine = tuple(w + o for w, o in zip(pos, self.offset, strict=True))
-        check(not ("FS" in raw and "F" in raw), "badFrame")
+        if "FS" in raw and "F" in raw:
+            raise ReplyProblem(FieldIssue.RATES)
         if "FS" in raw:
-            report.feed, report.spindle = numbers(raw["FS"], 2, 2)
+            report.feed, report.spindle = status_values(raw["FS"], 2, 2, FieldIssue.RATES)
         elif "F" in raw:
-            report.feed = numbers(raw["F"], 1, 1)[0]
+            report.feed = status_values(raw["F"], 1, 1, FieldIssue.RATES)[0]
         report.pins = raw.get("Pn", "")
         report.accessories = raw.get("A")
         return report

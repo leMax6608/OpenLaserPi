@@ -11,7 +11,7 @@ from openlaserpi.main import create_app
 from openlaserpi.safety import enrollment
 from openlaserpi.transport import serial
 from openlaserpi.transport.grbl_channel import Channel
-from openlaserpi.transport.readback import Readback, classify
+from openlaserpi.transport.readback import Readback, StatusShape, classify, status_reply
 from usb_lab import PORT, PROFILE
 
 VERSION = b"[MSG:Grbl_ESP32 Ver 1.1h Date 20220925]\r\n"
@@ -61,7 +61,9 @@ def test_documented_info_precedes_only_status_test(machine):
     prefix = VERSION + SDK + machine + b"\r\n" + BANNER
     link = Wire(prefix)
     wire = Channel(link, lambda: None, lambda _: None)
-    assert wire.read_only_status(0.04) == "Idle"
+    label, shape = wire.read_only_status(0.04)
+    assert label == "Idle"
+    assert shape == StatusShape("esp32", "MPos", "FS", True, False, False, False)
     assert link.sent == [b"?"]
     # The same informational build has no automatic enrollment or motion path.
     regular = Wire(prefix)
@@ -151,6 +153,7 @@ def test_survey_diagnosis_keeps_phase_and_closes_without_followup(monkeypatch):
         enrollment.measure(PROFILE, PORT)
     assert failed.value.context["usb"] == {
         "stage": "identity",
+        "answered": ["status"],
         "kind": "text",
         "bytes": 16,
         "lines": 1,
@@ -190,7 +193,18 @@ def test_status_button_cannot_begin_observation_or_reuse_ticket(diagnostic_clien
     assert post(isolated=False).status_code == 403
     assert post(watch=True).json()["code"] == "capability"
     assert not link.sent
-    assert post().json() == {"state": "Idle"}
+    assert post().json() == {
+        "state": "Idle",
+        "shape": {
+            "greeting": "esp32",
+            "position": "MPos",
+            "rates": "FS",
+            "offset": True,
+            "activity": False,
+            "inputs": False,
+            "locked": False,
+        },
+    }
     assert link.sent == [b"?"] and link.closed
     assert post().json()["code"] == "serialReview"
 
@@ -221,3 +235,146 @@ def test_inspection_redacts_raw_port_and_device_data(diagnostic_client, monkeypa
     for value in ("secret", "/dev/", PORT["serial"], PORT["usb"]):
         assert value not in json.dumps(detail)
     assert link.closed and link.sent == [b"?"]
+
+
+@pytest.mark.parametrize(
+    ("payload", "shape"),
+    [
+        (b"<Idle|WPos:0,1,2|F:0>", StatusShape("none", "WPos", "F", False, False, False, False)),
+        (
+            b"<Idle|MPos:42,18,0|Pn:XYZ|WCO:2,3,0>",
+            StatusShape("none", "MPos", "none", True, False, True, False),
+        ),
+        (
+            b"<Idle|MPos:42,18,0|FS:0,400>",
+            StatusShape("none", "MPos", "FS", False, True, False, False),
+        ),
+        (
+            b"<Idle|MPos:42,18,0|FS:50,0>",
+            StatusShape("none", "MPos", "FS", False, True, False, False),
+        ),
+        (
+            b"<Idle|MPos:42,18,0|FS:0,0|A:S>",
+            StatusShape("none", "MPos", "FS", False, True, False, False),
+        ),
+        (
+            b"<Idle|MPos:42,18,0|FS:0,0|A:|Custom:secret>",
+            StatusShape("none", "MPos", "FS", False, False, False, False),
+        ),
+    ],
+)
+def test_one_query_exposes_only_field_presence_and_warns_about_activity(payload, shape):
+    wire = Wire(reply=payload + b"\r\n")
+    state, result = Channel(wire, lambda: None, lambda _: None).read_only_status(0)
+    assert state == "Idle" and result == shape
+    public = status_reply({"state": state, "shape": result, "other": "secret"})
+    assert public == {"state": "Idle", "shape": asdict(shape)}
+    assert "secret" not in json.dumps(public)
+    assert wire.sent == [b"?"]
+
+
+def test_survey_status_marks_lock_and_does_not_read_identity_or_keep_device_text(monkeypatch):
+    link = Wire(BANNER + b"[MSG:'$H'|'$X' to unlock]\r\n", reply=b"<Alarm|MPos:0,0,0|FS:0,0>\r\n")
+    fast_open(monkeypatch)
+    monkeypatch.setattr(enrollment.commission, "lease", nullcontext)
+    monkeypatch.setattr(enrollment, "attach", lambda *args: link)
+    monkeypatch.setattr(enrollment, "ports", lambda: [PORT])
+    result = enrollment.measure(PROFILE, PORT, status_only=True)
+    assert status_reply(result) == {
+        "state": "Alarm",
+        "shape": asdict(StatusShape("grbl", "MPos", "FS", False, False, False, True)),
+    }
+    assert link.sent == [b"?"] and link.closed
+    assert status_reply({"state": "Alarm", "shape": {"greeting": "omitted"}}) == {"state": "Alarm"}
+    with pytest.raises(Problem, match="badFrame"):
+        status_reply({"state": "unsupported"})
+
+
+@pytest.mark.parametrize(
+    ("payload", "field"),
+    [
+        (b"<secret|MPos:1,2,3>", "state"),
+        (b"<Idle:secret|MPos:1,2,3>", "state"),
+        (b"<Idle|MPos:1,2,3|MPos:secret>", "field"),
+        (b"<Idle|secret|MPos:1,2,3>", "field"),
+        (b"<Idle|MPos:1,2,3|WPos:secret>", "position"),
+        (b"<Idle|Extra:secret>", "position"),
+        (b"<Idle|MPos:1,2>", "axes"),
+        (b"<Idle|WPos:1,2,3,4>", "axes"),
+        (b"<Idle|MPos:1,secret,3>", "coordinates"),
+        (b"<Idle|WPos:1,2,3|WCO:1,2>", "offset"),
+        (b"<Idle|WPos:1,2,3|WCO:1,2,secret>", "offset"),
+        (b"<Idle|MPos:1,2,3|FS:0>", "rates"),
+        (b"<Idle|MPos:1,2,3|FS:0,secret>", "rates"),
+        (b"<Idle|MPos:1,2,3|F:0|FS:0,0>", "rates"),
+    ],
+)
+def test_invalid_status_exposes_category_only_without_a_second_query(
+    diagnostic_client, monkeypatch, payload, field
+):
+    client, body = diagnostic_client
+    link = Wire(reply=payload + b"\r\n")
+    monkeypatch.setattr(serial.serial, "Serial", lambda **kw: link)
+    response = client.post("/api/machine/inspect", json=body)
+    assert response.json() == {
+        "code": "badFrame",
+        "usb": dict(
+            field=field, baud=115200, stage="status", kind="status", lines=1, bytes=len(payload) + 2
+        ),
+    }
+    assert link.sent == [b"?"] and link.closed
+    assert client.post("/api/machine/inspect", json=body).json()["code"] == "serialReview"
+
+
+@pytest.mark.parametrize(
+    ("payload", "field", "code"),
+    [
+        (b"<Idle|WPos:1,2,3|FS:0,0>\n", "machine", "reportIncomplete"),
+        (b"<Idle|MPos:1,2,3|F:0>\n", "output", "reportIncomplete"),
+        (b"<Idle|MPos:1,2,3|FS:0,0|Mystery:secret>\n", "extension", "usbFirstStatus"),
+    ],
+)
+def test_status_only_and_qualification_have_separate_requirements(
+    monkeypatch, payload, field, code
+):
+    fast_open(monkeypatch)
+    monkeypatch.setattr(enrollment.commission, "lease", nullcontext)
+    monkeypatch.setattr(enrollment, "ports", lambda: [PORT])
+    link = Wire(reply=payload)
+    monkeypatch.setattr(enrollment, "attach", lambda *args: link)
+    summary = status_reply(enrollment.measure(PROFILE, PORT, status_only=True))
+    assert summary["state"] == "Idle" and "secret" not in repr(summary)
+    assert link.closed and link.sent == [b"?"]
+    link = Wire(reply=payload)
+    with pytest.raises(Problem) as ex:
+        enrollment.measure(PROFILE, PORT)
+    assert ex.value.code == code
+    assert ex.value.context["usb"]["field"] == field
+    assert "secret" not in repr(ex.value.context)
+    assert link.closed and link.sent == [b"?"]
+
+
+def test_partial_results_never_export_identity_or_issue_an_extra_command(
+    diagnostic_client, monkeypatch
+):
+    client, body = diagnostic_client
+    link = Wire()
+    link.responses.update(
+        {
+            b"$I\n": b"[VER:1.1h.20190825:private-build]\r\n[OPT:V,15,128]\r\nok\n",
+            b"$$\n": b"$13=0\n$30=secret\n",
+        }
+    )
+    monkeypatch.setattr(serial.serial, "Serial", lambda **kw: link)
+    report = client.post("/api/machine/inspect", json=body).json()
+    assert report["code"] == "badFrame"
+    assert report["usb"] == dict(
+        stage="settings",
+        answered=["status", "identity"],
+        kind="setting",
+        baud=115200,
+        lines=2,
+        bytes=len(link.responses[b"$$\n"]),
+    )
+    assert link.sent == [b"?", b"$I\n", b"$$\n"]
+    assert link.closed

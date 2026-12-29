@@ -1,6 +1,6 @@
 {
   "surveyTitle": "Read USB profile",
-  "surveyDescription": "Choose the USB device and baud rate. A status test sends only ?. Reading the controller also checks the firmware and its settings. Opening the port may reset the controller.",
+  "surveyDescription": "Choose the USB device and baud rate. Read controller includes the status check. You can also test only the status (?). Opening the port may reset the controller.",
   "surveyNoPort": "No unique USB serial port was found. Check the cable, USB identity and local permissions.",
   "surveyRetry": "Rescan devices",
   "surveyChoose": "Choose a USB device",

@@ -169,6 +169,13 @@ export function Review({
               ) : null}
             </div>
             <div className="stack job-options">
+              {origin.project.sheet && (
+                <small className="review-sheet">
+                  {t('placeStock')} · {stockNumber(origin.project.sheet.width, language)} ×{' '}
+                  {stockNumber(origin.project.sheet.height, language)} mm · {t('placeMargin')}{' '}
+                  {stockNumber(origin.project.sheet.margin, language)} mm
+                </small>
+              )}
               {framing && bounds ? (
                 <>
                   <div className="frame-bounds">

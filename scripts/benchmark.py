@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from http.client import HTTPConnection
 from pathlib import Path
 from statistics import median
@@ -44,6 +45,43 @@ class Loopback:
             return json.loads(result.read())
         finally:
             client.close()
+
+    def first_load(self, root: Path) -> dict[str, int]:
+        """Read the entry and static imports over HTTP, excluding on-demand pages and fonts."""
+        directory = root / "frontend/dist"
+        manifest = json.loads((directory / "bundle.json").read_text())
+        pending = ["index.html"]
+        names = set()
+        while pending:
+            info = manifest[pending.pop()]
+            if info["file"] in names:
+                continue
+            names.update([info["file"], *info.get("css", [])])
+            pending.extend(info.get("imports", []))
+        encoded = decoded = cached = 0
+        with closing(HTTPConnection("127.0.0.1", self.port, timeout=10)) as client:
+            for name in sorted(names):
+                if not name.startswith("assets/") or "/" in name[7:] or ".." in name:
+                    raise RuntimeError("Unexpected public asset path")
+                client.request("GET", "/" + name, headers={"Accept-Encoding": "gzip"})
+                response = client.getresponse()
+                wire = response.read()
+                body = (
+                    gzip.decompress(wire)
+                    if response.getheader("content-encoding") == "gzip"
+                    else wire
+                )
+                if response.status != 200 or body != (directory / name).read_bytes():
+                    raise RuntimeError("Web asset mismatch")
+                encoded += len(wire)
+                decoded += len(body)
+                cached += "immutable" in response.getheader("cache-control", "")
+        return {
+            "files": len(names),
+            "bodyBytes": decoded,
+            "wireBytes": encoded,
+            "immutable": cached,
+        }
 
     def upload(self, moves: int) -> str:
         # Alternate one millimetre either way. No power, no jog or job start.
@@ -132,6 +170,7 @@ def measure_preflight(
         "statusMedianMs": round(median(latencies), 2),
         "statusP95Ms": round(sorted(latencies)[math.ceil(len(latencies) * 0.95) - 1], 2),
         "statusWorstMs": round(max(latencies), 2),
+        "firstLoad": server.first_load(root),
         "jsGzipKiB": round(
             sum(
                 len(gzip.compress(p.read_bytes(), compresslevel=6))

@@ -114,3 +114,34 @@ def test_no_unrecognized_entry_in_static_inventory(packer):
         out.write("deployment/local.sqlite\n")
     with pytest.raises(RuntimeError, match="Unrecognized"):
         packer.paths()
+
+
+def test_only_verified_compressed_counterparts_are_distributed(packer, tmp_path):
+    import gzip
+
+    web = packer.ROOT / packer.WEB
+    script = web / "assets/main-123HelLo.js"
+    body = b"const sample=true;\n" * 120
+    script.write_bytes(body)
+    gzip_file = script.with_suffix(".js.gz")
+    encoded = gzip.compress(body, mtime=0)
+    gzip_file.write_bytes(encoded)
+    (web / "assets/unrelated-01234567.js.gz").write_bytes(b"unreviewed")
+    assert gzip_file in packer.paths()
+    assert "unrelated" not in packer.manifest()
+    artifact = packer.package(tmp_path / "packed")
+    with tarfile.open(artifact, "r:gz") as archive:
+        compressed = [entry for entry in archive.getmembers() if entry.name.endswith(".js.gz")]
+        assert len(compressed) == 1
+        assert archive.extractfile(compressed[0]).read() == encoded
+    for invalid in (
+        encoded[:-2],
+        encoded + b"extra",
+        gzip.compress(b"another program", mtime=0),
+        gzip.compress(body * 500, mtime=0),
+        gzip.compress(body, mtime=88),
+        encoded + gzip.compress(b"", mtime=0),
+    ):
+        gzip_file.write_bytes(invalid)
+        with pytest.raises(RuntimeError, match="compressed asset"):
+            packer.paths()

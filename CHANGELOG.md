@@ -4,10 +4,17 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
-- Create your own laser profile and test USB status separately from controller inspection.
+- Create your own laser profile, test USB status separately and identify rejected status fields or the last completed read requests.
 - Rename accounts, reset user passwords and frame workpieces from Studio with zero output.
 
 ### Added
+
+- Plan on the dimensions of a disconnected laser, fit oversized drawings proportionally and keep the active layer and selection across undo and redo.
+- Save a measured material outline and inset with the project. Studio shows the available area and checks it again before running a generated job.
+- Arrange several copies of a selection on a measured sheet and preview the count, clearance and placement before committing one Studio edit.
+- Continue drafts and saved projects, open recent designs and review queued programs on the overview. The file picker and active job come first on small screens.
+
+- Review queued jobs and prepare a fresh copy from job history. Repeat checks use the current machine position and require new approval.
 
 - Set up a local account and choose a machine on two screens. Open USB setup directly when no additional connections are requested.
 - Open a design or G-code directly from the dashboard. Repeated uploads reuse identical originals or keep a separate, numbered copy.
@@ -24,6 +31,9 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 - Check [camera alignment](docs/integrations/cameras.md#calibration) with independent reference marks and export the measured offsets.
 
 ### Changed
+
+- Load a smaller compressed web interface and reuse unchanged modules while refreshing the application entry after upgrades.
+- Choose the USB port directly in diagnostics and keep a matching stable device path between checks. Warn about reported activity even when the controller also reports idle.
 
 - [Native rollback](docs/installation/recovery.md#native-rollback) restores encrypted checkpoints including files and captures. The installer keeps a recovery copy of newer work. Restoring resets access, pauses integrations and selects simulation.
 - Machine-specific presets refer to a reviewed profile revision. A profile change requires a fresh review. Imported test claims reset to untested. Profile exports omit local port names and notes by default.

@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline'
 
 type Input = (signal: 'approve' | 'confirm' | 'release' | 'spindle' | 'drop' | 'stop') => void
 export const test = base.extend<{
-  serialRig: boolean | 'comma'
+  serialRig: boolean | 'comma' | 'activity' | 'axes' | 'settings'
   usbRig: boolean
   rig: { address: string; signal: Input }
 }>({
@@ -19,11 +19,13 @@ export const test = base.extend<{
         '../scripts/browser_server.py',
         ...(serialRig === 'comma'
           ? ['--legacy-serial-fixture']
-          : serialRig
-            ? ['--serial-fixture']
-            : usbRig
-              ? ['--usb-fixture']
-              : []),
+          : typeof serialRig === 'string'
+            ? ['--' + serialRig + '-serial-fixture']
+            : serialRig
+              ? ['--serial-fixture']
+              : usbRig
+                ? ['--usb-fixture']
+                : []),
       ],
       {
         stdio: ['pipe', 'pipe', 'inherit'],

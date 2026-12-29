@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import tarfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,6 +109,31 @@ def checked(name: str) -> Path:
     return path
 
 
+def compressed(name: str) -> str | None:
+    """Only add a single metadata-free gzip stream matching a reviewed web asset."""
+    if not name.endswith((".js", ".css", ".mjs")):
+        return None
+    sibling = WEB + name + ".gz"
+    if not (ROOT / sibling).exists():
+        return None
+    source = checked(WEB + name).read_bytes()
+    body = checked(sibling).read_bytes()
+    decoder = zlib.decompressobj(wbits=31)
+    try:
+        raw = decoder.decompress(body, len(source) + 1)
+    except zlib.error as exc:
+        raise RuntimeError("Invalid compressed asset") from exc
+    if (
+        len(body) >= len(source)
+        or body[:8] != b"\x1f\x8b\x08\0\0\0\0\0"
+        or not decoder.eof
+        or decoder.unused_data
+        or raw != source
+    ):
+        raise RuntimeError("Unexpected compressed asset")
+    return sibling
+
+
 def paths() -> list[Path]:
     if not (ROOT / WEB / "bundle.json").is_file():
         raise RuntimeError("Build frontend/dist before packaging")
@@ -124,7 +150,10 @@ def paths() -> list[Path]:
         for name in (entry["file"], *entry.get("assets", []), *entry.get("css", [])):
             if not ASSET.fullmatch(name):
                 raise RuntimeError("Unexpected web asset")
-            items.add(WEB + name)
+            if WEB + name not in items:
+                items.add(WEB + name)
+                if sibling := compressed(name):
+                    items.add(sibling)
     return [checked(name) for name in sorted(items)]
 
 

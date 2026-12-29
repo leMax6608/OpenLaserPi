@@ -187,6 +187,12 @@ def inspect(
         if cmd in (b"$I\n", b"$I+\n"):
             families = [a for a in ADAPTERS.values() if a().identify(metadata)]
             check(len(families) == 1 and adapter.identify(metadata), "firmware")
+        if readback and (
+            cmd in (STATUS, b"$I\n", b"$I+\n")
+            or (cmd == b"$$\n" and settings)
+            or (cmd == b"$G\n" and any(item.startswith("[GC:") for item in metadata))
+        ):
+            readback.answered_query()
     if status is None:
         raise Problem("timeout")
     report: dict[str, Any] = {
@@ -249,7 +255,8 @@ def probe(
             wire = Channel(link, pulse, lambda _: None)
             wire.readback = readback
             if status_only:
-                return {"state": wire.read_only_status()}
+                state, shape = wire.read_only_status()
+                return {"state": state, "shape": shape}
             wire._boot(2.0)
             check(not wire.buffer, "badFrame")
             check(not wire.lock_notice, "alarm", 409)

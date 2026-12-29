@@ -1,10 +1,11 @@
-"""Allow-list metadata for one failed diagnostic query. Never retain device text."""
+"""Allow-listed metadata for one diagnostic query. Never retain device text."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
+from typing import Any
 
-from openlaserpi.controllers.grbl import MAX_FRAME
-from openlaserpi.core import Problem
+from openlaserpi.controllers.grbl import MAX_FRAME, FieldIssue, Grbl, ReplyProblem, Report
+from openlaserpi.core import Problem, check
 
 _STAGES = {
     b"?": "status",
@@ -63,6 +64,40 @@ def classify(line: bytes) -> str:
     return "text"
 
 
+@dataclass(frozen=True, slots=True)
+class StatusShape:
+    """Only field names and presence flags. An idle label does not prove zero output."""
+
+    greeting: str
+    position: str
+    rates: str
+    offset: bool
+    activity: bool
+    inputs: bool
+    locked: bool
+
+    @classmethod
+    def from_report(cls, report: Report, greeting: str, locked: bool) -> "StatusShape":
+        return cls(
+            greeting=greeting,
+            position="MPos" if "MPos" in report.fields else "WPos",
+            rates="FS" if "FS" in report.fields else "F" if "F" in report.fields else "none",
+            offset="WCO" in report.fields,
+            activity=bool(report.feed or report.spindle or report.accessories),
+            inputs=bool(report.pins),
+            locked=locked,
+        )
+
+
+def status_reply(result: dict[str, Any]) -> dict[str, Any]:
+    """Expose the same bounded subset for either type of one-shot permit."""
+    check(result.get("state") in Grbl.states, "badFrame")
+    shape = result.get("shape")
+    if isinstance(shape, StatusShape):
+        return {"state": result["state"], "shape": asdict(shape)}
+    return {"state": result["state"]}
+
+
 @dataclass(slots=True)
 class Readback:
     """Counts reset on a new outgoing query, including repeated status polls."""
@@ -73,6 +108,12 @@ class Readback:
     size: int = 0
     lines: int = 0
     pending: int = 0
+    answered: list[str] = field(default_factory=list)
+
+    def answered_query(self) -> None:
+        """Remember each validated response group at most once, without any values."""
+        if self.stage in _STAGES.values() and self.stage not in self.answered:
+            self.answered.append(self.stage)
 
     def begin(self, query: bytes) -> None:
         self.stage = _STAGES.get(query, "named")
@@ -96,13 +137,21 @@ class Readback:
             kind = "oversize"
         elif self.pending and (not self.lines or cause.code == "timeout"):
             kind = "partial"
-        summary = {
+        summary: dict[str, Any] = {
             "stage": self.stage,
             "kind": kind,
             "bytes": self.size,
             "lines": self.lines,
             "baud": self.baud,
         }
+        if self.answered:
+            summary["answered"] = list(self.answered)
+        if (
+            isinstance(cause, ReplyProblem)
+            and isinstance(cause.hint, FieldIssue)
+            and kind == "status"
+        ):
+            summary["field"] = cause.hint.value
         if cause.code == "badFrame" and phase:
             return Problem(phase, 409, usb=summary)
         return Problem(cause.code, cause.status, usb=summary)

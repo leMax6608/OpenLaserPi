@@ -88,7 +88,13 @@ export interface Guide {
   position: number
 }
 export type MachineBinding = { revision: number; profileDigest: string }
+export interface MaterialSheet {
+  width: number
+  height: number
+  margin: number
+}
 export interface Design {
+  sheet?: MaterialSheet | null
   machineBinding?: MachineBinding | null
   version: 1
   name: string
@@ -321,13 +327,36 @@ export function arrange(objects: Shape[], key: string): Shape[] | undefined {
 export function align(objects: Shape[], key: string) {
   return arrange(objects, key) ?? objects
 }
-export function withinProjectLimits(p: Design) {
-  if (p.layers.length > 64 || p.objects.length > 1000) return false
+const limits = { objects: 1000, points: 80000, pixels: 2400000 }
+
+function usage(objects: Shape[]) {
   let pixels = 0,
     points = 0
-  for (const o of p.objects) {
+  for (const o of objects) {
     pixels += o.image?.pixels.length ?? 0
     for (const sub of o.paths) points += sub.length
+  }
+  return { objects: objects.length, pixels, points }
+}
+
+// Count the original selection once. Check resources before making copies of
+// raster or text data. The server independently checks the serialized project.
+export function copyCapacity(project: Design, source: Shape[]) {
+  const full = usage(project.objects)
+  const block = usage(source)
+  if (!block.objects) return 0
+  let extra = limits.objects
+  for (const key of ['objects', 'points', 'pixels'] as const) {
+    if (block[key]) extra = Math.min(extra, Math.floor((limits[key] - full[key]) / block[key]))
+  }
+  return Math.max(0, 1 + extra)
+}
+
+export function withinProjectLimits(p: Design) {
+  if (p.layers.length > 64 || p.objects.length > limits.objects) return false
+  const { pixels, points } = usage(p.objects)
+  if (pixels > limits.pixels || points > limits.points) return false
+  for (const o of p.objects) {
     if (
       o.width > 5000 ||
       o.height > 5000 ||
@@ -336,9 +365,7 @@ export function withinProjectLimits(p: Design) {
       Math.abs(o.x) > 10000 ||
       Math.abs(o.y) > 10000 ||
       Math.abs(o.rotation) > 3600 ||
-      !Number.isFinite(o.x + o.y + o.width + o.height + o.rotation) ||
-      points > 80000 ||
-      pixels > 2400000
+      !Number.isFinite(o.x + o.y + o.width + o.height + o.rotation)
     )
       return false
   }

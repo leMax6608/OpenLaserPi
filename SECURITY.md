@@ -1,6 +1,12 @@
 # Security and safety
 
-Use this alpha in an isolated workshop network. Motion is simulated. Never rely on this service as a protective device. Avoid exposing the service to the public Internet. Do not send passwords, raw logs, camera images, personal files or private keys in issues.
+Use an isolated workshop network. Keep the service off the public Internet. Do not send passwords, raw logs, camera images, personal files or private keys in issues.
+
+## Machine access
+
+New installations start in simulation. The published alpha.1 serial interface supports diagnostics only. The alpha.2 server also contains [experimental USB control](docs/hardware/usb-control.md). On a locally authorized installation it can command physical motion and laser output. No laser has been qualified. Opening a serial port can reset a controller, and an interrupted connection does not confirm that motion or emission has stopped.
+
+Never rely on software as a protective device. Follow the [independent protection and local validation checklist](docs/hardware/validation.md) and review the [threat and hazard model](docs/architecture/threat-and-hazard-model.md) before considering hardware access. A power switch alone does not establish a safety interlock. Keep hardware disconnected during development and automated tests.
 
 Report suspected vulnerabilities privately through GitHub's private security reporting when enabled, or contact the maintainer through their published GitHub contact channel. If neither is available, open a public issue asking for a private channel without disclosing details.
 

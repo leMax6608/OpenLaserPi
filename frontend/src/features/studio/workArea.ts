@@ -23,7 +23,49 @@ export function workArea(
   const minY = known && offset ? 0 - offset[1] : 0
   return { w, h, minX, minY, maxX: minX + w, maxY: minY + h, known }
 }
-export type WorkArea = ReturnType<typeof workArea>
+export type WorkArea = ReturnType<typeof workArea> & { planning?: boolean }
+
+// This rectangle is for drawing only. Keep the actual pose unknown. Cameras,
+// controller actions and job review must continue to use live evidence.
+type LayoutMachine = Pick<
+  Machine,
+  | 'profile'
+  | 'simulation'
+  | 'offset'
+  | 'usb'
+  | 'state'
+  | 'connected'
+  | 'inspection'
+  | 'observation'
+  | 'job'
+  | 'fault'
+>
+export function drawingArea(machine: LayoutMachine, online: boolean) {
+  const bed = workArea(machine, online)
+  const { width, height } = machine.profile
+  const planning = !!(
+    online &&
+    !machine.simulation &&
+    machine.state === 'disconnected' &&
+    !machine.connected &&
+    !machine.inspection &&
+    !machine.observation &&
+    !machine.usb?.active &&
+    !machine.usb?.uncertain &&
+    !machine.fault &&
+    !machine.job &&
+    width &&
+    height &&
+    width > 0 &&
+    height > 0 &&
+    Number.isFinite(width + height)
+  )
+  return { ...bed, planning }
+}
+
+export function canPlace(area: WorkArea) {
+  return area.known || !!area.planning
+}
 
 export function ticks(start: number, span: number, step: number, min: number, max: number) {
   const values: number[] = []
@@ -45,7 +87,7 @@ export function initialPosition(area: WorkArea, width: number, height: number, i
 }
 
 export function selectionFrame(area: WorkArea, shapes: Shape[]) {
-  if (!area.known || !shapes.length) return
+  if (!canPlace(area) || !shapes.length) return
   const b = bounds(shapes)
   const slack = 1e-8
   const outside =

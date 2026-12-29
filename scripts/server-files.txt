@@ -113,6 +113,7 @@ backend/openlaserpi/transport/observation.py
 backend/openlaserpi/transport/readback.py
 backend/openlaserpi/transport/serial.py
 backend/openlaserpi/transport/trace.py
+backend/openlaserpi/web.py
 deployment/nginx/openlaserpi.conf
 deployment/offline/build.txt
 deployment/raspberry-pi/apply_update.py
@@ -181,6 +182,7 @@ docs/screenshots/camera-check-de.png
 docs/screenshots/controls.png
 docs/screenshots/cut-order-de.png
 docs/screenshots/export-reference-de.png
+docs/screenshots/fit-de.png
 docs/screenshots/hardware-log-de.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png
@@ -191,13 +193,16 @@ docs/screenshots/overview.png
 docs/screenshots/path-steps.png
 docs/screenshots/placement-de.png
 docs/screenshots/prepare-de.png
+docs/screenshots/recent-de.png
 docs/screenshots/s30-simulation-de.png
+docs/screenshots/series-de.png
 docs/screenshots/setup-card-de.png
 docs/screenshots/setup-card-en.png
 docs/screenshots/setup-de.png
 docs/screenshots/setup-os-de.png
 docs/screenshots/setup-os-en.png
 docs/screenshots/setup.png
+docs/screenshots/sheet-design-de.png
 docs/screenshots/source-browser.png
 docs/screenshots/studio-phone-de.png
 docs/screenshots/studio-phone-en.png

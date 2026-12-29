@@ -245,6 +245,6 @@
   "frameHint": "Nur für die Vorschau. Reale Rahmenfahrten erfolgen immer mit 0 % Leistung.",
   "frameSave": "Speichert den Auftrag und prüft die Kontur. Die Maschine umfährt das Rechteck ohne Laser. Der Auftrag startet erst nach erneuter Freigabe.",
   "usbTest": "USB-Status testen (?)",
-  "usbReply": "Status empfangen. Port geschlossen. Keine Steuerfreigabe. Letzte Meldung",
+  "usbReply": "Status empfangen",
   "focusCanvas": "Zeichenfläche vergrößern"
 }

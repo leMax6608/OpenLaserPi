@@ -36,6 +36,14 @@ Lass für einen Probelauf **Simulation** ausgewählt. Prüfe die Zusammenfassung
 
 Für deinen eigenen Laser wählst du stattdessen **USB-Diagnose**. Hersteller und Modell genügen für ein neues Profil. Ohne weitere Optionen kommst du direkt zu **Maschine**. Der USB-Anschluss bleibt geschlossen, bis du vor Ort eine Prüfung anforderst. Weitere Schritte stehen in der [Anleitung zur USB-Steuerung](usb-steuerung.md). Ein bestehendes Konto behält seine Einstellungen.
 
+## In der Übersicht loslegen
+
+**Neues Projekt** öffnet eine leere Zeichnung. Solange du im Simulator noch keine Projekte oder Entwürfe hast, kannst du auch **Übungsprojekt anlegen** wählen. Das öffnet eine Kompassrose mit 0 % Leistung.
+
+Unter **Weiterarbeiten** erscheinen Entwürfe in diesem Tab vor den zuletzt gespeicherten Projekten. Unter **Letzte Dateien** führt der Name direkt ins Studio oder zur Programmvorschau. Mit **Prüfen** öffnest du die Vorprüfung eines vorgemerkten Auftrags.
+
+![Übersicht mit einem Projekt, zwei Dateien und einem vorgemerkten Auftrag im Simulator](../screenshots/recent-de.png)
+
 ## Eine Datei öffnen
 
 Wenn kein Auftrag läuft, wähle auf der **Übersicht → Datei öffnen** oder ziehe eine Datei in die Übersicht. Im Entwicklungsstand landet eine Zeichnung direkt ausgewählt im Studio. Ein fertiges Programm wie eine `.nc`-Datei öffnet sich in der Vorschau. Beides wird unter **Dateien** abgelegt. Gleicher Name und Inhalt öffnen einen vorhandenen Upload erneut. Bei verändertem Inhalt bekommt die neue Datei einen Zusatz wie `(2)`.
@@ -64,6 +72,12 @@ Im Entwicklungsstand bleibt die Leiste am unteren Rand erreichbar. **Zeichnung**
 Du kannst auch [outline.gcode](../../examples/outline.gcode) unter **Dateien** hochladen und in der Vorschau ansehen.
 
 ![Auftrag im Simulator vorbereiten](../screenshots/prepare-de.png)
+
+## Einen Auftrag wiederholen
+
+Unter **Aufträge** öffnet **Prüfen** die Vorprüfung eines vorgemerkten Auftrags. **Erneut vorbereiten** nimmt das archivierte Programm eines abgeschlossenen Auftrags und prüft eine neue Kopie ab der jetzigen Position. Prüfe bei relativen Fahrwegen besonders, wo das Motiv liegen wird. Die Kopie beginnt von vorn und braucht eine neue Bestätigung. Sie startet nie automatisch.
+
+Für später kannst du den alten Auftrag öffnen und **Erneut vormerken** wählen. Falls die Prüfung fehlschlägt, öffne nach der Korrektur **Vorprüfung** bei der neuen Kopie. So bleibt es bei einem Eintrag.
 
 ## Einen eigenen Laser anlegen
 
@@ -100,11 +114,35 @@ Klicke in der Seitenleiste auf deinen Namen oder öffne **Einstellungen → Kont
 
 ## Entwurf platzieren
 
+Wenn du die Arbeitsmaße im Profil hinterlegt hast, kannst du bei getrenntem Laser in **Nur Entwurf** weiterarbeiten. Dafür genügt die Verbindung zum Server. Studio legt den Nullpunkt für die Zeichnung unten links an. Nach dem Verbinden musst du die Lage am tatsächlichen Werkstücknullpunkt prüfen. Die Zeichnung bleibt an ihren Koordinaten.
+
+Du kannst schon vor dem Zeichnen unter **Materialmaße** Breite, Höhe und Mindestrand angeben. Die durchgezogene Linie zeigt die Außenkante, die gestrichelte den nutzbaren Bereich. Neue Formen erscheinen in der Mitte. Über die Maßangabe unter der Zeichnung kannst du nachmessen und korrigieren. Mit **Material einpassen** vergrößerst du die Ansicht.
+
+![Gespeicherte Materialfläche mit Innenrand im Simulator](../screenshots/sheet-design-de.png)
+
+Studio speichert die Maße mit dem Projekt. Dicke, Vorschub und Leistung wählst du getrennt in der Materialvorlage. Ragt ein Motiv über den Rand, hilft **Entwurf neu platzieren**. Du kannst den Entwurf auch vorher speichern. Bei der Auftragsprüfung kontrolliert die App erneut, ob die Platte ab dem aktuellen Werkstücknullpunkt auf die Maschine passt. Prüfe die tatsächliche Lage und alle Klemmen vor Ort.
+
 Öffne **Studio → Platzieren**. Du kannst die Auswahl oder alle sichtbaren Objekte gemeinsam verschieben. Wähle **Arbeitsfläche** oder gib unter **Material** die Breite und Höhe deines Werkstücks ein. Bei der zweiten Variante liegt die linke untere Ecke des Materials am Werkstücknullpunkt.
 
-Wähle die gewünschte Ecke, Kante oder Mitte und gib einen Mindestrand ein. **Position übernehmen** verschiebt nur den Entwurf. Die Änderung lässt sich mit einem Schritt rückgängig machen.
+Wähle die gewünschte Ecke, Kante oder Mitte und gib einen Mindestrand ein. **Position übernehmen** verschiebt den Entwurf und speichert das gewählte Materialmaß im Entwurf. Bei **Arbeitsfläche** entfernst du den Materialrahmen. Die Änderung lässt sich mit einem Schritt rückgängig machen.
 
 ![Rechteck auf Material mit 4,5 mm Mindestrand platzieren](../screenshots/placement-de.png)
+
+### Zu große Vorlage einpassen
+
+Wähle die Vorlage und klicke unter **Objekte** auf **Auf Material verkleinern** oder **Auf Arbeitsfläche verkleinern**. Wenn du das Material erst eingeben möchtest, wähle **Platzieren → Material** und setze das Häkchen bei **Proportional verkleinern**. Prüfe die Zielmaße und bestätige mit **Verkleinern und platzieren**.
+
+![Eine 800 × 400 mm große SVG-Datei im Simulator auf 200 × 100 mm verkleinern](../screenshots/fit-de.png)
+
+Die Größenänderung betrifft auch Löcher und Innenkonturen. Kontrolliere ihre Maße und die Abstände. Vorschub, Leistung und Zeilenabstand bleiben gleich. Für mehrere Teile passt du zuerst ein Exemplar an. **Rückgängig** und **Wiederholen** stellen die zugehörige Auswahl und Ebene wieder her.
+
+### Mehrere gleiche Teile
+
+Markiere dein Motiv und wähle **Platzieren → Kopien anordnen**. Gib unter **Material** die gemessene Breite und Höhe an. Stelle anschließend **Mindestrand**, **Stückzahl gesamt** und **Abstand** ein. Das Original zählt mit. Lässt du **Spalten** leer, berechnet Studio die Anzahl pro Reihe. Mit **Fläche füllen** übernimmst du die maximale Stückzahl dieses Rasters innerhalb der Projektgrenzen.
+
+![Fünf Schilder in zwei Reihen auf einer gemessenen Fläche im Simulator](../screenshots/series-de.png)
+
+Prüfe den Abstand zur nächsten Kontur, Schnittbreite, Klemmen und andere sichtbare Objekte. Mit **Rückgängig** entfernst du die gesamte Anordnung in einem Schritt. Das Platzieren bewegt die Maschine nicht. Sieh dir vor jedem Auftrag die neue Vorschau an.
 
 ## Werkstück ausrichten
 

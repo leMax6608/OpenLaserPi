@@ -75,5 +75,11 @@
   "material": "Material",
   "lastUpdated": "Updated",
   "job": "Job",
-  "estimatedSimulation": "Estimated simulation time"
+  "estimatedSimulation": "Estimated simulation time",
+  "prepareAgain": "Prepare again",
+  "prepareAgainHint": "Queue a copy and check it at the current position. Review the preview before starting.",
+  "repeatSource": "Previous job",
+  "repeatStart": "This copy starts from the beginning. Check the current work position.",
+  "reviewQueued": "Review",
+  "jobOpenAction": "Open {name}"
 }

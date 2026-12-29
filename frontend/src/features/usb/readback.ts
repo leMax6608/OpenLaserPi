@@ -1,3 +1,4 @@
+import { baudRates } from './serialOptions'
 const stages = [
   'greeting',
   'status',
@@ -25,23 +26,39 @@ const kinds = [
   'partial',
 ] as const
 
+const fields = [
+  'state',
+  'field',
+  'position',
+  'axes',
+  'coordinates',
+  'offset',
+  'rates',
+  'machine',
+  'output',
+  'extension',
+] as const
+const replies = ['status', 'identity', 'startup', 'settings', 'modes', 'offsets'] as const
+
 type DiagnosticSummary = {
   stage: (typeof stages)[number]
   kind: (typeof kinds)[number]
   lines: number
   bytes: number
   baud: number
+  field?: (typeof fields)[number]
+  answered?: (typeof replies)[number][]
 }
 
 // Rebuild from primitive values. Never put response text, URLs, identity or
 // unexpected fields from an API or upstream proxy in a shared diagnostic.
 export function readback(value: unknown): DiagnosticSummary | undefined {
   if (!value || typeof value !== 'object') return
-  const { stage, kind, lines, bytes, baud } = value as DiagnosticSummary
+  const { stage, kind, lines, bytes, baud, field, answered } = value as DiagnosticSummary
   if (
     !stages.includes(stage) ||
     !kinds.includes(kind) ||
-    ![9600, 19200, 38400, 57600, 115200, 230400, 250000].includes(baud) ||
+    !baudRates.includes(baud) ||
     !Number.isSafeInteger(lines) ||
     lines < 0 ||
     lines > 2048 ||
@@ -50,5 +67,15 @@ export function readback(value: unknown): DiagnosticSummary | undefined {
     bytes > 1048576
   )
     return
-  return { stage, kind, lines, bytes, baud }
+  const result: DiagnosticSummary = { stage, kind, lines, bytes, baud }
+  if (kind === 'status' && field && fields.includes(field)) result.field = field
+  if (
+    Array.isArray(answered) &&
+    answered.length &&
+    answered.length <= replies.length &&
+    answered.every((code) => replies.includes(code)) &&
+    new Set(answered).size === answered.length
+  )
+    result.answered = [...answered]
+  return result
 }
