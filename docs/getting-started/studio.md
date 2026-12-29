@@ -87,7 +87,11 @@ The preview uses actual transformed contour bounds, with the full rectangle for 
 
 ## Frame the workpiece
 
-Choose **Frame** next to **Generate G-code**. The dashed outline and machine coordinates show the rectangle. Check the entire approach as well as the edges. Check the dimensions and stock, then confirm your presence. The server saves a queued job and checks it before any movement. Physical framing still requires the separate local approval. A completed frame leaves the job queued and requires fresh preflight before starting.
+Choose **Frame** next to **Generate G-code**. The dashed outline and machine coordinates show the rectangle. Check the entire approach as well as the edges. Check the dimensions and stock, then confirm your presence. The server saves a queued job and checks it before any movement. Physical framing still requires the separate local approval. The job stays queued.
+
+Keep the job page open. Once the controller confirms the frame is complete and idle, the browser requests a fresh check for this job. Review the outline size, peak commanded PWM, estimated time and preview, then confirm your presence again. The timer shows how long this check remains valid. No start is sent automatically.
+
+A relative path may shift with the head. For a program that depends on the start position or a pinned placement, check that position and choose **Preflight** yourself. After a reload, disconnect, interruption or error, inspect the machine locally before requesting a fresh check.
 
 The rectangle uses powered paths. When all output is zero, M4 feed paths define the outline without the rapid approach. Programs without either fall back to all travel. The full motion envelope remains subject to validation. **Settings → Frame workpiece** changes only the preview stroke brightness in this browser. Every machine frame uses zero laser output.
 

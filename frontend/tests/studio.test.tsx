@@ -24,9 +24,21 @@ import {
   snapshot,
   toggleGroup,
 } from '../src/features/studio/model'
-import type { Profile } from '../src/api/types'
+import type { Preview, Profile } from '../src/api/types'
+import { JobFacts } from '../src/components/Toolpath'
 
 afterEach(cleanup)
+
+it('keeps low commanded PWM distinct from zero next to the confirmation', () => {
+  const profile = { maxPower: 65535 } as Profile
+  const report = { frameBounds: [0, 0, 10, 15], maxPower: 1, seconds: 10 } as Preview
+  const view = render(<JobFacts report={report} profile={profile} />)
+  expect(screen.getByText('< 0.1 %')).toBeTruthy()
+  view.rerender(<JobFacts report={{ ...report, maxPower: 0 }} profile={profile} />)
+  expect(screen.getByText('0.0 %')).toBeTruthy()
+  view.rerender(<JobFacts report={report} profile={{ ...profile, maxPower: null }} />)
+  expect(screen.getByText('—')).toBeTruthy()
+})
 
 describe('Studio editing', () => {
   const t = translator('en')

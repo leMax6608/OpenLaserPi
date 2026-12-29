@@ -45,6 +45,10 @@ class CheckOrigin(Model):
         )
 
 
+class Inspection(CheckOrigin):
+    afterFrame: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+
+
 class PreviewStamp(Model):
     revision: int = Field(ge=1)
     instance: str = Field(max_length=64)
@@ -375,11 +379,11 @@ async def repeat(request: Request, who: Operator, key: str, origin: CheckOrigin 
 
 
 @router.post("/jobs/{key}/preflight")
-async def preflight(request: Request, who: Operator, key: str, origin: CheckOrigin | None = None):
+async def preflight(request: Request, who: Operator, key: str, origin: Inspection | None = None):
     svc = request.app.state.service
     if origin is not None:
         origin.verify(request)
-    return JSONResponse(await svc.jobs.preflight(key, who))
+    return JSONResponse(await svc.jobs.preflight(key, who, origin.afterFrame if origin else None))
 
 
 @router.post("/jobs/{key}/{operation}")
@@ -403,7 +407,7 @@ async def approve(
 async def dequeue(request: Request, who: Operator, key: str):
     svc = request.app.state.service
     row = svc.jobs.job(key)
-    check(row["state"] == "queued", "unsafeState", 409)
+    check(row["state"] == "queued" and not svc.jobs.framing(key), "unsafeState", 409)
     with svc.db.atomic():
         svc.db.execute("DELETE FROM jobs WHERE id=?", key)
         svc.db.gc_design(row["design_hash"])

@@ -81,5 +81,14 @@
   "repeatSource": "Previous job",
   "repeatStart": "This copy starts from the beginning. Check the current work position.",
   "reviewQueued": "Review",
-  "jobOpenAction": "Open {name}"
+  "jobOpenAction": "Open {name}",
+  "frameRunning": "Tracing the frame with the laser off",
+  "frameInspecting": "Frame complete. Checking the paths again…",
+  "frameQueued": "The job stays in the queue until you confirm and start it.",
+  "frameRechecked": "Frame complete. Preflight passed again",
+  "frameNext": "Keep this page open for a fresh check after framing.",
+  "frameManual": "Frame complete. The starting position matters for this file. Check the position and run preflight again.",
+  "jobPeakPwm": "Peak PWM",
+  "jobTimeShort": "Est. time",
+  "reviewClock": "Valid for {clock}"
 }

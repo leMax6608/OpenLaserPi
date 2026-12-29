@@ -1,12 +1,22 @@
-import { post, ApiError } from '../api/http'
+import { api, ApiError } from '../api/http'
 import type { Job, Proof, Preview } from '../api/types'
 import type { Stamp } from './usb/review'
 
-export type Checked = Proof & Stamp
+export type Checked = Proof & Stamp & { afterFrame?: string }
+export type FrameTrace = Stamp & { reference: string; hash: string; recheck: boolean }
+
+// Keep only the identity of the contour in this view. Never pass consent,
+// hardware confirmation or the spent preflight token along with it.
+export function traceFrame(proof: Checked, hash: string): FrameTrace | undefined {
+  const { frameRef, instance, epoch, canRecheck } = proof
+  if (frameRef) return { reference: frameRef, instance, epoch, hash, recheck: canRecheck === true }
+}
+
 export interface Preparation {
   id: string
   hash: string
   fromStudio?: boolean
+  frame?: FrameTrace
   proof?: Checked
   error?: unknown
 }
@@ -15,8 +25,12 @@ export function workpieceBounds(report: Preview) {
   return report.frameBounds ?? report.markBounds ?? report.bounds
 }
 
-export async function inspectJob(id: string, origin: Stamp): Promise<Checked> {
-  const proof = await post<Proof>('/jobs/' + id + '/preflight', origin)
+export async function inspectJob(
+  id: string,
+  origin: Stamp & { afterFrame?: string },
+  signal?: AbortSignal,
+): Promise<Checked> {
+  const proof = await api<Proof>('/jobs/' + id + '/preflight', 'POST', origin, signal)
   return { ...proof, ...origin }
 }
 

@@ -30,12 +30,19 @@ test('Supervised USB via a private PTY, two enrollment stages and a confirmed jo
   const submit = (name: string) => modal.getByRole('button', { name, exact: true })
   const enroll = async (laser: boolean) => {
     await button('Set up USB control').click()
-    if (laser) await modal.getByRole('combobox', { name: /^Mode/ }).selectOption('laser')
-    await modal.getByLabel('Lower left X (mm)').fill('-100')
-    await modal.getByLabel('Lower left Y (mm)').fill('-100')
-    await modal
-      .getByRole('combobox', { name: /^Dedicated USB keyboard/ })
-      .selectOption({ index: 1 })
+    if (laser) {
+      await modal.getByRole('combobox', { name: /^Mode/ }).selectOption('laser')
+      await expect(modal.getByText('From the completed motion test')).toBeVisible()
+      await expect(modal.getByLabel('Lower left X (mm)')).toHaveCount(0)
+      await expect(modal.getByText('-100.000 · -100.000 mm')).toBeVisible()
+      await expect(modal.getByRole('combobox', { name: /^Dedicated USB keyboard/ })).toHaveCount(0)
+    } else {
+      await modal.getByLabel('Lower left X (mm)').fill('-100')
+      await modal.getByLabel('Lower left Y (mm)').fill('-100')
+      await modal
+        .getByRole('combobox', { name: /^Dedicated USB keyboard/ })
+        .selectOption({ index: 1 })
+    }
     await expect(submit('Read and prepare local review')).toBeDisabled()
     for (const box of await modal.getByRole('checkbox').all()) await box.check()
     await submit('Read and prepare local review').click()
@@ -43,14 +50,20 @@ test('Supervised USB via a private PTY, two enrollment stages and a confirmed jo
       /^sudo .*usb_setup\.py [a-f0-9]{64}$/,
     )
     expect((await machine()).connected).toBe(false)
+    const receipt = page.waitForResponse((r) => r.url().includes('/machine/usb/installation?'))
+    await submit('Refresh configuration').click()
+    expect((await receipt).ok()).toBe(true)
+    await expect(modal.getByLabel('Local setup command')).toBeVisible()
+    expect((await machine()).connected).toBe(false)
     rig.signal('approve')
     await expect
       .poll(
         async () => (await (await page.request.get('/api/machine/usb/configuration')).json()).stage,
       )
       .toBe(laser ? 'laser' : 'motion')
-    await submit('Refresh configuration').click()
-    await button('Open USB connection').click()
+    await expect(modal.getByText(/The Pi confirmed this setup/)).toBeVisible({ timeout: 15000 })
+    await expect(modal.getByRole('checkbox')).not.toBeChecked()
+    expect((await machine()).connected).toBe(false)
     await expect(submit('Connect and read controller')).toBeDisabled()
     await modal.getByRole('checkbox').check()
     await submit('Connect and read controller').click()
@@ -173,6 +186,10 @@ test('Supervised USB via a private PTY, two enrollment stages and a confirmed jo
   await button('Frame without laser').click()
   await confirm('Frame with output off')
   await expect.poll(async () => (await machine()).state).toBe('idle')
+  await expect(page.getByText(/Frame complete. Preflight passed again/)).toBeVisible()
+  await expect(page.getByLabel(/I am present and have checked/)).not.toBeChecked()
+  await expect(button('Start USB job')).toBeDisabled()
+  await expect(modal).toHaveCount(0)
   await page.goto('/#/machine')
   await button('Disconnect').click()
   await expect(button('Set up USB control')).toBeEnabled()
@@ -340,24 +357,57 @@ test('S30 5 W survey, personal wood presets and Studio through the ESP32 protoco
   }
   const install = async (laser: boolean) => {
     await go('USB-Steuerung einrichten')
-    if (laser)
+    if (laser) {
       await modal.getByRole('combobox', { name: 'Modus', exact: true }).selectOption('laser')
-    await modal.getByLabel('Links unten X (mm)').fill('0')
-    await modal.getByLabel('Links unten Y (mm)').fill('0')
-    await modal.getByRole('combobox', { name: /^Separate USB-Tastatur/ }).selectOption({ index: 1 })
+      await expect(modal.getByText('Aus dem abgeschlossenen Bewegungstest')).toBeVisible()
+      await expect(modal.getByText('0,000 · 0,000 mm')).toBeVisible()
+      await expect(modal.getByLabel('Links unten X (mm)')).toHaveCount(0)
+      await shot(page, 'motion-tested-de')
+      await scan(page)
+    } else {
+      await modal.getByLabel('Links unten X (mm)').fill('0')
+      await modal.getByLabel('Links unten Y (mm)').fill('0')
+      await modal
+        .getByRole('combobox', { name: /^Separate USB-Tastatur/ })
+        .selectOption({ index: 1 })
+    }
+    await expect(submit('Auslesen und lokale Prüfung vorbereiten')).toBeDisabled()
     for (const box of await modal.getByRole('checkbox').all()) await box.check()
     await submit('Auslesen und lokale Prüfung vorbereiten').click()
-    await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toHaveValue(
-      /^sudo .*usb_setup\.py --de [a-f0-9]{64}$/,
-    )
+    const command = modal.getByLabel('Lokaler Einrichtungsbefehl')
+    await expect(command).toHaveValue(/^sudo .*usb_setup\.py --de [a-f0-9]{64}$/)
+    if (!laser) {
+      // Model a LAN browser without granting the tests any clipboard access.
+      await page.evaluate(
+        () =>
+          Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }) &&
+          true,
+      )
+      await submit('Befehl kopieren').click()
+      await expect(modal.getByText(/Befehl markiert/)).toBeVisible()
+      expect(
+        await command.evaluate((node) => {
+          const input = node as HTMLTextAreaElement
+          return input.selectionStart === 0 && input.selectionEnd === input.value.length
+        }),
+      ).toBe(true)
+      await scan(page)
+    }
     rig.signal('approve')
     await expect
       .poll(
         async () => (await (await page.request.get('/api/machine/usb/configuration')).json()).stage,
       )
       .toBe(laser ? 'laser' : 'motion')
-    await submit('Konfiguration aktualisieren').click()
-    await go('USB-Verbindung öffnen')
+    await expect(modal.getByText(/Der Pi hat diese Einrichtung bestätigt/)).toBeVisible({
+      timeout: 15000,
+    })
+    await expect(submit('Verbinden und Controller auslesen')).toBeDisabled()
+    expect((await machine()).connected).toBe(false)
+    if (!laser) {
+      await shot(page, 'usb-handoff-de')
+      await scan(page)
+    }
     await modal.getByRole('checkbox').check()
     await submit('Verbinden und Controller auslesen').click()
     await expect.poll(async () => (await machine()).state).toBe('unreferenced')

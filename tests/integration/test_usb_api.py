@@ -323,6 +323,30 @@ def test_motion_review_rejects_emission_and_allows_frame(station):
     assert all(not line.startswith("M4") for line in s.peer.events)
 
 
+def test_completed_frame_rechecks_once_without_reusing_usb_permission(station):
+    s = station
+    s.ready()
+    key = s.queue()
+    url = f"/api/jobs/{key}/preflight"
+    old = ok(s.client.post(url))
+    assert old["canRecheck"]
+    token = s.confirm("frame", job=key, approval=old["approval"])
+    active = ok(s.start(key, old["approval"], token, "frame"))["machine"]
+    assert active["job"]["frameRef"] == old["frameRef"]
+    assert active["completedFrame"] is None
+    idle = s.until("idle")
+    assert idle["completedFrame"] == old["frameRef"]
+    after = s.stamp(afterFrame=old["frameRef"])
+    new = ok(s.client.post(url, json=after))
+    assert new["approval"] != old["approval"]
+    assert new["preview"]["frameBounds"] == old["preview"]["frameBounds"]
+    assert s.client.post(url, json=after).status_code == 409
+    assert s.start(key, new["approval"], token).status_code == 409
+    assert s.start(key, new["approval"], "").status_code == 409
+    assert s.job(key)["state"] == "queued" and s.state()["state"] == "idle"
+    assert all(not line.startswith("M4") for line in s.peer.events)
+
+
 def test_normal_pause_needs_report_and_a_new_local_confirmation(station):
     s = station
     s.ready()

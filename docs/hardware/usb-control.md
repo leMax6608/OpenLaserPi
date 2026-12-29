@@ -40,11 +40,13 @@ Follow the [physical validation checklist](validation.md) with a qualified local
 
 Select **Motion only** and **Read and prepare local review**. Within 15 minutes a local administrator must review the exact command, device and configuration on the Pi. Decline any discrepancy. The server cannot install its own authorization. Opening USB after enrollment performs fresh checks. Boot, discovery and reconnect never schedule motion.
 
+Leave the review page open. **Copy command** selects the text if direct copying is unavailable. The page checks for the exact local installation. It also offers a manual refresh. A matching installation displays a new connection dialog with an unchecked isolation confirmation. Nothing has connected yet. Verify the profile, stage, isolation and actual hardware again before opening a link.
+
 An authorized motion test requires a separate on-site procedure with the emission source independently isolated throughout. Check the reference, directions, actual travel, fixture clearances, work zero and output-off frame. For each action inspect the request, press and release F8 on the designated keyboard or use the verified local button, then confirm the reviewed action in the session that opened the connection. A local press expires after 15 seconds and cannot initiate movement on its own.
 
 ## Supervised jobs
 
-A completed isolated frame is only one prerequisite. Independently verify all protective functions and fault responses and obtain a new qualification decision before considering laser output. Disconnect while confirmed idle, isolate the machine again, and require a second local review for the same installation. Changing a profile or recovering from a fault requires renewed motion qualification.
+A completed isolated frame is only one prerequisite. Independently verify all protective functions and fault responses and obtain a new qualification decision before considering laser output. Disconnect while confirmed idle, isolate the machine again, and require a second local review for the same installation. The form shows the tested lower-left corner and local input from the motion record for comparison. No retyping is needed. To change either, repeat motion qualification. Changing a profile or recovering from a fault also requires renewed motion qualification.
 
 Use [Studio](../getting-started/studio.md) or an [accepted exported program](../configuration/gcode.md). Verify material settings and clearance, then review the entire program. Each frame, start and authorized normal resume needs its own request and local authorization. A job never starts the next queued file. Remain physically present throughout.
 

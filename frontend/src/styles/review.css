@@ -133,3 +133,58 @@ dialog.wide:has(> .job-review) {
     flex: 1 1 auto;
   }
 }
+
+.job-preflight {
+  container-type: inline-size;
+  gap: 14px;
+}
+.job-preflight > .section-title {
+  gap: 4px 10px;
+}
+.job-preflight .review-ok {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--green);
+}
+.job-preflight .review-ok svg {
+  flex-shrink: 0;
+}
+.job-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px 12px;
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+  margin: 0;
+}
+.job-facts dt {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.job-facts dd {
+  font-weight: 600;
+  margin: 2px 0 0;
+}
+.preflight-actions > .btn {
+  flex: 1 1 auto;
+}
+@container (max-width: 310px) {
+  .job-facts {
+    gap: 6px 8px;
+    font-size: 0.94rem;
+  }
+  .job-facts dt {
+    font-size: 0.86rem;
+  }
+  .preflight-actions > .btn {
+    flex-basis: 100%;
+  }
+}
+@container (max-width: 260px) {
+  .job-facts > div:first-child {
+    flex-basis: 100%;
+  }
+}

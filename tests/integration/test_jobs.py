@@ -407,3 +407,130 @@ def test_quick_repeat_refuses_another_profile_or_alarm_before_adding_any_job(cli
     assert client.post("/api/machine/inject", json={"kind": "alarm"}).is_success
     assert client.post(first + "/repeat", json=_stamp(client)).is_error
     assert client.get("/api/jobs").json()["stats"]["queued"] == 0
+
+
+def frame_request(client, key):
+    proof = client.post(key + "/preflight").json()
+    request = {"approval": proof["approval"], "present": True}
+    result = client.post(key + "/frame", json=request)
+    assert result.status_code == 200, result.text
+    assert result.json()["machine"]["job"]["frameRef"] == proof["frameRef"]
+    assert proof["approval"] not in result.text
+    return proof
+
+
+def recheck_request(client, reference):
+    status = client.get("/api/status").json()
+    return dict(instance=status["instance"], epoch=status["machine"]["epoch"], afterFrame=reference)
+
+
+def finish_frame(client, proof):
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        now = client.get("/api/status").json()["machine"]
+        assert now["pwm"] == 0
+        if not now["job"]:
+            assert now["state"] == "idle"
+            assert now["completedFrame"] == proof["frameRef"]
+            return recheck_request(client, proof["frameRef"])
+        assert now["completedFrame"] is None
+        time.sleep(0.01)
+    raise AssertionError("frame did not finish")
+
+
+def test_only_the_completed_frame_has_one_followup_and_no_start(client):
+    asset = upload(client)
+    key, other = queue(client, asset), queue(client, asset)
+    proof = frame_request(client, key)
+    assert proof["canRecheck"] and proof["frameRef"] != proof["approval"]
+    after = finish_frame(client, proof)
+    review = key + "/preflight"
+    assert client.post(other + "/preflight", json=after).status_code == 409
+    assert client.post(review, json={**after, "afterFrame": "f" * 32}).status_code == 409
+    assert client.post(review, json={**after, "epoch": 0}).status_code == 409
+    assert client.post(review, json={**after, "afterFrame": "XX"}).status_code == 422
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: client.post(review, json=after), range(2)))
+    assert sorted(r.status_code for r in results) == [200, 409]
+    fresh = next(r for r in results if r.status_code == 200).json()
+    assert fresh["approval"] != proof["approval"] and fresh["frameRef"] != proof["frameRef"]
+    assert fresh["preview"]["position"] == [2, 2, 0]
+    assert fresh["preview"]["frameBounds"] == proof["preview"]["frameBounds"]
+    assert (
+        client.post(
+            key + "/start", json={"approval": fresh["approval"], "present": False}
+        ).status_code
+        != 200
+    )
+    assert (
+        client.post(
+            key + "/start", json={"approval": proof["frameRef"], "present": True}
+        ).status_code
+        == 409
+    )
+    assert client.get(key).json()["state"] == "queued"
+    assert client.get(other).json()["state"] == "queued"
+
+
+def test_an_aborted_frame_cannot_be_followed_and_cannot_be_dequeued_in_motion(client):
+    key = queue(client, upload(client, SLOW))
+    proof = frame_request(client, key)
+    inspection = key + "/preflight"
+    assert client.delete(key).status_code == 409
+    assert (
+        client.post(inspection, json=recheck_request(client, proof["frameRef"])).status_code == 409
+    )
+    assert client.post("/api/machine/control", json={"action": "abort"}).status_code == 200
+    assert client.get("/api/status").json()["machine"]["completedFrame"] is None
+    assert (
+        client.post(inspection, json=recheck_request(client, proof["frameRef"])).status_code == 409
+    )
+    assert client.get(key).json()["state"] == "queued"
+    assert client.delete(key).status_code == 200
+
+
+@pytest.mark.parametrize("change", ["pose", "file", "session", "secondFrame"])
+def test_frame_inspection_bound_to_unchanged_source_session_and_machine(client, observed, change):
+    file = upload(client)
+    key = queue(client, file)
+    proof = frame_request(client, key)
+    finish_frame(client, proof)
+    if change == "pose":
+        assert (
+            client.post("/api/machine/control", json=observed(client, "origin")).status_code == 200
+        )
+        assert client.get("/api/status").json()["machine"]["completedFrame"] is None
+    elif change == "file":
+        assert client.put("/api/files/" + file["id"], json={"name": "new.gcode"}).status_code == 200
+    elif change == "secondFrame":
+        finish_frame(client, frame_request(client, key))
+    else:
+        account = {"name": "op2", "password": secrets.token_urlsafe(16)}
+        client.post("/api/users", json={**account, "role": "operator"})
+        assert client.post("/api/login", json=account).status_code == 200
+    assert (
+        client.post(key + "/preflight", json=recheck_request(client, proof["frameRef"])).status_code
+        == 409
+    )
+    assert client.get(key).json()["state"] == "queued"
+
+
+@pytest.mark.parametrize("pin", [True, False])
+def test_position_dependent_programs_require_explicit_inspection_after_framing(client, pin):
+    content = SIMPLE if pin else b"G21 G91\nM5\nG0 X2 Y2\nM4 S200\nG1 X12 F1200\nM5\n"
+    file = upload(client, content)
+    if pin:
+        info = client.get("/api/files/" + file["id"] + "/preview").json()
+        stamp = {k: info[k] for k in ("instance", "epoch", "revision")}
+        row = client.post(
+            "/api/jobs", json={"file": file["id"], "preview": stamp, "review": {"pinStart": True}}
+        )
+        assert row.status_code == 200, row.text
+        key = "/api/jobs/" + row.json()["id"]
+    else:
+        key = queue(client, file)
+    proof = frame_request(client, key)
+    assert not proof["canRecheck"]
+    after = finish_frame(client, proof)
+    assert client.post(key + "/preflight", json=after).status_code == 409
+    assert client.get(key).json()["state"] == "queued"

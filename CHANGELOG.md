@@ -9,6 +9,8 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ### Added
 
+- Detect a matching on-device USB setup in the open review dialog. Reuse tested coordinates and inputs during a separate local review. Opening the port still requires an explicit action.
+- Recheck eligible toolpaths once after confirmed framing, show size, peak PWM and time next to the confirmation, and keep each start explicit.
 - Plan on the dimensions of a disconnected laser, fit oversized drawings proportionally and keep the active layer and selection across undo and redo.
 - Save a measured material outline and inset with the project. Studio shows the available area and checks it again before running a generated job.
 - Arrange several copies of a selection on a measured sheet and preview the count, clearance and placement before committing one Studio edit.

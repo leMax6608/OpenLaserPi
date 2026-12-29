@@ -501,6 +501,15 @@ dialog[open] {
   border-bottom: 1px solid var(--line);
   min-width: 0;
 }
+@media (max-width: 420px) {
+  .panel > .kv > div {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+  .panel > .kv dd {
+    margin-inline-start: auto;
+  }
+}
 .kv > div:first-child {
   padding-top: 0;
 }

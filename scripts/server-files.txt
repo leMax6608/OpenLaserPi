@@ -183,6 +183,7 @@ docs/screenshots/controls.png
 docs/screenshots/cut-order-de.png
 docs/screenshots/export-reference-de.png
 docs/screenshots/fit-de.png
+docs/screenshots/frame-checked-de.png
 docs/screenshots/hardware-log-de.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png
