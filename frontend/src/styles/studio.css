@@ -838,7 +838,7 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
   }
   .studio-dock {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     position: fixed;
     left: 0;
     right: 0;
@@ -924,4 +924,93 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
 .review-sheet {
   font-variant-numeric: tabular-nums;
   color: var(--text);
+}
+
+/* Adapt to the remaining space after the rail and inspector preferences.
+   Full accessible names stay on the buttons at every size. */
+@media (min-width: 761px) {
+  .studio-actions {
+    container: studio-bar / inline-size;
+  }
+  @container studio-bar (max-width: 1350px) {
+    .studio-actions > .btn .wide-action {
+      display: none;
+    }
+    .studio-actions > .btn .narrow-action {
+      display: inline;
+    }
+    .studio-actions .btn:not(.icon) {
+      padding-inline: 8px;
+      gap: 5px;
+      font-size: 0.9rem;
+    }
+  }
+  @container studio-bar (max-width: 1160px) {
+    .studio-actions h1 {
+      display: none;
+    }
+    .studio-actions .project-id {
+      flex-basis: 0;
+      min-width: 120px;
+    }
+    .studio-actions .btn:not(.icon) {
+      font-size: 0.88rem;
+      padding-inline: 7px;
+    }
+  }
+  @container studio-bar (max-width: 1040px) {
+    .studio-actions > .btn:not(.icon) .lucide,
+    .studio-dock > .btn:not(.primary) .lucide {
+      display: none;
+    }
+    .studio-actions .btn:not(.icon) {
+      padding-inline: 6px;
+    }
+  }
+  @container studio-bar (max-width: 900px) {
+    .studio-actions:has(.studio-dock) .project-id {
+      flex-basis: calc(100% - 225px);
+    }
+    .studio-actions .btn:not(.icon):not(.ghost) {
+      flex-grow: 1;
+    }
+  }
+}
+
+.text-sample {
+  display: grid;
+  min-height: 124px;
+  place-items: center;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.text-sample .text-drawing {
+  height: clamp(90px, 18dvh, 176px);
+  width: 100%;
+  color: var(--muted);
+}
+.text-drawing path {
+  stroke: var(--text);
+  stroke-width: 1.25;
+}
+.text-settings {
+  display: grid;
+  gap: 3px;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.text-tool .check {
+  overflow-wrap: anywhere;
+}
+.text-settings span,
+.text-sample small {
+  font-variant-numeric: tabular-nums;
+}
+.quick-layer .selection-process {
+  font-size: 0.9rem;
+  min-height: 30px;
 }

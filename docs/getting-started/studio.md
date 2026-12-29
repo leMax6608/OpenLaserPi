@@ -24,11 +24,26 @@ Drop a design on the canvas to add it to the current project. A dropped G-code f
 
 When the saved project has changed or disappeared, Studio keeps local edits separate. A further explicit save creates another project. A profile change still requires a reviewed transfer. Recovery never carries a job authorization.
 
+## Review a drawing
+
+Choose **Review job** or press **Ctrl+Enter** (**⌘+Enter** on macOS) outside a text field. The development build compiles the current drawing, queues the resulting file and opens preflight. Saving a project separately is optional. Verify the complete path, material, size, speed, passes and PWM before requesting any operation.
+
+Use **Back to design** to adjust the drawing. An unchanged review reuses your matching file and queue entry and checks it again. A change to the material or drawing preserves the earlier job. To save a separate file or inspect and download the output first, choose **G-code**. Leaving the page during preparation can leave a saved file or a queued job. Nothing starts from a review.
+
 ## Studio on a phone
 
-In the development build the bottom bar stays in reach. Use **Drawing** to return to the bed, **Process** for material, speed and power, **Size** for positioning and dimensions, and **G-code** to review. The examples below show a virtual controller. The first save keeps the selection, zoom and undo history.
+In the development build the bottom bar stays in reach. Use **Drawing** to return to the bed, **Process** for material, speed and power, **Size** for positioning and dimensions, **G-code** for the export preview and **Review** for job preflight. The examples below show a virtual controller. The first save keeps the selection, zoom and undo history.
 
 ![Studio drawing on a phone](../screenshots/studio-phone-en.png) ![Studio selection on a phone](../screenshots/studio-settings-en.png)
+
+## Letter a sign
+
+1. Draw and select a rectangle or an ellipse. Set its size, rotation and the process for the outline.
+2. Choose **Add text**. Enter the label and check the outline preview. **Engrave** is selected for new text. The fit option centers it inside the selected shape and follows the shape's rotation. Turn it off to place text independently.
+3. Check the displayed speed, power, pass count and layer order. **Apply** creates editable outlines with the bundled font. A fitted engraving has its own layer before the selected outline. Editing one layer leaves the other intact.
+4. Review the real toolpath using **G-code**, including the order of every layer. The layout preview shows geometry only. It cannot estimate stroke width, kerf or material suitability.
+
+For existing artwork sharing one layer, select a subset and use **Engrave selection only** or **Cut selection only**. This creates a layer and copies the two sets of process values. **Undo** restores the original arrangement. Select an entire group first. Images and individual process overrides keep their own settings.
 
 ## Make the Summit coaster
 
@@ -36,7 +51,7 @@ In the development build the bottom bar stays in reach. Use **Drawing** to retur
 2. Select **Engrave**, then **Virtual stock · Engrave**. Import [summit.svg](../../examples/summit.svg). Geometry is normalized to its own bounding box. Set X to 165 and Y to 174 mm.
 3. Choose **Layers → Add layer → Cut**. Pick the virtual cut example. Change the power locally. Switch back to **Engrave** to see its separate speed, power and passes.
 4. Insert an ellipse. Set width and height to 100 mm, then X and Y to 150 mm. Use **Fit design**. The first layer engraves the mountain, the second cuts the circle. The processing order follows the layer list from top to bottom. Hidden layers are omitted.
-5. Save, reopen and inspect. Use **Generate G-code** to review actual compiled paths. Enable direction arrows or isolate one layer. Move the pointer near a segment to read its programmed feed and power. Compare the effective per-object settings and bounds.
+5. Save, reopen and inspect. Use **G-code** to review actual compiled paths. Enable direction arrows or isolate one layer. Move the pointer near a segment to read its programmed feed and power. Compare the effective per-object settings and bounds.
 6. Select **Prepare job** to save the generated file, queue it and open the checked job. **Save G-code** keeps a separate file for download. If the check fails, retry **Preflight** on the existing job. Confirm only after reviewing the selected file, position, profile and safety requirements. Each run needs a new approval.
 
 Studio keeps a temporary draft per user and project in this tab's session storage. Browser storage may be unavailable, limited or cleared. Use Save for durable server storage. Edits use revision checks. Save a copy if another editor saved first. Use a private browser profile on shared machines and close the tab after signing out.
@@ -87,7 +102,7 @@ The preview uses actual transformed contour bounds, with the full rectangle for 
 
 ## Frame the workpiece
 
-Choose **Frame** next to **Generate G-code**. The dashed outline and machine coordinates show the rectangle. Check the entire approach as well as the edges. Check the dimensions and stock, then confirm your presence. The server saves a queued job and checks it before any movement. Physical framing still requires the separate local approval. The job stays queued.
+Choose **Frame** next to **G-code**. The dashed outline and machine coordinates show the rectangle. Check the entire approach as well as the edges. Check the dimensions and stock, then confirm your presence. The server saves a queued job and checks it before any movement. Physical framing still requires the separate local approval. The job stays queued.
 
 Keep the job page open. Once the controller confirms the frame is complete and idle, the browser requests a fresh check for this job. Review the outline size, peak commanded PWM, estimated time and preview, then confirm your presence again. The timer shows how long this check remains valid. No start is sent automatically.
 
@@ -144,7 +159,15 @@ Changing work zero keeps the design coordinates. Review the placement again. **O
 
 In the development build, select a shape and choose **Cut** or **Engrave**. **Choose material → New material** creates a personal preset without leaving Studio. Enter a material, thickness and your process values. If you enable both processes, choose the active one before **Save and apply**. Switching processes recalls their independent settings.
 
-The selection panel shows how many objects inherit the layer settings. Edits there change the project copy. Open **Layer settings** for passes, air assist or advanced options. Use **Object settings** for an individual exception. Images use raster engraving. For a border cut, draw a separate outline on a vector layer.
+### Keep the settings you already entered
+
+1. Select the object. Set speed, power, passes and supported Air Assist directly in the selection panel. On a phone, open **Process**. Switch between **Cut** and **Engrave** to set each one separately.
+2. Choose **Save preset**. Enter the material and thickness once. Leave the current operation selected or include both. Check the values and units for each operation. Mark **Favorite** for quick access.
+3. **Save and apply** creates new library entries. Later changes on the layer leave those entries intact. Each new copy starts untested.
+
+On a new drawing, a single matching favorite shows its values and an **Apply** button. If several fit, pick one from the list. Only your chosen operation changes. Machine compatibility, profile revision and artwork type restrict the choices. No favorite is applied automatically.
+
+The selection panel shows how many objects inherit the layer settings. Edits there change the project copy. Open **Layer settings** for advanced options. Use **Object settings** for an individual exception. Images use raster engraving. For a border cut, draw a separate outline on a vector layer.
 
 For a matched pair, use **Materials → New material**. Enter the material, thickness in millimeters, optional grade and supplier once. For example, enter *Wood* and *4 mm*. Activate Cut, Engrave or both. Supply independent speeds, units, powers, pass counts and optional Air Assist. There are no power or speed defaults in this form. Saving both produces two independent entries or neither if validation fails. A category and thickness alone do not describe the composition or qualify a process.
 

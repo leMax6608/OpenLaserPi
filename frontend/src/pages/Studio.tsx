@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom'
+import { useReviewWindow } from '../features/useReviewWindow'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import {
   CopyPlus,
@@ -5,6 +7,7 @@ import {
   Scaling,
   SlidersHorizontal,
   FileCode2,
+  CheckCheck,
   Move,
   Scan,
   PanelRightOpen,
@@ -24,9 +27,10 @@ import {
 import { designTypes, isProgram, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
 import { api, ApiError, jsonFile, post } from '../api/http'
 import type { Entry, Asset } from '../api/types'
+import { prepareDesign } from '../features/studio/job'
 import { readyForWork } from '../features/usb/review'
 import { useApp } from '../components/context'
-import { Button, Field, FileButton, IconButton, Modal, Notice } from '../components/ui'
+import { Button, FileButton, IconButton, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
 import { PdfImport } from '../features/studio/PdfImport'
 import { SheetDialog } from '../features/studio/SheetDialog'
@@ -42,6 +46,8 @@ import { Inspector } from '../features/studio/Inspector'
 import { usePresets } from '../features/studio/usePresets'
 import { RecipeEditor } from '../features/studio/RecipeEditor'
 import { GridSettings } from '../features/studio/GridSettings'
+import { TextTool } from '../features/studio/TextTool'
+import { labelTarget } from '../features/studio/lettering'
 import { Review } from '../features/studio/Review'
 import { PlaceDialog } from '../features/studio/PlaceDialog'
 import {
@@ -54,14 +60,13 @@ import {
   newDesign,
   newLayer,
   newRecipe,
-  round,
   snapshot,
   withinProjectLimits,
 } from '../features/studio/model'
 import type { Design, Imported, Kind, Point, Recipe, Shape } from '../features/studio/model'
 
 import { localKey, readDraft, type EditorInitial, type EditStep } from '../features/studio/drafts'
-type TextValue = { text: string; object?: Shape }
+type TextValue = { object?: Shape }
 const validName = (s: string) => !!s.trim() && !s.includes('/') && !s.includes('\\')
 const keyValid = (key: string) => /^[a-zA-Z0-9_-]+$/.test(key)
 async function importFile(source: File | string, unit: string) {
@@ -208,7 +213,9 @@ function Units({ close, select }: { close: () => void; select: (unit: string) =>
 }
 
 function Editor({ initial, stored }: { initial: EditorInitial; stored: string }) {
-  const { t } = useLang()
+  const { t, language } = useLang()
+  const direct = useRef(false)
+  const beginReview = useReviewWindow()
   const {
     status: { machine: m, instance },
     studio,
@@ -536,29 +543,6 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       }
     })
   }
-  function outline() {
-    if (!text) return
-    void exclusive(async () => {
-      const result = await post<{ paths: Point[][]; ratio: number }>('/studio/text', {
-        text: text.text,
-      })
-      const o = text.object
-      const height = o?.height ?? Math.min(22, ((m.profile.width ?? 400) * 0.6) / result.ratio)
-      const patch = {
-        height,
-        width: round(height * result.ratio),
-        paths: result.paths,
-        text: text.text,
-      }
-      if (o)
-        change({
-          ...project,
-          objects: project.objects.map((it) => (it === o ? { ...o, ...patch } : it)),
-        })
-      else add('text', patch)
-      write(undefined)
-    })
-  }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (
@@ -570,7 +554,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         return
       const cmd = e.metaKey || e.ctrlKey,
         key = e.key.toLowerCase()
-      if (cmd && key === 's') void save()
+      if (cmd && key === 'enter' && !e.shiftKey && !e.altKey) {
+        if (!e.repeat) void quickReview()
+      } else if (cmd && key === 's') void save()
       else if (cmd && (key === 'z' || key === 'y')) history(e.shiftKey || key === 'y')
       else if (nodes.active && !cmd) {
         if (key === 'escape') nodes.exit()
@@ -624,33 +610,34 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       window.scrollTo(0, 0)
       return
     }
-    focusCanvas(false)
-    if (errors.invalid) {
-      requestAnimationFrame(() => errors.focus())
-      return
-    }
-    if (to === 'size') show('objects')
-    else {
-      nodes.exit()
-      const useSelection =
-        objects.length === 1 ||
-        (objects.length > 1 && objects.every((o) => o.layer === layer.id && !o.override))
-      show(useSelection ? 'objects' : 'layers')
-    }
-    requestAnimationFrame(() => {
-      const panel = document.querySelector<HTMLElement>('.inspector')
-      const target = panel?.querySelector<HTMLElement>('[data-studio-jump="' + to + '"]') ?? panel
-      if (!target) return
-      target.focus({ preventScroll: true })
-      const top = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0
-      window.scrollBy(0, target.getBoundingClientRect().top - top - 12)
+    // Reveal the target before moving focus. A deferred callback could steal
+    // focus from the operator's next edit between selection and text input.
+    flushSync(() => {
+      focusCanvas(false)
+      if (errors.invalid) return
+      if (to === 'size') show('objects')
+      else {
+        nodes.exit()
+        const useSelection =
+          objects.length === 1 ||
+          (objects.length > 1 && objects.every((o) => o.layer === layer.id && !o.override))
+        show(useSelection ? 'objects' : 'layers')
+      }
     })
+    if (errors.invalid) return errors.focus()
+    const panel = document.querySelector<HTMLElement>('.inspector')
+    const target = panel?.querySelector<HTMLElement>('[data-studio-jump="' + to + '"]') ?? panel
+    if (!target) return
+    target.focus({ preventScroll: true })
+    const top = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0
+    window.scrollBy(0, target.getBoundingClientRect().top - top - 12)
   }
   const available = project.objects.some(
     (o) => project.layers.find((l) => l.id === o.layer)?.visible,
   )
   const mismatch = !fitsMachine(project, m)
-  const { minX, minY, maxX, maxY, w, h, known, planning } = drawingArea(m, online)
+  const bed = drawingArea(m, online)
+  const { minX, minY, maxX, maxY, w, h, known, planning } = bed
   const sheetAlert = useMemo(
     () => sheetWarning(project, { minX, minY, maxX, maxY, w, h, known, planning }),
     [project, minX, minY, maxX, maxY, w, h, known, planning],
@@ -672,6 +659,59 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     errors.invalid ||
     mismatch ||
     !validName(project.name)
+  const reason = !online
+    ? t('offline')
+    : errors.invalid
+      ? t('studioInputError')
+      : !validName(project.name)
+        ? t('studioNameNeeded')
+        : !available
+          ? t('studioHint')
+          : sheetAlert
+            ? t(sheetAlert)
+            : mismatch
+              ? t('transferChange')
+              : planning
+                ? t('planningLocked')
+                : !m.simulation && !readyForWork(m)
+                  ? t('usbPrepare')
+                  : null
+  const directHint =
+    reason ??
+    (path
+      ? t('studioFinishPath')
+      : !readyForWork(m)
+        ? t('studioNeedsIdle')
+        : !m.simulation && !m.usb?.owned
+          ? t('error.usbOwner')
+          : t('studioDirectHint'))
+  const canPrepare =
+    canOperate &&
+    !blocked &&
+    !path &&
+    !review &&
+    readyForWork(m) &&
+    (m.simulation || !!m.usb?.owned)
+  async function quickReview() {
+    if (!canPrepare || direct.current) return
+    const stillHere = beginReview()
+    const current = () =>
+      stillHere() &&
+      studio.last.current?.project === project &&
+      studio.last.current.instance === instance
+    if (!current()) return
+    direct.current = true
+    wait(true)
+    try {
+      await action(async () => {
+        const result = await prepareDesign(project, language, { instance, epoch: m.epoch }, current)
+        if (result && current()) navigate('jobs/' + result.id, { ...result, fromStudio: true })
+      })
+    } finally {
+      direct.current = false
+      if (mounted.current) wait(false)
+    }
+  }
 
   return (
     <>
@@ -774,27 +814,27 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                 {t('mobileSize')}
               </Button>
               <Button
-                variant="primary"
                 aria-label={t('generate')}
-                title={
-                  !available
-                    ? t('studioHint')
-                    : sheetAlert
-                      ? t(sheetAlert)
-                      : mismatch
-                        ? t('transferChange')
-                        : planning
-                          ? t('planningLocked')
-                          : !m.simulation && !readyForWork(m)
-                            ? t('usbPrepare')
-                            : t('review')
-                }
+                title={reason ?? t('review')}
                 disabled={blocked}
                 onClick={() => preview('program')}
               >
                 <FileCode2 />
-                <span className="wide-action">{t('generate')}</span>
-                <span className="narrow-action">{t('gcode')}</span>
+                {t('gcode')}
+              </Button>
+              <Button
+                variant="primary"
+                aria-label={t('studioDirect')}
+                title={directHint}
+                aria-keyshortcuts="Control+Enter Meta+Enter"
+                disabled={!canPrepare}
+                onClick={() => void quickReview()}
+              >
+                <CheckCheck />
+                <span className="wide-action">
+                  {t(direct.current ? 'loading' : 'studioDirect')}
+                </span>
+                <span className="narrow-action">{t('reviewShort')}</span>
               </Button>
             </div>
           </>
@@ -831,8 +871,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             type="button"
             className="link"
             onClick={() => {
-              focusCanvas(false)
-              requestAnimationFrame(() => errors.focus())
+              flushSync(() => focusCanvas(false))
+              errors.focus()
             }}
           >
             {t('studioInputError')}
@@ -910,7 +950,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           >
             <PenTool />
           </IconButton>
-          <IconButton label={t('addText')} onClick={() => write({ text: '' })}>
+          <IconButton label={t('addText')} onClick={() => write({})}>
             <Type />
           </IconButton>
         </Bed>
@@ -927,7 +967,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             layer={layer}
             setLayer={setLayer}
             addLayer={addLayer}
-            editText={(object) => write({ text: object.text, object })}
+            editText={(object) => write({ object })}
             duplicate={() => clone()}
             fitSelection={placeIssue || busy || path ? undefined : () => place('fit')}
             layoutCopies={placeIssue || busy || path ? undefined : () => place('series')}
@@ -973,31 +1013,22 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       {pdf && <PdfImport file={pdf} close={() => documentFile(undefined)} add={addShape} />}
       {dxf && <Units close={() => units(undefined)} select={(unit) => void upload(dxf, unit)} />}
       {text && (
-        <Modal title={t(text.object ? 'editText' : 'addText')} close={() => write(undefined)}>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault()
-              outline()
-            }}
-          >
-            <Field label={t('text')} help={t('fontHint')}>
-              <input
-                autoFocus
-                required
-                value={text.text}
-                maxLength={120}
-                onChange={(e) => write({ ...text, text: e.target.value })}
-              />
-            </Field>
-            <div className="row end">
-              <Button onClick={() => write(undefined)}>{t('cancel')}</Button>
-              <Button disabled={busy || !text.text.trim()} type="submit" variant="primary">
-                {t('apply')}
-              </Button>
-            </div>
-          </form>
-        </Modal>
+        <TextTool
+          project={project}
+          layer={layer}
+          editing={text.object}
+          blank={!text.object && layer.visible ? labelTarget(objects) : undefined}
+          area={project.sheet && !sheetIssue(project.sheet, bed) ? sheetArea(project.sheet) : bed}
+          close={() => write(undefined)}
+          apply={({ project: next, object }) => {
+            if (!change(next)) return
+            setLayer(object.layer)
+            choose([object.id])
+            show('objects')
+            draw(null)
+            write(undefined)
+          }}
+        />
       )}
     </>
   )

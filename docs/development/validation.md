@@ -2,6 +2,36 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Phone focus and review timing · 2026-12-29
+
+A full WebKit run caught a lost edit during a fast jump to the process controls. The trace showed that the field still held zero when the previous design was checked again. Five immediate repeats passed, but a new same-frame navigation check reproduced the focus loss on demand before the fix. Studio now moves focus when it reveals the controls. The corrected test changes distance and process panels before a repaint and verifies that the server receives the new feed and power together. All six review and mobile journeys passed in Chromium and Firefox, and passed three times in WebKit (18 runs). All 197 frontend checks, lint and type checks passed on macOS arm64.
+
+## Manual positioning and compact coordinates · 2026-12-29
+
+On macOS arm64, six journeys passed in each of Chromium, Firefox and WebKit, covering initial setup, rotary and linear jogs, work offsets and two private pseudo-terminal controllers. A 320 px review showed the long German coordinate labels extending beyond the table. After shortening those labels in narrow layouts all three engines repeated the three affected journeys successfully. Checks include local decimal input, zero requests when selecting a distance, one requested jog with the expected speed in mm/min, imperial conversion, reconnect reset, out-of-bounds buttons, axe checks and panel widths from 320 to 1,440 CSS pixels.
+
+The 197 frontend checks include checking import paths with filesystem case preserved before Linux builds. Type, lint, packaging and formatting checks passed for the changed files. All ten firmware-emulator tests passed. The firmware runs in software, without a USB device, movement or light. Dependency checks completed with the [existing advisory exception](../../SECURITY.md#dependency-review).
+
+## USB review lifetime · 2026-12-29
+
+Reproduced a pending motion dialog persisting after Back with a private pseudo-terminal. After the fix Chromium, Firefox and WebKit each passed the two supervised USB journeys. All three also passed an extended test that delays the plan response across Back and Forward. It checks deletion by request ID, the unchanged position and the need for fresh consent. Chromium passed 11 additional direct preparation, frame and repeat cases. The frontend type, lint and all 196 unit and component checks passed. The full backend run on macOS arm64 passed 1,582 checks and skipped the Linux-only input test. No physical input or serial device was used.
+
+## Layer settings and favorites · 2026-12-29
+
+On macOS arm64, 196 frontend checks and 13 server packaging checks passed. Chromium, Firefox and WebKit each passed 20 focused journeys across the library, selection, lettering and mobile Studio. The German 4 mm wood example saved different speed, power, pass and air settings from one layer, reopened a fresh drawing and applied the two favorites individually. The generated simulator program included the selected cut feed and PWM. Later project edits left both library records unchanged. English multiple-choice coverage excluded other profiles, artwork types and operations. Paired values were tested in mm/min and a favorite in mm/s. Reviewed phone, tablet and desktop layouts down to 320 CSS pixels and checked the selection and editor with axe. No material or physical machine was tested.
+
+All six checks on [PR 35](https://github.com/leMax6608/OpenLaserPi/pull/35) passed. On the merged revision the [main gate](https://github.com/leMax6608/OpenLaserPi/actions/runs/52463193883) passed with two PR-only jobs skipped. Both [Linux package checks](https://github.com/leMax6608/OpenLaserPi/actions/runs/52463193852) and [all six offline installation jobs](https://github.com/leMax6608/OpenLaserPi/actions/runs/52463193975) passed.
+
+## Fitted lettering and selection scope · 2026-12-29
+
+On macOS arm64, 191 frontend tests passed, including 13 lettering and layer-order regressions. Two languages, an upright mirrored target, rotation, mixed process settings, whole groups and invalid geometry are covered across the tests. Chromium, Firefox and WebKit each passed nine focused journeys, including retry after a broken preview request. A German sign was saved and reopened, checked for engraving before cutting in the downloaded G-code, then completed in simulation. Inspected 320 px and 1280 px previews. Lint, TypeScript and the production build passed. Before the lettering change the direct review commit also passed 1,582 backend tests with one Linux-only skip on the Mac.
+
+## Direct review and local confirmation · 2026-12-29
+
+On macOS arm64, 78 Studio, job and export checks and 74 USB API and inspection checks passed. They cover concurrent preparations, an altered design or metadata, independent operators, exact queued copies, review integrity and local plan summaries. TypeScript, frontend lint, all 178 frontend unit tests, production build, backend lint and backend typing passed.
+
+Chromium passed 25 focused drawing, import and repeat journeys. Firefox and WebKit each passed the 22 drawing and repeat journeys. Two additional supervised USB journeys passed in each engine with private pseudo-terminals and synthetic input events, including the S30 5 W protocol fixture, a discarded request and a fresh local confirmation. Visual inspection included German Studio widths from 320 to 1440 px, a phone inspector and the local prompt. No tests used a physical laser.
+
 ## USB setup across two local reviews · 2026-12-29
 
 On macOS arm64, 136 USB, enrollment, container-contract and offline checks passed, including an installation receipt check that fails the test on any attempt to enumerate ports, keyboards or input permissions. Six USB journeys passed in each of Chromium, Firefox and WebKit. The PTY fixture simulates a root-owned installation, local button and GRBL traffic. Covered separate motion and laser reviews, rejection of changed input values before interrogation, altered records before open, refusal of stale receipts, the unprivileged user view and command selection without clipboard access. The connection still waited for a new unchecked confirmation. Inspected German mobile and desktop screens. This does not qualify a controller or a protective circuit.

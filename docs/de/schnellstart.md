@@ -56,9 +56,15 @@ Im Entwicklungsstand bringt dich **Studio** zum letzten Entwurf der Sitzung zur�
 
 Unter **Projekte → Entwürfe in diesem Tab** findest du ungespeicherte Zeichnungen, wenn der Browser das Speichern im Tab erlaubt. Mit **Neues Projekt** beginnst du einen eigenen Entwurf. Speichere wichtige Arbeiten auf dem Server, bevor du den Tab schließt. Lokale Entwürfe sind unverschlüsselt. Wurde das Original inzwischen geändert oder gelöscht, legt das nächste Speichern ein separates Projekt an.
 
+## Direkt aus Studio prüfen
+
+Wähle **Auftrag prüfen** oder drücke außerhalb eines Eingabefelds **Strg+Enter** (am Mac **⌘+Enter**). OpenLaserPi erstellt das Programm, merkt es vor und prüft es. Dein Projekt kannst du unabhängig davon speichern. Kontrolliere Material, Fahrwege, Maße, Vorschub, Durchgänge und Leistung.
+
+Mit **Zurück zum Entwurf** kannst du etwas ändern. Eine erneute Prüfung mit unveränderten Daten verwendet deinen vorhandenen Warteschlangeneintrag. Nach einer Änderung bleiben der frühere Auftrag und die Datei erhalten. Unter **G-Code** findest du die Ausgabe zum Prüfen, Speichern und Herunterladen. Wenn du zwischendurch die Seite verlässt, kann bereits eine Datei oder ein vorgemerkter Auftrag vorhanden sein. Die Prüfung startet den Laser nie.
+
 ## Studio auf dem Handy
 
-Im Entwicklungsstand bleibt die Leiste am unteren Rand erreichbar. **Zeichnung** bringt dich zur Arbeitsfläche. **Verfahren** öffnet die Ebenenwerte oder die eigenen Werte des markierten Objekts. Mit **Maße** erreichst du Position und Größe. **G-Code** zeigt die Vorschau. Die Zahlen in den Bildern gelten nur für den Simulator.
+Im Entwicklungsstand bleibt die Leiste am unteren Rand erreichbar. **Zeichnung** bringt dich zur Arbeitsfläche. **Verfahren** öffnet die Ebenenwerte oder die eigenen Werte des markierten Objekts. Mit **Maße** erreichst du Position und Größe. **G-Code** zeigt die Vorschau. **Prüfen** öffnet die Auftragsprüfung. Die Zahlen in den Bildern gelten nur für den Simulator.
 
 ![Zeichnung am Handy](../screenshots/studio-phone-de.png) ![Schnittwerte am Handy](../screenshots/studio-settings-de.png)
 
@@ -66,7 +72,7 @@ Im Entwicklungsstand bleibt die Leiste am unteren Rand erreichbar. **Zeichnung**
 
 1. Wähle **Deutsch** und lege ein lokales Administratorkonto mit einem eigenen Passwort oder über **Ohne Passwort** an. Wähle **Simulation** und bestätige das virtuelle Profil.
 2. Öffne **Hilfe → Übungsprojekt anlegen**. Du erhältst eine eigene Kompassrose. Beide Ebenen sind auf 0 % Leistung eingestellt.
-3. Wähle in Studio **G-Code erzeugen**. Prüfe Grenzen und Fahrwege. Im Entwicklungsstand speichert **Auftrag vorbereiten** das Programm, merkt es vor und öffnet direkt das Prüfergebnis. In Alpha 1 speicherst du das Programm und stellst es in die Warteschlange.
+3. Wähle **Auftrag prüfen**. Im Entwicklungsstand gelangst du damit direkt zur Vorprüfung. Prüfe Grenzen und Fahrwege. In Alpha 1 wählst du **G-Code erzeugen**, speicherst das Programm und stellst es in die Warteschlange.
 4. Falls die Prüfung fehlt oder abgelaufen ist, wähle unter **Aufträge** die **Vorprüfung**. Prüfe die Angaben, bestätige deine Anwesenheit und klicke auf **Simulation starten**. Jeder weitere Auftrag braucht eine neue Bestätigung.
 
 Du kannst auch [outline.gcode](../../examples/outline.gcode) unter **Dateien** hochladen und in der Vorschau ansehen.
@@ -82,6 +88,16 @@ Für später kannst du den alten Auftrag öffnen und **Erneut vormerken** wähle
 ## Einen eigenen Laser anlegen
 
 Öffne **Maschine → Laser hinzufügen** und gib Hersteller und Modell ein. Du kannst den Anschluss später auswählen. **Speichern und weiter** wählt das Profil aus. Der Anschluss bleibt geschlossen. Über den Maschinennamen oben wechselst du zwischen deinem Laser und dem Simulator. Für die [Prüfung der Hardware](usb-steuerung.md) gelten eigene Voraussetzungen.
+
+## Ein Schild beschriften
+
+1. Lege ein Rechteck oder eine Ellipse an. Wähle die Form aus und stelle die Außenmaße ein.
+2. Wähle **Text einfügen** und schreibe den Namen. Das Einpassen zentriert die Schrift und dreht sie mit dem Werkstück. Prüfe die Vorschau und die angezeigten Werte.
+3. Mit **Gravieren → Anwenden** liegt die eingepasste Schrift auf einer eigenen Ebene vor dem Außenrand. Stelle die Werte für beide Ebenen getrennt ein. Sieh dir unter **G-Code** die tatsächliche Reihenfolge und die Fahrwege an.
+
+Teilen sich vorhandene Motive eine Ebene, markiere einen Teil davon und wähle **Nur Auswahl gravieren** oder **Nur Auswahl schneiden**. Die übrigen Objekte behalten ihre bisherigen Einstellungen. **Rückgängig** führt die Ebene wieder zusammen.
+
+![Schrift auf einem gedrehten Rechteck im Simulator](../screenshots/label-de.png)
 
 ## Konturen bearbeiten
 
@@ -144,6 +160,10 @@ Markiere dein Motiv und wähle **Platzieren → Kopien anordnen**. Gib unter **M
 
 Prüfe den Abstand zur nächsten Kontur, Schnittbreite, Klemmen und andere sichtbare Objekte. Mit **Rückgängig** entfernst du die gesamte Anordnung in einem Schritt. Das Platzieren bewegt die Maschine nicht. Sieh dir vor jedem Auftrag die neue Vorschau an.
 
+## Den Kopf im Simulator bewegen
+
+Unter **Maschine** steht zwischen den Pfeilen, wie weit sich der Kopf pro Tipp bewegt. Wähle **0,1**, **1**, **5** oder **10 mm**. Weitere Strecken findest du unter **Schrittweite**. Erst ein Richtungspfeil fordert die Bewegung an. **Referenzfahrt** hat eine eigene Taste. Für den Vorschub kannst du Komma oder Punkt verwenden. Beim Einheitenwechsel werden Strecke und Geschwindigkeit umgerechnet. Nach einem Profilwechsel oder erneutem Verbinden steht die Schrittweite wieder auf 1 mm.
+
 ## Werkstück ausrichten
 
 Wähle im Entwicklungsstand **Studio → Rahmenfahrt**. Die gestrichelte Umrandung zeigt die Lage des Werkstücks. Prüfe Maße und Anfahrt und bestätige deine Anwesenheit. Der Server speichert den Auftrag und prüft die Grenzen. Der Auftrag bleibt nach der Rahmenfahrt in der Warteschlange. Die Helligkeit unter **Einstellungen → Rahmenfahrt** betrifft ausschließlich die Vorschau. Die Rahmenfahrt erfolgt ohne Laserleistung.
@@ -162,7 +182,7 @@ Unter **Rechteck** gibst du die untere linke Ecke, Breite und Höhe an. Der gest
 
 ## Eigene Vorlagen für Holz und andere Materialien
 
-Öffne **Materialien → Neues Material** und gib zum Beispiel **Holz** und **4 mm** ein. Bestimme Geschwindigkeit, Leistung und Durchgänge für **Schneiden** und **Gravieren** getrennt. Unter **Persönlich** siehst nur du die Vorlagen in der Bibliothek.
+Hast du im Studio schon Werte eingestellt, wähle direkt **Als Vorlage**. Für eine neue Vorlage ohne Entwurf öffnest du **Materialien → Neues Material**. Gib zum Beispiel **Holz** und **4 mm** ein. Bestimme Geschwindigkeit, Leistung und Durchgänge für **Schneiden** und **Gravieren** getrennt. Unter **Persönlich** siehst nur du die Vorlagen in der Bibliothek.
 
 [Vorlagen anlegen und auf Ebenen anwenden](materialien.md) · [S30-Arbeitsfläche simulieren](materialien.md#arbeitsfläche-des-s30-simulieren) · [Prüfraster erstellen](materialien.md#werte-aus-einem-prüfraster-übernehmen)
 

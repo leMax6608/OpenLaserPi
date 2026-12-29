@@ -10,6 +10,7 @@ A check means there is an implementation and recorded software evidence. See the
 ### B · Control
 - [x] Machine profiles, read-only USB inspection, simulated controls and interlocks
 - [x] Add and select custom profiles in one step, revise disconnected lasers and complete an empty profile from a reviewed survey
+- [x] One-tap step selection, separate homing, unit conversion and profile-specific motion limits
 - [x] Strict parsing, preview, approvals, persistent queue and history
 - [x] Direct file opening on Overview, design drop into Studio and collision-safe uploads
 - [x] Native installation and recovery
@@ -22,6 +23,7 @@ A check means there is an implementation and recorded software evidence. See the
 
 ### C · Studio
 - [x] Design editing, imports, projects and deterministic transforms
+- [x] Fit text to rectangular and elliptical signs, preview outlines and separate selected engraving from the cut
 - [x] Plan with a disconnected profile, preview proportional reductions and restore selection on undo
 - [x] Persist a measured sheet, show its margin on the canvas and recheck it at the current work zero
 - [x] Place repeated parts on measured stock with a preview, margins, clearance and one-step undo
@@ -30,10 +32,12 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Drag handles, numeric group transforms, direct node editing and separation of imported contours
 - [x] Explicit transfer between profiles, position-aware previews and USB-specific exports
 - [x] Material library, per-layer settings, raster and vector generation, test patterns
+- [x] Save one or both processes from a layer and apply compatible favorites in Studio
 - [x] Private and workshop preset history, comparison, new copies and reviewed restore
 - [x] Create and apply paired material presets on a selection, with separate engraving and cutting values
 - [x] Personal presets, workshop copies, individual favorites and import review
 - [x] Browser workflow through simulated completion
+- [x] Review a drawing directly, check unchanged work without duplicate queue entries and compare the program again at USB confirmation
 - [x] Prepare once from a drawing or program, retry preflight on the same queued job and review the frame with zero output
 - [x] Inspect the same job again after a confirmed frame without reusing any start consent
 - [x] Review saved job settings and reuse a layer or object as a separate preset after alpha.1

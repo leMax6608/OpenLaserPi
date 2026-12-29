@@ -15,20 +15,30 @@ export function Position({
   } = useApp()
   const { t, number } = useLang()
   const axes = m.profile.axes.split('')
+  const header = (name: string, short: string) => (
+    <th scope="col" title={name}>
+      <span className="coord-label">{name}</span>
+      <span className="coord-short">{short}</span>
+    </th>
+  )
   return (
     <div className="coords">
       <table>
         <thead>
           <tr>
-            <th>{t('axis')}</th>
-            <th>{t('workPosition')}</th>
-            {!compact && <th>{t(m.simulation ? 'machinePosition' : 'usbBedPosition')}</th>}
+            <th scope="col">{t('axis')}</th>
+            {header(t('workPosition'), t('workShort'))}
+            {!compact &&
+              header(
+                t(m.simulation ? 'machinePosition' : 'usbBedPosition'),
+                t(m.simulation ? 'machine' : 'placeBed'),
+              )}
           </tr>
         </thead>
         <tbody>
           {axes.map((axis, i) => (
             <tr key={axis}>
-              <th>{axis}</th>
+              <th scope="row">{axis}</th>
               {[m.work, ...(compact ? [] : [m.position])].map((p, j) => (
                 <td key={j}>
                   {online && p

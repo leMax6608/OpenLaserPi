@@ -4,11 +4,16 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Select common jog distances in one tap, see the active distance between the arrows and enter decimal speeds with a comma or point. Homing has a separate labeled control.
+- Save layer settings as personal presets and apply matching favorites in Studio. Adjust speed, power, passes and supported Air Assist next to the selection.
 - Create your own laser profile, test USB status separately and identify rejected status fields or the last completed read requests.
 - Rename accounts, reset user passwords and frame workpieces from Studio with zero output.
 
 ### Added
 
+- Preview the actual lettering, fit it on a rotated rectangle or ellipse and isolate the process of selected artwork in one step.
+- Open job review directly from Studio with one button or Ctrl/⌘+Enter. Automatically reuse exact queued work during review and preserve the separate export and queue actions.
+- Display the checked workpiece and requested PWM at local USB confirmation. Ask about presence and material there once per action. Discard pending requests when leaving the tab or navigating away, including with Back.
 - Detect a matching on-device USB setup in the open review dialog. Reuse tested coordinates and inputs during a separate local review. Opening the port still requires an explicit action.
 - Recheck eligible toolpaths once after confirmed framing, show size, peak PWM and time next to the confirmation, and keep each start explicit.
 - Plan on the dimensions of a disconnected laser, fit oversized drawings proportionally and keep the active layer and selection across undo and redo.

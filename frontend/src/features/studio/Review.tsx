@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useReviewWindow } from '../useReviewWindow'
 import { ArrowRight, Scan, Download, FileCode2 } from 'lucide-react'
 import { prepareJob, traceFrame, workpieceBounds } from '../preparation'
 import { readyForWork } from '../usb/review'
 import { useProgramFormat } from '../ProgramInfo'
-import type { Preview, Job, Asset } from '../../api/types'
-import { api, post, ApiError } from '../../api/http'
+import type { Asset } from '../../api/types'
+import { post } from '../../api/http'
 import { PreviewSummary, Toolpath } from '../../components/Toolpath'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { useApp } from '../../components/context'
@@ -13,12 +14,9 @@ import type { Design } from './model'
 import { projectStock, stockLabel, stockNumber } from './materials'
 import { effective, operationName, pwmTarget } from './model'
 import { ProgramSource } from '../path/ProgramSource'
-import { CutSequence, type CutStep } from './CutSequence'
+import { CutSequence } from './CutSequence'
 
-export type StudioReport = Preview & {
-  cutSequence?: CutStep[]
-  review: { instance: string; epoch: number; design: string; program: string }
-}
+import { defaultMaterial, inspectDesign, queueProgram, saveProgram, type StudioReport } from './job'
 
 export function Review({
   project,
@@ -51,9 +49,8 @@ export function Review({
   const bounds = preview ? workpieceBounds(preview) : null
   const selected = preview?.cutSequence?.[cutIndex]
   const [stock] = useState(() => projectStock(project))
-  const [material, setMaterial] = useState(() =>
-    stock.length === 1 ? Array.from(stockLabel(stock[0], language)).slice(0, 100).join('') : '',
-  )
+  const [material, setMaterial] = useState(() => defaultMaterial(project, language))
+  const beginReview = useReviewWindow(agree)
   const changed =
     !online ||
     !readyForWork(m) ||
@@ -65,10 +62,9 @@ export function Review({
       (preview.review.epoch !== m.epoch || preview.review.instance !== instance))
   useEffect(() => {
     const request = new AbortController()
-    void api<StudioReport>(
-      '/studio/preview',
-      'POST',
+    void inspectDesign(
       origin.project,
+      origin,
       AbortSignal.any([request.signal, AbortSignal.timeout(60000)]),
     )
       .then((report) => {
@@ -82,33 +78,26 @@ export function Review({
     }
   }, [origin])
   async function perform(mode: 'save' | 'queue' | 'prepare' | 'frame') {
-    if (busy || changed || !preview || (mode === 'frame' && !present)) return
+    if (busy || changed || !preview || (mode === 'frame' && m.simulation && !present)) return
     const { epoch, instance: server } = preview.review
     const stamp = { epoch, instance: server }
+    const current = beginReview()
+    if (!current()) return
+    const reuse = mode === 'prepare' || mode === 'frame'
     wait(true)
     await action(async () => {
       let asset = file
       if (!asset) {
-        const result = await post<{ file: Asset; preview: StudioReport }>('/studio/generate', {
-          project,
-          material,
-          review: preview.review,
-        })
-        if (
-          result.file.hash !== preview.review.program ||
-          result.preview.review.design !== preview.review.design
-        )
-          throw new ApiError('conflict')
+        const result = await saveProgram(project, material, preview, reuse)
+        if (!current()) return
         asset = result.file
         store(asset)
         set(result.preview)
       }
       if (mode === 'save') return
-      if (asset.hash !== preview.review.program) throw new ApiError('conflict')
-      const job = await post<Job>('/jobs', {
-        file: asset.id,
-        preview: { ...stamp, revision: asset.revision },
-      })
+      if (!current()) return
+      const job = await queueProgram(asset, preview, reuse)
+      if (!current()) return
       const route = 'jobs/' + job.id
       if (mode === 'queue') {
         close()
@@ -116,6 +105,7 @@ export function Review({
         return
       }
       const checked = await prepareJob(job, stamp, preview)
+      if (!current()) return
       close()
       if (mode !== 'frame' || !checked.proof) {
         navigate(route, { ...checked, fromStudio: true })
@@ -129,7 +119,7 @@ export function Review({
         frame: traceFrame(checked.proof, job.hash),
       })
       if (m.simulation) await post('/jobs/' + job.id + '/frame', { approval, present: true })
-      else control('frame', { job: job.id, name: job.name, approval })
+      else control('frame', { job: job.id, hash: job.hash, approval })
     })
     wait(false)
   }
@@ -202,22 +192,26 @@ export function Review({
                     </small>
                   )}
                   <small>{t('frameSave')}</small>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={present}
-                      disabled={changed || busy}
-                      onChange={(e) => agree(e.target.checked)}
-                    />
-                    {t('approveInfo')}
-                  </label>
+                  {m.simulation ? (
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={present}
+                        disabled={changed || busy}
+                        onChange={(e) => agree(e.target.checked)}
+                      />
+                      {t('approveInfo')}
+                    </label>
+                  ) : (
+                    <small>{t('reviewLocalNext')}</small>
+                  )}
                   <Button
                     variant="primary"
-                    disabled={!present || changed || busy}
+                    disabled={(m.simulation && !present) || changed || busy}
                     onClick={() => void perform('frame')}
                   >
                     <Scan />
-                    {t(busy ? 'loading' : 'frameStudio')}
+                    {t(busy ? 'loading' : m.simulation ? 'frameStudio' : 'reviewFrame')}
                   </Button>
                 </>
               ) : (

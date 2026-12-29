@@ -27,6 +27,22 @@ export function blankChoice(active: boolean): Choice {
   return { active, speed: '', power: '', passes: '1', unit: 'mm/min', air: false }
 }
 
+export function processChoice(
+  value: Process | undefined,
+  active: boolean,
+  language: string,
+): Choice {
+  if (!value) return blankChoice(active)
+  return {
+    active,
+    speed: stockNumber(value.speed, language),
+    unit: value.unit,
+    power: stockNumber(value.power, language),
+    passes: String(value.passes),
+    air: value.air,
+  }
+}
+
 export function numeric(s: string) {
   return readNumber(s)
 }
@@ -76,6 +92,7 @@ export function quickRecipe(
   t: Translate,
   revision = 1,
   engraving?: Process,
+  copyFrom?: Process,
 ): Recipe {
   const special =
     family === 'engrave' && (engraving?.operation === 'raster' || engraving?.operation === 'fill')
@@ -94,6 +111,9 @@ export function quickRecipe(
     stockLabel(stock, language) + ' · ' + t(special ? operationName(special.operation) : family)
   const settings: Process = {
     ...process,
+    // Preserve unexposed settings when "Save as material" starts with the
+    // current process. The recipe receives a new name and source identity.
+    ...(copyFrom?.operation === process.operation ? copyFrom : {}),
     speed: numeric(choice.speed),
     unit: choice.unit,
     power: numeric(choice.power),

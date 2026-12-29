@@ -1,9 +1,21 @@
-import type { Machine } from '../../api/types'
+import type { Machine, JobSummary } from '../../api/types'
 import type { Target } from '../machine/travel'
-import { post } from '../../api/http'
+import { api, ApiError, post } from '../../api/http'
 
 export type Stamp = { instance: string; epoch: number }
-type Confirmation = { token: string; action: string; requestId: string; emitting: boolean }
+type Confirmation = {
+  token: string
+  action: string
+  requestId: string
+  emitting: boolean
+  jobSummary?: JobSummary
+}
+
+export function cancelPlan(reference: string) {
+  void api('/machine/usb/plan?reference=' + encodeURIComponent(reference), 'DELETE').catch(
+    () => undefined,
+  )
+}
 export type Review = Confirmation &
   Stamp & {
     title: string
@@ -43,7 +55,25 @@ export async function plan(
     approval: typeof approval === 'string' ? approval : undefined,
   }
   const receipt = await post<Confirmation>('/machine/usb/plan', { action, ...stamp, ...args })
-  return { ...stamp, ...args, ...receipt, title: typeof name === 'string' ? name : '' }
+  const details = receipt.jobSummary
+  if (
+    receipt.action !== action ||
+    (args.job &&
+      (!details ||
+        details.id !== args.job ||
+        details.hash !== options.hash ||
+        !details.ceiling ||
+        (action === 'frame' && (receipt.emitting || details.maxPower !== 0))))
+  ) {
+    cancelPlan(receipt.requestId)
+    throw new ApiError('changedState')
+  }
+  return {
+    ...stamp,
+    ...args,
+    ...receipt,
+    title: details?.name ?? (typeof name === 'string' ? name : ''),
+  }
 }
 
 export function execute(r: Review) {

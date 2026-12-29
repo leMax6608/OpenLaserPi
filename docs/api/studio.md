@@ -87,6 +87,8 @@ The editor and compiler use decimal half-up rounding of `percent × controller m
 
 POST a multipart file to `/api/studio/import`, optionally with unit (mm or in) for unitless DXF. POST a project to `/api/studio/preview` and an object containing `project`, the resulting `review` and optional `material` to `/api/studio/generate`. USB generation requires the current review. The latter stores the design and machine profile as source metadata next to a new content-addressed program. Neither endpoint enqueues or starts it. POST `/api/studio/pattern` returns a project and preview. It uses the same compiler and envelope validation. The editor uses `/api/studio/text` for outlines and `/api/studio/pixels` for authenticated PNG previews.
 
+To prepare an unchanged drawing again, send `reuse: true` with the current review to `/api/studio/generate`. The server compiles the design again. It can return an unmodified, first-revision program of the same operator if the compiled bytes, original design, folder and source metadata match. Both stored hashes are verified. Renaming or moving that file excludes it. The default is a separate file.
+
 The material test response lists project objects by increasing work Y, then X. The first object is A1 at the lower left. Lettered columns change power or pass count. Numbered rows change speed in the submitted unit. Each object's override contains its actual process. The review is read-only. Creating a preset, saving a project, generating a program and queueing a job are independent requests. The browser builds the cell CSV with numeric fields, generated coordinates and identifiers, and fixed enum values. It includes no operator-supplied free text.
 
 ## Archived designs

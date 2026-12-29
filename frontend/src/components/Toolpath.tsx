@@ -1,4 +1,3 @@
-import { workpieceBounds } from '../features/preparation'
 import { Analysis } from './Extensions'
 import type { SourceRecord } from '../features/path/ProgramSource'
 import { PathSteps } from '../features/path/PathSteps'
@@ -9,41 +8,7 @@ import type { Preview, Bounds, Profile } from '../api/types'
 import { useLang } from '../locales'
 import { useApp } from './context'
 import { Button, IconButton, KeyValue, Notice } from './ui'
-import { duration } from '../utils/format'
-
-function usePreviewFacts(report: Preview, profile: Profile) {
-  const { number } = useLang()
-  const b = workpieceBounds(report)
-  const size = number(b[2] - b[0]) + ' × ' + number(b[3] - b[1]) + ' mm'
-  const percent = profile.maxPower ? (100 * report.maxPower) / profile.maxPower : null
-  // A non-zero target must not look like the laser-off state after rounding.
-  const power =
-    percent != null && percent > 0 && percent < 0.1
-      ? '< ' + number(0.1, ' %')
-      : number(percent, ' %')
-  return { size, power, time: duration(report.seconds) }
-}
-
-export function JobFacts({ report, profile }: { report: Preview; profile: Profile }) {
-  const { t } = useLang()
-  const { size, power, time } = usePreviewFacts(report, profile)
-  return (
-    <dl className="job-facts">
-      <div>
-        <dt>{t('bounds')}</dt>
-        <dd>{size}</dd>
-      </div>
-      <div>
-        <dt>{t('jobPeakPwm')}</dt>
-        <dd>{power}</dd>
-      </div>
-      <div>
-        <dt>{t('jobTimeShort')}</dt>
-        <dd>{time}</dd>
-      </div>
-    </dl>
-  )
-}
+import { usePreviewFacts } from '../features/usePreviewFacts'
 
 export function PreviewSummary({
   report,

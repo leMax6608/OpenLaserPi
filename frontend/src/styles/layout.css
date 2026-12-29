@@ -447,6 +447,34 @@
   max-height: min(46vh, 470px);
   overflow: visible;
 }
+.coords {
+  min-width: 0;
+  container: coordinates / inline-size;
+}
+.coord-short {
+  display: none;
+}
+@container coordinates (max-width: 330px) {
+  .coord-label {
+    display: none;
+  }
+  .coord-short {
+    display: inline;
+  }
+  .coords table :is(td, th) {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+  .coords table td {
+    font-size: 1.04rem;
+  }
+  .coords table tr > :first-child {
+    padding-left: 0;
+  }
+  .coords table tr > :last-child {
+    padding-right: 0;
+  }
+}
 .coords table th:not(:first-child),
 .coords td {
   text-align: right;
@@ -487,53 +515,6 @@
 .meters b {
   font-size: 1.32rem;
   letter-spacing: -0.03em;
-}
-.manual {
-  display: flex;
-  gap: 24px;
-  flex-wrap: wrap;
-  justify-content: space-around;
-  align-items: center;
-  border-block: 1px solid var(--line);
-  padding: 24px 0;
-}
-.manual > .stack {
-  flex: 1;
-  min-width: 128px;
-}
-.jog {
-  display: grid;
-  grid-template-columns: repeat(3, 62px);
-  grid-template-rows: repeat(3, 57px);
-  gap: 6px;
-}
-.jog .btn {
-  gap: 4px;
-  font-size: 0.85rem;
-  padding: 4px;
-  background: var(--panel);
-}
-.jog .up {
-  grid-column: 2;
-  grid-row: 1;
-}
-.jog .down {
-  grid-column: 2;
-  grid-row: 3;
-}
-.jog .left {
-  grid-column: 1;
-  grid-row: 2;
-}
-.jog .right {
-  grid-column: 3;
-  grid-row: 2;
-}
-.jog .center {
-  grid-column: 2;
-  grid-row: 2;
-  background: var(--active);
-  color: var(--accent-strong);
 }
 @media (max-width: 1110px) {
   .shell {
@@ -696,15 +677,6 @@
   .controls .btn {
     flex: 1;
   }
-  .manual > .stack {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .manual .field {
-    flex: 1;
-    min-width: 118px;
-  }
   .setup-content .field > span {
     font-size: 0.98rem;
   }
@@ -727,11 +699,6 @@
   }
   .lang select {
     padding-block: 7px;
-  }
-}
-@media (max-width: 540px) {
-  .manual > .stack {
-    align-items: flex-end;
   }
 }
 .recent {
@@ -908,10 +875,6 @@ dialog > .surface-status {
   }
   .control-layout .inject-panel {
     order: 3;
-  }
-  .manual {
-    padding: 16px 0;
-    gap: 18px;
   }
 }
 

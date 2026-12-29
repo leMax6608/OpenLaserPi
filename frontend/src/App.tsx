@@ -3,11 +3,21 @@ import type { StudioMemory } from './features/studio/drafts'
 import type { Preparation } from './features/preparation'
 import { hasFiles } from './features/openFile'
 import { replyCode } from './features/usb/diagnostic'
-import { machineMode, plan, type Review } from './features/usb/review'
+import { useReviewWindow, type ReviewWindow } from './features/useReviewWindow'
+import { machineMode, plan, cancelPlan, type Review } from './features/usb/review'
 import { useLive } from './hooks/useLive'
 import { ExtensionAlerts } from './components/Extensions'
 import { createPortal } from 'react-dom'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useRef,
+} from 'react'
 import {
   Box,
   FolderOpen,
@@ -124,7 +134,7 @@ function Shell({
   const compact = rail === null ? page === 'workspace' : rail === 'compact'
   const [drawer, toggle] = useState(false)
   const [choosingMachine, chooseMachine] = useState(false)
-  const [review, reviewOnDevice] = useState<Review>()
+  const [review, reviewOnDevice] = useState<Review & { stillHere: ReviewWindow }>()
   const [signingOut, askToLeave] = useState(false)
   const planning = useRef(false)
   const [notice, setNotice] = useState<{ text: string; error: boolean }>()
@@ -169,12 +179,15 @@ function Shell({
       show((prev) => ({ path: destination, view: prev.view + 1 }))
       chooseMachine(false)
       toggle(false)
-      requestAnimationFrame(() => content.current?.focus({ preventScroll: true }))
-      window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
+  useLayoutEffect(() => {
+    if (!view) return
+    content.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [view])
   useEffect(() => {
     if (!drawer) return
     const media = window.matchMedia('(min-width:981px)')
@@ -221,18 +234,26 @@ function Shell({
     },
     [page, path],
   )
+  const beginReview = useReviewWindow()
   const control = useCallback(
     (cmd: string, extra?: Record<string, unknown>) => {
       if (status && !status.machine.simulation && !['abort', 'pause'].includes(cmd)) {
-        if (planning.current) return
+        const current = beginReview()
+        if (planning.current || !current()) return
         planning.current = true
         void action(async () => {
           const approval = await plan(cmd, extra ?? {}, {
             instance: status.instance,
             epoch: status.machine.epoch,
           })
-          await refresh()
-          reviewOnDevice(approval)
+          try {
+            await refresh()
+            if (current()) reviewOnDevice({ ...approval, stillHere: current })
+            else cancelPlan(approval.requestId)
+          } catch (error) {
+            cancelPlan(approval.requestId)
+            throw error
+          }
         }).finally(() => {
           planning.current = false
         })
@@ -247,7 +268,7 @@ function Shell({
         }),
       )
     },
-    [action, status, refresh],
+    [action, status, refresh, beginReview],
   )
   const Page = pages[page] ?? Dashboard
   if (!status)

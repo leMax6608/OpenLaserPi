@@ -1,3 +1,4 @@
+import { useReviewWindow } from '../features/useReviewWindow'
 import { useEffect, useState, useRef } from 'react'
 import {
   ArrowRight,
@@ -51,6 +52,7 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
   const [result, display] = useState<{ key: string; preview?: FileReport; error?: unknown }>()
   const [noThumbnail, hide] = useState(false)
   const [busy, queueing] = useState(false)
+  const beginReview = useReviewWindow()
   const [entry, replace] = useState<{ key: string; value: Checks }>()
   const changed = !!entry && entry.key !== key
   const checks = entry?.value ?? emptyChecks
@@ -79,6 +81,8 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
   }, [key, file.kind, file.revision, file.id, ready, instance, m.epoch])
   async function enqueue(inspect: boolean) {
     if (!preview || busy || !ready || !expected.valid || changed) return
+    const current = beginReview()
+    if (!current()) return
     queueing(true)
     const { epoch, revision, instance: server } = preview
     const success = await action(async () => {
@@ -87,15 +91,18 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
         review: expected.review,
         material: checks.material.trim(),
         project: checks.project.trim(),
+        reuse: inspect,
         preview: { epoch, revision, instance: server },
       })
+      if (!current()) return
       const prepared = inspect
         ? await prepareJob(job, { epoch, instance: server }, preview)
         : undefined
+      if (!current()) return
       close()
       navigate('jobs/' + job.id, prepared)
     })
-    if (!success) queueing(false)
+    if (!success || !current()) queueing(false)
   }
   const metadata = (
     <KeyValue

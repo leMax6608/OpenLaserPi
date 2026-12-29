@@ -6,7 +6,15 @@
 
 Im Entwicklungsstand nach Alpha 1 wählst du im Studio eine Form aus und dann **Schneiden** oder **Gravieren**. Öffne **Material wählen → Neues Material**, trage etwa *Holz* und *4 mm* ein und ergänze deine Werte. Mit **Speichern und anwenden** entsteht eine persönliche Vorlage für jedes aktivierte Verfahren. Du bleibst am Entwurf.
 
-Über der Auswahl steht, wie viele Objekte sich die Werte der Ebene teilen. Direkt darunter lässt sich die Kopie für dieses Projekt ändern. **Geändert** zeigt eine Abweichung von der gespeicherten Vorlage an. Öffne das Reglersymbol neben der Ebene für Durchgänge, Druckluft und weitere Optionen. **Objektwerte** löst ein einzelnes Objekt von den Ebenenwerten. Bilder brauchen eine Rastervorlage. Die Zahlen in den Abbildungen sind Simulationsdaten.
+### Vorhandene Werte als Vorlage speichern
+
+1. Wähle eine Form aus. Auf dem Handy öffnest du **Verfahren**. Stelle Vorschub, Leistung, Durchgänge und bei Bedarf Druckluft direkt ein. Wechsle zwischen **Schneiden** und **Gravieren**, um beide getrennt einzustellen.
+2. Wähle **Als Vorlage** und trage zum Beispiel **Holz** und **4 mm** ein. Soll die Vorlage beide Verfahren umfassen, hake auch das zweite an. Kontrolliere Werte und Einheiten. Mit **Favorit** hast du sie beim nächsten Mal direkt zur Hand.
+3. **Speichern und anwenden** legt für jedes gewählte Verfahren eine neue, ungeprüfte Vorlage an. Du kannst im Entwurf danach weiter anpassen, ohne die Vorlage zu überschreiben.
+
+Bei einer neuen Zeichnung siehst du einen passenden Favoriten mit seinen Werten und kannst ihn mit **Anwenden** übernehmen. Bei mehreren passenden Favoriten erscheint eine Liste. Nur das ausgewählte Verfahren ändert sich. Der Vorschlag berücksichtigt das Motiv und das aktuelle Maschinenprofil. Du entscheidest bei jedem neuen Entwurf, welche Werte du übernehmen möchtest.
+
+Über der Auswahl steht, wie viele Objekte sich die Werte der Ebene teilen. Direkt darunter lässt sich die Kopie für dieses Projekt ändern. **Geändert** zeigt eine Abweichung von der gespeicherten Vorlage an. Weitere Optionen findest du über das Reglersymbol neben der Ebene. **Objektwerte** löst ein einzelnes Objekt von den Ebenenwerten. Bilder brauchen eine Rastervorlage. Die Zahlen in den Abbildungen sind Simulationsdaten.
 
 ## Holz mit 4 mm Stärke in der Bibliothek anlegen
 

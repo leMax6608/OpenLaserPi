@@ -39,7 +39,7 @@ for (const language of ['de', 'en'] as const) {
       await expect(button(de ? 'Rückgängig' : 'Undo')).toBeEnabled()
       await expect(bed).toHaveAttribute('viewBox', zoomed!)
       await page.locator('.toast button').click()
-      await expect(bar.locator('button')).toHaveCount(4)
+      await expect(bar.locator('button')).toHaveCount(5)
       for (const width of [320, 360, 375, 430, 540, 740]) {
         await page.setViewportSize({ width, height: width === 320 ? 640 : 800 })
         await drawing.click()

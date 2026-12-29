@@ -54,16 +54,14 @@ export function ProcessValues({
         change={(power) => change({ power })}
         preview={showPower}
       />
-      {!compact && (
-        <Decimal
-          label={t('passes')}
-          min={1}
-          max={20}
-          step={1}
-          value={p.passes}
-          change={(passes) => change({ passes })}
-        />
-      )}
+      <Decimal
+        label={t('passes')}
+        min={1}
+        max={20}
+        step={1}
+        value={p.passes}
+        change={(passes) => change({ passes })}
+      />
     </div>
   )
 }

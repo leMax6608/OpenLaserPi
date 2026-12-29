@@ -15,6 +15,7 @@ export function traceFrame(proof: Checked, hash: string): FrameTrace | undefined
 export interface Preparation {
   id: string
   hash: string
+  reused?: boolean
   fromStudio?: boolean
   frame?: FrameTrace
   proof?: Checked
@@ -48,8 +49,8 @@ export async function prepareJob(job: Job, origin: Stamp, original: Preview): Pr
       original.total !== proof.preview.total
     )
       throw new ApiError('conflict')
-    return { id, hash, proof }
+    return { id, hash, proof, reused: job.reused }
   } catch (error) {
-    return { id, hash, error }
+    return { id, hash, error, reused: job.reused }
   }
 }

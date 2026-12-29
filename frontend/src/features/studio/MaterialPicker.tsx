@@ -105,12 +105,14 @@ function Settings({
 }
 
 export function MaterialPicker({
+  fromLayer = false,
   rows,
   layer,
   kind,
   apply,
   close,
 }: {
+  fromLayer?: boolean
   rows: Row[]
   layer: Layer
   kind: Artwork
@@ -122,7 +124,7 @@ export function MaterialPicker({
     status: { machine: m, instance },
     notify,
   } = useApp()
-  const [creating, create] = useState(false)
+  const [creating, create] = useState(fromLayer)
   const [initial] = useState({ profile: m.profileId, revision: m.revision, instance })
   const changed =
     initial.profile !== m.profileId ||
@@ -134,10 +136,11 @@ export function MaterialPicker({
   if (creating)
     return (
       <MaterialSet
+        fromLayer={fromLayer}
         rows={rows}
         layer={layer}
         kind={kind}
-        close={() => create(false)}
+        close={fromLayer ? close : () => create(false)}
         done={(saved, mode) => {
           const patch = stockPatch(saved, mode)
           if (patch) apply(patch)

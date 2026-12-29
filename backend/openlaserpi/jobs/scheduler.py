@@ -130,6 +130,8 @@ class Scheduler:
         material: str = "",
         project: str = "",
         review: ExportReview | None = None,
+        *,
+        reuse: bool = False,
     ) -> dict[str, Any]:
         item = self.library.file(key)
         check(item["kind"] == "gcode", "compiled")
@@ -143,7 +145,7 @@ class Scheduler:
         if review:
             m = self.machine
             meta["review"] = review.bind(m.ctx(), m.key, m.revision)
-        return self._insert(item["name"], key, item["hash"], meta, actor, design_hash)
+        return self._insert(item["name"], key, item["hash"], meta, actor, design_hash, reuse=reuse)
 
     def repeat(self, job: str, actor: str, *, for_review: bool = False) -> dict[str, Any]:
         row = self.job(job)
@@ -177,6 +179,8 @@ class Scheduler:
         meta: dict[str, Any],
         actor: str,
         design_hash: str | None,
+        *,
+        reuse: bool = False,
     ) -> dict[str, Any]:
         m = self.machine
         if not m.profile.simulated:
@@ -195,10 +199,29 @@ class Scheduler:
                         "programProfileChanged",
                         409,
                     )
+        profile = json.dumps({"id": m.key, "revision": m.revision, "data": m.profile.model_dump()})
+        metadata = json.dumps(meta)
+        if reuse:
+            # Match the entire queued intention, including placement constraints.
+            # Do not mutate it or revive a completed, failed or interrupted job.
+            match = self.db.one(
+                f"""SELECT {COLUMNS} FROM jobs WHERE state='queued' AND owner=? AND file_id=?
+                AND name=? AND hash=? AND design_hash IS ? AND profile=? AND metadata=?
+                ORDER BY created DESC, rowid DESC LIMIT 1""",
+                actor,
+                file,
+                name,
+                sha,
+                design_hash,
+                profile,
+                metadata,
+            )
+            if match:
+                self.db.audit(actor, "job.reuse", match["id"])
+                return {**match, "reused": True}
         check(self.db.get("SELECT count(*) n FROM jobs WHERE state='queued'")["n"] < 100, "limit")
         key = uid()
         self.db.reserve()
-        profile = {"id": m.key, "revision": m.revision, "data": m.profile.model_dump()}
         with self.db.atomic():
             self.db.execute(
                 """INSERT INTO jobs(id,name,file_id,hash,instructions,profile,metadata,state,created,owner,size,design_hash)
@@ -208,8 +231,8 @@ class Scheduler:
                 file,
                 sha,
                 sha,
-                json.dumps(profile),
-                json.dumps(meta),
+                profile,
+                metadata,
                 now(),
                 actor,
                 meta["size"],

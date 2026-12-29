@@ -74,7 +74,7 @@ def test_post_review_substitution_never_gets_a_fast_path(patch):
 def test_no_public_constructor_from_preview_numbers():
     with pytest.raises(Problem, match="integrity"):
         CheckedProgram(
-            None, CTX, digest(DATA), 7, 1.0, (0.0, 0.0, 1.0, 1.0), None, (0.0, 0.0, 1.0, 1.0)
+            None, CTX, digest(DATA), 7, 1.0, (0.0, 0.0, 1.0, 1.0), None, (0.0, 0.0, 1.0, 1.0), 0.0
         )
     checked, _ = review()
     with pytest.raises(FrozenInstanceError):

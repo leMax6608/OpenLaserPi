@@ -71,6 +71,8 @@ Mit **Details zur Diagnose → USB-Bericht speichern** erhältst du eine kleine 
 
 ## 4. Beaufsichtigter Betrieb
 
+Im Entwicklungsstand führen **Start prüfen** oder **Rahmenfahrt prüfen** zur lokalen Bestätigung. Kontrolliere Datei, Material, Maße und die angezeigte Leistung des konkreten Vorgangs. Bestätige deine Anwesenheit, den freien Arbeitsbereich und die Schutzmaßnahmen im Dialog. Die Freigabe am Gerät und der abschließende Start sind eigene Schritte. Wenn du den Tab oder die Seite verlässt, wird die offene Anfrage verworfen. Das gilt auch für die Zurück-Taste. Ein laufender Auftrag wird dadurch nicht angehalten.
+
 Erst nach bestandener, dokumentierter Bewegungs- und Schutzprüfung und ausdrücklicher Freigabe durch die verantwortliche Person kommt die zweite Stufe **Bewegung und Laserleistung** infrage. Trenne die Verbindung im bestätigten Ruhezustand und isoliere die Maschine erneut. Vergleiche die angezeigte linke untere Ecke und die Eingänge aus dem Bewegungstest mit dem Aufbau vor Ort. Eine erneute Eingabe entfällt. Lass dieselbe Konfiguration am Pi gesondert prüfen und bestätigen. Für geänderte Werte ist ein neuer Bewegungstest nötig. Ein geändertes Profil oder eine Störung erfordert eine neue Bewegungsprüfung.
 
 Erstelle unter **Materialien** eigene Werte für Schnitt und Gravur. Wähle die passende Vorlage in Studio, prüfe die Bahnen und wähle **Auftrag vorbereiten**. Für Rahmen, Start und Fortsetzung gelten jeweils eine eigene Prüfung und lokale Bestätigung. Bleib vor Ort. Keine automatische Fortsetzung oder Abarbeitung der Warteschlange.

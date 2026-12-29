@@ -1,3 +1,4 @@
+import { useReviewWindow } from '../features/useReviewWindow'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowLeft,
@@ -26,7 +27,8 @@ import { api, post, jsonFile, ApiError } from '../api/http'
 import { useApp } from '../components/context'
 import { Button, Header, KeyValue, Notice, Panel } from '../components/ui'
 import { JobReadout } from '../components/Status'
-import { Toolpath, PreviewSummary, JobFacts } from '../components/Toolpath'
+import { JobFacts } from '../components/JobFacts'
+import { Toolpath, PreviewSummary } from '../components/Toolpath'
 import { describe, useLang } from '../locales'
 import { duration, stamp } from '../utils/format'
 
@@ -48,6 +50,7 @@ function JobView({ id }: { id: string }) {
   const [proof, approve] = useState<Checked | undefined>(initial?.proof)
   const [archived, render] = useState<Preview>()
   const [present, agree] = useState(false)
+  const beginReview = useReviewWindow(agree)
   const [saving, working] = useState(false)
   const { prepare, pending, ready } = useJobReview()
   const checked = useCallback((result: Checked) => {
@@ -103,7 +106,8 @@ function JobView({ id }: { id: string }) {
     }
   }, [route, m.epoch, instance, catalogRevision])
   async function send(command: 'preflight' | 'frame' | 'start') {
-    if (busy) return
+    const current = beginReview()
+    if (busy || !current()) return
     working(true)
     setError(undefined)
     try {
@@ -112,12 +116,13 @@ function JobView({ id }: { id: string }) {
         approve(undefined)
         render(undefined)
         track(undefined)
-        checked(await inspectJob(id, { epoch: m.epoch, instance }))
-      } else if (valid && present) {
+        const result = await inspectJob(id, { epoch: m.epoch, instance })
+        if (current()) checked(result)
+      } else if (valid && (m.simulation ? present : !!m.usb?.owned)) {
         agree(false)
         track(command === 'frame' ? traceFrame(proof, item.hash) : undefined)
         if (!m.simulation) {
-          control(command, { job: id, name: item.name, approval: proof.approval })
+          control(command, { job: id, hash: item.hash, approval: proof.approval })
           return
         }
         approve(undefined)
@@ -201,6 +206,9 @@ function JobView({ id }: { id: string }) {
                   )
                 }
               >
+                {initial?.reused && initial.hash === item.hash && (
+                  <small>{t('queuedAgainChecked')}</small>
+                )}
                 {item.metadata.repeat && (
                   <div className="row between">
                     <small>{t('repeatStart')}</small>
@@ -220,7 +228,11 @@ function JobView({ id }: { id: string }) {
                       {step === 'running' && m.job && <span>{duration(m.job.elapsed)}</span>}
                     </div>
                     {step === 'running' && m.simulation && m.job && (
-                      <progress aria-label={t('frame')} value={m.job.executed} max={m.job.total} />
+                      <progress
+                        aria-label={t(m.simulation ? 'frame' : 'reviewFrame')}
+                        value={m.job.executed}
+                        max={m.job.total}
+                      />
                     )}
                     <small>{t('frameQueued')}</small>
                   </div>
@@ -237,34 +249,38 @@ function JobView({ id }: { id: string }) {
                     {proof.preview.program?.startDependent && (
                       <Notice>{t('programDepends')}</Notice>
                     )}
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={present}
-                        onChange={(e) => agree(e.target.checked)}
-                      />
-                      {t('approveInfo')}
-                    </label>
+                    {m.simulation ? (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={present}
+                          onChange={(e) => agree(e.target.checked)}
+                        />
+                        {t('approveInfo')}
+                      </label>
+                    ) : (
+                      <small>{t('reviewLocalNext')}</small>
+                    )}
                     <div className="row preflight-actions">
                       <Button
                         variant="primary"
                         disabled={
-                          !present ||
+                          (m.simulation && !present) ||
                           busy ||
                           (m.usb?.stage === 'motion' && !!proof.preview.markBounds)
                         }
                         onClick={() => void action(() => send('start'))}
                       >
                         <Play />
-                        {t(m.simulation ? 'startSimulation' : 'usbAction.start')}
+                        {t(m.simulation ? 'startSimulation' : 'reviewStart')}
                       </Button>
                       <Button
-                        disabled={!present || busy}
-                        title={t('frameInfo')}
+                        disabled={(m.simulation && !present) || busy}
+                        title={t(m.simulation ? 'frameInfo' : 'reviewLocalNext')}
                         onClick={() => void action(() => send('frame'))}
                       >
                         <Frame />
-                        {t('frame')}
+                        {t(m.simulation ? 'frame' : 'reviewFrame')}
                       </Button>
                     </div>
                     {m.usb?.stage === 'motion' && proof.preview.markBounds && (

@@ -265,7 +265,19 @@ export interface Preview {
   offset: number[]
   position: number[]
 }
+export interface JobSummary {
+  id: string
+  name: string
+  material: string
+  hash: string
+  frameBounds: Bounds
+  maxPower: number
+  ceiling: number
+  seconds: number | null
+}
+
 export interface Job {
+  reused?: boolean
   id: string
   name: string
   file_id: string
