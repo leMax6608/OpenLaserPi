@@ -18,6 +18,9 @@ from openlaserpi.core import Config, Problem, check
 from openlaserpi.database.store import Store, now
 from openlaserpi.gcode.model import Block, Context, Point
 from openlaserpi.machine.diagnostics import Diagnostics
+from openlaserpi.machine.direct import Direct
+from openlaserpi.machine.travel import TARGETED, TravelTarget, plan_target, rectangle
+from openlaserpi.safety.commission import identity
 from openlaserpi.safety.policy import Policy, State
 
 logger = logging.getLogger(__name__)
@@ -39,6 +42,7 @@ class Run:
     paused: float = 0
     paused_at: float = 0
     draining: bool = False
+    incident: dict[str, Any] | None = None
 
     def public(self, rate: float) -> dict[str, Any]:
         elapsed = (self.paused_at or time.monotonic()) - self.started - self.paused
@@ -82,15 +86,19 @@ class Machine:
         self.fault: str | None = None
         self.normal_pause = False
         self.diagnostics = Diagnostics()
+        self.usb = Direct(self)
         self.wire: VirtualSerial | None = None
         self.offset: Point = (0, 0, 0)
         self.log: deque[dict[str, Any]] = deque(maxlen=60)
         self.finished: Callable[[Run, str, str | None], None] | None = None
         self.select(db.setting("profile", "simulator"))
+        if not self.profile.simulated and db.setting("usbActive"):
+            self.state = State.UNKNOWN
+            self.fault = "uncertain"
 
     @property
     def busy(self) -> bool:
-        return self.state in ACTIVE or self.diagnostics.busy
+        return self.state in ACTIVE or self.diagnostics.busy or self.usb.active
 
     def select(self, key: str) -> None:
         check(not self.busy and self.state in (State.DISCONNECTED, State.IDLE), "unsafeState", 409)
@@ -137,6 +145,8 @@ class Machine:
         self.epoch += 1
 
     def ctx(self) -> Context:
+        if not self.profile.simulated:
+            return self.usb.context()
         self.allow("preflight")
         p = self.profile
         if not self.wire or not (p.width and p.height and p.maxFeed and p.maxPower):
@@ -151,7 +161,7 @@ class Machine:
             p.capabilities.air,
         )
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self, viewer: str = "") -> dict[str, Any]:
         live = (
             self.wire
             if self.wire
@@ -169,6 +179,7 @@ class Machine:
             "state": self.state,
             "profile": self.profile.model_dump(),
             "profileId": self.key,
+            "profileDigest": identity(self.profile),
             "revision": self.revision,
             "simulation": self.profile.simulated,
             "epoch": self.epoch,
@@ -180,7 +191,7 @@ class Machine:
             "connected": bool(live),
             "position": live.position if live else None,
             "offset": self.offset if live else None,
-            "work": [p - o for p, o in zip(live.position, self.offset, strict=True)]
+            "work": [round(p - o, 10) for p, o in zip(live.position, self.offset, strict=True)]
             if live
             else None,
             "feed": live.feed if live and not turning else None,
@@ -189,6 +200,7 @@ class Machine:
             "air": live.air if live and self.profile.capabilities.air else None,
             "job": self.run.public(self.cfg.simulation_rate) if self.run else None,
             "rate": self.cfg.simulation_rate if live else None,
+            **(self.usb.snapshot(viewer) if not self.profile.simulated else {}),
         }
 
     def log_line(self, command: str, reply: str) -> None:
@@ -234,8 +246,11 @@ class Machine:
         angularSpeed: float = 180,
         enabled: bool = False,
         bounds: list[float] | None = None,
+        target: TravelTarget | None = None,
     ) -> None:
         self.allow(action)
+        if action not in ("pause", "abort"):
+            check((target is not None) == (action in TARGETED), "invalid")
         # Attempt a hold or stop before any storage work, even on a full disk.
         if action not in ("abort", "pause"):
             self.db.audit(actor, "control." + action, self.key)
@@ -282,7 +297,9 @@ class Machine:
             check(1 <= speed <= ctx.feed and 1 <= angularSpeed <= 3600, "feed")
             x, y, z = ctx.position
             path: list[Point] = []
-            if action == "jog":
+            if action in TARGETED:
+                path = plan_target(action, ctx, target)
+            elif action == "jog":
                 check(axis in list(self.profile.axes) and 0 < abs(delta) <= 100, "axis")
                 path = [
                     (
@@ -297,7 +314,7 @@ class Machine:
                 path = [self.offset]
             elif action == "frame" and bounds and len(bounds) == 4:
                 x1, y1, x2, y2 = bounds
-                path = [(x1, y1, z), (x2, y1, z), (x2, y2, z), (x1, y2, z), (x1, y1, z)]
+                path = rectangle(x1, y1, x2, y2, z)
             else:
                 raise Problem("invalid")
             # Travel and angular distance have distinct units and feed limits.
@@ -434,6 +451,9 @@ class Machine:
     def storage_fault(self) -> None:
         """Keep failed persistence visible. Uncommitted jobs reconcile on restart."""
         logger.error("Job history or audit write failed")
+        if self.usb.active:
+            self.usb.abort("historyUnavailable")
+            return
         if self.run:
             self.stop("failed", "historyUnavailable")
             return
@@ -442,6 +462,9 @@ class Machine:
         self.epoch += 1
 
     def stop(self, outcome: str, error: str | None = None) -> bool:
+        if self.usb.active:
+            self.usb.abort(error or "abortRequested")
+            return False
         self.state = State.ABORTING
         if self.task and self.task != asyncio.current_task():
             self.task.cancel()
@@ -492,6 +515,7 @@ class Machine:
         self.stop("failed", kind)
 
     async def shutdown(self) -> None:
+        await self.usb.shutdown()
         await self.diagnostics.close()
         task = self.task
         if task:

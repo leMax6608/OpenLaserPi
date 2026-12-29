@@ -57,6 +57,7 @@ class Config:
     lifetime: int = 8 * 3600
     simulation_rate: float = 2.0
     serial_enabled: bool = False
+    serial_control: bool = False
     maintenance: Path | None = None
 
     @classmethod
@@ -74,4 +75,5 @@ class Config:
             if os.getenv("OLP_MAINTENANCE")
             else None,
             serial_enabled=os.getenv("OLP_SERIAL_DIAGNOSTICS") == "1",
+            serial_control=os.getenv("OLP_SERIAL_CONTROL") == "1",
         )

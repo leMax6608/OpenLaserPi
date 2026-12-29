@@ -107,6 +107,12 @@ def assets(db: sqlite3.Connection, *, previous_schema: bool = False) -> dict[str
     return result
 
 
+def strip_local_authority(db: sqlite3.Connection) -> None:
+    """Archive copies cannot prove a local movement check or recover an open session."""
+    db.execute("DELETE FROM credentials")
+    db.execute("DELETE FROM config WHERE key IN ('usbActive','usbMotion')")
+
+
 def sqlite_snapshot(cfg: Config, dest: Path, *, previous_schema: bool = False) -> dict[str, str]:
     with (
         closing(sqlite3.connect(cfg.root / "state.sqlite", timeout=3)) as src,
@@ -122,7 +128,7 @@ def sqlite_snapshot(cfg: Config, dest: Path, *, previous_schema: bool = False) -
         available(dest.parent, estimate * 2)
         src.backup(out, pages=128)
         out.execute("PRAGMA journal_mode=DELETE")
-        out.execute("DELETE FROM credentials")
+        strip_local_authority(out)
         out.commit()
         out.execute("VACUUM")
         check(out.execute("PRAGMA integrity_check").fetchone() == ("ok",), "integrity")
@@ -305,7 +311,8 @@ def disable_external_access(db: sqlite3.Connection) -> None:
     settings = Broker.model_validate(
         {**(json.loads(current[0]) if current else {}), "enabled": False}
     )
-    db.execute("DELETE FROM credentials")
+    # Recheck imported and older backups as well as locally created ones.
+    strip_local_authority(db)
     db.executemany(
         "INSERT OR REPLACE INTO config VALUES (?,?)",
         [("profile", json.dumps("simulator")), ("mqtt", settings.model_dump_json())],

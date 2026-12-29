@@ -1,0 +1,21 @@
+{
+  "sourceOpen": "View G-code",
+  "sourceTitle": "G-code · {name}",
+  "sourceContext": "Read-only original. Line numbers include comments and blank lines.",
+  "sourceSearch": "Search G-code and comments",
+  "sourceFind": "Find first match",
+  "sourcePrev": "Previous matching line",
+  "sourceNext": "Next matching line",
+  "sourceHits": "Matching line {i} of {total}",
+  "sourceNoHits": "No matching lines",
+  "sourceWrap": "Search wrapped",
+  "sourceGo": "Go to line",
+  "sourceField": "Line number",
+  "sourceBack": "Previous page",
+  "sourceMore": "Next page",
+  "sourceFocus": "Line {n} of {total}",
+  "sourceBody": "Original G-code lines",
+  "sourceBreak": "Wrap long lines",
+  "sourcePlain": "Use up to 80 printable ASCII characters. Matching ignores case.",
+  "error.sourceLine": "The line number is outside this file."
+}

@@ -1,0 +1,18 @@
+{
+  "studioScale": "Proportional skalieren",
+  "studioWidth": "Breite ändern",
+  "studioHeight": "Höhe ändern",
+  "studioTurn": "Drehen · Umschalttaste für 15°-Schritte",
+  "studioDragHelp": "Ziehe auf der freien Fläche einen Auswahlrahmen. Ziehe an einer Ecke zum Skalieren, an einer Kante zum Strecken und am Kreis zum Drehen. Mit der Umschalttaste drehst du in 15°-Schritten.",
+  "studioPasteRemoved": "Eine oder mehrere ursprüngliche Ebenen fehlen oder sind ausgeblendet. Stelle sie vor dem Einfügen wieder her oder blende sie ein.",
+  "studioChangeLimit": "Die Auswahl würde die Größen- oder Koordinatengrenzen des Projekts überschreiten.",
+  "studioMultiple": "Mehrere Objekte auswählen",
+  "studioSelectMore": "Tippe weitere Objekte an, um sie auszuwählen. Ein erneutes Antippen hebt die Auswahl auf.",
+  "studioArrangeX": "Gleiche horizontale Abstände",
+  "studioArrangeY": "Gleiche vertikale Abstände",
+  "studioGroupSize": "Größe der Auswahl",
+  "studioRatioHint": "Breite und Höhe ändern sich proportional. Der Drehpunkt liegt in der Mitte der Auswahl.",
+  "studioGroupAngle": "Drehwinkel (°)",
+  "studioSpacing": "Gleiche Abstände",
+  "studioOverlap": "Die Auswahl hat zu wenig Platz für gleiche Abstände ohne Überlappungen."
+}

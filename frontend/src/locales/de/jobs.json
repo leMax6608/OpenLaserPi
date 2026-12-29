@@ -6,6 +6,7 @@
   "error.storage": "Nicht genügend freier Speicherplatz oder Speicherlimit erreicht.",
   "error.integrity": "Datei fehlt oder Prüfsumme stimmt nicht überein.",
   "error.unsafeDesign": "Ungültiger Entwurf, unsicherer Inhalt oder nicht unterstützter Verweis.",
+  "error.simulationArtifact": "Diese Datei wurde für die Simulation erzeugt. Öffne den Entwurf im Studio mit dem geprüften USB-Profil und erzeuge einen neuen Auftrag.",
   "error.compiled": "Erzeuge aus dem Entwurf zuerst G-Code im Studio.",
   "error.expired": "Die Freigabe ist abgelaufen oder die Maschine hat sich geändert. Prüfe den Auftrag erneut.",
   "error.arcEndpoint": "Gib für den Bogen einen Endpunkt mit X oder Y an, auch bei einem Vollkreis.",

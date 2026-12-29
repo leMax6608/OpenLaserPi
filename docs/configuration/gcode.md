@@ -7,6 +7,14 @@ Use ASCII .gcode, .gc or .nc, up to 79 command bytes per line after removing spa
 - Use S in the controller's numeric range. M3 and M4 are recognized as simulated laser-mode commands. M5 disables output. Following the [GRBL laser mode documentation](https://github.com/gnea/grbl/wiki/Grbl-v1.1-Laser-Mode), the importer refuses nonzero M3 when the cutting mode is unknown or a cutting block would leave the head stationary. This includes a change of power without motion. An explicitly active G0 suppresses output. The check is conservative. It cannot model an actual planner stopping between segments. Studio generates M4. The display is a commanded setpoint. It cannot measure light or model actual M4 acceleration compensation. G4 P is accepted for positive dwell up to 60 seconds only with the spindle disabled.
 - M8 requires air capability. M9 disables it. Finish with emission and air off. M2/M30 are optional and final. No program, setup, profile or console can authorize physical actuation.
 
+## Additional limits on supervised USB jobs
+
+The broader command set above describes simulation. [Supervised USB](../hardware/usb-control.md) requires absolute millimetre XY lines, G54, supported modal words and G0 or G1. G2, G3, incremental motion, inch programs, M3, configuration writes and raw commands are refused. M4 power requires a real G1 displacement of at least one configured full step on an axis. Use integral S words and at most four decimal places and eight digits in numeric words. A dwell is limited to one second with emission off. Feed is capped by the slower axis.
+
+Imported files are never rewritten to satisfy these checks. A Studio simulation export remains ineligible on hardware. Reopen its editable project and review a copy for the actual machine. Confirm limits, the work offset and independent physical protection before any approved test.
+
+## Preview and history
+
 The preview shows dashed travel, solid processing, a separate bounding box, work origin cross and current position. Use the fit and zoom buttons, drag to pan, or focus the canvas and use the arrow keys, +, − and 0. Long previews sample up to 12,000 segments. Validation traverses every block. Duration excludes acceleration, streaming overhead and setup.
 
 The file hash, machine/profile snapshot, operator and processing data remain associated with the job. A two-minute one-use approval covers a single frame trace or start. An origin or state change invalidates it. A new copy in the queue requires another check. Queue order never causes movement.

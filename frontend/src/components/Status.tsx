@@ -2,6 +2,8 @@ import { Pause, Play, Square } from 'lucide-react'
 import { useApp } from './context'
 import { useLang } from '../locales'
 import { Button, KeyValue, Notice } from './ui'
+import { replyCode } from '../features/usb/diagnostic'
+import { machineMode } from '../features/usb/review'
 import { duration } from '../utils/format'
 
 export function MachineState() {
@@ -27,11 +29,15 @@ export function JobControls() {
     online,
   } = useApp()
   const { t } = useLang()
-  if (!m.job || !canOperate) return null
+  if ((!m.job && !m.usb?.active) || !canOperate) return null
   const paused = m.state === 'paused'
+  const allowHold =
+    m.simulation ||
+    (m.job?.kind === 'job' &&
+      (paused ? m.usb?.resume && !m.usb.requestId : m.usb?.phase === 'running'))
   return (
     <div className="row controls">
-      {(paused || m.state === 'running') && (
+      {m.job && allowHold && (paused || m.state === 'running') && (
         <Button
           onClick={() => control(paused ? 'resume' : 'pause')}
           disabled={!online || m.job.draining}
@@ -58,11 +64,11 @@ export function SurfaceStatus() {
     online,
   } = useApp()
   const { t } = useLang()
-  if (online && !m.job && !m.fault) return null
+  if (online && !m.job && !m.fault && !m.usb?.active) return null
   return (
     <div className="surface-status">
       <div className="row between">
-        <small>{t(m.simulation ? 'simulation' : 'diagnostics')}</small>
+        <small>{t(machineMode(m))}</small>
         <MachineState />
         <JobControls />
       </div>
@@ -73,7 +79,9 @@ export function SurfaceStatus() {
       ) : (
         m.fault && (
           <Notice alert tone="error">
+            {replyCode(m.usb?.incident) && <b>{replyCode(m.usb?.incident)} · </b>}
             {t('error.' + m.fault)}
+            {m.usb?.uncertain && ' ' + t('usbUncertain')}
           </Notice>
         )
       )}

@@ -1,0 +1,497 @@
+"""Exercise the administrator review boundary without device or root access."""
+
+import importlib.util
+import os
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from openlaserpi.core import Config, Problem, digest
+from openlaserpi.database.store import now
+from openlaserpi.main import create_app
+from openlaserpi.safety import commission, enrollment
+from usb_lab import PORT, PROFILE, SETTINGS, installation
+
+SCRIPT = Path(__file__).resolve().parents[2] / "deployment/raspberry-pi/usb_setup.py"
+API = "/api/machine/usb/"
+KEY = "f" * 64
+
+
+@pytest.fixture
+def local(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("local_review", SCRIPT)
+    command = importlib.util.module_from_spec(spec)
+    prior = list(sys.path)
+    try:
+        spec.loader.exec_module(command)
+    finally:
+        sys.path[:] = prior
+    monkeypatch.setattr(command, "DATA", tmp_path)
+    monkeypatch.setattr(commission, "LOCATION", tmp_path / "commission.json")
+    monkeypatch.setattr(command, "ports", lambda: [PORT])
+    monkeypatch.setattr(command.local_key, "devices", lambda: {})
+    monkeypatch.setattr(command, "assign_key", lambda *_a, **_kw: pytest.fail("No real ACL"))
+    monkeypatch.setattr(command, "write_record", lambda *_a: pytest.fail("No real configuration"))
+    monkeypatch.setattr(commission, "installed", lambda: installation("motion"))
+    (tmp_path / "private").mkdir()
+    return command
+
+
+def test_old_keyboard_must_be_removed_before_switching(local, monkeypatch, capsys):
+    commission.LOCATION.touch()
+    previous = installation("motion").model_copy(update={"localKey": "7" * 64})
+    monkeypatch.setattr(commission, "installed", lambda: previous)
+    with pytest.raises(Problem, match="keyUnavailable"):
+        local.apply(candidate(), 998, True)
+    assert "usb_setup.py remove" in capsys.readouterr().err
+    assert commission.LOCATION.exists()
+
+
+def test_key_grant_is_rolled_back_if_record_cannot_be_saved(local, monkeypatch):
+    log = []
+    monkeypatch.setattr(local, "display_key", lambda *_args: None)
+    monkeypatch.setattr(local.local_key, "devices", lambda: {KEY: Path("virtual")})
+    monkeypatch.setattr("builtins.input", lambda _prompt: "MOTION")
+    monkeypatch.setattr(local, "assign_key", lambda key, remove=False: log.append((key, remove)))
+
+    def fail_write(*_args):
+        raise OSError("read-only storage")
+
+    monkeypatch.setattr(local, "write_record", fail_write)
+    with pytest.raises(OSError):
+        local.apply(candidate(), 998, False)
+    assert log == [(KEY, False), (KEY, True)] and not commission.LOCATION.exists()
+
+
+def test_removing_permission_requires_confirmation_and_retries_revoke(local, monkeypatch):
+    commission.LOCATION.touch()
+    monkeypatch.setattr(local.local_key, "devices", lambda: {KEY: Path("virtual")})
+    monkeypatch.setattr("builtins.input", lambda _prompt: "")
+    with pytest.raises(Problem, match="safety"):
+        local.remove_permission(True)
+    assert commission.LOCATION.exists()
+
+    def failed(key, *, remove):
+        assert remove and key == KEY
+        raise OSError("device changed")
+
+    monkeypatch.setattr("builtins.input", lambda _prompt: "REMOVE")
+    monkeypatch.setattr(local, "assign_key", failed)
+    with pytest.raises(OSError):
+        local.remove_permission(False)
+    assert commission.LOCATION.exists()
+    log = []
+    monkeypatch.setattr(local, "assign_key", lambda key, remove: log.append((key, remove)))
+    local.remove_permission(True)
+    assert log == [(KEY, True)] and not commission.LOCATION.exists()
+
+
+def candidate(stage="motion"):
+    return enrollment.Candidate(
+        created=now(), record=installation(stage), profile=PROFILE, settings=SETTINGS
+    )
+
+
+@pytest.mark.parametrize("stage", ["motion", "laser"])
+def test_review_is_a_private_single_file_and_cli_rechecks_before_install(local, monkeypatch, stage):
+    item = candidate(stage)
+    code = item.save(local.DATA)
+    assert local.pending(code, os.getuid()) == item
+    assert (local.DATA / "private" / local.PENDING).stat().st_mode & 0o777 == 0o600
+    assert not commission.LOCATION.exists()
+    calls = []
+    monkeypatch.setattr(local, "display_key", lambda k, de: calls.append(("view", k, de)))
+    monkeypatch.setattr(local, "assign_key", lambda k: calls.append(("access", k)))
+    monkeypatch.setattr(
+        local, "write_record", lambda record, gid: calls.append(("write", record, gid))
+    )
+    monkeypatch.setattr("builtins.input", lambda _prompt: "")
+    with pytest.raises(Problem, match="safety"):
+        local.apply(item, 998, True)
+    assert calls == [("view", KEY, True)]
+    calls.clear()
+    monkeypatch.setattr("builtins.input", lambda _prompt: stage.upper())
+    local.apply(item, 998, False)
+    assert calls == [("view", KEY, False), ("access", KEY), ("write", item.record, 998)]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "access",
+        "links",
+        "symlink",
+        "empty",
+        "large",
+        "changed",
+        "different",
+        "owner",
+        "new",
+        "old",
+        "mode",
+        "directory",
+    ],
+)
+def test_cli_refuses_untrusted_files(local, change):
+    item = candidate()
+    code = item.save(local.DATA)
+    file = local.DATA / "private" / local.PENDING
+    uid = os.getuid()
+    if change == "access":
+        file.chmod(0o644)
+    elif change == "links":
+        os.link(file, file.with_suffix(".dup"))
+    elif change == "symlink":
+        moved = file.rename(file.with_suffix(".other"))
+        file.symlink_to(moved)
+    elif change == "directory":
+        moved = file.parent.rename(local.DATA / "other")
+        file.parent.symlink_to(moved)
+    elif change == "empty":
+        file.write_bytes(b"")
+    elif change == "large":
+        file.write_bytes(b"x" * (local.MAX_BYTES + 1))
+    elif change == "changed":
+        file.write_bytes(file.read_bytes() + b"\n")
+    elif change == "different":
+        code = "0" * 64
+    elif change == "owner":
+        uid += 1
+    else:
+        if change == "mode":
+            item.settings[32] = 0
+        else:
+            item.created += 100 if change == "new" else -1000
+        data = item.model_dump_json()
+        file.write_text(data)
+        code = digest(data)
+    with pytest.raises((Problem, OSError)):
+        local.pending(code, uid)
+    assert not commission.LOCATION.exists()
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("profileId", "e" * 32),
+        ("reviewId", "e" * 32),
+        ("revision", 2),
+        ("localKey", "a" * 64),
+        ("minX", -99.0),
+        ("usbDigest", "b" * 64),
+        ("stage", "laser"),
+    ],
+)
+def test_local_laser_review_must_match_previous_motion_review(local, monkeypatch, field, value):
+    before = installation("motion").model_copy(update={field: value})
+    monkeypatch.setattr(commission, "installed", lambda: before)
+    with pytest.raises(Problem, match="motionReview"):
+        candidate("laser").save(local.DATA)
+    assert not (local.DATA / "private" / local.PENDING).exists()
+
+
+@pytest.fixture
+def station(monkeypatch, tmp_path, setup_data):
+    cfg = Config(tmp_path, tmp_path / "web", serial_control=True, serial_enabled=True)
+    records = []
+
+    def no_device():
+        raise Problem("physicalLocked", 403)
+
+    def fake(profile, expected):
+        assert profile == PROFILE and expected == PORT
+        records.append(profile)
+        return dict(
+            firmware=profile.firmware,
+            settings=SETTINGS,
+            settingsDigest=commission.settings_digest(SETTINGS),
+            usbDigest=commission.usb(PORT),
+            position=(-99, -99, 0),
+            origin=(-100, -100, 0),
+            state="Idle",
+        )
+
+    monkeypatch.setattr("openlaserpi.api.machine.ports", lambda: [PORT])
+    monkeypatch.setattr("openlaserpi.api.usb.ports", lambda: [PORT])
+    monkeypatch.setattr(commission, "installed", no_device)
+    monkeypatch.setattr(
+        enrollment, "available_keys", lambda: [dict(id=KEY, event="event-test", name="Test")]
+    )
+    monkeypatch.setattr(enrollment.local_key, "check_access", lambda _: None)
+    monkeypatch.setattr(enrollment, "measure", fake)
+    monkeypatch.setattr(enrollment, "attach", lambda *_: pytest.fail("Unexpected port access"))
+    with TestClient(create_app(cfg), headers={"x-openlaserpi": "1"}) as client:
+        assert client.post("/api/setup", json=setup_data).status_code == 200
+        key = client.post("/api/profiles", json=PROFILE.model_dump()).json()["id"]
+        state = client.post(f"/api/profiles/{key}/select").json()
+        stamp = dict(instance=state["instance"], epoch=state["machine"]["epoch"])
+        ticket = client.get("/api/machine/ports", params={"epoch": stamp["epoch"]}).json()["ticket"]
+        assert ticket
+        payload = dict(
+            **stamp,
+            isolated=True,
+            present=True,
+            reviewed=True,
+            ticket=ticket,
+            stage="motion",
+            minX=-100.0,
+            minY=-100.0,
+            localKey=KEY,
+        )
+        yield client, payload, records, key
+
+
+def test_http_can_propose_only_once_and_cannot_create_a_local_record(station, tmp_path):
+    c, payload, calls, _ = station
+    file = tmp_path / "private" / enrollment.PENDING
+    assert not file.exists()
+    response = c.post(API + "enroll", json=payload)
+    assert response.status_code == 200
+    assert response.json()["code"] == digest(file.read_bytes())
+    assert c.post(API + "enroll", json=payload).json()["code"] == "serialReview"
+    assert c.get(API + "configuration").json()["stage"] is None
+    assert (
+        c.post(
+            API + "open", json={k: payload[k] for k in ("instance", "epoch", "present", "isolated")}
+        ).status_code
+        == 403
+    )
+    assert calls == [PROFILE]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"isolated": False},
+        {"present": False},
+        {"reviewed": False},
+        {"epoch": 1000},
+        {"ticket": ""},
+        {"localKey": None},
+        {"localKey": "a" * 64},
+        {"minX": "not a number"},
+        {"execute": True},
+        {"stage": "laser"},
+    ],
+)
+def test_invalid_proposal_never_reaches_usb(station, tmp_path, change):
+    c, payload, calls, _ = station
+    assert 400 <= c.post(API + "enroll", json={**payload, **change}).status_code < 500
+    assert not calls and not (tmp_path / "private" / enrollment.PENDING).exists()
+
+
+def test_each_new_motion_review_invalidates_previous_frame(station, monkeypatch, tmp_path):
+    c, payload, calls, key = station
+    previous = installation("motion", key=key)
+    c.portal.call(c.app.state.service.db.set, "usbMotion", previous.binding())
+    monkeypatch.setattr(commission, "installed", lambda: previous)
+    assert c.get(API + "configuration").json()["tested"]
+    assert c.post(API + "enroll", json=payload).status_code == 200
+    next_record = enrollment.Candidate.model_validate_json(
+        (tmp_path / "private" / enrollment.PENDING).read_bytes()
+    ).record
+    assert next_record.reviewId != previous.reviewId
+    assert next_record.model_copy(update={"reviewId": previous.reviewId}) == previous
+    monkeypatch.setattr(commission, "installed", lambda: next_record)
+    assert not c.get(API + "configuration").json()["tested"]
+    assert (
+        c.post(API + "enroll", json={**payload, "stage": "laser"}).json()["code"] == "motionReview"
+    )
+    assert calls == [PROFILE]
+
+
+def test_a_profile_and_local_motion_record_do_not_prove_a_completed_frame(station, monkeypatch):
+    c, payload, calls, key = station
+    monkeypatch.setattr(commission, "installed", lambda: installation("motion", key=key))
+    assert (
+        c.post(API + "enroll", json={**payload, "stage": "laser"}).json()["code"] == "motionReview"
+    )
+    assert not calls
+
+
+def test_revoking_the_session_during_measurement_prevents_enrollment(
+    station, tmp_path, monkeypatch
+):
+    c, payload, calls, _ = station
+    measure = enrollment.measure
+    reading = threading.Event()
+    release = threading.Event()
+
+    def blocking(profile, device):
+        reading.set()
+        assert release.wait(5)
+        return measure(profile, device)
+
+    monkeypatch.setattr(enrollment, "measure", blocking)
+    with ThreadPoolExecutor(1) as pool:
+        result = pool.submit(c.post, API + "enroll", json=payload)
+        try:
+            assert reading.wait(5)
+            assert c.post("/api/profiles/simulator/select").status_code == 409
+            assert c.post("/api/logout").status_code == 200
+        finally:
+            release.set()
+        assert result.result().status_code == 401
+    assert calls == [PROFILE] and not (tmp_path / "private" / enrollment.PENDING).exists()
+
+
+def catalog(client, payload):
+    result = client.get(API + "inventory", params={k: payload[k] for k in ("instance", "epoch")})
+    assert result.status_code == 200, result.text
+    return result.json()
+
+
+def inspect_data(payload):
+    return {k: payload[k] for k in ("instance", "epoch", "present", "isolated")} | {"baud": 115200}
+
+
+def test_read_only_survey_never_updates_settings_profile_or_enrollment(station, tmp_path):
+    c, payload, calls, key = station
+    before = c.get("/api/profiles").json()
+    listing = catalog(c, payload)
+    assert len(listing["ports"]) == 1 and not calls
+    assert "serial" not in listing["ports"][0] and "usb" not in listing["ports"][0]
+    assert all("=" not in k for k in listing["named"])
+    request = inspect_data(payload) | {"ticket": listing["ports"][0]["ticket"]}
+    assert c.post(API + "survey", json={**request, "present": False}).status_code == 409
+    assert c.post(API + "survey", json={**request, "isolated": False}).status_code == 409
+    assert c.post(API + "survey", json={**request, "port": "/dev/ttyUSB0"}).status_code >= 400
+    assert not calls
+    result = c.post(API + "survey", json=request)
+    assert result.status_code == 200, result.text
+    assert result.json()["settings"]["30"] == 1000
+    assert result.json()["home"] is None
+    assert result.json()["issue"] is None
+    assert "settingsDigest" not in result.json()
+    assert c.post(API + "survey", json=request).json()["code"] == "serialReview"
+    assert c.get("/api/profiles").json() == before
+    machine = c.get("/api/status").json()["machine"]
+    assert machine["profileId"] == key and not machine["connected"]
+    assert calls == [PROFILE] and not (tmp_path / "private" / enrollment.PENDING).exists()
+
+
+def test_enrollment_and_survey_tickets_are_not_interchangeable(station):
+    c, payload, calls, _ = station
+    ticket = catalog(c, payload)["ports"][0]["ticket"]
+    assert (
+        c.post(API + "survey", json=inspect_data(payload) | {"ticket": payload["ticket"]}).json()[
+            "code"
+        ]
+        == "serialReview"
+    )
+    assert (
+        c.post(API + "enroll", json={**payload, "ticket": ticket}).json()["code"] == "serialReview"
+    )
+    assert not calls
+
+
+def test_inventory_rejects_bad_or_ambiguous_devices_and_expired_selection(station, monkeypatch):
+    c, payload, calls, _ = station
+    for devices in ([PORT, PORT], [dict(PORT, usb="?")], [dict(PORT, device="/dev/not-serial")]):
+        monkeypatch.setattr("openlaserpi.api.usb.ports", lambda items=devices: items)
+        assert not catalog(c, payload)["ports"]
+    for change in ({"instance": "X" * 128}, {"epoch": -1}, {"epoch": 999}):
+        resp = c.get(
+            API + "inventory", params={k: payload[k] for k in ("instance", "epoch")} | change
+        )
+        assert 400 <= resp.status_code < 500
+    assert not calls
+
+
+@pytest.mark.parametrize("changed", ["radio", "mode", "scale", "ok"])
+def test_survey_separates_illustrative_dimensions_from_the_controller(
+    station, monkeypatch, changed
+):
+    from usb_lab import ESP_NAMED, ESP_PROFILE, ESP_SETTINGS
+
+    c, payload, calls, _ = station
+    state = c.post("/api/profiles/sculpfun-s30/select").json()
+    payload.update(epoch=state["machine"]["epoch"])
+    listing = catalog(c, payload)
+    frame = next(f for f in listing["frames"] if f["id"] == "s30-5")
+    assert (frame["watts"], frame["width"], frame["height"]) == (5, 380, 385)
+
+    def read(profile, expected):
+        assert profile.port == PORT["path"] and profile.baud == 115200 and expected == PORT
+        assert profile.width is None and profile.firmware == ""
+        calls.append(profile)
+        return dict(
+            firmware=ESP_PROFILE.firmware,
+            position=(0, 0, 0),
+            origin=(0, 0, 0),
+            state="Idle",
+            named=ESP_NAMED | ({"Radio/Mode": "BT"} if changed == "radio" else {}),
+            settings=ESP_SETTINGS | {"mode": {32: 0}, "scale": {30: 255}}.get(changed, {}),
+        )
+
+    monkeypatch.setattr(enrollment, "measure", read)
+    data = c.post(
+        API + "survey", json=inspect_data(payload) | {"ticket": listing["ports"][0]["ticket"]}
+    ).json()
+    assert data["settings"]["130"] == 400 and data["settings"]["131"] == 410
+    assert data["home"] == ([0.0, 0.0] if changed == "ok" else None)
+    assert (
+        data["issue"]
+        == {"mode": "usbSettings", "radio": "espRadio", "scale": "espFullPower", "ok": None}[
+            changed
+        ]
+    )
+    assert len(calls) == 1 and c.get("/api/status").json()["machine"]["profile"]["width"] is None
+
+
+def test_enrollment_refuses_a_mismatched_firmware_even_after_a_survey(
+    station, monkeypatch, tmp_path
+):
+    c, payload, calls, _ = station
+    measure = enrollment.measure
+    monkeypatch.setattr(
+        enrollment, "measure", lambda *a: measure(*a) | {"firmware": "1.1h.20220925"}
+    )
+    assert c.post(API + "enroll", json=payload).json()["code"] == "firmware"
+    assert calls == [PROFILE] and not (tmp_path / "private" / enrollment.PENDING).exists()
+
+
+@pytest.mark.parametrize("reason", ["keyAccess", "keyUnavailable"])
+def test_settings_explain_a_lost_key_without_any_serial_or_input_access(
+    station, monkeypatch, reason
+):
+    c, _, calls, key = station
+    local = installation("motion", key=key)
+    monkeypatch.setattr(commission, "installed", lambda: local)
+
+    def denied(fingerprint):
+        assert fingerprint == local.localKey
+        raise Problem(reason, 409)
+
+    monkeypatch.setattr(enrollment.local_key, "check_access", denied)
+    view = c.get(API + "configuration").json()
+    assert view["issue"] == reason and view["stage"] is None and view["method"] == "key"
+    assert not calls
+    monkeypatch.setattr(enrollment.local_key, "check_access", lambda _: None)
+    view = c.get(API + "configuration").json()
+    assert view["issue"] is None and view["stage"] == "motion" and not calls
+
+
+def test_new_selection_during_usb_inventory_cannot_label_a_different_profile(station, monkeypatch):
+    c, _, calls, _ = station
+    entered, finish = threading.Event(), threading.Event()
+
+    def delayed():
+        entered.set()
+        assert finish.wait(3)
+        return []
+
+    monkeypatch.setattr(enrollment, "available_keys", delayed)
+    with ThreadPoolExecutor(1) as pool:
+        future = pool.submit(c.get, API + "configuration")
+        try:
+            assert entered.wait(3)
+            assert c.post("/api/profiles/simulator/select").status_code == 200
+        finally:
+            finish.set()
+        response = future.result()
+        assert response.status_code == 409 and response.json()["code"] == "changedState"
+    assert not calls

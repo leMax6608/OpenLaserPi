@@ -15,6 +15,9 @@ from openlaserpi.gcode.program import CHANNEL, Program
 
 TOKEN = re.compile(r"([A-Z])([+-]?(?:\d+(?:\.\d*)?|\.\d+))")
 PAREN = re.compile(r"\([^()]*\)")
+SIMULATION_HEADER = re.compile(r";\s*OpenLaserPi\s+v\d+\s*/\s*simulation\s*/", re.I)
+USB_HEADER = re.compile(r";\s*OpenLaserPi\s+v\d+\s*/\s*supervised\s+USB\s*/", re.I)
+TARGET_HEADER = re.compile(r";\s*OLP-TARGET\b", re.I)
 MAX_BLOCKS = 250_000
 MAX_SECONDS = 7 * 24 * 3600
 GROUPS: dict[str, set[float]] = {
@@ -127,6 +130,26 @@ class Parser:
         check(not self.end, "afterEnd")
         words, groups = tokenize(code)
         check(set(words) != {"N"} or bool(groups), "syntax")
+        if self.ctx.physical:
+            # The USB sender forwards this exact normalized block. Exclude
+            # commands whose semantics are outside the qualified XY subset.
+            check(
+                groups.get("distance", 90) == 90
+                and groups.get("units", 21) == 21
+                and groups.get("motion", 0) in (0, 1)
+                and groups.get("spindle", 5) in (4, 5)
+                and not (set(words) & {"I", "J", "R"})
+                and words.get("P", 0) <= 1
+                and words.get("N", 0) < 10_000_000,
+                "usbSubset",
+            )
+            for word in TOKEN.finditer(code):
+                letter, value = word.groups()
+                digits = value.lstrip("+-").replace(".", "")
+                places = len(value.partition(".")[2])
+                check(len(digits) <= 8 and places <= 4, "precision")
+                if letter in ("G", "M", "N", "S"):
+                    check(places == 0 or letter == "G" and value == "91.1", "usbSubset")
         if "units" in groups:
             self.scale = 25.4 if groups["units"] == 20 else 1.0
         if "distance" in groups:
@@ -191,6 +214,15 @@ class Parser:
         # stationary. G0 explicitly suppresses it, M4 depends on motion.
         if self.spindle == 3 and self.power > 0 and self.motion != 0:
             check(arc is not None or target != self.pos, "stationaryPower")
+        if self.ctx.physical:
+            if "end" in groups:
+                check(not ("motion" in groups or "dwell" in groups), "usbSubset")
+            if self.spindle == 4 and self.power > 0:
+                check(
+                    self.motion == 1 and self.ctx.physical.moves(self.pos, target),
+                    "stationaryPower",
+                )
+            check("S" not in words or not self.power or self.spindle == 4, "usbSubset")
         if not arc and target == self.pos:
             pwm = 0.0
         block = Block(
@@ -205,6 +237,8 @@ class Parser:
             dwell,
             self.layer,
             program_end=self.end,
+            motion=self.motion,
+            spindle=self.spindle,
         )
         for x, y in extremes(block):
             check(self.ctx.valid(x, y), "bounds")
@@ -217,6 +251,8 @@ def parse(lines: Iterable[str], ctx: Context, program: Program | None = None) ->
     count = 0
     seconds = 0.0
     number = 0
+    needs_target = False
+    matched = False
     try:
         for number, raw in enumerate(lines, 1):
             check(number <= MAX_BLOCKS * 2 and len(raw) <= 4096, "limit")
@@ -224,6 +260,24 @@ def parse(lines: Iterable[str], ctx: Context, program: Program | None = None) ->
                 raw.isascii() and all(32 <= ord(c) <= 126 or c in "\t\r\n" for c in raw), "syntax"
             )
             comment = raw.lstrip()
+            # Preserve the simulation boundary even when a Studio export is
+            # uploaded again under a new filename without its project metadata.
+            # Comments can veto an operation, never authorize one.
+            if ctx.physical and comment.startswith(";"):
+                check(not SIMULATION_HEADER.match(comment), "simulationArtifact")
+                if USB_HEADER.match(comment):
+                    check(not count and not needs_target and not matched, "programTarget")
+                    needs_target = True
+                if TARGET_HEADER.match(comment):
+                    check(
+                        not count
+                        and not matched
+                        and ctx.physical.target
+                        and comment.strip() == "; OLP-TARGET v1 " + ctx.physical.target,
+                        "programTarget",
+                    )
+                    matched = True
+                    needs_target = False
             if program is not None and not count and number <= 16 and comment.startswith(";"):
                 program.header(comment)
             if comment.startswith("; OLP-LAYER "):
@@ -238,6 +292,7 @@ def parse(lines: Iterable[str], ctx: Context, program: Program | None = None) ->
             code = PAREN.sub("", before).replace(" ", "").replace("\t", "").upper()
             if not code:
                 continue
+            check(not needs_target, "programTarget")
             check(len(code) <= 79, "lineLength")
             block = parser.line(number, code)
             count += 1

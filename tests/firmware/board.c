@@ -14,8 +14,8 @@
 
 static avr_t *board;
 static avr_irq_t *uart;
-static unsigned x_steps, other_steps, pwm, compare_count;
-static int model_compare, forwarding;
+static unsigned x_steps, y_steps, other_steps, pwm, compare_count;
+static int model_compare, forwarding, virtual_output, virtual_xy;
 
 static void require(int ok, const char *reason) {
     if (!ok) {
@@ -45,8 +45,8 @@ static void watch(char port, int pin, unsigned *counter) {
 
 /* ATmega328P Timer1, CTC with no prescaler and OCR1A=0. simavr 1.8
  * misses the initial compare. Separate tests leave the clock unassisted
- * and require the host to report an incomplete execution. Only the motion
- * case supplies one peripheral event. Never patch flash, registers or RAM.
+ * and require the host to report an incomplete execution. The motion and
+ * program cases supply one peripheral event. Never patch flash, registers or RAM.
  */
 static void first_compare(void) {
     enum { TIMSK1 = 0x6f, TCCR1A = 0x80, TCCR1B = 0x81, OCR1AL = 0x88, OCR1AH = 0x89 };
@@ -72,20 +72,48 @@ static void advance(unsigned cycles) {
         int state = avr_run(board);
         require(state != cpu_Done && state != cpu_Crashed, "board halted");
     }
-    require(!other_steps && !pwm, "unexpected virtual output");
+    require(!other_steps && (virtual_xy || !y_steps) && (virtual_output || !pwm),
+            "unexpected virtual output");
 }
 
-static void expect(const char *command, unsigned cycles) {
-    /* Compare the complete host request against a fixed scenario before
-     * placing any bytes in the UART. Advance one character at a time. */
-    for (const char *p = command; *p; ++p)
-        require(getchar() == (unsigned char)*p, "unexpected host request");
+static void inject(const char *command, unsigned cycles) {
     for (const char *p = command; *p; ++p) {
         avr_raise_irq(uart, (unsigned char)*p);
         advance(1900);
     }
     advance(cycles);
     require(fflush(stdout) == 0, "failed to flush reply");
+}
+
+static void expect(const char *command, unsigned cycles) {
+    /* Compare the complete host request against a fixed scenario before
+     * placing any bytes in the UART. Advance one character at a time. */
+    for (const char *p = command; *p; ++p) {
+        int c = getchar();
+        /* Periodic read-only polling can interleave with an outstanding ack. */
+        while ((virtual_output || virtual_xy) && p == command && c == '?' && *p != '?') {
+            inject("?", 250000);
+            c = getchar();
+        }
+        require(c == (unsigned char)*p, "unexpected host request");
+    }
+    inject(command, cycles);
+}
+
+static void check_off(void) {
+    avr_ioport_state_t state = {0};
+    require(!avr_ioctl(board, AVR_IOCTL_IOPORT_GETSTATE('B'), &state), "missing port B");
+    require(!(state.pin & (1 << 3)), "virtual PWM pin not low");
+}
+
+static void identify(void) {
+    expect("?", 250000);
+    expect("$I\n", 250000);
+    expect("$N\n", 250000);
+    expect("$$\n", 1200000);
+    expect("$G\n", 250000);
+    expect("$#\n", 1200000);
+    expect("?", 250000);
 }
 
 static void start(void) {
@@ -108,7 +136,7 @@ static void start(void) {
     avr_irq_register_notify(out, transmit, NULL);
     watch('B', 3, &pwm);
     watch('D', 2, &x_steps);
-    watch('D', 3, &other_steps);
+    watch('D', 3, &y_steps);
     watch('D', 4, &other_steps);
 }
 
@@ -116,11 +144,19 @@ int main(int argc, char **argv) {
     alarm(45);
     require(argc == 2 && isatty(0) && isatty(1), "private PTY required");
     const char *mode = argv[1];
-    model_compare = !strcmp(mode, "motion");
+    int program = !strcmp(mode, "program");
+    int frame = !strcmp(mode, "frame");
+    model_compare = !strcmp(mode, "motion") || program || frame;
     start();
     forwarding = !strcmp(mode, "cold");
     /* Let GRBL initialize its own blank, in-memory EEPROM. */
     advance(20000000);
+    /* Only the disposable CPU receives this fixture setup. Nothing is read
+     * from the host, transferred over a serial device or persisted. */
+    if (program || frame) {
+        require(!forwarding, "unisolated setup");
+        inject("$32=1\n", 3000000);
+    }
     if (!forwarding) {
         forwarding = 1;
         avr_reset(board);
@@ -138,6 +174,58 @@ int main(int argc, char **argv) {
         expect("?", fast);
         expect("?", fast);
         require(!x_steps, "step during inspection");
+    } else if (!strcmp(mode, "connect")) {
+        identify();
+        require(!x_steps, "step during controller qualification");
+    } else if (frame) {
+        identify();
+        require(!x_steps && !y_steps && !pwm, "unexpected output during qualification");
+        virtual_xy = 1;
+        expect("G21G90G17G94G54\n", fast);
+        expect("M5S0\n", fast);
+        expect("G1X0.24Y0.32F300S0\n", 6000000);
+        expect("G1X0.72Y0.32F300S0\n", 6000000);
+        expect("G1X0.72Y0.64F300S0\n", 6000000);
+        expect("G1X0.24Y0.64F300S0\n", 6000000);
+        expect("G1X0.24Y0.32F300S0\n", 6000000);
+        expect("M5S0\n", 8000000);
+        expect("G4 P0.01\n", 5500000);
+        expect("?", fast);
+        require(x_steps == 300 && y_steps == 240, "wrong virtual XY frame");
+        require(!pwm && compare_count == 1, "unexpected frame output");
+        check_off();
+        expect("$G\n", fast);
+        expect("$#\n", 1200000);
+        expect("?", fast);
+        expect("G92X0Y0\n", fast);
+        expect("$#\n", 1200000);
+        expect("?", fast);
+        require(x_steps == 300 && y_steps == 240 && !pwm, "virtual work zero moved axes");
+        check_off();
+    } else if (program) {
+        identify();
+        require(!x_steps && !pwm, "unexpected output during qualification");
+        virtual_output = 1;
+        expect("G21G90G17G94G54\n", fast);
+        expect("M5S0\n", fast);
+        expect("G0X1Y0S0\n", fast);
+        expect("M4S0\n", 12000000);
+        require(x_steps == 250 && !pwm, "unexpected virtual travel output");
+        check_off();
+        expect("G1X2Y0F300S250\n", fast);
+        expect("M5S0\n", 12000000);
+        require(x_steps == 500 && pwm > 0, "wrong virtual program output");
+        check_off();
+        unsigned off = pwm;
+        expect("M2\n", fast);
+        expect("M5S0\n", fast);
+        expect("G4 P0.01\n", 1200000);
+        expect("?", fast);
+        expect("$G\n", fast);
+        expect("$#\n", 1200000);
+        expect("?", fast);
+        require(x_steps == 500 && pwm == off && compare_count == 1, "unexpected output after M5");
+        check_off();
     } else if (!strcmp(mode, "invalid")) {
         expect("G99\n", fast);
         require(!x_steps, "step on invalid input");
@@ -197,7 +285,7 @@ int main(int argc, char **argv) {
         require(!strcmp(mode, "cold"), "unexpected scenario");
     }
     avr_terminate(board);
-    fprintf(stderr, "%s: X=%u, YZ=%u, PWM=%u, synthetic compares=%u\n",
-            mode, x_steps, other_steps, pwm, compare_count);
+    fprintf(stderr, "%s: X=%u, Y=%u, Z=%u, PWM=%u, synthetic compares=%u\n",
+            mode, x_steps, y_steps, other_steps, pwm, compare_count);
     return 0;
 }

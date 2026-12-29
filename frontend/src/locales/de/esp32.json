@@ -1,0 +1,10 @@
+{
+  "surveyFullPower": "Laser-Vollaussteuerung (S)",
+  "error.espFullPower": "Laser/FullPower und $30 müssen dieselbe gültige Leistungsskala melden. Die Ausgabe könnte sonst stärker sein als erwartet. Lass die Werte vor Ort prüfen.",
+  "usbEspChecked": "Beim unterstützten Grbl_ESP32-Build liest der Server zusätzlich Funkmodus, Referenzablauf, Achsbezüge, Spindeltyp, PWM-Konfiguration und Luftzufuhr aus.",
+  "error.espReport": "Die Grbl_ESP32-Antwort ist unvollständig oder passt nicht zur geprüften Firmware. Prüfe den genauen Build und die Controller-Dokumentation.",
+  "error.espRadio": "Der Controller meldet einen weiteren Steuerweg. Der USB-Treiber benötigt exklusiven Zugriff. Prüfe vor Ort weitere Programme und aktive Funkverbindungen.",
+  "error.espScale": "Lasermodus oder PWM-Konfiguration dieser Firmware weichen vom unterstützten Stand ab. Lass Modul und Firmware vor Ort prüfen.",
+  "error.espHoming": "Referenzablauf oder Endposition passen nicht zur geprüften XY-Fläche. Prüfe Referenz, Freifahrweg und Schalter.",
+  "error.espAir": "Die gemeldete Pumpeneinstellung wird nicht unterstützt. Prüfe die Pumpe unabhängig, bevor du die Luftzufuhr verwendest."
+}

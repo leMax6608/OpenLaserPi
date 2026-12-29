@@ -142,3 +142,42 @@ def test_broker_failure_and_unexpected_protocol(peer, package):
             session.install(package, "", True, True)
     finally:
         session.close()
+
+
+@pytest.mark.parametrize("managed", [True, False])
+def test_existing_access_is_unchanged_when_enabling_usb(peer, package, managed):
+    peer.spec.update(managed=managed, installed=package.release.version if managed else "")
+    session = deploy.Session.sign_in(peer.fingerprint(), peer.login, True)
+    try:
+        server = session.install(package, "", True, True, usb=True)
+        assert server.usb and server.lan is (not managed)
+        assert peer.commands[-1].endswith(b" local-usb" if managed else b" lan-usb")
+        assert not peer.upload.exists()
+    finally:
+        session.close()
+
+
+def test_no_usb_transfer_for_unavailable_or_ambiguous_request(peer, package, pack):
+    from dataclasses import replace
+
+    peer.spec["acl"] = False
+    session = deploy.Session.sign_in(peer.fingerprint(), peer.login, True)
+    old = replace(package, release=replace(package.release, version="0.1.0-alpha.1"))
+    try:
+        with pytest.raises(Failure, match="consent"):
+            session.install(package, "", False, True, usb="true")
+        with pytest.raises(Failure, match="usbRelease"):
+            session.install(old, "", False, True, usb=True)
+        with pytest.raises(Failure, match="usbAcl"):
+            session.install(package, "", False, True, usb=True, pack=pack())
+        assert len(peer.commands) == 1 and peer.commands[0].endswith(b" probe")
+    finally:
+        session.close()
+
+
+@pytest.mark.parametrize("reported", [None, False, 1, "enabled"])
+def test_explicit_usb_request_must_be_verified_on_target(reported):
+    with pytest.raises(Failure, match="health"):
+        deploy.Installed.read(
+            {"ok": True, "version": "x", "port": 8787, "lan": False, "usb": reported}, "x", usb=True
+        )

@@ -44,7 +44,7 @@
   "guideOrigins": "Fehler bei der Vorprüfung verstehen",
   "guideOriginsText": "Prüfe Profil, Maschinen- und Arbeitsposition, Einheit, Nullpunkt und Pfadgrenzen. Auch Eilfahrten müssen im Verfahrbereich liegen. Ändert sich Datei, Nullpunkt, Maschine oder Server, erstelle die Vorschau neu und fordere eine neue Freigabe an. Behebe nach einem Alarm zuerst die Ursache vor Ort und bestätige die Wiederherstellung.",
   "guideUsb": "S30 über USB identifizieren",
-  "guideUsbText": "Reale Bewegung und Laserleistung sind gesperrt. Vor einer freigegebenen USB-Prüfung muss eine fachkundige Person Motoren und Laser sicher von der Energieversorgung trennen. Schon das Öffnen des Anschlusses kann den Controller zurücksetzen. Halte Variante, Firmware und Verfahrbereich fest. Die lesende Diagnose ist nur nach Aktivierung durch die Administration verfügbar. Ein Profil schaltet keine reale Steuerung frei.",
+  "guideUsbText": "Die Gerätesuche öffnet keinen Anschluss. Das Öffnen kann den Controller zurücksetzen. Lass zuerst Motoren und Laser fachkundig trennen. Prüfe Profil, Firmware und Verfahrweg. Die GRBL-Steuerung unter Linux erfordert eine lokale Prüfung, einen eigenen Freigabeeingang und einen Bewegungstest bei getrennter Laserquelle. Ein Profil allein gibt keine Bewegung frei.",
   "guideCamera": "Kamera oder veraltetes Bild prüfen",
   "guideCameraText": "Prüfe Quelle, lokale Berechtigungen und Bildalter. Teste vor der Kalibrierung eine Aufnahme. Kontrolliere die Ausrichtung an unabhängigen Markierungen auf dem ganzen Arbeitsbereich. Eine Kamera dient nur als Hilfsmittel. Beaufsichtige die Maschine direkt vor Ort.",
   "guideMqtt": "Home Assistant und MQTT einrichten",

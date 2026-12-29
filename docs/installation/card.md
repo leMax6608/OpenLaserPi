@@ -25,6 +25,8 @@ The bundled changes are specific to [Raspberry Pi OS Lite 64-bit from 2026-12-24
 
 ## 2. Write the card in Imager
 
+Use **Raspberry Pi Imager 2.x** and open the catalog from Setup. Selecting the `.img.xz` file directly skips [the metadata Imager needs for customization](https://github.com/raspberrypi/rpi-imager/blob/v2.1.0/doc/os_customisation_formats.md), including Wi-Fi and SSH.
+
 Choose **Open in Raspberry Pi Imager**. Select your Pi model and **OpenLaserPi**. Set a hostname, personal account, password, locale and network. Enable SSH, preferably with your public key, so Setup can connect.
 
 > [!WARNING]

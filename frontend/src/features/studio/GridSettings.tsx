@@ -90,6 +90,7 @@ export function GridSettings({
           onChange={(e) => set({ ...p, notes: e.target.value })}
         />
       </Field>
+      <small>{t('studioDragHelp')}</small>
       <small>{t('shortcutHelp')}</small>
       <div className="row end">
         <Button onClick={close}>{t('cancel')}</Button>

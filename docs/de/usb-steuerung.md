@@ -1,0 +1,75 @@
+# Einen GRBL-Laser über den Pi steuern
+
+[English](../hardware/usb-control.md) · [Hardwareprüfung](hardware.md) · [SCULPFUN S30](../hardware/grbl-esp32.md)
+
+Diese Anleitung gilt für den **experimentellen Server ab 0.1.0-alpha.2**. Die veröffentlichte Alpha 1 kann nur simulieren und auslesen. OpenLaserPi läuft auf dem Pi und nutzt die vorhandene Controller-Firmware. Es flasht keine Platine und schreibt keine GRBL-Einstellungen.
+
+> [!WARNING]
+> Es gibt noch keinen Test an einem echten Laser. Diese Version kann Motoren bewegen und Laserstrahlung auslösen. Ein Ein-/Ausschalter allein bestätigt weder einen unabhängigen Not-Aus noch die Schutzwirkung einer Einhausung. Wer die Schutzmaßnahmen und den sicheren Referenzpunkt nicht vor Ort prüfen kann, bleibt in der Simulation.
+
+## 1. Server ohne Maschine installieren
+
+Verwende das geprüfte Linux-Serverarchiv mit dem zugehörigen SHA-256-Wert. Bei einem Entwicklungsbuild findest du Archiv und Prüfsummendatei im entpackten GitHub-Actions-Artefakt **server-ubuntu-24.04-arm**. Prüfe zusätzlich den SHA-256-Wert aus der Übergabe. Das Archiv enthält die gebaute Oberfläche. Auf dem Pi brauchst du weder Node.js noch einen Desktop.
+
+Lass den Laser vom Pi getrennt. Bei einem Update sichere Daten und Wiederherstellungsschlüssel und wähle den inaktiven Simulator. Auf einem unterstützten Raspberry Pi OS Lite mit Internetzugang im Verzeichnis mit beiden Dateien ausführen.
+
+```sh
+(
+  set -eu
+  name=openlaserpi-0.1.0-alpha.2
+  sha256sum --check "$name-server.tar.gz.sha256"
+  tar -xzf "$name-server.tar.gz"
+  cd "$name"
+  sha256sum --check --quiet SHA256SUMS
+  sudo bash install.sh --install-deps --serial-control
+  systemctl is-active openlaserpi
+  curl -fsS http://127.0.0.1:8787/api/health
+)
+```
+
+Die Standardinstallation lauscht auf dem Pi lokal. Prüfe den SSH-Fingerabdruck am Pi. Ersetze den Benutzernamen und gegebenenfalls den Rechnernamen und öffne auf deinem Computer einen Tunnel.
+
+```sh
+ssh -N -L 8787:127.0.0.1:8787 BENUTZER@openlaserpi.local
+```
+
+Öffne [OpenLaserPi](http://127.0.0.1:8787), wähle Deutsch, erstelle deinen Administrator und übe zunächst mit dem Simulator. Bei einer Offline-Installation muss unter anderem das Systempaket `acl` schon installiert sein. Der Schalter `--serial-control` stellt die USB-Einrichtung bereit. Er startet keine Verbindung.
+
+## 2. Aufbau vor Ort prüfen
+
+Beauftrage eine fachkundige Person mit der [Prüfung der Anlage](../hardware/validation.md). Kläre Herstellerunterlagen, unabhängigen Not-Aus, Schutzkontakte, Einhausung, Augenschutz, Absaugung, Material und Brandschutz. Eine Kamera oder die Stopp-Schaltfläche ersetzt keine Schutzvorrichtung.
+
+Für den **S30 mit 5 W** sind 380 × 385 mm eine [Herstellerangabe](https://www.sculpfun.com/products/sculpfun-s30-laser-engraver-machine-5w) für den Standardrahmen. Eine dokumentierte Firmwarevariante meldet 400 × 410 mm. Miss den tatsächlich nutzbaren Bereich mit Befestigungen und prüfe die Achsen. Die Leistungsskala stammt aus dem Controller. 5 W ist die Modulbezeichnung, keine PWM-Einstellung.
+
+Erst nach ausdrücklicher lokaler Freigabe und unabhängiger Trennung von Antrieben und Laserquelle darf eine Person vor Ort USB prüfen. USB kann den Controller mit Strom versorgen und beim Öffnen neu starten. Schließe andere Sender einschließlich LightBurn. Bei unklarer Trennung abbrechen.
+
+1. Wähle das passende GRBL-Profil. Öffne **Maschine → USB-Profil auslesen**. Prüfe Anschluss und dokumentierte Baudrate. Wähle erst dann **Controller auslesen**.
+2. Vergleiche Firmware, Meldungen, Schalter, Referenzfahrt, Schrittweite, Leistungsskala und Arbeitsbereich mit der Anlage. Speichere eine eigene Profilkopie. Unklare oder abweichende Werte erfordern eine Prüfung am Gerät. Ändere keine Schutzparameter, um die Prüfung zu bestehen.
+3. Der Tastaturweg benötigt eine geprüfte XY-Referenzfahrt mit Schaltern. Ohne Referenzfahrt ist nur eine fachgerecht eingerichtete, separat rückgemeldete XY-Vorrichtung am Maschinennullpunkt vorgesehen. Das Programm nimmt keinen Startpunkt an.
+
+## 3. Zuerst nur Bewegung prüfen
+
+Öffne **Maschine → USB-Steuerung einrichten**. Gib die gemessene linke untere Ecke in Maschinenkoordinaten ein. Verwende entweder eine **separate USB-Tastatur direkt am Pi** oder die geprüften, elektrisch getrennten Rückmeldungen der Schutzschaltung. Eine Tastatur meldet nur eine lokale Bedienhandlung. Sie erkennt keinen Not-Aus, Türkontakt oder Laserzustand. Verwende sie nie zur Passworteingabe.
+
+- Wähle **Nur Bewegung**. Klicke **Auslesen und lokale Prüfung vorbereiten**. Ein Administrator muss den angezeigten Befehl innerhalb von 15 Minuten in einem Pi-Terminal prüfen. Vergleiche Gerät, Konfiguration und Einstellungen im Terminal vor jeder Bestätigung. Bei Zweifeln abbrechen.
+- Verbinde das eingerichtete Profil bei weiter isolierter Maschine. Prüfe den Controllerbericht. Führe erst nach gesonderter Freigabe den örtlichen Bewegungstest nach Herstelleranweisung durch. Die Laserquelle muss während der gesamten Bewegungsprüfung unabhängig physisch getrennt bleiben.
+- Für jede angeforderte Aktion zuerst die Vorschau prüfen. Danach an der separaten Tastatur **F8 drücken und loslassen** oder den geprüften lokalen Taster verwenden. Die Freigabe gilt einmalig für höchstens 15 Sekunden. Erst die bestätigte Schaltfläche in der Sitzung, die die Verbindung geöffnet hat, sendet die Aktion.
+- Prüfe Referenz, Richtung, gemessene Wege, Nullpunkt, Freiräume und **Position und Rahmen** bei getrennter Quelle. Eine erfolgreich abgeschlossene Rahmenfahrt ist Voraussetzung für die nächste Stufe. Die örtliche Prüfung von Schutzfunktionen und Fehlerfällen bleibt zusätzlich nötig.
+
+## 4. Beaufsichtigter Betrieb
+
+Erst nach bestandener, dokumentierter Bewegungs- und Schutzprüfung und ausdrücklicher Freigabe durch die verantwortliche Person kommt die zweite Stufe **Bewegung und Laserleistung** infrage. Trenne die Verbindung im bestätigten Ruhezustand und isoliere die Maschine erneut. Prüfe dieselbe Konfiguration erneut über die lokale Einrichtung. Ein geändertes Profil oder eine Störung erfordert eine neue Bewegungsprüfung.
+
+Erstelle unter **Materialien** eigene Werte für Schnitt und Gravur. Wähle die passende Vorlage in Studio, prüfe die Bahnen, speichere den G-Code und merke den Auftrag vor. Für Rahmen, Start und Fortsetzung gelten jeweils eine eigene Prüfung und lokale Bestätigung. Bleib vor Ort. Keine automatische Fortsetzung oder Abarbeitung der Warteschlange.
+
+**Bei Störung ist der Stillstand unbestätigt.** Nutze die unabhängige Notabschaltung und das örtliche Notfallverfahren. Ein Softwarestopp, Esc an der separaten Tastatur oder ein abgezogenes USB-Kabel beweist keine Abschaltung. Prüfe den Aufbau nach sicherer Trennung. Die Fehlerquittierung bewegt nichts und startet keine Verbindung.
+
+## Wartung
+
+Nach einem Neustart des Pi oder erneutem Anstecken der Tastatur muss ein Administrator bei getrennter Maschine das Gerät prüfen und den vorübergehenden Lesezugriff erneuern. Der Dienst benötigt keinen Zugriff auf alle Eingabegeräte.
+
+```sh
+sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py --de key
+```
+
+Zum Entfernen der Freigabe nach sicherer Trennung und Schließen der USB-Verbindung verwende `sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py --de remove`. [Sicherung und Wiederherstellung](sicherung.md) übertragen keine lokale Freigabe.

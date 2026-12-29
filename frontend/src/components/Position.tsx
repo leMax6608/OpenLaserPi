@@ -22,7 +22,7 @@ export function Position({
           <tr>
             <th>{t('axis')}</th>
             <th>{t('workPosition')}</th>
-            {!compact && <th>{t('machinePosition')}</th>}
+            {!compact && <th>{t(m.simulation ? 'machinePosition' : 'usbBedPosition')}</th>}
           </tr>
         </thead>
         <tbody>

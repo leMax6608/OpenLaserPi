@@ -66,6 +66,9 @@ db=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True)
 db.execute("PRAGMA trusted_schema=OFF")
 if db.execute("SELECT 1 FROM jobs WHERE state IN ('running','paused','aborting') LIMIT 1").fetchone():
     sys.exit(1)
+session=db.execute("SELECT value FROM config WHERE key='usbActive'").fetchone()
+if session and json.loads(session[0]) is not None:
+    sys.exit(1)
 row=db.execute("SELECT value FROM config WHERE key='profile'").fetchone()
 key=json.loads(row[0]) if row else "simulator"
 profile=db.execute("SELECT data FROM records WHERE kind='profiles' AND id=?", (key,)).fetchone()

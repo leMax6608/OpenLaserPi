@@ -1,0 +1,6 @@
+{
+  "error.referenceRequired": "Establish a fresh position reference at the machine first.",
+  "error.usbStep": "The movement is smaller than one full step on both axes.",
+  "error.abortRequested": "Software stop requested. Check the actual machine and isolate power locally.",
+  "error.airActive": "Turn off the manually enabled Air Assist before the next operation."
+}

@@ -39,6 +39,17 @@ Local development runs on 2026-12-28 at `2fe928c` with the shared measurement fu
 | 60,002 | 374 | 0.1% | 72.0 | 109.3 | 0.537 | 7 | 61.17 / 72.77 / 72.77 |
 | 240,002 | 334 | 0.2% | 72.1 | 111.7 | 2.075 | 21 | 75.56 / 87.20 / 88.53 |
 
+### USB worker with a private PTY
+
+Use `OLP_TEST_STREAM_LONG=1 uv run --locked python -m pytest -qs tests/integration/test_usb_worker.py -k long_zero` on a Unix development host. It opens an internal pseudo-terminal pair. There is no device argument. A fixed synthetic peer acknowledges every line, with no wire delay, motion planner or actual machine. A normal test run uses 1,205 blocks. The longer variant submits 60,005 zero-power blocks (900,038 bytes), checks every move count and requires synchronization and final position checks.
+
+| Local test, Python 3.12.16 on 2026-12-29 UTC | Full preflight | Additional standalone reparse for comparison | Worker digest and summary check | Submitted to final checked idle | Status requests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| macOS 27 arm64 | 1.9456 s | 2.6825 s | 0.568 ms | 18.735 s | 83 |
+| Debian 6.12.117 arm64 guest, 2 virtual CPUs, 1 GiB RAM | 1.0792 s | 0.7788 s | 0.398 ms | 13.761 s | 63 |
+
+These are single observations on a shared Apple Silicon development host. The extra reparse measures the fallback path for a standalone operation with no verified review. The worker digest timing excludes disk I/O, authorization, optional snapshots and live firmware checks. The final time includes fresh checks over the virtual connection and parsing while sending. Host load, scheduling, controller buffers, UART, USB latency, feed and acceleration can all dominate a physical transfer. The times cannot predict Raspberry Pi or laser performance.
+
 ### Constrained offline guest
 
 The image workflow boots an isolated QEMU virt guest twice with two virtual CPUs, 512 MiB of RAM, software emulation and a Debian test kernel. It checks the installed service and empty account tables on both starts. Only then does a test script in the private guest copy use a temporary administrator and run the same 60,002-block preflight against the installed systemd service. No job starts. It checks that the simulator stays idle and the service PID remains unchanged. The application, OS image and desktop recipe contain neither the workload nor the account.

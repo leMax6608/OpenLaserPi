@@ -53,11 +53,11 @@ Requires explicit local approval, independent isolation and a physically present
 - [ ] Compare firmware identity with the installed board. Cross-check selected reporting units, coordinates and offsets. For verified GRBL, compare reported limits, homing, spindle scale, laser mode, maximum rates and travel with the exact manual and the installed machine. Do not write firmware settings.
 - [ ] Confirm no control path becomes available after identification. Check safe service restart and no automatic reconnection while equipment remains independently isolated. Keep sensitive reports private.
 
-## 5. Separate future qualification
+## 5. Separate motion qualification
 
-**Blocked in this alpha.** There is no physical motion or emission pathway. Do not use a raw console, another sender or a modified profile to work around the lock.
+**Not run.** Alpha.1 stops at inspection. The [development USB driver](usb-control.md) has two separately reviewed stages. Do not use another sender or a modified profile to bypass a safeguard.
 
-Before a future adapter can be considered, specify and review an independent local enable and fail-safe interlock chain, real-time stop semantics, state freshness and hard limits. Use a separate approved, emission-disabled motion plan to verify homing, directions, offsets, actual travel, framing without energy, accessories, buffer drain, true completion, pause, abort, loss of communications, power cycling and recovery. A qualified review must cover physical behavior under every failure. Record negative results first. Do not approve emission as part of this test record.
+Verify the independent local enable and fail-safe interlock chain, real-time stop semantics, state freshness and hard limits. Use a separate approved, emission-disabled motion plan to verify homing, directions, offsets, actual travel, framing without energy, accessories, buffer drain, true completion, pause, abort, loss of communications, power cycling and recovery. A qualified review must cover physical behavior under every failure. Record negative results first. Do not approve emission as part of this test record.
 
 ## Evidence template
 

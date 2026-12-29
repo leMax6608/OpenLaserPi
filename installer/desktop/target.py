@@ -79,6 +79,7 @@ def probe():
         arch=arch,
         codename=info.get("VERSION_CODENAME", ""),
         runtime=offline_ready(),
+        acl=os.access("/usr/bin/setfacl", os.X_OK),
         python=platform.python_version(),
         sudo=ready,
         free=shutil.disk_usage("/var").free,
@@ -90,7 +91,8 @@ def probe():
 def verify_health(version: str):
     port = 8787
     lan = False
-    for line in ENV.read_text().splitlines():
+    settings = ENV.read_text().splitlines()
+    for line in settings:
         if line.startswith("OLP_PORT="):
             port = int(line.split("=")[1])
         if line == "OLP_HOST=0.0.0.0":
@@ -111,7 +113,12 @@ def verify_health(version: str):
         stop("health")
     finally:
         client.close()
-    emit(ok=True, port=port, lan=lan, version=version)
+    usb = (
+        "OLP_SERIAL_DIAGNOSTICS=1" in settings
+        and "OLP_SERIAL_CONTROL=1" in settings
+        and os.access(BASE / "current/deployment/raspberry-pi/usb_setup.py", os.X_OK)
+    )
+    emit(ok=True, port=port, lan=lan, version=version, usb=usb)
 
 
 def check_copy(upload: str, sha: str, archive: Path):
@@ -176,7 +183,7 @@ def extract(archive: Path, folder: Path, version: str):
 def install(upload: str, sha: str, version: str, mode: str, pack_sha: str | None = None):
     if (
         os.geteuid() != 0
-        or mode not in ("lan", "local")
+        or mode not in ("lan", "local", "local-usb", "lan-usb")
         or not re.fullmatch("[a-z0-9.-]{1,50}", version)
     ):
         stop("sudo")
@@ -195,8 +202,12 @@ def install(upload: str, sha: str, version: str, mode: str, pack_sha: str | None
             pack = folder / "wheels.zip"
             check_copy(upload, pack_sha, pack)
             args.extend(["--offline=" + str(pack), "--sha256=" + pack_sha])
-        if mode == "lan":
+        if mode in ("lan", "lan-usb"):
             args.append("--lan")
+        if mode.endswith("-usb"):
+            if pack_sha is not None and not os.access("/usr/bin/setfacl", os.X_OK):
+                stop("usbAcl")
+            args.append("--serial-control")
         failed = "installation"
         with subprocess.Popen(
             args,

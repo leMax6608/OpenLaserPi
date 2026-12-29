@@ -1,0 +1,7 @@
+{
+  "error.usbModes": "Unerwartete Startmodi oder Nullpunktverschiebungen. Prüfe den ruhenden Controller vor Ort.",
+  "error.usbOverride": "Der Controller meldet einen abweichenden Faktor für Tempo oder Leistung. Prüfe die Maschine vor Ort.",
+  "error.usbSettings": "Die GRBL-Werte passen nicht zur geprüften Laserkonfiguration. Es wurden keine Einstellungen geschrieben.",
+  "error.usbStartup": "Startbefehle vorhanden oder nicht auszuschließen. Lass die Energie getrennt und prüfe die Controller-Dokumentation.",
+  "error.usbSubset": "Der USB-Treiber unterstützt absolute XY-Geraden in mm mit dynamischer M4-Leistung. Prüfe die Exporteinstellungen."
+}

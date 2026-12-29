@@ -11,11 +11,14 @@ import {
   Repeat,
   Trash2,
 } from 'lucide-react'
+import { ProgramSource } from '../features/path/ProgramSource'
+import { ControllerIncident } from '../features/usb/ControllerIncident'
+import { readyForWork } from '../features/usb/review'
 import { JobProcesses } from '../features/JobProcesses'
 import { PinnedReview, ProgramInfo } from '../features/ProgramInfo'
 import type { Design } from '../features/studio/model'
 import type { Entry, Job, JobDetails, JobsList, Proof, Preview } from '../api/types'
-import { api, post, jsonFile } from '../api/http'
+import { api, post, jsonFile, ApiError } from '../api/http'
 import { useApp } from '../components/context'
 import { Button, Header, KeyValue, Notice, Panel } from '../components/ui'
 import { JobReadout } from '../components/Status'
@@ -32,6 +35,7 @@ function JobView({ id }: { id: string }) {
     navigate,
     canOperate,
   } = useApp()
+  const { control } = useApp()
   const [item, show] = useState<JobDetails>()
   const [error, setError] = useState<unknown>()
   const [proof, approve] = useState<Proof & { epoch: number; instance: string }>()
@@ -42,6 +46,7 @@ function JobView({ id }: { id: string }) {
   const active = m.job?.id === id
   const stale = !online && (active || ['running', 'paused', 'aborting'].includes(item?.state ?? ''))
   const queued = item?.state === 'queued'
+  const allowReview = readyForWork(m) && (m.simulation || !!m.usb?.owned)
   const valid =
     proof &&
     proof.epoch === m.epoch &&
@@ -49,7 +54,7 @@ function JobView({ id }: { id: string }) {
     proof.expires > time &&
     online &&
     queued &&
-    m.state === 'idle'
+    allowReview
   const preview = queued ? (valid ? proof.preview : undefined) : archived
   useEffect(() => {
     if (!online) {
@@ -91,6 +96,10 @@ function JobView({ id }: { id: string }) {
         approve({ ...result, epoch: m.epoch, instance })
         show((prev) => (prev ? { ...prev, total: result.preview.total, error: null } : prev))
       } else if (valid && present) {
+        if (!m.simulation) {
+          control(command, { job: id, name: item.name, approval: proof.approval })
+          return
+        }
         await post(route + '/' + command, { approval: proof.approval, present })
         approve(undefined)
         agree(false)
@@ -131,6 +140,12 @@ function JobView({ id }: { id: string }) {
                     <Notice tone="ok">
                       {t('approved')} · {t('expires')} {stamp(proof.expires, language)}
                     </Notice>
+                    {m.usb?.sessionSeconds != null &&
+                      proof.preview.seconds >= m.usb.sessionSeconds && (
+                        <Notice tone="error" alert>
+                          {t('usbJobTooLong')}
+                        </Notice>
+                      )}
                     {proof.preview.program?.header && <Notice>{t('programUntrusted')}</Notice>}
                     {proof.preview.program?.startDependent && (
                       <Notice>{t('programDepends')}</Notice>
@@ -146,11 +161,15 @@ function JobView({ id }: { id: string }) {
                     <div className="row">
                       <Button
                         variant="primary"
-                        disabled={!present || busy}
+                        disabled={
+                          !present ||
+                          busy ||
+                          (m.usb?.stage === 'motion' && !!proof.preview.markBounds)
+                        }
                         onClick={() => void action(() => send('start'))}
                       >
                         <Play />
-                        {t('startSimulation')}
+                        {t(m.simulation ? 'startSimulation' : 'usbAction.start')}
                       </Button>
                       <Button
                         disabled={!present || busy}
@@ -161,15 +180,30 @@ function JobView({ id }: { id: string }) {
                         {t('frame')}
                       </Button>
                     </div>
+                    {m.usb?.stage === 'motion' && proof.preview.markBounds && (
+                      <Notice>{t('error.motionOnly')}</Notice>
+                    )}
                     <small>{t('revalidate')}</small>
                   </>
                 ) : (
                   <>
-                    <p>{t(online && m.state === 'idle' ? 'jobInfo' : 'needIdle')}</p>
+                    <p>
+                      {t(
+                        !online
+                          ? 'offline'
+                          : m.usb?.active && !m.usb.owned
+                            ? 'usbOtherOwner'
+                            : readyForWork(m)
+                              ? 'jobInfo'
+                              : m.simulation
+                                ? 'needIdle'
+                                : 'usbPrepare',
+                      )}
+                    </p>
                     <div className="row">
                       <Button
                         variant="primary"
-                        disabled={busy || !online || m.state !== 'idle'}
+                        disabled={busy || !online || !allowReview}
                         onClick={() => void action(() => send('preflight'))}
                       >
                         <CheckCheck />
@@ -204,6 +238,8 @@ function JobView({ id }: { id: string }) {
                   report={preview}
                   profile={item.profile.data}
                   live={active || queued}
+                  inspectable={!active}
+                  source={{ kind: 'jobs', record: item }}
                   completed={active ? m.job?.executed : item.executed}
                 />
               </Panel>
@@ -224,6 +260,16 @@ function JobView({ id }: { id: string }) {
                 <PinnedReview review={item.metadata.review} profile={item.profile.data} />
               )}
               {item.error && !valid && <Notice tone="error">{t('error.' + item.error)}</Notice>}
+              {item.metadata.incident && <ControllerIncident info={item.metadata.incident} />}
+              <div className="row">
+                <ProgramSource
+                  source={{ kind: 'jobs', record: item }}
+                  line={
+                    (error instanceof ApiError ? error.line : undefined) ??
+                    item.metadata.incident?.line
+                  }
+                />
+              </div>
               <KeyValue
                 items={[
                   [t('profile'), item.profile.data.name],

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import {
   CopyPlus,
   Circle,
@@ -17,12 +17,17 @@ import {
 } from 'lucide-react'
 import { api, ApiError, jsonFile, post } from '../api/http'
 import type { Entry, Asset } from '../api/types'
+import { readyForWork } from '../features/usb/review'
 import { useApp } from '../components/context'
 import { Button, Field, FileButton, IconButton, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
 import { PdfImport } from '../features/studio/PdfImport'
 import { initialPosition, workArea } from '../features/studio/workArea'
+import { visibleShapes } from '../features/studio/selection'
+import { TargetCopy } from '../features/studio/TargetCopy'
+import { fitsMachine, selectedBinding } from '../features/studio/target'
 import { Bed } from '../features/studio/Bed'
+import { useNodes } from '../features/studio/useNodes'
 import { DecimalScope, useDecimalErrors } from '../components/decimalScope'
 import { Inspector } from '../features/studio/Inspector'
 import { usePresets } from '../features/studio/usePresets'
@@ -41,6 +46,7 @@ import {
   newRecipe,
   round,
   snapshot,
+  withinProjectLimits,
 } from '../features/studio/model'
 import type { Design, Imported, Kind, Point, Recipe, Shape } from '../features/studio/model'
 
@@ -79,12 +85,12 @@ export default function Studio() {
   const [unit, choose] = useState<string>()
   const key = location.hash.split('/')[2],
     asset = location.hash.split('/')[3]
-  const [profile] = useState(m.profileId)
+  const [profile] = useState(() => ({ key: m.profileId, binding: selectedBinding(m) }))
   const stored = 'studio.' + user.id + '.' + (key === 'asset' ? 'asset.' + asset : key || 'new')
   useEffect(() => {
     let alive = true
     void action(async () => {
-      let project = newDesign(t, profile)
+      let project: Design = { ...newDesign(t, profile.key), machineBinding: profile.binding }
       let row: Entry<Design> | undefined
       if (key && key !== 'new' && key !== 'asset') {
         if (!keyValid(key)) throw new ApiError('invalid')
@@ -179,6 +185,10 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const dirty = project !== saved
   const [past, before] = useState<Design[]>([])
   const [future, after] = useState<Design[]>([])
+  const clipboard = useRef<{ objects: Shape[]; machine: string; step: number } | undefined>(
+    undefined,
+  )
+  const [locked, lock] = useState(false)
   const [selected, choose] = useState<string[]>([])
   const [active, setLayer] = useState(project.layers[0].id)
   const [tab, show] = useState('layers')
@@ -188,6 +198,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [text, write] = useState<TextValue>()
   const [grid, configure] = useState(false)
   const errors = useDecimalErrors()
+  const [transfer, adapt] = useState(false)
   const [review, preview] = useState(false)
   const [busy, wait] = useState(false)
   const [dxf, units] = useState<File>()
@@ -205,10 +216,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     }
   }, [dirty, project, stored, row, canOperate, notify, t])
   function change(p: Design) {
-    if (!canOperate || review) return
+    if (!canOperate || review) return false
+    if (p.objects !== project.objects && !withinProjectLimits(p)) {
+      notify(t('studioChangeLimit'), true)
+      return false
+    }
     before(snapshot(past, project))
     set(p)
     after([])
+    return true
   }
   function history(redo: boolean) {
     const source = redo ? future : past
@@ -220,8 +236,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       before(past.slice(0, -1))
       after(snapshot(future, project))
     }
-    set(source[source.length - 1])
-    choose([])
+    const previous = source[source.length - 1]
+    set(previous)
+    if (
+      !nodes.shape ||
+      !previous.objects.some((o) => o.id === nodes.shape?.id && o.kind === 'path')
+    ) {
+      nodes.exit()
+      choose([])
+    }
     draw(null)
   }
   const select = (keys: string[]) => {
@@ -232,6 +255,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       show('objects')
     }
   }
+  const nodes = useNodes(project, objects, change, select, !path && tab === 'objects')
   function addLayer() {
     if (project.layers.length >= 64) {
       notify(t('error.limit'), true)
@@ -272,17 +296,32 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       target === layer
         ? project.layers.map((l) => (l === layer ? { ...l, visible: true } : l))
         : [...project.layers, target]
-    change({ ...project, layers, objects: [...project.objects, o] })
+    if (!change({ ...project, layers, objects: [...project.objects, o] })) return
     draw(null)
     setLayer(target.id)
     choose([o.id])
     show('objects')
   }
-  function clone() {
-    if (!objects.length) return
-    const copies = duplicate(objects, project.grid)
-    change({ ...project, objects: [...project.objects, ...copies] })
+  function clone(source: Shape[] = objects, step = 1) {
+    if (!source.length) return false
+    const copies = duplicate(source, project.grid * step)
+    if (!change({ ...project, objects: [...project.objects, ...copies] })) return false
     choose(copies.map((o) => o.id))
+    setLayer(copies[copies.length - 1].layer)
+    show('objects')
+    return true
+  }
+  function paste() {
+    const buffer = clipboard.current
+    if (!buffer) return
+    if (
+      buffer.machine !== project.machineId ||
+      buffer.objects.some((o) => !project.layers.find((l) => l.id === o.layer)?.visible)
+    ) {
+      notify(t('studioPasteRemoved'), true)
+      return
+    }
+    if (clone(buffer.objects, buffer.step)) buffer.step++
   }
   function group(undo = false) {
     if (!objects.length || (!undo && objects.length < 2)) return
@@ -330,7 +369,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       const created = result.project.layers.find((l) => l.id === result.object.layer)!
       created.engrave.interval = interval
     }
-    change(result.project)
+    if (!change(result.project)) return
     choose([result.object.id])
     setLayer(result.object.layer)
     show('objects')
@@ -391,9 +430,31 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         key = e.key.toLowerCase()
       if (cmd && key === 's') void save()
       else if (cmd && (key === 'z' || key === 'y')) history(e.shiftKey || key === 'y')
+      else if (nodes.active && !cmd) {
+        if (key === 'escape') nodes.exit()
+        else if (errors.invalid) return
+        else if (key === 'delete' || key === 'backspace') nodes.perform('delete')
+        else if (key === 'insert') nodes.perform('insert')
+        else if (key.startsWith('arrow')) {
+          const delta = e.shiftKey ? project.grid : e.altKey ? 0.1 : 1
+          const [x, y] = nodes.active.position
+          nodes.move([
+            x + (key === 'arrowleft' ? -delta : key === 'arrowright' ? delta : 0),
+            y + (key === 'arrowdown' ? -delta : key === 'arrowup' ? delta : 0),
+          ])
+        } else return
+      } else if (
+        cmd &&
+        (key === 'c' || key === 'x') &&
+        objects.length &&
+        !window.getSelection()?.toString()
+      ) {
+        clipboard.current = { objects, machine: project.machineId, step: key === 'x' ? 0 : 1 }
+        if (key === 'x') remove()
+      } else if (cmd && key === 'v' && clipboard.current) paste()
       else if (cmd && key === 'd') clone()
       else if (cmd && key === 'g') group(e.shiftKey)
-      else if (cmd && key === 'a') select(project.objects.map((o) => o.id))
+      else if (cmd && key === 'a') select(visibleShapes(project).map((o) => o.id))
       else if (key === 'delete' || key === 'backspace') remove()
       else if (key === 'escape') {
         choose([])
@@ -418,7 +479,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const available = project.objects.some(
     (o) => project.layers.find((l) => l.id === o.layer)?.visible,
   )
-  const mismatch = project.machineId !== m.profileId
+  const mismatch = !fitsMachine(project, m)
   return (
     <>
       <header className="studio-actions row">
@@ -489,14 +550,16 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               title={
                 !available
                   ? t('studioHint')
-                  : !m.simulation
-                    ? t('error.physicalLocked')
-                    : t('review')
+                  : mismatch
+                    ? t('transferChange')
+                    : !m.simulation && !readyForWork(m)
+                      ? t('usbPrepare')
+                      : t('review')
               }
               disabled={
                 !online ||
                 busy ||
-                !m.simulation ||
+                (!m.simulation && !readyForWork(m)) ||
                 !available ||
                 errors.invalid ||
                 mismatch ||
@@ -527,9 +590,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       {!validName(project.name) && <Notice tone="error">{t('invalidName')}</Notice>}
       {mismatch && (
         <Notice tone="error">
-          {t('incompatible')}{' '}
+          {t('transferChange')}{' '}
           {canOperate && (
-            <Button onClick={() => change({ ...project, machineId: m.profileId })}>
+            <Button disabled={!online || busy} onClick={() => adapt(true)}>
               {t('useCurrent')}
             </Button>
           )}
@@ -537,6 +600,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       )}
       <div className="studio-grid" inert={busy}>
         <Bed
+          nodes={nodes}
+          locked={locked}
           key={[m.profileId, m.revision, m.offset?.[0], m.offset?.[1]].join('|')}
           project={project}
           change={change}
@@ -573,6 +638,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         </Bed>
         <DecimalScope.Provider value={errors.report}>
           <Inspector
+            nodes={nodes}
+            locked={locked}
+            lock={lock}
             invalid={errors.invalid}
             project={project}
             change={change}
@@ -582,7 +650,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             setLayer={setLayer}
             addLayer={addLayer}
             editText={(object) => write({ text: object.text, object })}
-            duplicate={clone}
+            duplicate={() => clone()}
             remove={remove}
             group={group}
             recipes={recipes ?? []}
@@ -592,6 +660,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           />
         </DecimalScope.Provider>
       </div>
+      {transfer && (
+        <TargetCopy
+          project={project}
+          dirty={dirty}
+          recipes={recipes ?? []}
+          close={() => adapt(false)}
+        />
+      )}
       {grid && <GridSettings project={project} change={change} close={() => configure(false)} />}
       {recipe && (
         <RecipeEditor initial={recipe} close={() => savePreset(undefined)} done={reload} />

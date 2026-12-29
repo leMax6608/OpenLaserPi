@@ -1,0 +1,582 @@
+import { readFile } from 'node:fs/promises'
+import type { Page } from '@playwright/test'
+import { test, expect } from './isolated'
+import { password, signed, shot, scan } from './helpers'
+
+test.use({ usbRig: true })
+const headers = { 'X-OpenLaserPi': '1' }
+async function station(page: Page, lang: 'en' | 'de' = 'en') {
+  await signed(page, lang)
+  const data = JSON.parse(await readFile('../tests/fixtures/usb-xy.json', 'utf8'))
+  const created = await page.request.post('/api/profiles', { headers, data })
+  expect(created.ok()).toBe(true)
+  const record = await created.json()
+  expect(
+    (await page.request.post('/api/profiles/' + record.id + '/select', { headers })).ok(),
+  ).toBe(true)
+  await page.goto('/#/machine')
+  return async () => (await (await page.request.get('/api/status')).json()).machine
+}
+
+test('Supervised USB via a private PTY, two enrollment stages and a confirmed job', async ({
+  page,
+  rig,
+  browser,
+}) => {
+  const machine = await station(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const modal = page.getByRole('dialog')
+  const submit = (name: string) => modal.getByRole('button', { name, exact: true })
+  const enroll = async (laser: boolean) => {
+    await button('Set up USB control').click()
+    if (laser) await modal.getByRole('combobox', { name: /^Mode/ }).selectOption('laser')
+    await modal.getByLabel('Lower left X (mm)').fill('-100')
+    await modal.getByLabel('Lower left Y (mm)').fill('-100')
+    await modal
+      .getByRole('combobox', { name: /^Dedicated USB keyboard/ })
+      .selectOption({ index: 1 })
+    await expect(submit('Read and prepare local review')).toBeDisabled()
+    for (const box of await modal.getByRole('checkbox').all()) await box.check()
+    await submit('Read and prepare local review').click()
+    await expect(modal.getByLabel('Local setup command')).toHaveValue(
+      /^sudo .*usb_setup\.py [a-f0-9]{64}$/,
+    )
+    expect((await machine()).connected).toBe(false)
+    rig.signal('approve')
+    await expect
+      .poll(
+        async () => (await (await page.request.get('/api/machine/usb/configuration')).json()).stage,
+      )
+      .toBe(laser ? 'laser' : 'motion')
+    await submit('Refresh configuration').click()
+    await button('Open USB connection').click()
+    await expect(submit('Connect and read controller')).toBeDisabled()
+    await modal.getByRole('checkbox').check()
+    await submit('Connect and read controller').click()
+    await expect.poll(async () => (await machine()).state).toBe('unreferenced')
+    await button('Home axes').click()
+    await confirm('Establish reference')
+    await expect.poll(async () => (await machine()).state).toBe('idle')
+    await expect(button('X+')).toBeEnabled()
+  }
+  const confirm = async (name: string) => {
+    const send = submit(name)
+    await expect(submit('Stop')).toBeVisible()
+    if (name === 'Resume job') await expect(submit('Resume')).toHaveCount(0)
+    await expect(modal.getByText('Press and release F8 on the Pi')).toBeVisible()
+    await expect(send).toBeDisabled()
+    await modal.getByLabel(/I am at the machine/).check()
+    await modal.getByRole('checkbox').last().check()
+    await expect(send).toBeDisabled()
+    if (name === 'Start USB job') {
+      await page.mouse.move(1, 1)
+      await page.screenshot({ path: '../.tmp/screens/usb-approval.png' })
+    }
+    await expect(modal.getByText(/^Request expires in \d+ s$/)).toBeVisible()
+    rig.signal('confirm')
+    await expect(modal.getByText(/^Confirmation expires in \d+ s$/)).toBeVisible()
+    await expect(send).toBeEnabled()
+    await send.click()
+    await expect(modal).toHaveCount(0)
+  }
+  await enroll(false)
+  await button('Controller readings').click()
+  const filter = modal.getByRole('searchbox')
+  await expect(modal.getByText('1.1h.20190825')).toBeVisible()
+  await filter.fill('$30')
+  await expect(modal.locator('tbody tr')).toHaveCount(1)
+  await expect(modal.locator('tbody tr')).toContainText('Maximum spindle value')
+  await expect(modal.locator('tbody td')).toHaveText('1000')
+  await filter.fill('steps')
+  await expect(modal.locator('tbody tr')).toHaveCount(2)
+  await scan(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await shot(page, 'usb-readings-phone')
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await shot(page, 'usb-readings')
+  const download = page.waitForEvent('download')
+  await submit('Download · JSON').click()
+  const readings = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  expect(readings.settings['30']).toBe(1000)
+  expect(Object.keys(readings).sort()).toEqual([
+    'captured',
+    'feed',
+    'firmware',
+    'minX',
+    'minY',
+    'named',
+    'origin',
+    'settings',
+  ])
+  await page.keyboard.press('Escape')
+  await button('Sign out').click()
+  await expect(modal.getByText(/Signing out ends your USB session/)).toBeVisible()
+  await submit('Cancel').click()
+  const other = await browser.newContext({
+    baseURL: rig.address,
+    viewport: { width: 390, height: 834 },
+  })
+  const phone = await other.newPage()
+  const login = await phone.request.post('/api/login', {
+    headers,
+    data: { name: 'Operator', password },
+  })
+  expect(login.ok()).toBe(true)
+  await phone.goto('/#/machine')
+  await expect(phone.getByText(/Another session controls/)).toBeVisible()
+  await expect(phone.getByRole('button', { name: 'X+', exact: true })).toBeDisabled()
+  await expect(phone.getByRole('button', { name: 'Disconnect', exact: true })).toBeEnabled()
+  await button('X+').click()
+  await confirm('Move axis')
+  await expect.poll(async () => (await machine()).position).toEqual([2, 1, 0])
+  await button('Position & frame').click()
+  await button('Rectangle').click()
+  await modal.getByLabel('Lower left corner X (mm)').fill('4')
+  await modal.getByLabel('Lower left corner Y (mm)').fill('3')
+  await modal.getByLabel('Width (mm)').fill('112')
+  await modal.getByLabel('Height (mm)').fill('8')
+  await expect(submit('Review movement')).toBeDisabled()
+  await modal.getByLabel('Width (mm)').fill('12')
+  await submit('Review movement').click()
+  await expect(modal.getByText('12.0000 × 8.0000 mm')).toBeVisible()
+  expect((await machine()).position).toEqual([2, 1, 0])
+  await confirm('Trace with output off')
+  await expect.poll(async () => (await machine()).position).toEqual([4, 3, 0])
+  await shot(page, 'usb-motion')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await shot(page, 'usb-motion-phone')
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await scan(page)
+  const source = (await readFile('../tests/fixtures/mixed.gcode', 'utf8'))
+    .split('\n')
+    .slice(1)
+    .join('\n')
+  const file = await page.request.post('/api/files', {
+    headers,
+    multipart: {
+      file: { name: 'Virtual joint.nc', mimeType: 'text/plain', buffer: Buffer.from(source) },
+    },
+  })
+  expect(file.ok()).toBe(true)
+  const job = await page.request.post('/api/jobs', {
+    headers,
+    data: { file: (await file.json()).id },
+  })
+  expect(job.ok()).toBe(true)
+  const id = (await job.json()).id
+  const path = '/#/jobs/' + id
+  await page.goto(path)
+  await button('Preflight').click()
+  await page.getByLabel(/I am present and have checked/).check()
+  await expect(button('Start USB job')).toBeDisabled()
+  await button('Frame without laser').click()
+  await confirm('Frame with output off')
+  await expect.poll(async () => (await machine()).state).toBe('idle')
+  await page.goto('/#/machine')
+  await button('Disconnect').click()
+  await expect(button('Set up USB control')).toBeEnabled()
+  await enroll(true)
+  await page.goto(path)
+  await button('Preflight').click()
+  await page.getByLabel(/I am present and have checked/).check()
+  await button('Start USB job').click()
+  await confirm('Start USB job')
+  await expect.poll(async () => (await machine()).usb.phase).toBe('running')
+  await phone.getByRole('button', { name: 'Pause', exact: true }).click()
+  await expect.poll(async () => (await machine()).state).toBe('paused')
+  await expect(phone.getByRole('button', { name: 'Resume', exact: true })).toHaveCount(0)
+  await other.close()
+  await button('Resume').click()
+  await confirm('Resume job')
+  await expect.poll(async () => (await machine()).usb.phase).toBe('running')
+  rig.signal('release')
+  await expect
+    .poll(async () => (await (await page.request.get('/api/jobs/' + id)).json()).state)
+    .toBe('completed')
+  await page.goto('/#/machine')
+  rig.signal('drop')
+  await expect.poll(async () => (await machine()).usb.uncertain).toBeTruthy()
+  await expect(page.getByText(/A stop is unconfirmed/).first()).toBeVisible()
+  await button('Review USB fault').click()
+  await modal.getByRole('checkbox').check()
+  await submit('Acknowledge isolation').click()
+  await expect.poll(async () => (await machine()).state).toBe('disconnected')
+})
+
+test('German USB review on a phone never treats the power switch as a guard', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const machine = await station(page, 'de')
+  await page.getByRole('button', { name: 'USB-Steuerung einrichten' }).click()
+  const modal = page.getByRole('dialog')
+  await expect(modal.getByText(/Über die Tastatur erkennt der Pi/)).toBeVisible()
+  await modal.getByLabel('Links unten X (mm)').fill('-100,0')
+  await modal.getByLabel('Links unten Y (mm)').fill('-100')
+  await page.screenshot({ path: '../.tmp/screens/usb-setup-phone-de.png' })
+  await page.setViewportSize({ width: 320, height: 740 })
+  expect(await modal.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+  await shot(page, 'usb-setup-narrow-de')
+  await scan(page)
+  expect((await machine()).connected).toBe(false)
+})
+
+async function surveyS30(page: Page) {
+  await signed(page, 'de')
+  const select = await page.request.post('/api/profiles/sculpfun-s30/select', { headers })
+  expect(select.ok()).toBe(true)
+  await page.goto('/#/machine')
+  await page.getByRole('button', { name: 'USB-Profil auslesen', exact: true }).click()
+  const modal = page.getByRole('dialog')
+  const button = (name: string) => modal.getByRole('button', { name, exact: true })
+  const get = async () => (await (await page.request.get('/api/status')).json()).machine
+  const devices = modal.getByLabel('Erkannte Geräte')
+  await expect(devices).toHaveValue('')
+  await devices.selectOption({ index: 1 })
+  await expect(button('Controller auslesen')).toBeDisabled()
+  await modal.getByRole('checkbox').check()
+  await modal.getByLabel('Baudrate').selectOption('57600')
+  await expect(modal.getByRole('checkbox')).not.toBeChecked()
+  await modal.getByLabel('Baudrate').selectOption('115200')
+  await modal.getByRole('checkbox').check()
+  await button('Controller auslesen').click()
+  await expect(modal.getByText('1.1h.20220925')).toBeVisible()
+  await expect(modal.getByText('Laser-Vollaussteuerung (S)')).toBeVisible()
+  await expect(modal.getByText('1000', { exact: true })).toBeVisible()
+  await expect(modal.getByText('400 × 410 mm')).toBeVisible()
+  await modal.getByLabel('Modell und Modul laut Typenschild').selectOption({ label: 'S30 · 5 W' })
+  await expect(modal.getByText('380 × 385 mm')).toBeVisible()
+  expect((await get()).profile.width).toBeNull()
+  const save = button('Kopie speichern und getrennt auswählen')
+  const width = modal.getByLabel('Breite (mm)')
+  await expect(width).toHaveValue('')
+  await modal.getByLabel('Höhe (mm)').fill('384')
+  await width.fill('400')
+  await expect(modal.getByText(/Die Maße überschreiten/)).toBeVisible()
+  await expect(save).toBeDisabled()
+  await width.fill('378,5')
+  await expect(save).toBeDisabled()
+  await modal.getByLabel(/Ich habe die XY-Schalter/).check()
+  await modal.getByLabel(/Ich habe XY-Verfahrweg/).check()
+  await expect(save).toBeEnabled()
+  await width.fill('379,5')
+  await expect(save).toBeDisabled()
+  await modal.evaluate((el) => (el.scrollTop = 0))
+  await page.mouse.move(1, 1)
+  await page.screenshot({ path: '../.tmp/screens/usb-survey-de.png' })
+  await scan(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  expect(await modal.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+  await page.screenshot({ path: '../.tmp/screens/usb-survey-phone-de.png' })
+  await modal.getByLabel(/Ich habe XY-Verfahrweg/).check()
+  await save.click()
+  await expect(modal).toHaveCount(0)
+  await expect.poll(async () => (await get()).profile.width).toBe(379.5)
+  const selected = await get()
+  expect(selected).toMatchObject({
+    state: 'disconnected',
+    connected: false,
+    simulation: false,
+    profile: {
+      manufacturer: 'SCULPFUN',
+      model: 'S30',
+      variant: 'S30 5 W',
+      module: 'S30 5 W',
+      watts: 5,
+      maxFeed: 6000,
+      maxPower: 1000,
+      port: '/dev/serial/by-id/integration',
+      firmware: '1.1h.20220925',
+      capabilities: {
+        homing: true,
+        limits: true,
+        air: false,
+        door: false,
+        localEnable: false,
+        emergencyStop: false,
+      },
+    },
+  })
+  await expect(page.getByRole('button', { name: 'USB-Steuerung einrichten' })).toBeEnabled()
+  const check = await page.request.get('/api/machine/usb/configuration')
+  expect((await check.json()).stage).toBeNull()
+  expect(
+    (await (await page.request.get('/api/profiles')).json()).find(
+      (p: { id: string }) => p.id === 'sculpfun-s30',
+    ).data,
+  ).toMatchObject({ width: null, height: null, watts: null })
+}
+
+test('S30 5 W survey, personal wood presets and Studio through the ESP32 protocol fixture', async ({
+  page,
+  rig,
+}) => {
+  await surveyS30(page)
+  const machine = async () => (await (await page.request.get('/api/status')).json()).machine
+  const modal = page.getByRole('dialog')
+  const go = async (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const submit = (name: string) => modal.getByRole('button', { name, exact: true })
+  const done = async (name: string, state = 'idle') => {
+    const button = submit(name)
+    await expect(button).toBeDisabled()
+    for (const box of await modal.getByRole('checkbox').all()) await box.check()
+    await expect(modal.getByText('F8 am Pi drücken und loslassen')).toBeVisible()
+    await expect(button).toBeDisabled()
+    rig.signal('confirm')
+    await button.click()
+    await expect(modal).toHaveCount(0)
+    await expect.poll(async () => (await machine()).state).toBe(state)
+  }
+  const install = async (laser: boolean) => {
+    await go('USB-Steuerung einrichten')
+    if (laser)
+      await modal.getByRole('combobox', { name: 'Modus', exact: true }).selectOption('laser')
+    await modal.getByLabel('Links unten X (mm)').fill('0')
+    await modal.getByLabel('Links unten Y (mm)').fill('0')
+    await modal.getByRole('combobox', { name: /^Separate USB-Tastatur/ }).selectOption({ index: 1 })
+    for (const box of await modal.getByRole('checkbox').all()) await box.check()
+    await submit('Auslesen und lokale Prüfung vorbereiten').click()
+    await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toHaveValue(
+      /^sudo .*usb_setup\.py --de [a-f0-9]{64}$/,
+    )
+    rig.signal('approve')
+    await expect
+      .poll(
+        async () => (await (await page.request.get('/api/machine/usb/configuration')).json()).stage,
+      )
+      .toBe(laser ? 'laser' : 'motion')
+    await submit('Konfiguration aktualisieren').click()
+    await go('USB-Verbindung öffnen')
+    await modal.getByRole('checkbox').check()
+    await submit('Verbinden und Controller auslesen').click()
+    await expect.poll(async () => (await machine()).state).toBe('unreferenced')
+    await go('Referenzfahrt')
+    await done('Referenz herstellen')
+  }
+  await install(false)
+  await page.setViewportSize({ width: 1366, height: 900 })
+  await page.goto('/#/materials')
+  await go('Neues Material')
+  await modal.getByLabel('Material', { exact: true }).fill('Holz')
+  await modal.getByLabel('Stärke (mm)', { exact: true }).fill('4')
+  await modal.getByRole('checkbox', { name: /Gravieren/ }).check()
+  const cut = modal.getByRole('group', { name: 'Schnitteinstellungen' })
+  const engrave = modal.getByRole('group', { name: 'Gravureinstellungen' })
+  await expect(cut.getByLabel('Leistung (%)')).toHaveValue('')
+  await cut.getByLabel('Geschwindigkeit').fill('1400')
+  await cut.getByLabel('Leistung (%)').fill('12,5')
+  await cut.getByLabel('Durchgänge').fill('2')
+  await engrave.getByLabel('Geschwindigkeit').fill('1900')
+  await engrave.getByLabel('Leistung (%)').fill('4')
+  await go('Beide Vorlagen speichern')
+  await expect(modal).toHaveCount(0)
+  await page.goto('/#/workspace/new')
+  await page.getByLabel('Projektname').fill('Virtueller USB-Test')
+  await go('Material wählen')
+  await modal.getByLabel('Material, Sorte oder Stärke suchen').fill('holz 4 mm')
+  await modal.getByLabel('Aktives Verfahren').selectOption('cut')
+  await go('Auf Ebene anwenden')
+  await expect(page.getByLabel('Leistung (%)', { exact: true })).toHaveValue('12,5')
+  await go('Gravieren')
+  await expect(page.getByLabel('Leistung (%)', { exact: true })).toHaveValue('4')
+  await go('Schneiden')
+  await go('Rechteck')
+  await go('Projekt speichern')
+  await expect(page).toHaveURL(/workspace\/[0-9a-f]{10,}/)
+  await page.reload()
+  await go('G-Code erzeugen')
+  await expect(modal.getByLabel(/^Material/)).toHaveValue('Holz · 4 mm')
+  await go('G-Code speichern')
+  const request = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/api/jobs'),
+  )
+  await go('Zur Warteschlange')
+  const job = await (await request).json()
+  const id = job.id
+  const snapshot = async () => await (await page.request.get('/api/jobs/' + id)).json()
+  const bytes = async () => (await page.request.get('/api/jobs/' + id + '/download')).text()
+  const initial = await bytes()
+  expect(initial).toContain('supervised USB')
+  expect(initial).toContain('F1400 S125')
+  expect(initial).not.toContain('simulation')
+  expect((await snapshot()).metadata.material).toBe('Holz · 4 mm')
+  const review = async () => {
+    await go('Vorprüfung')
+    await page.getByRole('checkbox', { name: /Ich bin vor Ort/ }).check()
+  }
+  await review()
+  await expect(page.getByRole('button', { name: 'USB-Auftrag starten' })).toBeDisabled()
+  await go('Rahmen ohne Laser')
+  await done('Rahmen ohne Laser abfahren')
+  await page.goto('/#/machine')
+  await go('Trennen')
+  await expect.poll(async () => (await machine()).state).toBe('disconnected')
+  await install(true)
+  await page.goto('/#/jobs/' + id)
+  await review()
+  await go('USB-Auftrag starten')
+  await done('USB-Auftrag starten')
+  await expect.poll(async () => (await snapshot()).state).toBe('completed')
+  expect(await bytes()).toBe(initial)
+  expect((await snapshot()).metadata.commission.stage).toBe('laser')
+
+  const repeated = page.waitForResponse((r) => r.url().endsWith('/api/jobs/' + id + '/repeat'))
+  await go('Erneut vormerken')
+  const copy = await (await repeated).json()
+  await expect(page).toHaveURL(new RegExp('/jobs/' + copy.id + '$'))
+  await review()
+  rig.signal('spindle')
+  await go('USB-Auftrag starten')
+  await done('USB-Auftrag starten', 'alarm')
+  const incident = page.getByRole('region', { name: 'USB-Fehlerdetails' })
+  await expect(incident.getByText('ALARM:10')).toBeVisible()
+  await expect(incident.getByText(/Spindelsteuerung/)).toBeVisible()
+  await expect(incident.getByText('Zeile 3')).toBeVisible()
+  await expect(incident.getByText('1 · 0 · 0')).toBeVisible()
+  expect((await snapshot()).state).toBe('completed')
+  expect((await snapshot()).metadata.incident).toBeUndefined()
+  await page.goto('/#/machine')
+  await expect(incident.getByText(/Spindelsteuerung/)).toBeVisible()
+  await scan(page)
+  await shot(page, 'usb-fault-de')
+  await go('USB-Protokoll')
+  await expect(modal.getByText('ALARM:10', { exact: true })).toBeVisible()
+  await expect(modal.getByText('Keine Bestätigung', { exact: true })).toBeVisible()
+  await expect(modal.getByText('Ctrl-X')).toBeVisible()
+  await scan(page)
+  await shot(page, 'usb-log-de')
+  await modal.getByLabel('Befehle oder Antworten filtern').fill('alarm')
+  await expect(modal.getByText('ALARM:10', { exact: true })).toBeVisible()
+  await expect(modal.getByText('Ctrl-X')).toHaveCount(0)
+  await modal.getByLabel('Befehle oder Antworten filtern').clear()
+  await page.setViewportSize({ width: 360, height: 790 })
+  await expect(modal.getByText('ALARM:10', { exact: true })).toBeVisible()
+  await shot(page, 'usb-log-phone-de')
+  await expect.poll(() => modal.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+  await page.keyboard.press('Escape')
+  await expect(modal).toHaveCount(0)
+  await page.goto('/#/jobs/' + copy.id)
+  await page.reload()
+  await expect(incident.getByText('ALARM:10')).toBeVisible()
+  await expect(incident.getByText('Zeile 3')).toBeVisible()
+  await go('Zeile 3 in der Datei anzeigen')
+  await expect(modal.getByText(/Zeile 3 von/)).toBeVisible()
+  await expect(modal.locator('[aria-current=true] code')).toHaveText('G21 G90 G17 G94 G54')
+  await shot(page, 'usb-incident-line-de')
+  await scan(page)
+  await page.keyboard.press('Escape')
+  await expect(incident.getByText('Zeile 3')).toBeVisible()
+})
+
+test('Transfer a virtual design to an experimental USB profile without inheriting power', async ({
+  page,
+}) => {
+  const machine = await station(page, 'de')
+  const target = await machine()
+  const original = {
+    version: 1,
+    name: 'Namensschild',
+    machineId: 'simulator',
+    layers: [
+      {
+        id: 'a',
+        name: 'Kontur',
+        process: 'cut',
+        cut: { operation: 'cut', speed: 610, power: 82, air: true, passes: 7 },
+        engrave: { operation: 'line', speed: 3100, power: 27 },
+      },
+    ],
+    objects: [
+      {
+        id: 'outline',
+        layer: 'a',
+        name: 'Umriss',
+        kind: 'rect',
+        x: 10,
+        y: 15,
+        width: 50,
+        height: 25,
+        rotation: 30,
+      },
+      {
+        id: 'text',
+        layer: 'a',
+        name: 'Markierung',
+        kind: 'ellipse',
+        x: 20,
+        y: 25,
+        width: 20,
+        height: 10,
+        override: { operation: 'line', speed: 3300, power: 94, passes: 5 },
+      },
+    ],
+  }
+  const created = await page.request.post('/api/projects', { headers, data: original })
+  expect(created.ok()).toBe(true)
+  const source = await created.json()
+  const stock = await page.request.post('/api/materials', {
+    headers,
+    data: {
+      version: 1,
+      name: 'Prüfmuster · 4 mm',
+      category: 'Holz',
+      thickness: 4,
+      personal: true,
+      settings: {
+        operation: 'cut',
+        profileId: target.profileId,
+        profileRevision: target.revision,
+        speed: 1400,
+        power: 12.5,
+        passes: 2,
+      },
+    },
+  })
+  expect(stock.ok()).toBe(true)
+  const recipe = await stock.json()
+  await page.goto('/#/workspace/' + source.id)
+  const dialog = page.getByRole('dialog')
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(btn('G-Code erzeugen')).toBeDisabled()
+  await btn('Kopie anpassen').click()
+  const save = btn('Projektkopie erstellen')
+  await expect(save).toBeDisabled()
+  const preset = dialog.getByRole('combobox', { name: /^Vektorschnitt/ })
+  await expect(preset.getByRole('option')).toHaveCount(2)
+  await expect(dialog.getByText(/^0 sichtbare/)).toBeVisible()
+  await dialog.getByRole('checkbox').check()
+  await preset.selectOption(recipe.id + ':' + recipe.revision)
+  await expect(save).toBeDisabled()
+  await expect(dialog.getByText(/1400 mm\/min · 12,5% · 2× · S125/)).toBeVisible()
+  await expect(dialog.getByText(/^1 sichtbare/)).toBeVisible()
+  await dialog.getByLabel('Name der Kopie').fill('Namensschild · USB-Probe')
+  await page.getByRole('dialog').getByLabel('Name der Kopie').blur()
+  await page.mouse.move(1, 1)
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: '../.tmp/screens/target-copy-de.png' })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await scan(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.screenshot({ path: '../.tmp/screens/target-copy-phone-de.png' })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await scan(page)
+  await dialog.getByRole('checkbox').check()
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/api/projects'),
+  )
+  await save.click()
+  const copy = await (await saved).json()
+  await expect(page).toHaveURL(new RegExp('workspace/' + copy.id + '$'))
+  await expect(dialog).toHaveCount(0)
+  expect(copy.id).not.toBe(source.id)
+  expect(copy.data.machineBinding).toMatchObject({
+    revision: target.revision,
+    profileDigest: target.profileDigest,
+  })
+  expect(copy.data.layers[0].cut).toMatchObject({ power: 12.5, speed: 1400, passes: 2, air: false })
+  expect(copy.data.layers[0].engrave).toMatchObject({ power: 0, passes: 1, air: false })
+  expect(copy.data.objects[1].override).toMatchObject({ power: 0, passes: 1, air: false })
+  expect(copy.data.objects[0]).toEqual(source.data.objects[0])
+  expect((await (await page.request.get('/api/projects/' + source.id)).json()).data).toEqual(
+    source.data,
+  )
+  expect((await machine()).connected).toBe(false)
+})

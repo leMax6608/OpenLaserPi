@@ -25,6 +25,8 @@ Die Image-Daten passen genau zu [Raspberry Pi OS Lite 64 Bit vom 24.12.2026](htt
 
 ## 2. Mit Raspberry Pi Imager schreiben
 
+Verwende **Raspberry Pi Imager 2.x**. Öffne die Liste direkt aus Setup. Bei direkter Auswahl der Datei `.img.xz` fehlen die [Informationen zur Einrichtung](https://github.com/raspberrypi/rpi-imager/blob/v2.1.0/doc/os_customisation_formats.md) für WLAN und SSH.
+
 Klicke **In Raspberry Pi Imager öffnen**. Wähle dein Pi-Modell und **OpenLaserPi**. Vergib Hostnamen, Benutzerkonto und ein eigenes Passwort. Stelle Sprache und Netzwerk ein. Aktiviere SSH möglichst mit deinem öffentlichen Schlüssel. Ohne SSH kann Setup später keine Verbindung herstellen.
 
 > [!WARNING]

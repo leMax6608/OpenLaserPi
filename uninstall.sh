@@ -9,6 +9,15 @@ if [[ $# -eq 2 && $1 == --purge && $2 == --confirm-data-loss ]]; then purge=1
 elif [[ $# -ne 0 ]]; then fail "Use --purge --confirm-data-loss to erase all local data."; fi
 require_system
 if [[ ! -f "$base/managed" ]]; then echo "No managed installation."; exit 0; fi
+# Coordinate with the local enrollment tool. Once removed the trusted
+# helper would no longer be available to revoke a dedicated keyboard ACL.
+if [[ -d $config ]]; then
+    exec 8<"$config"
+    flock -n 8 || fail "An active USB session or local review must end before removal."
+    if [[ -e "$config/commission.json" || -L "$config/commission.json" ]]; then
+        fail "Isolate the machine and revoke local permission first with sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py remove"
+    fi
+fi
 enter_maintenance
 if [[ -f $unit ]]; then systemctl disable openlaserpi; rm -f -- "$unit"; systemctl daemon-reload; fi
 rm -rf -- "$base/releases"

@@ -6,6 +6,7 @@ import { translator } from '../src/locales'
 import {
   appliedEntry,
   blankChoice,
+  convertSpeed,
   changedSettings,
   matchesMaterial,
   numeric,
@@ -193,5 +194,22 @@ describe('target PWM in the editor', () => {
     for (const ceiling of [null, 0, 65536, 1.5, NaN])
       expect(pwmTarget(16.15, ceiling)).toBeUndefined()
     for (const pct of [NaN, Infinity, -1, 100.1]) expect(pwmTarget(pct, 1000)).toBeUndefined()
+  })
+})
+
+describe('unit changes preserve the compiled feed', () => {
+  it('round-trips fractions and axis limits without overshooting', () => {
+    for (const feed of [
+      0.01, 0.0123, 1, 7, 90, 456.2137, 1400, 1900, 2200, 4999.9999, 6000, 100000,
+    ]) {
+      const seconds = convertSpeed(feed, 'mm/s')
+      expect(seconds * 60).toBeLessThanOrEqual(feed)
+      expect(convertSpeed(seconds, 'mm/min')).toEqual(feed)
+    }
+  })
+  it('rejects power below half a step on a known PWM scale', () => {
+    const draft = { ...blankChoice(true), speed: '400', power: '0,01' }
+    expect(validChoice(draft, { ...profile, maxPower: 1000 })).toBe(false)
+    expect(validChoice(draft, { ...profile, maxPower: 10000 })).toBe(true)
   })
 })

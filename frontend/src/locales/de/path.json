@@ -1,0 +1,22 @@
+{
+  "pathOpen": "Bahn prüfen",
+  "pathClose": "Bahnprüfung schließen",
+  "pathSeek": "Sichtbare Teilstrecke",
+  "pathNext": "Nächste Teilstrecke",
+  "pathPrevious": "Vorherige Teilstrecke",
+  "pathReduced": "Auszug · {i}/{total}",
+  "pathSelected": "Vorschau · {i} von {total}",
+  "pathBlock": "Block {n}",
+  "pathArc": "Bogen {i}/{n}",
+  "pathEnd": "Geschätzte Zeit bis hier",
+  "pathEndpoint": "Fahrt zentrieren",
+  "pathWork": "Arbeitskoordinaten (mm)",
+  "pathSpeed": "Programmierter Vorschub",
+  "pathRapid": "Geschätzte Eilgeschwindigkeit",
+  "pathRead": "Tippe auf eine Linie oder ziehe den Regler. Nur Vorschau.",
+  "pathEmpty": "Kein Abschnitt passt zu diesen Filtern.",
+  "pathSampled": "{shown} von {total} Teilstrecken sichtbar. Der Regler überspringt ausgelassene Fahrten. Geprüft werden alle Befehle.",
+  "pathRequested": "Angeforderte Ausgabe",
+  "pathZero": "Ausgabe aus",
+  "pathToggleSource": "Zeile {n} in der Datei anzeigen"
+}

@@ -44,7 +44,7 @@
   "guideOrigins": "Understand a rejected preflight",
   "guideOriginsText": "Check the active profile, machine and work position, unit, work zero and path limits. Even rapid moves must stay inside the travel envelope. If a file, origin, machine or server changed, regenerate the preview and request new approval. After an alarm, resolve its cause locally and use explicit recovery.",
   "guideUsb": "Identify an S30 over USB",
-  "guideUsbText": "Real motion and emission are locked. Ask a qualified operator to isolate motor and laser power before any approved USB test. Opening a port can reset a controller. Record the exact variant, firmware and travel. Connection diagnostics are read-only, administrator-only and opt-in. A profile cannot enable hardware controls.",
+  "guideUsbText": "USB discovery never opens a port. Opening one can reset the controller. Have a qualified operator isolate the motors and laser first. Verify the profile, firmware and travel. Supervised GRBL control on Linux needs a local review, a dedicated enable input and an isolated motion test before any laser work. A profile alone cannot enable motion.",
   "guideCamera": "Check a camera or a stale frame",
   "guideCameraText": "Check the source status, local permissions and frame age. Test a snapshot before calibration. Verify alignment with independent marks across the entire bed. A camera is an aid only. Keep the machine under direct supervision.",
   "guideMqtt": "Monitor with Home Assistant and MQTT",

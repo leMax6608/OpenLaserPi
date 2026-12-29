@@ -1,0 +1,15 @@
+{
+  "error.commissionChanged": "Maschine, Firmwareeinstellungen oder lokale Einrichtung haben sich geändert. Prüfe den Aufbau erneut vor Ort.",
+  "error.commissionFile": "In der lokalen Freigabedatei fehlen Angaben oder die Zugriffsrechte sind unsicher.",
+  "error.commissionProfile": "Prüfe Variante, Modul, GRBL-Version, XY-Maße, Nullpunkt, Referenzfahrt und Grenzen im Profil.",
+  "error.datumChanged": "Das Referenzsignal hat sich im Stillstand geändert. Prüfe die Position vor Ort und bestimme die Referenz erneut.",
+  "error.enableRequired": "Die lokale Freigabe oder die erforderliche Betriebsart am Gerät fehlt.",
+  "error.gpioLost": "Rückmeldung unterbrochen. Stoppe vor Ort und prüfe die unabhängige Abschaltung.",
+  "error.gpioUnavailable": "Die gewählten Rückmeldekontakte sind nicht verfügbar. Prüfe die freigegebene Installation vor Ort.",
+  "error.isolateFirst": "Prüfe vor dem Fortfahren die Schutzeinrichtungen und die unabhängige Energietrennung vor Ort.",
+  "error.keyLost": "Die lokale Bestätigung ist ausgefallen. Stoppe und prüfe die Maschine vor Ort.",
+  "error.keyUnavailable": "Prüfe die dafür vorgesehene USB-Tastatur am Server. Lass alle Tasten los und prüfe die Geräteberechtigungen.",
+  "error.localConfirm": "Bestätige die aktuelle Aktion erneut an der Maschine.",
+  "error.localStop": "Ein Softwarestopp wurde vor Ort angefordert. Prüfe die Abschaltung direkt an der Maschine.",
+  "error.lostEnable": "Die Hardwarefreigabe hat sich geändert. Stoppe vor Ort und prüfe die unabhängige Abschaltung."
+}

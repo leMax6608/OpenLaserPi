@@ -275,7 +275,15 @@ export default function Dashboard() {
     <>
       <Header
         title={t('dashboard')}
-        subtitle={t(m.simulation ? 'simulationOnly' : 'diagnosticsOnly')}
+        subtitle={t(
+          m.simulation
+            ? 'simulationOnly'
+            : m.usb?.enabled && m.profile.protocol === 'grbl'
+              ? m.usb.active
+                ? 'usbSupervised'
+                : 'usbWorkflow'
+              : 'diagnosticsOnly',
+        )}
       >
         {canOperate && (
           <Button variant="primary" onClick={() => navigate('workspace')}>

@@ -6,6 +6,7 @@ import { useApp } from '../components/context'
 import { useLang } from '../locales'
 import { Button, FileButton, Header, IconButton, Panel } from '../components/ui'
 import { stamp } from '../utils/format'
+import { fitsSummary } from '../features/studio/target'
 import type { Design, Summary } from '../features/studio/model'
 export default function Projects() {
   const { t, language } = useLang()
@@ -79,8 +80,12 @@ export default function Projects() {
               </div>
               <div>
                 {r.objects} {t('objects')} · {r.layers} {t('layers')}
-                <small className={r.machineId !== m.profileId ? 'caution' : ''}>
-                  {r.machineId === m.profileId ? m.profile.name : t('incompatible')}
+                <small className={!fitsSummary(r, m) ? 'caution' : ''}>
+                  {fitsSummary(r, m)
+                    ? m.profile.name
+                    : r.machineId === m.profileId
+                      ? t('transferOld')
+                      : t('incompatible')}
                 </small>
               </div>
               <div className="row">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, CheckCircle2, ExternalLink } from 'lucide-react'
 import { api, post } from '../api/http'
 import type { Entry, Profile } from '../api/types'
+import type { Frame } from './usb/survey'
 import { useApp } from '../components/context'
 import { Button, Field, Modal, Notice } from '../components/ui'
 import { useLang } from '../locales'
@@ -12,7 +13,6 @@ import { SettingValue } from './studio/SettingValue'
 import './simulationCopy.css'
 
 type Limits = { maxFeed: number; maxPower: number }
-type Frame = { id: string; name: string; watts: number; width: number; height: number; url: string }
 type Choices = { revision: number; frames: Frame[]; virtual: Limits }
 type Result = { profile: Entry<Profile>; presets: string[] }
 type Selection = { id: string; revision: number }

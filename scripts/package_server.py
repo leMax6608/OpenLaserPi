@@ -55,6 +55,7 @@ FILES = {
     "deployment/nginx/openlaserpi.conf",
     "deployment/raspberry-pi/maintenance.sh",
     "deployment/raspberry-pi/apply_update.py",
+    "deployment/raspberry-pi/usb_setup.py",
     "deployment/raspberry-pi/checkpoint.py",
     "deployment/raspberry-pi/offline.py",
     "deployment/raspberry-pi/runtime.sh",

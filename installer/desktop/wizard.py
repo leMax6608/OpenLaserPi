@@ -595,6 +595,10 @@ class Wizard(QWidget):
         self.lan = self.check("lan", self.t("lan"))
         self.lan.setEnabled(not host.managed)
         self.form.addWidget(label(self.t("lanHelp")))
+        self.usb = self.check("usb", self.t("usbSetup"))
+        self.usb_help = label("")
+        self.form.addWidget(self.usb_help)
+        self.usb.toggled.connect(self.reset_consent)
         self.trust = self.check("trust", self.t("trust"))
         self.trust.toggled.connect(self.can_install)
         self.lan.toggled.connect(self.reset_consent)
@@ -661,6 +665,11 @@ class Wizard(QWidget):
         mode = self.mode()
         package = self.package
         self.dependencies.setEnabled(bool(package))
+        assert self.session and self.session.host
+        issue = package.usb_issue(self.session.host, mode != "packOnPi") if package else None
+        self.usb.setChecked(False)
+        self.usb.setEnabled(bool(package) and not issue)
+        self.usb_help.setText(self.t("error." + issue if issue else "usbHelp"))
         available = False
         self.offline_name.hide()
         self.pack_help.setText(self.t("packOnline"))
@@ -780,10 +789,13 @@ class Wizard(QWidget):
         secret = self.sudo.text()
         self.sudo.setText("")
         lan = self.lan.isChecked()
+        usb = self.usb.isEnabled() and self.usb.isChecked()
         self.completed_steps = []
         self.goto(5)
         self.run(
-            lambda progress: session.install(package, secret, lan, approved, progress, pack=pack),
+            lambda progress: session.install(
+                package, secret, lan, approved, progress, pack=pack, usb=usb
+            ),
             self.success,
         )
 
@@ -826,6 +838,8 @@ class Wizard(QWidget):
         self.title.setText(self.t("finished"))
         self.description.setText(self.t("checked", version=installed.version, host=self.hostname))
         self.form.takeAt(self.form.count() - 1)
+        if installed.usb:
+            self.form.addWidget(label(self.t("usbReady")))
         self.form.addWidget(label(self.t("tunnel")))
         command = f"ssh -N -L 127.0.0.1:8787:127.0.0.1:{installed.port} -p {self.port} {self.username}@{self.hostname}"
         notice(self.form, command, "code")

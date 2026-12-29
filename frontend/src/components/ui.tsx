@@ -142,6 +142,7 @@ export function Modal({
       className={wide ? 'wide' : ''}
       onCancel={(event) => {
         event.preventDefault()
+        event.stopPropagation()
         close()
       }}
     >

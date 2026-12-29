@@ -69,22 +69,21 @@ class Principal:
     def public(self) -> dict[str, str]:
         return {k: getattr(self, k) for k in ("id", "name", "role", "language", "theme", "scope")}
 
-    def recheck(self, db: Store) -> None:
-        """Check the same session or token again after asynchronous work."""
-        check(
-            db.one(
-                """SELECT 1 FROM credentials c JOIN users u ON c.user=u.id
+    def recheck(self, db: Store) -> int:
+        """Revalidate a credential and return its actual expiry on the server."""
+        row = db.one(
+            """SELECT c.expires FROM credentials c JOIN users u ON c.user=u.id
                  WHERE c.hash=? AND c.user=? AND c.expires>? AND c.scope=?
                  AND u.role=? AND u.disabled=0""",
-                self.key,
-                self.id,
-                now(),
-                self.scope,
-                self.role,
-            ),
-            "unauthorized",
-            401,
+            self.key,
+            self.id,
+            now(),
+            self.scope,
+            self.role,
         )
+        if row is None:
+            raise Problem("unauthorized", 401)
+        return int(row["expires"])
 
     def allow(self, permission: str) -> None:
         if permission == "read":

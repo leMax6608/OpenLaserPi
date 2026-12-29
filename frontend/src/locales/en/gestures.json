@@ -1,0 +1,18 @@
+{
+  "studioScale": "Scale proportionally",
+  "studioWidth": "Resize width",
+  "studioHeight": "Resize height",
+  "studioTurn": "Rotate · Hold Shift for 15° steps",
+  "studioDragHelp": "Drag on empty space to select. Drag corners to scale, edges to stretch or the circle to rotate. Hold Shift to rotate in 15° steps.",
+  "studioPasteRemoved": "One or more source layers are hidden or missing. Restore or show them before pasting.",
+  "studioChangeLimit": "The selection would exceed the project's size or coordinate limits.",
+  "studioMultiple": "Select multiple objects",
+  "studioSelectMore": "Select more objects by tapping them. Tap again to remove an object from the selection.",
+  "studioArrangeX": "Equal horizontal gaps",
+  "studioArrangeY": "Equal vertical gaps",
+  "studioGroupSize": "Selection size",
+  "studioRatioHint": "Width and height scale together. The angle rotates around the selection center.",
+  "studioGroupAngle": "Angle change (°)",
+  "studioSpacing": "Equal gaps",
+  "studioOverlap": "The selection has too little space for equal gaps without overlap."
+}

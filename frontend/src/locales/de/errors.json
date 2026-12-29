@@ -31,7 +31,7 @@
   "error.firmware": "Die Firmware passt nicht zum Profil.",
   "error.port": "Wähle einen erkannten seriellen USB-Anschluss.",
   "error.unsafeState": "Im aktuellen Maschinenzustand ist diese Aktion gesperrt.",
-  "error.physicalLocked": "Realer Betrieb gesperrt. Es liegt keine geprüfte lokale Sicherheitskette vor.",
+  "error.physicalLocked": "Für diese Verbindung fehlt die lokale USB-Freigabe. Prüfe Installation und aktives Profil am Pi.",
   "error.resumeBlocked": "Nur nach einer regulären Pause ist Fortsetzen möglich.",
   "error.interlock": "Schutzverriegelung nicht bestätigt.",
   "error.capability": "Die gewählte Maschine unterstützt diesen Vorgang nicht.",

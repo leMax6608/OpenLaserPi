@@ -1,0 +1,183 @@
+{
+  "$defs": {
+    "Pins": {
+      "additionalProperties": false,
+      "description": "Linux line offsets on one named chip. Each signal must be physically distinct.",
+      "properties": {
+        "armed": {
+          "maximum": 1023,
+          "minimum": 0,
+          "title": "Armed",
+          "type": "integer"
+        },
+        "chip": {
+          "pattern": "^gpiochip[0-9]{1,3}$",
+          "title": "Chip",
+          "type": "string"
+        },
+        "confirm": {
+          "maximum": 1023,
+          "minimum": 0,
+          "title": "Confirm",
+          "type": "integer"
+        },
+        "datum": {
+          "anyOf": [
+            {
+              "maximum": 1023,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Datum"
+        },
+        "enable": {
+          "maximum": 1023,
+          "minimum": 0,
+          "title": "Enable",
+          "type": "integer"
+        },
+        "isolated": {
+          "maximum": 1023,
+          "minimum": 0,
+          "title": "Isolated",
+          "type": "integer"
+        },
+        "label": {
+          "pattern": "^[ -~]{1,31}$",
+          "title": "Label",
+          "type": "string"
+        },
+        "protection": {
+          "maximum": 1023,
+          "minimum": 0,
+          "title": "Protection",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chip",
+        "label",
+        "protection",
+        "enable",
+        "isolated",
+        "armed",
+        "confirm"
+      ],
+      "title": "Pins",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/leMax6608/OpenLaserPi/main/docs/api/schemas/installation-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "localKey": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Localkey"
+    },
+    "minX": {
+      "maximum": 5000,
+      "minimum": -5000,
+      "title": "Minx",
+      "type": "number"
+    },
+    "minY": {
+      "maximum": 5000,
+      "minimum": -5000,
+      "title": "Miny",
+      "type": "number"
+    },
+    "pins": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Pins"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "profileDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Profiledigest",
+      "type": "string"
+    },
+    "profileId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Profileid",
+      "type": "string"
+    },
+    "reference": {
+      "enum": [
+        "home",
+        "fixture"
+      ],
+      "title": "Reference",
+      "type": "string"
+    },
+    "reviewId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Reviewid",
+      "type": "string"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "settingsDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Settingsdigest",
+      "type": "string"
+    },
+    "stage": {
+      "enum": [
+        "motion",
+        "laser"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "usbDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Usbdigest",
+      "type": "string"
+    },
+    "version": {
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "stage",
+    "profileId",
+    "reviewId",
+    "revision",
+    "profileDigest",
+    "usbDigest",
+    "settingsDigest",
+    "reference",
+    "minX",
+    "minY"
+  ],
+  "title": "Installation",
+  "type": "object"
+}

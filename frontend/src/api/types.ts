@@ -80,7 +80,48 @@ export interface Observation {
     spindle: number
   } | null
 }
+export interface UsbIncident {
+  at: number
+  phase: string
+  dialect: 'grbl' | 'esp32' | 'unknown'
+  kind: 'alarm' | 'error' | null
+  number: number | null
+  line: number | null
+  sent: number
+  accepted: number
+  executed: number
+}
+
+export interface UsbStatus {
+  incident: UsbIncident | null
+  owned: boolean
+  sessionSeconds: number | null
+  sampleMs: number | null
+  steps: [number, number] | null
+  reviewMs: number
+  confirmationMs: number
+  enabled: boolean
+  active: boolean
+  stage: 'motion' | 'laser' | null
+  method: 'key' | 'gpio' | null
+  reference: 'home' | 'fixture' | null
+  phase: string | null
+  controller: string | null
+  raw: number[] | null
+  levels: Record<
+    'protection' | 'enable' | 'isolated' | 'armed' | 'confirm' | 'datum',
+    boolean
+  > | null
+  request: string | null
+  requestId: string | null
+  confirmed: boolean
+  uncertain: boolean
+  resume: boolean
+  feedLimit: number | null
+}
 export interface Machine {
+  profileDigest: string
+  usb?: UsbStatus
   state: string
   profile: Profile
   profileId: string
@@ -190,6 +231,17 @@ export interface ExportReview {
   sValueMax: number | null
   placement: { profile: string; revision: number; position: number[]; offset: number[] } | null
 }
+// Kept parallel to segments for compatibility with the v1 coordinate array.
+export type PathTrace = [
+  source: number,
+  seconds: number,
+  effectiveS: number,
+  spindle: number,
+  motion: number,
+  air: boolean,
+  part: number,
+  parts: number,
+]
 export interface Preview {
   program?: Program
   bounds: Bounds
@@ -201,6 +253,8 @@ export interface Preview {
   maxFeed: number
   maxPower: number
   segments: Segment[]
+  trace?: PathTrace[]
+  segmentCount?: number
   sampled: boolean
   layers: string[]
   offset: number[]
@@ -230,7 +284,8 @@ export interface JobDetails extends Job {
     material: string
     project: string
     size: number
-    simulationRate?: number
+    incident?: UsbIncident
+    simulationRate?: number | null
     review?: ExportReview
     source: Record<string, unknown>
   }

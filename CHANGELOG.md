@@ -11,13 +11,16 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 - Review up to ten earlier versions of a [material preset](docs/getting-started/studio.md#compare-a-preset-with-earlier-settings) or [machine profile](docs/api/profiles.md). Compare changes and restore a revision without overwriting its history.
 - Create a virtual bed from measured or documented dimensions. Copy selected presets to try them in simulation. Keep [equipment notes](docs/hardware/validation.md#using-the-local-log) and host measurements in a private log.
 - Compare [exported G-code](docs/integrations/lightburn.md) to a saved preset without changing the instructions. Check the starting position and controller power range again before simulation.
+- Add [supervised USB control](docs/hardware/usb-control.md) for selected GRBL 1.1 XY controllers, including a [version-specific SCULPFUN protocol](docs/hardware/grbl-esp32.md). Separate local hardware enrollment, motion qualification and job approvals are required. No physical laser has been tested.
+- Drag, scale, align and rotate selections, edit individual nodes, separate contours and optionally [cut openings first](docs/getting-started/studio.md#cut-openings-before-the-outside-edge).
+- Inspect planned moves, original code and fault lines. Bind physical exports to their reviewed installation and copy projects to a different profile with a fresh process review.
 - Check [camera alignment](docs/integrations/cameras.md#calibration) with independent reference marks and export the measured offsets.
 
 ### Changed
 
 - [Native rollback](docs/installation/recovery.md#native-rollback) restores encrypted checkpoints including files and captures. The installer keeps a recovery copy of newer work. Restoring resets access, pauses integrations and selects simulation.
 - Machine-specific presets refer to a reviewed profile revision. A profile change requires a fresh review. Imported test claims reset to untested. Profile exports omit local port names and notes by default.
-- USB inspection lists the intended reads. FluidNC version reports and grblHAL identification use separate parsers. Physical motion and laser output remain locked.
+- USB inspection lists the intended reads. FluidNC version reports and grblHAL identification use separate parsers. Simulation remains the default. The native Linux control option requires a separate on-site review.
 
 ### Fixed
 

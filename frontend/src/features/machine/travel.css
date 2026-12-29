@@ -1,0 +1,108 @@
+.travel-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.travel-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px 12px;
+}
+.travel-map {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 12px;
+  width: 100%;
+  display: block;
+  cursor: crosshair;
+}
+.travel-map svg {
+  display: block;
+  width: 100%;
+  height: 250px;
+  overflow: visible;
+}
+.travel-legend,
+.travel-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.travel-legend span,
+.travel-picker .switch button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.travel-legend i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.travel-legend span:last-child i {
+  background: none;
+  border: 2px solid var(--accent);
+}
+.travel-picker .kv > div {
+  padding: 6px 0;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+.travel-picker .kv dd {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.travel-readout {
+  padding: 11px 14px;
+  background: var(--panel);
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+}
+.travel-readout b {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+}
+@media (max-width: 680px) {
+  .travel-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .travel-map svg {
+    height: min(185px, 24vh);
+  }
+  .travel-picker .switch {
+    width: 100%;
+  }
+  .travel-picker .switch button {
+    flex-grow: 1;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 680px) {
+  .travel-actions {
+    position: sticky;
+    bottom: -16px;
+    background: var(--surface);
+    box-shadow: 0 16px 0 var(--surface);
+    z-index: 2;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+  }
+  .travel-actions button {
+    flex-grow: 1;
+    justify-content: center;
+  }
+  .travel-picker input {
+    scroll-margin-block: 90px;
+  }
+}

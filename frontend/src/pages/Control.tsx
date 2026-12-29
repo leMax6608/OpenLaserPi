@@ -17,7 +17,10 @@ import { Position, Metrics } from '../components/Position'
 import { JobReadout, MachineState } from '../components/Status'
 import { useLang } from '../locales'
 import { stamp } from '../utils/format'
+import { UsbPanel } from '../features/usb/UsbPanel'
 import { Inspection } from '../features/Inspection'
+import { jogIssue } from '../features/machine/travel'
+import { TravelPicker } from '../features/machine/TravelPicker'
 
 export default function Control() {
   const { t, language, number, decimal } = useLang()
@@ -39,7 +42,7 @@ export default function Control() {
   const rotary = m.profile.axes === 'XYA'
   const length = inches ? 25.4 : 1
   const factor = unit === 'mm/s' ? 60 : length
-  const maximum = m.profile.maxFeed ?? 0
+  const maximum = m.usb?.feedLimit ?? m.profile.maxFeed ?? 0
   const validLinear = speed >= 1 && speed <= maximum
   const validAngle = !rotary || (angularSpeed >= 1 && angularSpeed <= 3600)
   const ready = validLinear && validAngle
@@ -53,24 +56,31 @@ export default function Control() {
   const [query, choose] = useState('?')
   const [log, display] = useState<{ time: number; command: string; reply: string }[]>([])
   const [failure, setFailure] = useState('alarm')
-  const idle = online && m.state === 'idle' && canOperate
+  const free =
+    online && m.state === 'idle' && canOperate && m.connected && (m.simulation || !!m.usb?.owned)
+  const idle = free && (m.simulation || !m.air)
+  const smallStep = !!m.usb?.steps?.some((steps) => steps * delta < 1)
   const jog = (axis: string, sign: number) =>
     control('jog', { axis, delta: sign * (axis === 'A' ? angle : delta), ...motion })
   const refresh = async () => display(await api('/machine/log'))
   return (
     <>
       <Header title={t('machine')} subtitle={m.profile.name}>
-        {m.simulation && <MachineState />}
+        <MachineState />
         {admin && <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>}
       </Header>
-      {!m.simulation ? (
-        <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
-      ) : (
+      {!m.simulation && <UsbPanel />}
+      {!m.simulation
+        ? !m.usb?.active &&
+          !m.fault && <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
+        : null}
+      {(m.simulation || (m.usb?.active && m.connected && m.state !== 'unreferenced')) && (
         <div className="two-col control-layout">
           <div className="stack">
             <Panel
               title={t('manual')}
               action={
+                m.simulation &&
                 canOperate &&
                 online &&
                 !m.fault && (
@@ -83,7 +93,19 @@ export default function Control() {
                 )
               }
             >
-              {!idle && <p>{t(!canOperate ? 'readOnly' : 'needIdle')}</p>}
+              {!idle && (
+                <p>
+                  {t(
+                    !canOperate
+                      ? 'readOnly'
+                      : m.usb?.active && !m.usb.owned
+                        ? 'error.usbOwner'
+                        : m.air
+                          ? 'error.airActive'
+                          : 'needIdle',
+                  )}
+                </p>
+              )}
               <div className="jog-position" aria-label={t('workPosition')} role="group">
                 <small>{t('workPosition')}</small>
                 <div className="row between">
@@ -110,18 +132,22 @@ export default function Control() {
                       ['X', 1, ArrowRight, 'right'],
                       ['Y', -1, ArrowDown, 'down'],
                     ] as const
-                  ).map(([axis, sign, Icon, where]) => (
-                    <Button
-                      key={where}
-                      className={where}
-                      disabled={!ready}
-                      onClick={() => jog(axis, sign)}
-                    >
-                      <Icon />
-                      {axis}
-                      {sign === 1 ? '+' : '−'}
-                    </Button>
-                  ))}
+                  ).map(([axis, sign, Icon, where]) => {
+                    const issue = idle ? jogIssue(m, axis, sign * delta) : ''
+                    return (
+                      <Button
+                        key={where}
+                        className={where}
+                        disabled={!ready || !!issue}
+                        title={issue ? t(issue) : undefined}
+                        onClick={() => jog(axis, sign)}
+                      >
+                        <Icon />
+                        {axis}
+                        {sign === 1 ? '+' : '−'}
+                      </Button>
+                    )
+                  })}
                   <Button
                     className="center"
                     title={t(m.profile.capabilities.homing ? 'home' : 'unsupportedHome')}
@@ -208,7 +234,14 @@ export default function Control() {
                 </div>
               </fieldset>
               {rotary && <small>{t('rotaryLimit')}</small>}
+              {smallStep && idle && <small role="status">{t('jogShort')}</small>}
               <div className="row">
+                <TravelPicker
+                  enabled={idle && validLinear}
+                  speed={speed}
+                  unit={unit}
+                  step={delta}
+                />
                 <Button disabled={!idle} onClick={() => control('origin')}>
                   <Crosshair />
                   {t('origin')}
@@ -219,7 +252,7 @@ export default function Control() {
                 </Button>
                 {m.profile.capabilities.air && (
                   <Button
-                    disabled={!idle}
+                    disabled={!free}
                     aria-pressed={!!m.air}
                     onClick={() => control('air', { enabled: !m.air })}
                   >
@@ -228,7 +261,7 @@ export default function Control() {
                 )}
               </div>
             </Panel>
-            {canOperate && (
+            {canOperate && m.simulation && (
               <Panel
                 className="console-panel"
                 title={
@@ -283,7 +316,7 @@ export default function Control() {
               <Metrics />
               <JobReadout />
             </Panel>
-            {admin && (
+            {admin && m.simulation && (
               <Panel title={t('inject')} className="inject-panel">
                 <div className="row">
                   <select

@@ -1,0 +1,130 @@
+"""Control only an internal terminal pair through Playwright's private stdin pipe."""
+
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+from unittest.mock import patch
+
+from openlaserpi.core import Problem
+from openlaserpi.machine import usb
+from openlaserpi.safety import commission, enrollment
+from openlaserpi.transport.grbl_channel import Channel
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+from usb_lab import PORT, PROFILE, Lab, esp32_peer  # noqa: E402
+
+KEY = "f" * 64
+DEVICES = [{**PORT, "description": "Virtual USB test device"}]
+
+
+class Fixture:
+    def __init__(self, root):
+        self.root = root
+        self.record = None
+        self.lab = None
+
+    def installed(self):
+        if self.record is None:
+            raise Problem("physicalLocked", 403)
+        return self.record
+
+    def measure(self, profile, expected):
+        assert profile.port == PROFILE.port and expected == DEVICES[0]
+        lab = Lab()
+        try:
+            if profile.model == "S30":
+                esp32_peer(lab.peer)
+            else:
+                assert profile == PROFILE
+            channel = Channel(lab.link, lambda: None, lambda _: None)
+            evidence = channel.identify(settle=0)
+            assert all(
+                cmd in ("?", "$G", "$I", "$#", "$N", "$$")
+                or cmd.startswith("[")
+                and cmd.endswith("]")
+                and "=" not in cmd
+                for cmd in lab.peer.events
+            )
+            return {
+                "settings": evidence.settings,
+                "firmware": evidence.firmware,
+                "state": evidence.report.state,
+                "named": evidence.named,
+                "settingsDigest": commission.settings_digest(evidence.settings, evidence.named),
+                "usbDigest": commission.usb(expected),
+                "position": evidence.report.machine,
+                "origin": evidence.origin,
+            }
+        finally:
+            lab.dispose()
+
+    def run(self, box, record, profile):
+        try:
+            assert record == self.record and profile.port == PROFILE.port
+            record.bind(record.profileId, record.revision, profile)
+            lab = self.lab = Lab(record)
+            if profile.model == "S30":
+                esp32_peer(lab.peer)
+            else:
+                assert profile == PROFILE
+                lab.peer.skip = "G1X7Y6F600S300"
+            try:
+                usb.serve(box, record, profile, lab, settle=0.0)
+            finally:
+                self.lab = None
+                lab.dispose()
+        finally:
+            box.ended.set()
+
+    def signal(self, line):
+        if line == b"approve":
+            candidate = enrollment.Candidate.model_validate_json(
+                (self.root / "private" / enrollment.PENDING).read_bytes()
+            )
+            assert (
+                self.lab is None
+                and candidate.profile.port == PROFILE.port
+                and candidate.record.localKey == KEY
+            )
+            candidate.verify()
+            self.record = candidate.record
+        elif line == b"confirm":
+            self.lab.keys.click()
+        elif line == b"spindle":
+            self.lab.peer.overrides["G21G90G17G94G54"] = ["ALARM:10"]
+        elif line == b"release":
+            self.lab.peer.release.set()
+        elif line == b"drop":
+            self.lab.unplug()
+        elif line == b"stop":
+            self.lab.keys.send(1, 1)
+        else:
+            raise ValueError("Invalid virtual fixture signal")
+
+    def watch(self, server):
+        try:
+            for line in sys.stdin.buffer:
+                self.signal(line.strip())
+        finally:
+            server.should_exit = True
+
+
+@contextmanager
+def laboratory(root):
+    fixture = Fixture(root)
+    with (
+        patch("openlaserpi.api.machine.ports", return_value=DEVICES),
+        patch("openlaserpi.api.usb.ports", return_value=DEVICES),
+        patch("openlaserpi.transport.serial.ports", return_value=[]),
+        patch("openlaserpi.transport.local.attach", side_effect=AssertionError),
+        patch.object(commission, "installed", fixture.installed),
+        patch.object(
+            enrollment,
+            "available_keys",
+            return_value=[{"id": KEY, "event": "event-test", "name": "Virtual F8 test input"}],
+        ),
+        patch.object(enrollment.local_key, "check_access", return_value=None),
+        patch.object(enrollment, "measure", fixture.measure),
+        patch.object(usb, "run_usb", fixture.run),
+    ):
+        yield fixture

@@ -1,3 +1,5 @@
+import { bounds } from './plane'
+export { bounds }
 import type { Entry, Profile } from '../../api/types'
 import type { Translate } from '../../locales'
 
@@ -77,6 +79,7 @@ export interface Layer {
   name: string
   visible: boolean
   process: 'cut' | 'engrave'
+  insideFirst?: boolean
   cut: Process
   engrave: Process
 }
@@ -84,7 +87,9 @@ export interface Guide {
   axis: 'X' | 'Y'
   position: number
 }
+export type MachineBinding = { revision: number; profileDigest: string }
 export interface Design {
+  machineBinding?: MachineBinding | null
   version: 1
   name: string
   machineId: string
@@ -97,6 +102,8 @@ export interface Design {
   notes: string
 }
 export interface Summary {
+  machineRevision?: number | null
+  profileDigest?: string | null
   id: string
   name: string
   machineId: string
@@ -233,7 +240,8 @@ export function compatible(p: Process, profile: Profile, key: string, revision =
     (!p.module || p.module === profile.module) &&
     (!p.air || profile.capabilities.air) &&
     pwmTarget(p.power, profile.maxPower) !== undefined &&
-    p.speed > 0 &&
+    (!p.power || pwmTarget(p.power, profile.maxPower)! > 0) &&
+    p.speed * (p.unit === 'mm/s' ? 60 : 1) >= 0.01 &&
     p.speed * (p.unit === 'mm/s' ? 60 : 1) <= (profile.maxFeed ?? 0)
   )
 }
@@ -254,46 +262,87 @@ export function applyPreset(layer: Layer, recipe: Recipe, row?: Entry<Recipe>): 
 export function effective(o: Shape, layer: Layer) {
   return o.override || layer[layer.process]
 }
-export function bounds(objects: Shape[]) {
-  let minX = Infinity,
-    minY = Infinity,
-    maxX = -Infinity,
-    maxY = -Infinity
+// Treat each group as one item. Aligning or distributing a selection must
+// never collapse the geometry within a group.
+export function unitsOf(objects: Shape[]) {
+  const groups = new Map<string, Shape[]>()
   for (const o of objects) {
-    const angle = (o.rotation * Math.PI) / 180
-    const w = Math.abs(Math.cos(angle)) * o.width + Math.abs(Math.sin(angle)) * o.height
-    const h = Math.abs(Math.sin(angle)) * o.width + Math.abs(Math.cos(angle)) * o.height
-    const cx = o.x + o.width / 2,
-      cy = o.y + o.height / 2
-    minX = Math.min(minX, cx - w / 2)
-    maxX = Math.max(maxX, cx + w / 2)
-    minY = Math.min(minY, cy - h / 2)
-    maxY = Math.max(maxY, cy + h / 2)
+    const key = o.group ? 'g:' + o.group : 'o:' + o.id
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(o)
   }
-  return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY }
+  return [...groups.values()].map((items) => ({ items, box: bounds(items) }))
 }
-export function align(objects: Shape[], key: string): Shape[] {
-  const box = bounds(objects)
-  return objects.map((o) => {
-    const b = bounds([o])
-    const dx =
-      key === 'alignLeft'
-        ? box.minX - b.minX
-        : key === 'alignRight'
-          ? box.maxX - b.maxX
-          : key === 'alignCenterX'
-            ? box.minX + box.width / 2 - b.minX - b.width / 2
-            : 0
-    const dy =
-      key === 'alignBottom'
-        ? box.minY - b.minY
-        : key === 'alignTop'
-          ? box.maxY - b.maxY
-          : key === 'alignCenterY'
-            ? box.minY + box.height / 2 - b.minY - b.height / 2
-            : 0
-    return { ...o, x: round(o.x + dx), y: round(o.y + dy) }
-  })
+export function arrange(objects: Shape[], key: string): Shape[] | undefined {
+  const selection = bounds(objects)
+  const items = unitsOf(objects)
+  const moved = new Map<string, Shape>()
+  function move(group: Shape[], dx: number, dy: number) {
+    for (const o of group) moved.set(o.id, { ...o, x: round(o.x + dx), y: round(o.y + dy) })
+  }
+  if (key === 'studioArrangeX' || key === 'studioArrangeY') {
+    if (items.length < 3) return objects
+    const horizontal = key === 'studioArrangeX'
+    const edge = horizontal ? 'minX' : 'minY'
+    const size = horizontal ? 'width' : 'height'
+    items.sort((a, b) => a.box[edge] - b.box[edge])
+    const used = items.reduce((sum, item) => sum + item.box[size], 0)
+    const gap = (selection[size] - used) / (items.length - 1)
+    if (gap < -1e-8) return
+    let at = selection[edge]
+    for (const { items: group, box } of items) {
+      const delta = at - box[edge]
+      move(group, horizontal ? delta : 0, horizontal ? 0 : delta)
+      at += box[size] + gap
+    }
+  } else {
+    for (const { items: group, box: b } of items) {
+      const dx =
+        key === 'alignLeft'
+          ? selection.minX - b.minX
+          : key === 'alignRight'
+            ? selection.maxX - b.maxX
+            : key === 'alignCenterX'
+              ? selection.minX + selection.width / 2 - b.minX - b.width / 2
+              : 0
+      const dy =
+        key === 'alignBottom'
+          ? selection.minY - b.minY
+          : key === 'alignTop'
+            ? selection.maxY - b.maxY
+            : key === 'alignCenterY'
+              ? selection.minY + selection.height / 2 - b.minY - b.height / 2
+              : 0
+      move(group, dx, dy)
+    }
+  }
+  return objects.map((o) => moved.get(o.id)!)
+}
+export function align(objects: Shape[], key: string) {
+  return arrange(objects, key) ?? objects
+}
+export function withinProjectLimits(p: Design) {
+  if (p.layers.length > 64 || p.objects.length > 1000) return false
+  let pixels = 0,
+    points = 0
+  for (const o of p.objects) {
+    pixels += o.image?.pixels.length ?? 0
+    for (const sub of o.paths) points += sub.length
+    if (
+      o.width > 5000 ||
+      o.height > 5000 ||
+      o.width <= 0 ||
+      o.height <= 0 ||
+      Math.abs(o.x) > 10000 ||
+      Math.abs(o.y) > 10000 ||
+      Math.abs(o.rotation) > 3600 ||
+      !Number.isFinite(o.x + o.y + o.width + o.height + o.rotation) ||
+      points > 80000 ||
+      pixels > 2400000
+    )
+      return false
+  }
+  return true
 }
 export function members(objects: Shape[], key: string) {
   const group = objects.find((o) => o.id === key)?.group

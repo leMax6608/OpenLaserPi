@@ -29,6 +29,8 @@ STAGES = {
 }
 ERRORS = {
     "platform",
+    "usbRelease",
+    "usbAcl",
     "packPlatform",
     "prerequisites",
     "sudo",
@@ -62,6 +64,7 @@ class Host:
     managed: bool
     codename: str
     runtime: bool
+    acl: bool
 
     def platform(self) -> Platform:
         if not self.runtime:
@@ -79,6 +82,7 @@ class Host:
                 or not re.fullmatch(r"\d+\.\d+\.\d+", host.python)
                 or not re.fullmatch(r"[a-z0-9._-]{0,40}", host.codename)
                 or type(host.runtime) is not bool
+                or type(host.acl) is not bool
                 or type(host.free) is not int
                 or type(host.sudo) is not bool
                 or type(host.managed) is not bool
@@ -106,9 +110,10 @@ class Installed:
     version: str
     lan: bool
     port: int
+    usb: bool = False
 
     @classmethod
-    def read(cls, record: dict[str, Any], version: str) -> "Installed":
+    def read(cls, record: dict[str, Any], version: str, *, usb: bool = False) -> "Installed":
         port = record.get("port")
         if (
             record.get("ok") is not True
@@ -116,15 +121,24 @@ class Installed:
             or type(port) is not int
             or not 1 <= port <= 65535
             or type(record.get("lan")) is not bool
+            or type(record.get("usb")) is not bool
+            or (usb and not record["usb"])
         ):
             raise Failure("health")
-        return cls(version, record["lan"], port)
+        return cls(version, record["lan"], port, record["usb"])
 
 
 @dataclass(frozen=True)
 class Package:
     release: releases.Release
     file: Path | None = None
+
+    def usb_issue(self, host: Host, offline: bool) -> str | None:
+        if releases.version_key(self.release.version) < releases.version_key("0.1.0-alpha.2"):
+            return "usbRelease"
+        if offline and not host.acl:
+            return "usbAcl"
+        return None
 
     @classmethod
     def local(cls, file: Path, sha: str) -> "Package":
@@ -250,10 +264,16 @@ class Session:
         progress: Progress = ignore,
         *,
         pack: Pack | None = None,
+        usb: bool = False,
     ) -> Installed:
         host = self.host
-        if not approved or host is None:
+        if approved is not True or host is None or type(usb) is not bool or type(lan) is not bool:
             raise Failure("consent")
+        if usb and (issue := package.usb_issue(host, pack is not None)):
+            raise Failure(issue)
+        mode = "lan" if lan and not host.managed else "local"
+        if usb:
+            mode += "-usb"
         if not host.sudo and not password:
             raise Failure("sudo")
         release = package.release
@@ -313,14 +333,14 @@ class Session:
                                 folder,
                                 release.sha256,
                                 release.version,
-                                "lan" if lan and not host.managed else "local",
+                                mode,
                                 *([pack.digest] if pack else []),
                             ],
                             progress,
                             True,
                             "" if host.sudo else password,
                         )
-                        installed = Installed.read(response, release.version)
+                        installed = Installed.read(response, release.version, usb=usb)
                         progress("done", 100)
                         return installed
                     finally:

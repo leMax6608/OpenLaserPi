@@ -14,6 +14,7 @@ from openlaserpi.controllers.simulator import Failure
 from openlaserpi.core import Model, Problem, check
 from openlaserpi.database.revisions import Restore
 from openlaserpi.machine.owner import State
+from openlaserpi.machine.travel import TravelTarget
 from openlaserpi.transport.serial import planned_queries, ports
 
 router = APIRouter(prefix="/api", tags=["machine"])
@@ -32,7 +33,10 @@ class Command(Model):
         "return",
         "air",
         "jog",
+        "moveTo",
+        "dryFrame",
     ]
+    target: TravelTarget | None = None
     axis: Literal["X", "Y", "Z", "A"] = "X"
     delta: float = 0
     speed: float = 600
@@ -58,7 +62,7 @@ class Inspection(Model):
 
 @router.get("/status")
 async def status(who: Reader, request: Request):
-    return request.app.state.service.snapshot()
+    return request.app.state.service.snapshot(who)
 
 
 @router.post("/machine/control")
@@ -66,6 +70,9 @@ async def control(data: Command, who: Operator, request: Request):
     svc = request.app.state.service
     check(not svc.maintenance or data.action in ("abort", "pause"), "maintenance", 503)
     try:
+        if not svc.machine.profile.simulated and data.action in ("pause", "abort"):
+            svc.machine.usb.interrupt(who, data.action)
+            return svc.snapshot(who)
         # A stale browser must not release a later hold or move a different selection.
         # A stop attempt remains available even when telemetry has been lost.
         if data.action not in ("pause", "abort"):
@@ -75,7 +82,11 @@ async def control(data: Command, who: Operator, request: Request):
                 "changedState",
                 409,
             )
-        svc.machine.control(actor=who.id, **data.model_dump(exclude={"epoch", "instance"}))
+        svc.machine.control(
+            actor=who.id,
+            target=data.target,
+            **data.model_dump(exclude={"epoch", "instance", "target"}),
+        )
         if data.action in ("pause", "resume"):
             svc.jobs.checkpoint()
     except sqlite3.Error as exc:
@@ -84,7 +95,7 @@ async def control(data: Command, who: Operator, request: Request):
     except Problem as exc:
         svc.db.audit(who.id, "control." + data.action, svc.machine.key, exc.code)
         raise
-    return svc.snapshot()
+    return svc.snapshot(who)
 
 
 @router.get("/machine/log")
@@ -105,7 +116,7 @@ async def inject(data: Inject, who: Administrator, request: Request):
     svc = request.app.state.service
     svc.machine.inject(data.kind)
     svc.db.audit(who.id, "inject", data.kind)
-    return svc.snapshot()
+    return svc.snapshot(who)
 
 
 class SavedReport(Model):
@@ -262,12 +273,19 @@ async def delete_profile(key: str, revision: int, who: Administrator, request: R
 
 @router.post("/profiles/{key}/select")
 async def select_profile(
-    key: str, who: Administrator, request: Request, revision: int | None = None
+    key: str,
+    who: Administrator,
+    request: Request,
+    revision: int | None = None,
+    instance: str | None = None,
+    epoch: int | None = None,
 ):
     svc = request.app.state.service
+    if instance is not None or epoch is not None:
+        check(instance == svc.instance and epoch == svc.machine.epoch, "changedState", 409)
     if revision is not None:
         check(svc.db.record("profiles", key)["revision"] == revision, "conflict", 409)
     svc.machine.select(key)
     svc.db.set("profile", key)
     svc.db.audit(who.id, "profile.select", key)
-    return svc.snapshot()
+    return svc.snapshot(who)

@@ -195,7 +195,7 @@ export function Inspection() {
     })
   return (
     <Panel title={t('diagnostics')}>
-      <Notice>{t('diagnosticsOnly')}</Notice>
+      <Notice>{t('usbReadOnly')}</Notice>
       <div className={m.observation ? 'usb-sampling' : ''}>
         <KeyValue
           items={[

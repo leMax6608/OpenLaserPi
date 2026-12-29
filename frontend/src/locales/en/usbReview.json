@@ -1,0 +1,7 @@
+{
+  "unreferenced": "Reference required",
+  "error.usbReviewExpired": "This operation has changed or expired. Review it again at the machine.",
+  "error.usbSession": "USB control requires a signed-in operator at the machine.",
+  "error.usbOwner": "Continue in the session that opened this connection. An operator can stop or close an idle connection.",
+  "error.motionOnly": "This installation is approved for isolated motion only. Jobs with laser output require a separate local review."
+}

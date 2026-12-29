@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Generate the isolated VM's first-boot settings with Imager's own code
+        run: docker build --progress plain -o type=local,dest=.tmp/guest-data scripts/imager/seed
       - name: Load the local catalog in the official Imager without drive access
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}

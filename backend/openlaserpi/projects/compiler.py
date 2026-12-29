@@ -1,11 +1,10 @@
-"""Compile immutable, explicit laser-mode programs for the simulation gate."""
+"""Compile immutable laser-mode programs against the selected machine context."""
 
 import base64
 import io
 import math
 import unicodedata
 from collections.abc import Iterator
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from PIL import Image
@@ -14,17 +13,23 @@ from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import Problem, check
 from openlaserpi.gcode.model import Context
 from openlaserpi.gcode.preview import preview
-from openlaserpi.materials.schema import Process
+from openlaserpi.materials.schema import Process, pwm
+from openlaserpi.projects.cut_order import MAX_CONTOURS, Budget, plan
 from openlaserpi.projects.geometry import Path, order, outlines, scanlines, transform
-from openlaserpi.projects.schema import Layer, Pattern, Point, Project, Raster, Shape
+from openlaserpi.projects.schema import (
+    Layer,
+    MachineBinding,
+    Pattern,
+    Point,
+    Project,
+    Raster,
+    Shape,
+)
+from openlaserpi.safety.commission import identity
 
 
 def fmt(value: float) -> str:
     return f"{value:.4f}".rstrip("0").rstrip(".") if abs(value) >= 0.00005 else "0"
-
-
-def pwm(percent: float, maximum: int) -> int:
-    return int((Decimal(str(percent)) * maximum / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def normal(value: str) -> str:
@@ -83,9 +88,13 @@ class Compiler:
         self.at: Point = (ctx.position[0] - ctx.offset[0], ctx.position[1] - ctx.offset[1])
         self.count = 0
         self.segments = 0
+        self.blocks = 0
+        self.sequence: list[dict[str, Any]] = []
+        self.budget = Budget()
 
     def emit(self, code: str) -> None:
         self.count += 1
+        self.blocks += int(not code.startswith(";"))
         check(self.count <= 250000 and self.out.tell() + len(code) + 1 <= self.max_size, "limit")
         self.out.write(code + "\n")
 
@@ -100,10 +109,10 @@ class Compiler:
             self.emit(f"G0 {axes} S0")
         self.at = to
 
-    def vectors(self, paths: list[Path], settings: Process) -> None:
+    def vectors(self, paths: list[Path], settings: Process, first: int = 0) -> None:
         output = order(paths, self.at) if settings.optimize else iter(paths)
         power = pwm(settings.power, self.ctx.power)
-        for i, path in enumerate(output):
+        for i, path in enumerate(output, first):
             if settings.direction == "reverse" or (settings.direction == "alternate" and i % 2):
                 path = path[::-1]
             self.move(path[0])
@@ -112,9 +121,40 @@ class Compiler:
                 self.move(pt, settings, power)
             self.emit("M5 S0")
 
-    def object(self, obj: Shape, settings: Process) -> None:
+    def verify_settings(self, settings: Process) -> None:
         settings.verify(self.profile, self.key)
         settings.check_revision(self.revision)
+        check(settings.feed <= self.ctx.feed, "feed")
+        check(not settings.power or pwm(settings.power, self.ctx.power) > 0, "powerResolution")
+
+    def inside(self, layer: Layer, objects: list[Shape]) -> None:
+        air = False
+        for index, (depth, cut) in enumerate(plan(layer, objects, self.at, self.budget)):
+            check(len(self.sequence) < MAX_CONTOURS, "cutComplex")
+            settings = cut.settings
+            self.verify_settings(settings)
+            if settings.air != air:
+                self.emit("M8" if settings.air else "M9")
+                air = settings.air
+            first = self.blocks + 1
+            for _ in range(settings.passes):
+                self.vectors([cut.path], settings, index)
+            self.sequence.append(
+                {
+                    "layer": layer.id,
+                    "object": cut.object_id,
+                    "contour": cut.contour,
+                    "depth": depth,
+                    "passes": settings.passes,
+                    "first": first,
+                    "last": self.blocks,
+                }
+            )
+        if air:
+            self.emit("M9")
+
+    def object(self, obj: Shape, settings: Process) -> None:
+        self.verify_settings(settings)
         if settings.air:
             self.emit("M8")
         if settings.operation == "raster":
@@ -140,8 +180,22 @@ class Compiler:
 
     def generate(self, project: Project) -> tuple[bytes, dict[str, Any]]:
         check(project.machineId == self.key, "profileMismatch")
-        check(self.profile.simulated, "physicalLocked", 403)
-        self.emit("; OpenLaserPi v1 / simulation / GRBL 1.1 laser mode")
+        if project.machineBinding or not self.profile.simulated:
+            check(
+                project.machineBinding
+                and project.machineBinding.revision == self.revision
+                and project.machineBinding.profileDigest == identity(self.profile),
+                "projectRecheck",
+                409,
+            )
+        if self.profile.simulated:
+            self.emit("; OpenLaserPi v1 / simulation / GRBL 1.1 laser mode")
+        else:
+            check(self.profile.protocol == "grbl" and self.ctx.physical, "physicalLocked", 403)
+            target = self.ctx.physical.target if self.ctx.physical else ""
+            check(target, "programTarget")
+            self.emit("; OpenLaserPi v1 / supervised USB / GRBL 1.1 laser mode")
+            self.emit("; OLP-TARGET v1 " + target)
         self.emit("G21 G90 G17 G94 G54")
         self.emit("M5 S0")
         for index, layer in enumerate(project.layers):
@@ -149,6 +203,9 @@ class Compiler:
                 continue
             objects = [o for o in project.objects if o.layer == layer.id]
             self.emit(f"; OLP-LAYER {index + 1} {normal(layer.name)}")
+            if layer.process == "cut" and layer.insideFirst:
+                self.inside(layer, objects)
+                continue
             while objects:
                 chosen = 0
                 if layer.settings.optimize and len(objects) > 1:
@@ -165,10 +222,13 @@ class Compiler:
         self.emit("M2")
         program = self.out.getvalue()
         report = preview(io.StringIO(program), self.ctx)
+        if self.sequence:
+            check(report["total"] == self.blocks, "integrity")
+            report["cutSequence"] = self.sequence
         return program.encode("ascii"), report
 
 
-def pattern(spec: Pattern, key: str) -> Project:
+def pattern(spec: Pattern, key: str, binding: MachineBinding | None = None) -> Project:
     check(spec.process.operation in ("line", "fill", "cut"), "imageOperation")
     if spec.type == "passes":
         check(
@@ -219,4 +279,11 @@ def pattern(spec: Pattern, key: str) -> Project:
                     override=settings,
                 )
             )
-    return Project(version=1, name=spec.name, machineId=key, layers=[layer], objects=objects)
+    return Project(
+        version=1,
+        name=spec.name,
+        machineId=key,
+        machineBinding=binding,
+        layers=[layer],
+        objects=objects,
+    )

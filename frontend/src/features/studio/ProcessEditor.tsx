@@ -1,8 +1,10 @@
+import { activeProfile } from './target'
 import { useState } from 'react'
 import { Button, Field, Notice } from '../../components/ui'
 import { Decimal } from '../../components/Decimal'
 import type { Process, Operation } from './model'
-import { operationName, round, compatible, profileChanged, pwmTarget } from './model'
+import { convertSpeed } from './materials'
+import { operationName, compatible, profileChanged, pwmTarget } from './model'
 import { useLang } from '../../locales'
 import { useApp } from '../../components/context'
 import type { Profile } from '../../api/types'
@@ -26,7 +28,8 @@ export function ProcessEditor({
   const {
     status: { machine: m },
   } = useApp()
-  const profile = machine ?? m.profile
+  const applies = !machine || (machineId === m.profileId && revision === m.revision)
+  const profile = applies ? activeProfile(m) : (machine ?? m.profile)
   const version = revision ?? m.revision
   const [draftPower, showPower] = useState<number>()
   const power = draftPower ?? p.power
@@ -38,6 +41,9 @@ export function ProcessEditor({
   }
   return (
     <div className="process-editor stack">
+      {applies && profile.maxFeed && profile.maxFeed !== m.profile.maxFeed && (
+        <small>{t('transferFeed', { value: decimal(profile.maxFeed) })}</small>
+      )}
       {stale && (
         <>
           <Notice>
@@ -82,7 +88,7 @@ export function ProcessEditor({
       <div className="form-grid">
         <Decimal
           label={t('speed')}
-          min={0.01}
+          min={p.unit === 'mm/s' ? 0.01 / 60 : 0.01}
           max={(profile.maxFeed || 100000) / (p.unit === 'mm/s' ? 60 : 1)}
           value={p.speed}
           change={(speed) => change({ speed })}
@@ -92,7 +98,7 @@ export function ProcessEditor({
             value={p.unit}
             onChange={(e) => {
               const unit = e.target.value as Process['unit']
-              change({ unit, speed: round(p.speed * (unit === 'mm/s' ? 1 / 60 : 60)) })
+              change({ unit, speed: convertSpeed(p.speed, unit) })
             }}
           >
             <option>mm/min</option>
@@ -130,6 +136,7 @@ export function ProcessEditor({
       <small>
         {t('pwm')} · {targetPower !== undefined ? targetPower + ' / ' + profile.maxPower : '—'}
       </small>
+      {power > 0 && targetPower === 0 && <Notice tone="error">{t('error.powerResolution')}</Notice>}
       {power === 0 && <small className="caution">{t('outputZero')}</small>}
       <label className="check">
         <input

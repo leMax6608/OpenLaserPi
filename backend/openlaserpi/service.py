@@ -2,7 +2,7 @@ import asyncio
 import logging
 from typing import Any
 
-from openlaserpi.authentication.service import Auth
+from openlaserpi.authentication.service import Auth, Principal
 from openlaserpi.cameras.hub import Cameras
 from openlaserpi.configuration.profiles import builtin_profiles, seed_profiles
 from openlaserpi.core import Config, uid
@@ -85,6 +85,7 @@ class Service:
             and not self.cameras.recorders
             and not self.cameras.rendering
             and self.machine.profile.simulated
+            and self.db.setting("usbActive") is None
             and self.machine.state in ("idle", "disconnected")
             and self.machine.fault is None
         )
@@ -101,7 +102,7 @@ class Service:
             logger.warning("Optional component unavailable: %s", feature)
             self.degraded.add(feature)
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self, viewer: Principal | None = None) -> dict[str, Any]:
         # Optional data must never prevent an authoritative machine frame.
         try:
             camera = self.cameras.available
@@ -123,7 +124,9 @@ class Service:
             "camerasRevision": self.cameras.generation,
             "materialsRevision": self.materials_revision,
             "profilesRevision": self.profiles_revision,
-            "machine": self.machine.snapshot(),
+            "machine": self.machine.snapshot(
+                viewer.key if viewer and viewer.scope == "session" else ""
+            ),
             "host": self.host,
             "camera": camera,
             "tools": tools,

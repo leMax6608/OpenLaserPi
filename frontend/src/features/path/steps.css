@@ -1,0 +1,123 @@
+.steps {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 8px 13px 10px;
+  border-block: 1px solid var(--border);
+  background: var(--panel);
+}
+.steps > .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+.steps > .row > strong {
+  overflow-wrap: anywhere;
+  font-size: 0.94rem;
+}
+.steps .row > .row {
+  gap: 3px;
+  flex-wrap: nowrap;
+}
+.steps:has(input) {
+  scroll-margin-block: 12px;
+}
+.steps-track {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+}
+.steps-track input {
+  cursor: pointer;
+  min-height: 32px;
+}
+.steps-source {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.steps-source strong {
+  color: var(--accent-strong);
+}
+.steps-properties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 22px;
+  margin: 9px 0;
+}
+.steps-properties dt {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.steps-properties dd {
+  font-size: 0.94rem;
+  margin: 0;
+  font-weight: 510;
+  overflow-wrap: anywhere;
+}
+.path-readout {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.path-readout .btn {
+  padding: 4px 7px;
+  min-height: 32px;
+  font-size: 0.88rem;
+}
+.path-readout small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .toolpath:has(.steps) canvas {
+    height: clamp(170px, 26dvh, 285px);
+  }
+  .toolpath:has(.steps) .path-readout small {
+    display: none;
+  }
+  .toolpath:has(.steps) .path-readout {
+    justify-content: flex-end;
+  }
+  .steps {
+    padding: 3px 7px 8px;
+    gap: 2px;
+  }
+  .steps .row > strong {
+    font-size: 0.89rem;
+  }
+  .steps > .row {
+    column-gap: 4px;
+  }
+  .steps-source {
+    gap: 2px 6px;
+    font-size: 0.86rem;
+  }
+  .steps .steps-properties {
+    display: grid;
+    gap: 3px;
+    margin: 5px 0 7px;
+  }
+  .steps-properties div {
+    display: flex;
+    align-items: baseline;
+    gap: 0 6px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .steps-properties div dt {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .steps-properties div dd {
+    font-size: 0.86rem;
+  }
+  .steps-track input {
+    min-height: 42px;
+  }
+}

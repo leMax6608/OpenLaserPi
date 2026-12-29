@@ -14,7 +14,7 @@
 
 **Persönlich** ist voreingestellt. Nur dein Konto sieht die Vorlage in der Bibliothek. Für die Weitergabe wählst du **Duplizieren → Werkstatt**. Prüfe dabei die Notizen. Alle Konten sehen Werkstattvorlagen, andere Bediener können sie bearbeiten und löschen. Sterne gelten nur für dein Konto. Beim Import wählst du die gewünschten Einträge und die Zielbibliothek. Die persönlichen Vorlagen bleiben auf dem lokalen Server und sind Bestandteil der Gesamtsicherung. Geteilte Projekte und Aufträge enthalten die übernommenen Einstellungen, Materialbezeichnung, Sorte, Stärke und Lieferant. Die Vorlagennotizen bleiben in der Bibliothek.
 
-Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Reale Ausführung ist in dieser Alpha gesperrt.
+Beim unvollständigen S30-Profil kannst du ungeprüfte Angaben vormerken. Ein gespeicherter Eintrag bestätigt weder die Eignung des Materials noch die Maschinenwerte. Prüfe vor jedem realen Einsatz das konkrete Produkt, Beschichtungen, Klebstoffe, Absaugung und unabhängige Schutzmaßnahmen. Alpha 1 bietet physisch nur Diagnose. Die USB-Steuerung im Entwicklungsstand erfordert zusätzlich einen geprüften Aufbau und eine lokale Freigabe.
 
 ## Frühere Einstellungen vergleichen und wieder übernehmen
 
@@ -43,6 +43,22 @@ Ab dem Entwicklungsstand nach Alpha 1 kannst du eine vorhandene Vorlage wie **Ho
 Die Simulation prüft den Ablauf. Ob dein Werkstück durchtrennt wird, lässt sich daraus nicht ableiten. Die [Hardwareprüfung](hardware.md) steht weiterhin aus.
 
 ## Auf der Arbeitsfläche zentrieren
+
+### Projekt für eine andere Maschine vorbereiten
+
+Wähle die Zielmaschine und öffne das Projekt. Mit **Kopie anpassen** übernimmst du den Entwurf in ein neues Projekt. Wähle je Ebene die gewünschten Vorlagen für Schnitt, Gravur und abweichende Objektwerte. Für USB werden hier nur kompatible Vorlagen genau dieses Profils angeboten. Ist deine Liste leer, lege unter **Materialien** zuerst eigene Werte an oder beginne mit 0 % Leistung.
+
+**Alle Änderungen prüfen** zeigt auch ungenutzte und ausgeblendete Einstellungen. Ohne Ersatzvorlage gelten 0 % Leistung, ein Durchgang und Druckluft aus. Die Kopie behält separate Objektwerte, auch wenn ihre Ebene bereits eine Leistung vorgibt. Das Original bleibt erhalten. Prüfe in der Kopie Maße, Nullpunkt, Zeilenabstand, Geschwindigkeit und PWM-Skala. Testreihen für den Materialvergleich erzeugst du für die neue Maschine neu. Ein umbenanntes Simulationsprogramm eignet sich weiterhin nur für die Simulation.
+
+![Projektkopie mit getrennten Werten an einer virtuellen USB-Testmaschine](../screenshots/target-copy-de.png)
+
+Die Beispielwerte in diesem Bild sind Testdaten für einen virtuellen Controller. Sie sagen nichts über die Eignung eines Materials oder das Ergebnis an der S30 aus.
+
+### Motiv platzieren
+
+Ziehe auf der freien Fläche einen Rahmen, um Objekte auszuwählen. Mit der Umschalttaste oder **Mehrere Objekte auswählen** erweiterst du die Auswahl. Die Ecken skalieren proportional, die Seiten ändern einzelne Maße und der Kreis dreht um den Mittelpunkt. Halte die Umschalttaste beim Drehen für 15°-Schritte oder Alt beim Ziehen für freie Bewegung. Mit Esc brichst du das Ziehen ab. Auf dem Touchscreen verschiebst und vergrößerst du die Ansicht mit zwei Fingern.
+
+Gruppierte Teile bleiben beim Ausrichten zusammen. Ab drei unabhängigen Teilen kannst du die Zwischenräume gleichmäßig verteilen. Bei Mehrfachauswahl beziehen sich X und Y auf die linke untere Ecke der sichtbaren Auswahl. Der Drehwinkel ändert die aktuelle Ausrichtung relativ. Mit Strg oder ⌘ und C, X oder V kopierst du, schneidest aus oder fügst im selben Projekt ein. Ausgeblendete Ebenen bleiben dabei unberührt.
 
 Studio speichert die Positionen relativ zum Werkstücknullpunkt. Liegt dieser auf der simulierten Fläche von 400 × 400 mm bei X 80 und Y 50, reicht dein Zeichenbereich von X −80 bis 320 und Y −50 bis 350 mm. Das Dreieck markiert die linke untere Maschinenecke. Der aktuelle Versatz gilt auch für das Kamerabild.
 

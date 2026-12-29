@@ -30,6 +30,7 @@ backend/openlaserpi/api/machine.py
 backend/openlaserpi/api/plugins.py
 backend/openlaserpi/api/studio.py
 backend/openlaserpi/api/system.py
+backend/openlaserpi/api/usb.py
 backend/openlaserpi/authentication/__init__.py
 backend/openlaserpi/authentication/http.py
 backend/openlaserpi/authentication/service.py
@@ -46,9 +47,11 @@ backend/openlaserpi/configuration/profiles.py
 backend/openlaserpi/configuration/simulations.py
 backend/openlaserpi/controllers/__init__.py
 backend/openlaserpi/controllers/dialogue.py
+backend/openlaserpi/controllers/esp32.py
 backend/openlaserpi/controllers/fluidnc.py
 backend/openlaserpi/controllers/grbl.py
 backend/openlaserpi/controllers/grblhal.py
+backend/openlaserpi/controllers/qualification.py
 backend/openlaserpi/controllers/reports.py
 backend/openlaserpi/controllers/simulator.py
 backend/openlaserpi/core.py
@@ -56,6 +59,7 @@ backend/openlaserpi/database/__init__.py
 backend/openlaserpi/database/revisions.py
 backend/openlaserpi/database/store.py
 backend/openlaserpi/gcode/__init__.py
+backend/openlaserpi/gcode/inspection.py
 backend/openlaserpi/gcode/model.py
 backend/openlaserpi/gcode/parser.py
 backend/openlaserpi/gcode/preview.py
@@ -66,9 +70,14 @@ backend/openlaserpi/jobs/library.py
 backend/openlaserpi/jobs/processes.py
 backend/openlaserpi/jobs/review.py
 backend/openlaserpi/jobs/scheduler.py
+backend/openlaserpi/jobs/source.py
 backend/openlaserpi/machine/__init__.py
 backend/openlaserpi/machine/diagnostics.py
+backend/openlaserpi/machine/direct.py
+backend/openlaserpi/machine/operations.py
 backend/openlaserpi/machine/owner.py
+backend/openlaserpi/machine/travel.py
+backend/openlaserpi/machine/usb.py
 backend/openlaserpi/main.py
 backend/openlaserpi/materials/__init__.py
 backend/openlaserpi/materials/library.py
@@ -76,6 +85,7 @@ backend/openlaserpi/materials/schema.py
 backend/openlaserpi/plugins/catalog.py
 backend/openlaserpi/projects/__init__.py
 backend/openlaserpi/projects/compiler.py
+backend/openlaserpi/projects/cut_order.py
 backend/openlaserpi/projects/fonts/OFL.txt
 backend/openlaserpi/projects/fonts/outline.ttf
 backend/openlaserpi/projects/geometry.py
@@ -84,6 +94,11 @@ backend/openlaserpi/projects/paths.py
 backend/openlaserpi/projects/schema.py
 backend/openlaserpi/projects/vector.py
 backend/openlaserpi/safety/__init__.py
+backend/openlaserpi/safety/commission.py
+backend/openlaserpi/safety/enrollment.py
+backend/openlaserpi/safety/gate.py
+backend/openlaserpi/safety/inputs.py
+backend/openlaserpi/safety/local_key.py
 backend/openlaserpi/safety/policy.py
 backend/openlaserpi/service.py
 backend/openlaserpi/system/__init__.py
@@ -92,8 +107,11 @@ backend/openlaserpi/system/measurements.py
 backend/openlaserpi/system/releases.py
 backend/openlaserpi/system/vault.py
 backend/openlaserpi/transport/__init__.py
+backend/openlaserpi/transport/grbl_channel.py
+backend/openlaserpi/transport/local.py
 backend/openlaserpi/transport/observation.py
 backend/openlaserpi/transport/serial.py
+backend/openlaserpi/transport/trace.py
 deployment/nginx/openlaserpi.conf
 deployment/offline/build.txt
 deployment/raspberry-pi/apply_update.py
@@ -101,6 +119,7 @@ deployment/raspberry-pi/checkpoint.py
 deployment/raspberry-pi/maintenance.sh
 deployment/raspberry-pi/offline.py
 deployment/raspberry-pi/runtime.sh
+deployment/raspberry-pi/usb_setup.py
 deployment/requirements.txt
 deployment/systemd/openlaserpi.service
 docs/README.md
@@ -109,6 +128,7 @@ docs/api/profiles.md
 docs/api/schemas/camera-v1.schema.json
 docs/api/schemas/extension-v1.schema.json
 docs/api/schemas/hardware-report-v1.schema.json
+docs/api/schemas/installation-v1.schema.json
 docs/api/schemas/machine-v1.schema.json
 docs/api/schemas/materials-v1.schema.json
 docs/api/schemas/pattern-v1.schema.json
@@ -118,6 +138,7 @@ docs/api/studio.md
 docs/architecture/0001-boundaries.md
 docs/architecture/0002-desktop.md
 docs/architecture/0003-image-preparation.md
+docs/architecture/0004-local-enable.md
 docs/architecture/threat-and-hazard-model.md
 docs/configuration/accounts.md
 docs/configuration/gcode.md
@@ -130,6 +151,7 @@ docs/de/schnellstart.md
 docs/de/setup.md
 docs/de/sicherung.md
 docs/de/speicherkarte.md
+docs/de/usb-steuerung.md
 docs/de/verbindungen.md
 docs/development/firmware.md
 docs/development/performance.md
@@ -138,6 +160,8 @@ docs/development/validation.md
 docs/getting-started/first-job.md
 docs/getting-started/studio.md
 docs/hardware/controllers.md
+docs/hardware/grbl-esp32.md
+docs/hardware/usb-control.md
 docs/hardware/validation.md
 docs/installation/card.md
 docs/installation/docker.md
@@ -154,13 +178,16 @@ docs/integrations/mqtt.md
 docs/screenshots/bed-offset.png
 docs/screenshots/camera-check-de.png
 docs/screenshots/controls.png
+docs/screenshots/cut-order-de.png
 docs/screenshots/export-reference-de.png
 docs/screenshots/hardware-log-de.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/material-grid-de.png
 docs/screenshots/material-versions-de.png
 docs/screenshots/materials-de.png
+docs/screenshots/nodes.png
 docs/screenshots/overview.png
+docs/screenshots/path-steps.png
 docs/screenshots/s30-simulation-de.png
 docs/screenshots/setup-card-de.png
 docs/screenshots/setup-card-en.png
@@ -168,7 +195,12 @@ docs/screenshots/setup-de.png
 docs/screenshots/setup-os-de.png
 docs/screenshots/setup-os-en.png
 docs/screenshots/setup.png
+docs/screenshots/source-browser.png
 docs/screenshots/studio.png
+docs/screenshots/target-copy-de.png
+docs/screenshots/travel-de.png
+docs/screenshots/usb-fault-de.png
+docs/screenshots/usb-survey-de.png
 docs/screenshots/welcome.png
 docs/troubleshooting/README.md
 examples/compass.openlaserpi.json

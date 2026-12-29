@@ -4,7 +4,7 @@ import math
 from collections.abc import Iterable
 from typing import Any
 
-from openlaserpi.gcode.model import Context
+from openlaserpi.gcode.model import Block, Context
 from openlaserpi.gcode.parser import extremes, parse
 from openlaserpi.gcode.program import Program
 
@@ -18,8 +18,48 @@ def include(bounds: list[float], x: float, y: float) -> None:
     bounds[3] = max(bounds[3], y)
 
 
+def sample(
+    block: Block,
+    index: int,
+    elapsed: float,
+    layer: int,
+    power: int,
+    part: int,
+    parts: int,
+) -> tuple[list[Any], list[Any]]:
+    """One displayed chord and its source. Part numbers are one-based."""
+    x1, y1, _ = block.position((part - 1) / parts)
+    x2, y2, _ = block.position(part / parts)
+    ratio = block.pwm / power * 100
+    xy = [
+        round(x1, 4),
+        round(y1, 4),
+        round(x2, 4),
+        round(y2, 4),
+        round(ratio, 6) or ratio,
+        round(block.feed, 6) or block.feed,
+        index,
+        layer,
+    ]
+    info = [
+        block.number,
+        round(elapsed - block.duration * (1 - part / parts), 6),
+        block.pwm,
+        block.spindle,
+        block.motion,
+        block.air,
+        part,
+        parts,
+    ]
+    return xy, info
+
+
 def preview(lines: Iterable[str], ctx: Context, limit: int = MAX_SEGMENTS) -> dict[str, Any]:
+    if limit < 1:
+        raise ValueError("A preview needs room for at least one segment")
     segments: list[list[Any]] = []
+    trace: list[list[Any]] = []
+    tail: tuple[Block, int, float, int, int] | None = None
     bounds = [math.inf, math.inf, -math.inf, -math.inf]
     mark = bounds.copy()
     seconds = travel = burn = feed = power = 0.0
@@ -49,25 +89,28 @@ def preview(lines: Iterable[str], ctx: Context, limit: int = MAX_SEGMENTS) -> di
             if b.arc
             else 1
         )
-        for i in range((-seen) % step, parts, step):
-            x1, y1, _ = b.position(i / parts)
-            x2, y2, _ = b.position((i + 1) / parts)
-            segments.append(
-                [
-                    round(x1, 4),
-                    round(y1, 4),
-                    round(x2, 4),
-                    round(y2, 4),
-                    round(b.pwm / ctx.power * 100, 2),
-                    round(b.feed, 3),
-                    count,
-                    layer,
-                ]
-            )
-        seen += parts
-        if len(segments) > limit:
+        # Raise the stride before adding a long arc. This also keeps tiny
+        # thumbnail budgets bounded even if one arc contains 512 chords.
+        while seen + parts > step * limit:
             segments = segments[::2]
+            trace = trace[::2]
             step *= 2
+        for i in range((-seen) % step, parts, step):
+            xy, info = sample(b, count, seconds, layer, ctx.power, i + 1, parts)
+            segments.append(xy)
+            trace.append(info)
+        tail = b, count, seconds, layer, parts
+        seen += parts
+    if tail and (seen - 1) % step:
+        # Keep the final endpoint without drawing fictitious connectors
+        # over skipped moves. Non-motion footer lines have no segments.
+        last, index, elapsed, last_layer, n = tail
+        xy, info = sample(last, index, elapsed, last_layer, ctx.power, n, n)
+        if len(segments) >= limit:
+            segments.pop()
+            trace.pop()
+        segments.append(xy)
+        trace.append(info)
     return {
         "bounds": bounds,
         "markBounds": mark if burn else None,
@@ -78,7 +121,9 @@ def preview(lines: Iterable[str], ctx: Context, limit: int = MAX_SEGMENTS) -> di
         "maxFeed": feed,
         "maxPower": power,
         "segments": segments,
-        "sampled": step > 1,
+        "trace": trace,
+        "segmentCount": seen,
+        "sampled": len(segments) < seen,
         "layers": layers,
         "offset": ctx.offset,
         "position": ctx.position,

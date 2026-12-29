@@ -1,0 +1,18 @@
+{
+  "usbTrace": "USB log",
+  "usbTraceHelp": "How to read this log",
+  "usbTraceReply": "Reply",
+  "usbTraceGuide": "Up to 96 recent events in memory, newest first. “ok” acknowledges a block. It does not confirm motion or laser output. Alarms can arrive at any time.",
+  "usbTraceTiming": "Times run from a complete write to a reply. Unchanged status is sampled every 15 seconds. The log clears on disconnect or fault recovery and may include design coordinates.",
+  "usbTraceAt": "Time",
+  "usbTraceCommand": "Command",
+  "usbTraceLatency": "Delay",
+  "usbTraceFilter": "Filter commands or replies",
+  "usbTrace.sent": "Sent without acknowledgment",
+  "usbTrace.writeFailed": "Write failed",
+  "usbTrace.noReply": "No acknowledgment",
+  "usbTraceEmpty": "No matching USB events.",
+  "usbTraceReload": "Read log again",
+  "usbTraceNoLink": "This connection has changed. Close the log or request a new snapshot.",
+  "usbTraceSnapshot": "Snapshot from {time}"
+}

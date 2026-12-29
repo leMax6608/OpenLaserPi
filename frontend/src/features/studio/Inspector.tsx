@@ -1,4 +1,5 @@
 import { centered, selectionFrame, workArea } from './workArea'
+import { activeProfile, fitsMachine } from './target'
 import { useState } from 'react'
 import {
   AlignHorizontalDistributeCenter,
@@ -30,7 +31,8 @@ import { useApp } from '../../components/context'
 import { useLang } from '../../locales'
 import type { Entry } from '../../api/types'
 import {
-  align,
+  arrange,
+  unitsOf,
   appliedLabel,
   applyPreset,
   copySettings,
@@ -42,13 +44,18 @@ import {
   round,
   toggleGroup,
 } from './model'
-import type { Design, Layer, Process, Shape, Recipe, Point } from './model'
+import type { Design, Layer, Process, Shape, Recipe } from './model'
+import { NodeEntry, NodeEditor } from './NodeEditor'
+import type { NodeTool } from './useNodes'
+import { BatchTransform } from './BatchTransform'
+import { visibleShapes } from './selection'
 import { MaterialPicker } from './MaterialPicker'
 import { stockLabel, stockId, appliedEntry, changedSettings } from './materials'
 import { ProcessEditor } from './ProcessEditor'
 
 interface Props {
   invalid: boolean
+  nodes: NodeTool
   project: Design
   change: (p: Design) => void
   selected: string[]
@@ -61,75 +68,14 @@ interface Props {
   remove: () => void
   group: (undo: boolean) => void
   recipes: Entry<Recipe>[]
+  locked: boolean
+  lock: (value: boolean) => void
   savePreset: (p: Process) => void
   tab: string
   show: (tab: string) => void
 }
-function NodeEditor({
-  object: o,
-  update,
-}: {
-  object: Shape
-  update: (patch: Partial<Shape>) => void
-}) {
-  const { t } = useLang()
-  const [index, choose] = useState(0)
-  const [point, set] = useState(0)
-  const path = o.paths[index] ?? o.paths[0]
-  const coords = path[point] ?? path[0]
-  function adjust(x: number, y: number) {
-    const paths = [...o.paths],
-      changed = path.slice()
-    const last = path.length - 1,
-      closed = path[0].every((v, i) => v === path[last][i])
-    const node: Point = [x, y]
-    changed[point] = node
-    if (closed && (point === 0 || point === last)) changed[0] = changed[last] = node
-    paths[index] = changed
-    update({ paths })
-  }
-  return (
-    <details>
-      <summary>{t('nodes')}</summary>
-      <div className="form-grid">
-        <Decimal
-          label={t('pathNumber')}
-          value={index + 1}
-          min={1}
-          max={o.paths.length}
-          step={1}
-          change={(i) => {
-            choose(i - 1)
-            set(0)
-          }}
-        />
-        <Decimal
-          label={t('point')}
-          value={point + 1}
-          min={1}
-          max={path.length}
-          step={1}
-          change={(i) => set(i - 1)}
-        />
-        <Decimal
-          label="X (%)"
-          value={coords[0] * 100}
-          min={0}
-          max={100}
-          change={(v) => adjust(v / 100, coords[1])}
-        />
-        <Decimal
-          label="Y (%)"
-          value={coords[1] * 100}
-          min={0}
-          max={100}
-          change={(v) => adjust(coords[0], v / 100)}
-        />
-      </div>
-    </details>
-  )
-}
 export function Inspector({
+  nodes,
   project: p,
   change,
   selected,
@@ -144,6 +90,8 @@ export function Inspector({
   invalid,
   recipes,
   savePreset,
+  locked,
+  lock,
   tab,
   show,
 }: Props) {
@@ -156,10 +104,13 @@ export function Inspector({
     notify,
   } = useApp()
   const active = p.objects.filter((o) => selected.includes(o.id))
+  const target = activeProfile(m)
+  const matched = fitsMachine(p, m)
+  const groups = unitsOf(active).length
   const obj = active.length === 1 ? active[0] : undefined
   const area = workArea(m, online)
   const frame = selectionFrame(area, active)
-  const [locked, lock] = useState(false)
+
   const idx = p.layers.indexOf(l)
   const unit = p.unit === 'in' ? 25.4 : 1
   const settings = l[l.process]
@@ -184,11 +135,17 @@ export function Inspector({
   }
   function moveLayer(dest: string) {
     update({ layer: dest })
+    if (!p.layers.find((layer) => layer.id === dest)?.visible) select([])
     setLayer(dest)
   }
+  function replace(items: Shape[]) {
+    const index = new Map(items.map((o) => [o.id, o]))
+    change({ ...p, objects: p.objects.map((o) => index.get(o.id) ?? o) })
+  }
   function alignSelected(key: string) {
-    const aligned = align(active, key)
-    change({ ...p, objects: p.objects.map((o) => aligned.find((a) => a.id === o.id) ?? o) })
+    const aligned = arrange(active, key)
+    if (aligned) replace(aligned)
+    else notify(t('studioOverlap'), true)
   }
   function choosePreset(row: Entry<Recipe>) {
     if (!row) return
@@ -231,7 +188,8 @@ export function Inspector({
                   (r.data.settings.operation === 'cut') === (l.process === 'cut'),
               )
               .map((row) => {
-                const match = compatible(row.data.settings, m.profile, m.profileId, m.revision)
+                const match =
+                  matched && compatible(row.data.settings, target, m.profileId, m.revision)
                 return (
                   <option key={row.id} value={row.id} disabled={!match}>
                     {row.data.favorite ? '★ ' : ''}
@@ -259,7 +217,8 @@ export function Inspector({
         )}
         {row &&
           (changed || moved) &&
-          compatible(row.data.settings, m.profile, m.profileId, m.revision) && (
+          matched &&
+          compatible(row.data.settings, target, m.profileId, m.revision) && (
             <button type="button" className="link" onClick={() => choosePreset(row)}>
               {t('stockAgain')}
             </button>
@@ -270,7 +229,13 @@ export function Inspector({
   return (
     <section className="inspector" aria-label={t('settings')}>
       <div className="switch">
-        <button aria-pressed={tab === 'layers'} onClick={() => show('layers')}>
+        <button
+          aria-pressed={tab === 'layers'}
+          onClick={() => {
+            nodes.exit()
+            show('layers')
+          }}
+        >
           <Layers />
           {t('layers')}
         </button>
@@ -380,12 +345,25 @@ export function Inspector({
                 </button>
               ))}
             </div>
+            {l.process === 'cut' && (
+              <div className="stack small-gap">
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={!!l.insideFirst}
+                    onChange={(e) => modify({ insideFirst: e.target.checked })}
+                  />
+                  {t('insideFirst')}
+                </label>
+                {l.insideFirst && <small>{t('insideHelp')}</small>}
+              </div>
+            )}
             {layerObjects.some((o) => o.override) && (
               <Notice tone="info">
                 {t('mixedSettings')} · {layerObjects.filter((o) => o.override).length}
               </Notice>
             )}
-            <Button onClick={() => pick(true)}>
+            <Button disabled={!matched} onClick={() => pick(true)}>
               <BookOpen />
               {t('stockUse')}
             </Button>
@@ -397,13 +375,15 @@ export function Inspector({
               update={(s) => modify({ [l.process]: s })}
             />
             {canOperate && (
-              <Button disabled={invalid} onClick={() => savePreset(settings)}>
+              <Button disabled={invalid || !matched} onClick={() => savePreset(settings)}>
                 <BookmarkPlus />
                 {t('savePreset')}
               </Button>
             )}
           </fieldset>
         </>
+      ) : nodes.shape ? (
+        <NodeEditor project={p} tool={nodes} invalid={invalid} />
       ) : (
         <>
           <div className="row between">
@@ -435,10 +415,11 @@ export function Inspector({
                   <button
                     className="layer-select"
                     aria-pressed={selected.includes(o.id)}
+                    disabled={!layer.visible}
                     onClick={(e) =>
                       select(
                         toggleGroup(
-                          p.objects,
+                          visibleShapes(p),
                           selected,
                           o.id,
                           e.shiftKey || e.ctrlKey || e.metaKey,
@@ -478,7 +459,9 @@ export function Inspector({
             })}
           </div>
           {!active.length ? (
-            <p>{t('selectHint')}</p>
+            <p>
+              {t('selectHint')} {t('studioDragHelp')}
+            </p>
           ) : (
             <fieldset className="stack" disabled={!canOperate}>
               <div className="row small-gap">
@@ -504,6 +487,7 @@ export function Inspector({
                   <Trash2 />
                 </IconButton>
               </div>
+              {obj && <NodeEntry object={obj} tool={nodes} disabled={invalid} />}
               {frame && (
                 <>
                   {frame.outside && (
@@ -521,7 +505,7 @@ export function Inspector({
                   </Button>
                 </>
               )}
-              {active.length > 1 && (
+              {groups > 1 && (
                 <div className="row small-gap">
                   {(
                     [
@@ -538,6 +522,15 @@ export function Inspector({
                     </IconButton>
                   ))}
                 </div>
+              )}
+              {active.length > 1 && (
+                <BatchTransform
+                  selection={active}
+                  groups={groups}
+                  unit={p.unit}
+                  apply={replace}
+                  distribute={alignSelected}
+                />
               )}
               <Field label={t('moveLayer')}>
                 <select
@@ -627,7 +620,6 @@ export function Inspector({
                   {obj.kind === 'text' && (
                     <Button onClick={() => editText(obj)}>{t('editText')}</Button>
                   )}
-                  {obj.kind === 'path' && <NodeEditor object={obj} update={update} />}
                   {obj.source && (
                     <small>
                       {t('assetName')} · {obj.source}
@@ -644,7 +636,10 @@ export function Inspector({
                         settings={obj.override}
                         update={(override) => update({ override })}
                       />
-                      <Button disabled={invalid} onClick={() => savePreset(obj.override!)}>
+                      <Button
+                        disabled={invalid || !matched}
+                        onClick={() => savePreset(obj.override!)}
+                      >
                         <BookmarkPlus />
                         {t('savePreset')}
                       </Button>

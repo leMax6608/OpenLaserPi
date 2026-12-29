@@ -13,9 +13,14 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Native installation and recovery
 - [x] Revision comparison, privacy-aware sharing and explicit local profile restore after alpha.1
 - [x] Isolated virtual beds with reviewed S30 dimensions and private copies of compatible presets
+- [x] Experimental supervised Linux GRBL XY streaming, home, jog, position, origin, frame, air, pause, abort, local authorization and recovery with virtual devices
+- [x] USB survey, reviewed firmware and controller settings, alarm codes, source lines and bounded timing trace
+- [x] Version-specific S30 Grbl_Esp32 queries and XY fixture tests with synthetic values
 
 ### C · Studio
 - [x] Design editing, imports, projects and deterministic transforms
+- [x] Drag handles, numeric group transforms, direct node editing and separation of imported contours
+- [x] Explicit transfer between profiles, position-aware previews and USB-specific exports
 - [x] Material library, per-layer settings, raster and vector generation, test patterns
 - [x] Private and workshop preset history, comparison, new copies and reviewed restore
 - [x] Personal presets, workshop copies, individual favorites and import review

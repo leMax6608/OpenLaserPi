@@ -28,7 +28,7 @@ A changed SSH fingerprint requires independent verification on the host. A reins
 
 | Symptom | Check |
 | --- | --- |
-| Controls disabled | Sign in as an operator or administrator. Confirm a fresh idle simulator and a valid profile. A physical profile blocks actuation by design. |
+| Controls disabled | Sign in as an operator or administrator. Confirm a fresh idle simulator and a valid profile. USB control requires [independent local qualification](../hardware/usb-control.md), the owning session, a current reference and a fresh local confirmation. A profile alone cannot authorize it. |
 | Preflight failed | Inspect the line and error, declared units, G54 origin, arcs, feed and power scale. Compare machine-space bounds. Never delete protective commands to make an export pass. |
 | Approval expired | Open a fresh preflight in the same authenticated session. A frame trace consumes an approval. A changed pose, profile, origin, fault or restart invalidates it. |
 | Simulation paused | Review the situation. Only a normal pause permits an explicit authorized resume. Abort if uncertain. |

@@ -35,6 +35,8 @@ class Block:
     dwell: float = 0
     layer: str = ""
     program_end: bool = False
+    motion: int | None = None
+    spindle: int = 5
 
     @property
     def length(self) -> float:
@@ -58,6 +60,27 @@ class Block:
 
 
 @dataclass(frozen=True)
+class Resolution:
+    """Live GRBL evidence. The origin of the reviewed bed is in machine mm."""
+
+    min_x: float
+    min_y: float
+    steps_x: float
+    steps_y: float
+    feed: float
+    # Opaque compatibility marker for Studio exports. Position changes
+    # require a new preflight, but do not change the controller identity.
+    target: str = ""
+
+    def moves(self, start: Point, end: Point) -> bool:
+        # Use a full step as a lower bound. Refuse sub-step powered segments
+        # even when a particular endpoint might happen to round across a step.
+        return (
+            abs(start[0] - end[0]) * self.steps_x >= 1 or abs(start[1] - end[1]) * self.steps_y >= 1
+        )
+
+
+@dataclass(frozen=True)
 class Context:
     position: Point = (0.0, 0.0, 0.0)
     offset: Point = (0.0, 0.0, 0.0)
@@ -66,6 +89,9 @@ class Context:
     feed: float = 6000
     power: int = 1000
     air: bool = True
+    physical: Resolution | None = None
 
     def valid(self, x: float, y: float) -> bool:
+        if self.physical:
+            return 0 <= x <= self.width and 0 <= y <= self.height
         return -1e-8 <= x <= self.width + 1e-8 and -1e-8 <= y <= self.height + 1e-8
