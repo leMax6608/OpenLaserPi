@@ -218,6 +218,7 @@ def test_token_and_other_sessions_cannot_control_but_operator_can_stop(station, 
     s = station
     token = ok(s.client.post("/api/tokens", json={"name": "Test", "scope": "operate"}))["token"]
     headers = {"authorization": "Bearer " + token}
+    assert s.client.get(USB + "trace", params=s.stamp(), headers=headers).status_code == 403
     assert (
         s.client.post(
             USB + "open", json=s.stamp(isolated=True, present=True), headers=headers
@@ -260,6 +261,7 @@ def test_monitor_has_no_plan_stop_or_approval(station):
     ok(s.client.post("/api/users", json={**data, "role": "monitor"}))
     ok(s.client.post("/api/login", json=data))
     assert s.call("open", isolated=True, present=True).status_code == 403
+    assert s.client.get(USB + "trace", params=s.stamp()).status_code == 403
     assert s.call("plan", action="home").status_code == 403
     assert s.interrupt("abort").status_code == 403
     assert not s.peer.events
@@ -677,3 +679,130 @@ def test_user_position_and_isolated_frame_use_local_confirmation_and_exact_work_
         == s.lab.record.binding()
     )
     assert state["pwm"] == 0 and not state["air"]
+
+
+@pytest.mark.parametrize(
+    ("response", "failure", "kind", "number"),
+    [
+        ("ALARM:1", "alarm", "alarm", 1),
+        ("ALARM:10", "alarm", "alarm", 10),
+        ("error:20", "controllerError", "error", 20),
+        ("error:99999", "controllerError", "error", 99999),
+        ("error:123456", "badFrame", None, None),
+        ("Grbl 1.1h [test]", "reset", None, None),
+    ],
+)
+def test_reported_controller_failure_preserves_counters_and_source_line_without_raw_data(
+    station, response, failure, kind, number
+):
+    s = station
+    s.ready()
+    s.peer.skip = POWERED
+    key = s.queue()
+    s.run(key)
+    wait(lambda: s.peer.pending)
+    s.peer.send(response)
+    state = s.until("alarm" if failure == "alarm" else "fault")
+    assert state["fault"] == failure
+    info = state["usb"]["incident"]
+    assert info["kind"] == kind and info["number"] == number
+    assert info["dialect"] == "grbl" and info["phase"] == "running"
+    assert info["at"] > 0
+    assert set(info) == {
+        "at",
+        "phase",
+        "dialect",
+        "kind",
+        "number",
+        "line",
+        "sent",
+        "accepted",
+        "executed",
+    }
+    assert info["line"] == 6 and RAW_JOB.splitlines()[5].replace(b" ", b"").decode() == POWERED
+    detail = s.job(key)
+    assert detail["state"] == "failed" and detail["metadata"]["incident"] == info
+    assert detail["sent"] == info["sent"] == 5
+    assert detail["accepted"] == info["accepted"] == 4 and detail["executed"] == 0
+    assert info["executed"] == 0
+    wait(lambda: s.peer.events[-2:] == ["!", "\x18"])
+    assert "G1X7Y10F600S300" not in s.peer.events
+    trace = ok(s.client.get(USB + "trace", params=s.stamp()))
+    assert [row["command"] for row in trace[-2:]] == ["!", "Ctrl-X"]
+    (last,) = [r for r in trace if r["command"] == POWERED]
+    assert last["line"] == 6 and last["atMs"] > 0
+    assert last["reply"] == (response if kind == "error" else "noReply")
+    if kind == "alarm":
+        assert trace[-3]["reply"] == response and not trace[-3]["command"]
+    if not kind:
+        assert all(
+            response not in value for row in trace for value in (row["reply"], row["command"])
+        )
+    ok(s.call("recover", isolated=True, present=True))
+    assert ok(s.client.get(USB + "trace", params=s.stamp())) == []
+    assert s.state()["usb"]["incident"] is None
+    assert s.job(key)["metadata"]["incident"] == info
+
+
+def test_homing_alarm_never_claims_a_job_line(station):
+    s = station
+    s.open()
+    s.peer.overrides["$H"] = ["ALARM:8"]
+    ok(s.execute(s.confirm("home")))
+    state = s.until("alarm")
+    incident = state["usb"]["incident"]
+    assert (incident["kind"], incident["number"], incident["phase"]) == ("alarm", 8, "homing")
+    assert incident["line"] is None and not incident["sent"] and not incident["executed"]
+    assert state["usb"]["uncertain"]
+    assert state["position"] is None and "$X" not in s.peer.events
+
+
+def test_alarm_before_identity_keeps_the_number_without_claiming_a_dialect(station):
+    s = station
+    s.peer.overrides["$I"] = ["ALARM:2"]
+    ok(s.call("open", present=True, isolated=True))
+    current = s.until("alarm")
+    info = current["usb"]["incident"]
+    assert info["line"] is None and info["kind"] == "alarm"
+    assert info["dialect"] == "unknown" and info["number"] == 2
+    assert s.peer.events == ["?", "$I"]
+
+
+def test_operator_trace_uses_normalized_commands_without_feedback_or_polling(station):
+    s = station
+    s.ready()
+    key = s.queue(RAW_JOB.replace(b"OLP-LAYER 1 A", b"PRIVATE-X"))
+    s.run(key)
+    s.until("idle")
+    before = [v for v in s.peer.events if v != "?"]
+    original = s.stamp()
+    result = s.client.get(USB + "trace", params=original)
+    log = ok(result)
+    assert 8 < len(log) <= 96 and "PRIVATE-X" not in result.text
+    assert [v for v in s.peer.events if v != "?"] == before
+    assert "$I" in [entry["command"] for entry in log]
+    (move,) = [r for r in log if r["command"] == POWERED]
+    assert move["line"] == 6 and move["reply"] == "ok"
+    assert 0 <= move["durationUs"] < 3_000_000
+    assert all(r["reply"] in ("Idle", "Run", "ok") for r in log)
+    assert "[VER:" not in result.text
+    assert s.client.get(USB + "trace", params=dict(original, instance="f" * 32)).status_code == 409
+    ok(s.call("close"))
+    s.until("disconnected")
+    assert s.client.get(USB + "trace", params=original).status_code == 409
+    assert ok(s.client.get(USB + "trace", params=s.stamp())) == []
+
+
+def test_ack_then_external_alarm_preserves_acceptance_without_execution(station):
+    s = station
+    s.ready()
+    s.peer.skip = POWERED
+    key = s.queue()
+    s.run(key)
+    wait(lambda: s.peer.pending)
+    s.peer.send("ok", "ALARM:1")
+    info = s.until("alarm")["usb"]["incident"]
+    assert info["number"] == 1 and info["line"] == 6
+    assert (info["sent"], info["accepted"], info["executed"]) == (5, 5, 0)
+    assert s.job(key)["state"] == "failed"
+    assert "G1X7Y10F600S300" not in s.peer.events

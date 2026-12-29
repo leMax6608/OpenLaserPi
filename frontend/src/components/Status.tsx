@@ -2,6 +2,7 @@ import { Pause, Play, Square } from 'lucide-react'
 import { useApp } from './context'
 import { useLang } from '../locales'
 import { Button, KeyValue, Notice } from './ui'
+import { replyCode } from '../features/usb/diagnostic'
 import { machineMode } from '../features/usb/review'
 import { duration } from '../utils/format'
 
@@ -78,6 +79,7 @@ export function SurfaceStatus() {
       ) : (
         m.fault && (
           <Notice alert tone="error">
+            {replyCode(m.usb?.incident) && <b>{replyCode(m.usb?.incident)} · </b>}
             {t('error.' + m.fault)}
             {m.usb?.uncertain && ' ' + t('usbUncertain')}
           </Notice>

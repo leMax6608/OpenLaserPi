@@ -128,7 +128,8 @@ class Scheduler:
         meta = {
             k: v
             for k, v in row["metadata"].items()
-            if k not in ("position", "offset", "simulationRate", "resolution", "commission")
+            if k
+            not in ("position", "offset", "simulationRate", "resolution", "commission", "incident")
         }
         return self._insert(
             row["name"],
@@ -415,5 +416,10 @@ class Scheduler:
                 error,
                 run.id,
             )
+            if error and run.incident:
+                row = self.db.get("SELECT metadata FROM jobs WHERE id=?", run.id)
+                meta = json.loads(row["metadata"])
+                meta["incident"] = run.incident
+                self.db.execute("UPDATE jobs SET metadata=? WHERE id=?", json.dumps(meta), run.id)
             self.db.audit("scheduler", "job." + state, run.id, error or "ok")
         self.event(run.id, state, error)

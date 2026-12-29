@@ -1,3 +1,4 @@
+import { replyCode } from './features/usb/diagnostic'
 import { machineMode, plan, type Review } from './features/usb/review'
 import { useLive } from './hooks/useLive'
 import { ExtensionAlerts } from './components/Extensions'
@@ -365,6 +366,7 @@ function Shell({
               )}
             {online && m.fault && (
               <Notice tone="error" alert>
+                {replyCode(m.usb?.incident) && <b>{replyCode(m.usb?.incident)} · </b>}
                 {t('error.' + m.fault)} {m.usb?.uncertain && <>{t('usbUncertain')} </>}
                 {!m.simulation && admin && page !== 'machine' && (
                   <Button onClick={() => navigate('machine')}>{t('recover')}</Button>

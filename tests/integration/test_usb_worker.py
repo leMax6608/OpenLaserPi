@@ -160,6 +160,8 @@ def test_pause_waits_for_hold_zero_and_requires_a_new_physical_confirmation():
         ("$G", ["[GC:G0 G55 G17 G21 G90 G94 M5 M9 T0 F0 S0]", "ok"], "usbModes"),
         ("$G", ["[GC:G0 G54 G17 G21 G90 G94 M4 M9 T0 F0 S100]", "ok"], "usbModes"),
         ("?", ["<Idle|MPos:0,0,0|FS:0,0|Pn:D>"], "door"),
+        ("?", ["<Idle:1|MPos:0,0,0|FS:0,0>"], "badFrame"),
+        ("?", ["<Hold:3|MPos:0,0,0|FS:0,0>"], "badFrame"),
         ("?", ["<Idle|MPos:0,0,0|FS:0,0|Pn:X>"], "unsafeState"),
         ("?", ["<Idle|MPos:0,0,0|FS:0,0|Ov:100,100,150>"], "usbOverride"),
         ("?", ["<Idle|MPos:0,0,0|F:0>"], "reportIncomplete"),

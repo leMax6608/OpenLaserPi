@@ -1,0 +1,18 @@
+{
+  "usbTrace": "USB-Protokoll",
+  "usbTraceHelp": "Was bedeuten die Einträge?",
+  "usbTraceReply": "Antwort",
+  "usbTraceGuide": "Bis zu 96 Ereignisse im Arbeitsspeicher, neueste zuerst. „ok“ bestätigt die Annahme eines Befehls. Bewegung und Laserleistung sind damit ungeprüft. Alarme können jederzeit eintreffen.",
+  "usbTraceTiming": "Zeitmessung von der vollständigen Übertragung bis zur Antwort. Bei gleichem Status erscheint alle 15 Sekunden eine Stichprobe. Das Protokoll kann Entwurfskoordinaten enthalten und wird beim Trennen oder Quittieren gelöscht.",
+  "usbTraceAt": "Uhrzeit",
+  "usbTraceCommand": "Befehl",
+  "usbTraceLatency": "Dauer",
+  "usbTraceFilter": "Befehle oder Antworten filtern",
+  "usbTrace.sent": "Ohne Bestätigung gesendet",
+  "usbTrace.writeFailed": "Übertragung fehlgeschlagen",
+  "usbTrace.noReply": "Keine Bestätigung",
+  "usbTraceEmpty": "Keine passenden USB-Ereignisse.",
+  "usbTraceReload": "Protokoll neu laden",
+  "usbTraceNoLink": "Die Verbindung hat sich geändert. Schließe das Protokoll oder lade es neu.",
+  "usbTraceSnapshot": "Stand vom {time}"
+}

@@ -204,3 +204,106 @@
     display: block;
   }
 }
+
+.usb-trace .row {
+  align-items: flex-end;
+}
+.usb-trace .field {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.usb-log-scroll {
+  max-height: min(45dvh, 500px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.usb-trace table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.usb-trace caption {
+  padding: 8px;
+  text-align: left;
+}
+.usb-trace th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  text-align: left;
+}
+.usb-trace th,
+.usb-trace td {
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.usb-trace th:first-child {
+  width: 122px;
+}
+.usb-trace th:nth-child(3) {
+  width: 28%;
+}
+.usb-trace th:last-child {
+  width: 102px;
+}
+.usb-trace :is(td, th):last-child {
+  text-align: right;
+}
+.usb-trace code {
+  font-size: 13px;
+  white-space: normal;
+}
+.usb-negative {
+  color: var(--red);
+}
+@media (max-width: 620px) {
+  .usb-trace .btn span {
+    display: none;
+  }
+  .usb-trace .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+  }
+  .usb-trace .row .btn {
+    width: 40px;
+    padding: 6px;
+  }
+  .usb-trace table {
+    font-size: 12px;
+  }
+  .usb-trace th,
+  .usb-trace td {
+    padding: 6px 3px;
+  }
+  .usb-trace th:first-child {
+    width: 66px;
+  }
+  .usb-trace th:last-child {
+    width: 52px;
+  }
+  .usb-trace time {
+    word-break: normal;
+  }
+  .usb-trace th:nth-child(3) {
+    width: 29%;
+  }
+  .usb-trace td small {
+    display: block;
+  }
+  .usb-trace .field {
+    overflow-wrap: anywhere;
+  }
+  .usb-trace code {
+    font-size: 12px;
+  }
+  .usb-log-scroll {
+    max-height: 55dvh;
+  }
+}

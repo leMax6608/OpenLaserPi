@@ -11,6 +11,7 @@ import {
   Repeat,
   Trash2,
 } from 'lucide-react'
+import { ControllerIncident } from '../features/usb/ControllerIncident'
 import { readyForWork } from '../features/usb/review'
 import { JobProcesses } from '../features/JobProcesses'
 import { PinnedReview, ProgramInfo } from '../features/ProgramInfo'
@@ -256,6 +257,7 @@ function JobView({ id }: { id: string }) {
                 <PinnedReview review={item.metadata.review} profile={item.profile.data} />
               )}
               {item.error && !valid && <Notice tone="error">{t('error.' + item.error)}</Notice>}
+              {item.metadata.incident && <ControllerIncident info={item.metadata.incident} />}
               <KeyValue
                 items={[
                   [t('profile'), item.profile.data.name],

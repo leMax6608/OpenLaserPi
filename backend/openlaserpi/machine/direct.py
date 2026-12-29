@@ -18,6 +18,7 @@ from openlaserpi.machine.travel import TARGETED, TravelTarget
 from openlaserpi.safety import commission
 from openlaserpi.safety.commission import Installation
 from openlaserpi.safety.policy import Policy, State
+from openlaserpi.transport.trace import Exchange, Trace
 
 if TYPE_CHECKING:
     from openlaserpi.machine.owner import Machine, Run
@@ -57,6 +58,8 @@ class Direct:
         self.generation = 0
         self.emitting = False
         self.failure: str | None = None
+        self.incident: usb.Incident | None = None
+        self.previous_trace: Trace | None = None
         self.checkpoint = lambda: None
 
     @property
@@ -101,6 +104,8 @@ class Direct:
         m.epoch += 1
         self.owner, self.record, self.box = who.key, record, box
         self.operator = who
+        self.incident = None
+        self.previous_trace = None
         self.expires = expiration
         self.target = self.generation = 0
         self.failure = None
@@ -144,6 +149,8 @@ class Direct:
             # reference and frame before another powered stage.
             m.db.set("usbMotion", None)
             m.db.set("usbActive", None)
+        self.incident = None
+        self.previous_trace = None
         m.state = State.DISCONNECTED
         m.fault = None
         m.epoch += 1
@@ -175,6 +182,11 @@ class Direct:
         )
         check(view.generation == self.generation, "changedState", 409)
         return box, view
+
+    def exchanges(self, who: Principal) -> list[Exchange]:
+        self._session(who, own=False)
+        trace = self.box.trace if self.box else self.previous_trace
+        return trace.snapshot() if trace else []
 
     def evidence(self) -> usb.ConnectionReport:
         box, view = self._current()
@@ -476,7 +488,14 @@ class Direct:
     def _end(self, error: str | None) -> None:
         m = self.m
         self.clear()
-        if (
+        self.incident = self.box.incident if error and self.box else None
+        self.previous_trace = self.box.trace if error and self.box else None
+        if m.run and self.incident:
+            # Final counts can be newer than the last rate-limited live snapshot.
+            saved = self.incident
+            m.run.sent, m.run.accepted, m.run.executed = saved.sent, saved.accepted, saved.executed
+            m.run.incident = asdict(saved)
+        elif (
             m.run
             and self.box
             and self.box.view
@@ -552,6 +571,7 @@ class Direct:
         return {
             "usb": {
                 "owned": owned,
+                "incident": asdict(self.incident) if self.incident and m.fault else None,
                 "sessionSeconds": max(0, self.expires - int(time.time())) if owned else None,
                 "sampleMs": max(0, int((time.monotonic() - view.captured) * 1000))
                 if view and fresh

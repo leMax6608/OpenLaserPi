@@ -142,6 +142,16 @@ async def execute(data: Execute, who: Operator, request: Request):
     return svc.snapshot(who)
 
 
+@router.get("/trace")
+async def trace(instance: str, epoch: int, who: Operator, request: Request):
+    """Read only the in-memory ring for this open or failed connection."""
+    svc: Service = request.app.state.service
+    svc.auth.limits.charge("usb-trace:" + who.id, 60)
+    check(len(instance) == 32 and 0 <= epoch <= 2**63 - 1, "invalid")
+    Stamp(instance=instance, epoch=epoch).verify(svc)
+    return svc.machine.usb.exchanges(who)
+
+
 @router.get("/evidence")
 async def evidence(instance: str, epoch: int, who: Administrator, request: Request):
     """Return a filtered copy of a completed check. A read never polls the controller."""

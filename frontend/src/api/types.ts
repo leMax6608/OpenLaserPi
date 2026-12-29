@@ -80,7 +80,20 @@ export interface Observation {
     spindle: number
   } | null
 }
+export interface UsbIncident {
+  at: number
+  phase: string
+  dialect: 'grbl' | 'esp32' | 'unknown'
+  kind: 'alarm' | 'error' | null
+  number: number | null
+  line: number | null
+  sent: number
+  accepted: number
+  executed: number
+}
+
 export interface UsbStatus {
+  incident: UsbIncident | null
   owned: boolean
   sessionSeconds: number | null
   sampleMs: number | null
@@ -258,6 +271,7 @@ export interface JobDetails extends Job {
     material: string
     project: string
     size: number
+    incident?: UsbIncident
     simulationRate?: number | null
     review?: ExportReview
     source: Record<string, unknown>

@@ -3,15 +3,17 @@
 | Target | Implemented | Evidence |
 | --- | --- | --- |
 | OpenLaserPi Virtual 400 | Simulated XY, configurable supplemental Z or A jogging, feed, commanded PWM, air, alarms, jobs | Python and Chromium |
-| GRBL 1.1 | Diagnostic serial subset, status snapshot and temporary read-only observation, build, selected settings, modal report | [GRBL 1.1h in a virtual ATmega328P](../development/firmware.md) and PySerial on a private PTY |
+| GRBL 1.1 | USB inspection and optional [supervised XY control](../api/http.md#supervised-usb) on a qualified Linux installation | [GRBL 1.1h in a virtual ATmega328P](../development/firmware.md) and PySerial on a private PTY |
 | grblHAL | Experimental extended-axis status and family identification | Synthetic build and status responses over a private PTY |
 | FluidNC | Experimental family identification and compatible status subset, no network configuration dump | Synthetic build and status responses over a private PTY |
 | Marlin | Offline build report only. No transport or control support. | Synthetic M115 fixtures |
-| SCULPFUN S30 family | Unconfigured GRBL profile, physical operation locked | No physical tests |
+| SCULPFUN S30 family | Unconfigured profile and a [version-specific Grbl_Esp32 path](grbl-esp32.md) | PTY protocol fixtures only. No physical tests |
 
-Discovery enumerates USB ports and resolves persistent Linux by-id links. No port opens without an administrator choosing a physical profile and confirming isolation on a server with diagnostics enabled. The adapter limits output to status, build and read-only reports, stops on unexpected state and closes after inspection. Opening a port can still pulse DTR or RTS and reset a controller. Board startup scripts can be hazardous. Keep emission and motor power independently isolated. Captured position units depend on the reporting configuration. A snapshot is never a live connection.
+Discovery enumerates USB ports and resolves persistent Linux by-id links. During setup an administrator must choose a physical profile and confirm isolation on a server with diagnostics enabled. Inspection only requests status, build and read-only reports, stops on unexpected state and closes the port. Opening a port can still pulse DTR or RTS and reset a controller. Board startup scripts can be hazardous. Keep emission and motor power independently isolated. Captured position units depend on the reporting configuration. A snapshot is never a live connection.
 
-For the simulator, one line is outstanding. Acceptance, planner execution and the final dwell fence plus an idle report are distinct. Feed hold affects the simulation only. Flush and reset do not prove physical motion has stopped. No real recovery, unlock, homing, firmware write or laser emission command path is enabled.
+The published alpha.1 release supports read-only inspection. The development version also has an experimental, separately enabled USB control path. An enrolled installation, independent physical protection, a supervised operator session and [local confirmation](../architecture/0004-local-enable.md) are required. No USB profile, log entry or inspection alone enables this path. There is no remote unlock, settings write or firmware upload.
+
+The simulator and supervised USB worker distinguish acceptance, execution checkpoints and a final dwell fence with fresh idle and position checks. Each has at most one line awaiting acknowledgment. A hold or reset never proves physical motion or emission has stopped.
 
 ### Ordering and fault tests
 
@@ -19,9 +21,17 @@ The adapter stops on [GRBL messages](https://github.com/gnea/grbl/blob/master/gr
 
 The receive-only dialogue handles the controller's [push and response messages](https://github.com/gnea/grbl/wiki/Grbl-v1.1-Interface) separately. A status push cannot pay for an outstanding line. The adapter limits the response window to 32 frames. A program-end message is only acceptable for an explicit M2 or M30, once. A duplicate or unsolicited acknowledgment, door report, reset, alarm or malformed input interrupts streaming. Pending input is also checked during holds, between blocks and before an operator can resume.
 
-The simulator checks each short write, attempts a reset independently of hold and exposes an unknown state on uncertain transmission. A fallback reset cannot prove the original state transition occurred. Recover, review the situation and reconnect explicitly. This behavior applies to the virtual board. No physical transport can be connected to the job scheduler.
+The simulator checks each short write, attempts a reset independently of hold and exposes an unknown state on uncertain transmission. A fallback reset cannot prove the original state transition occurred. Recover, review the situation and reconnect explicitly. The USB worker separately gates hold and resume, requires a new local confirmation for normal resume and latches faults until independent isolation is acknowledged.
 
 The [dialogue tests](https://github.com/leMax6608/OpenLaserPi/blob/main/tests/integration/test_dialogue.py) use disposable local pseudoterminals for send-response timing, early idle, fragmented frames and the synchronization query. The [adapter tests](https://github.com/leMax6608/OpenLaserPi/blob/main/tests/integration/test_controller_families.py) use synthetic versions and check that device and network names stay out of responses. The PTYs are allocated inside the tests. No physical port or host setting is used.
+
+## Reading a failed job
+
+Open **Machine → USB log** to inspect [recent commands and replies](../api/http.md#controller-failures-and-the-usb-log) during an active or failed connection. Isolate the machine and address physical safety first. Preserve the log before acknowledging an incident if you need to investigate it. The job retains counters and a numeric alarm or error when available. It never uses an alarm as an instruction to retry. Check the original file at the indicated line and the commands that preceded it. A buffered motion can fail later.
+
+![German incident details after a synthetic ALARM 10 in the private S30 protocol fixture](../screenshots/usb-fault-de.png)
+
+The display uses the [GRBL error list](https://github.com/gnea/grbl/blob/master/doc/csv/error_codes_en_US.csv) and [alarm list](https://github.com/gnea/grbl/blob/master/doc/csv/alarm_codes_en_US.csv) only for recognized responses. In the reviewed SCULPFUN build, [alarm 10](https://github.com/Sculpfun-design/S30-Series-Software-Firmware/blob/3275a7a939b59818e2109ca3b9a32032b5d30a85/Grbl_Esp32/src/Exec.h#L44-L55) describes a spindle control failure and the [error enumeration](https://github.com/Sculpfun-design/S30-Series-Software-Firmware/blob/3275a7a939b59818e2109ca3b9a32032b5d30a85/Grbl_Esp32/src/Error.h#L28-L87) differs from stock GRBL. Other builds can reuse the same number. If identification is incomplete, consult the specific board manual. Never disable a limit, door input or other protective function to clear an alarm.
 
 ## Sources
 

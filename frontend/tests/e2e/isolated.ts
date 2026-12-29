@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 
-type Input = (signal: 'approve' | 'confirm' | 'release' | 'drop' | 'stop') => void
+type Input = (signal: 'approve' | 'confirm' | 'release' | 'spindle' | 'drop' | 'stop') => void
 export const test = base.extend<{
   serialRig: boolean
   usbRig: boolean

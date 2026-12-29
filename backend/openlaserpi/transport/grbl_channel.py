@@ -7,6 +7,7 @@ A line acknowledgment and a solicited status frame have separate owners.
 import re
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Protocol
 
 from openlaserpi.controllers import esp32
@@ -30,6 +31,7 @@ from openlaserpi.controllers.qualification import (
 )
 from openlaserpi.core import Problem, check
 from openlaserpi.gcode.model import Point
+from openlaserpi.transport.trace import Trace
 
 INTERVAL = 0.235
 STALE = 1.15
@@ -47,6 +49,15 @@ class SerialLink(Protocol):
     def close(self) -> None: ...
 
 
+@dataclass(slots=True)
+class Transfer:
+    """Counters change only on a complete serial write or a matching acknowledgment."""
+
+    sent: int = 0
+    accepted: int = 0
+    line: int | None = None
+
+
 class Channel:
     def __init__(
         self,
@@ -55,6 +66,8 @@ class Channel:
         observe: Callable[[Report], None],
     ):
         self.link = link
+        self.trace = Trace()
+        self.poll_ns = 0
         self.pulse = pulse
         self.observe = observe
         self.adapter = Grbl()
@@ -66,6 +79,7 @@ class Channel:
         self.lock_notice = False
         self.received_banner = False
         self.program_end = "[MSG:Pgm End]"
+        self.diagnostic: tuple[str, int] | None = None
         self.closed = False
 
     def _frame(self) -> bytes | None:
@@ -87,6 +101,9 @@ class Channel:
 
     def _event(self, raw: bytes) -> Event:
         event = self.adapter.parse(raw)
+        if event.kind in ("error", "alarm"):
+            self.diagnostic = event.kind, int(event.value)
+            self.trace.incident(*self.diagnostic)
         if event.kind in ("error", "alarm", "reset"):
             raise Problem(
                 {"error": "controllerError", "alarm": "alarm", "reset": "reset"}[event.kind], 409
@@ -105,11 +122,12 @@ class Channel:
     def _write(self, data: bytes) -> None:
         check(not self.closed and self.link.write(data) == len(data), "linkLost", 503)
 
-    def _send(self, line: str) -> None:
+    def _send(self, line: str, source: int | None = None) -> None:
         self._boundary()
         if self.before_line:
             self.before_line()
         self._write(line.encode("ascii") + b"\n")
+        self.trace.sent(line, source)
 
     def _status(self, event: Event) -> Report:
         check(event.kind == "status", "badFrame")
@@ -124,13 +142,22 @@ class Channel:
         )
         check(report.state != "Door" and "D" not in report.pins, "door", 409)
         check(not report.pins, "unsafeState", 409)
+        check(
+            report.substate in (0, 1) if report.state == "Hold" else report.substate is None,
+            "badFrame",
+        )
         check(report.fields.get("Ov", "100,100,100") == "100,100,100", "usbOverride", 409)
         check(set(report.fields) <= {"MPos", "WCO", "Ov", "FS", "Bf", "Ln", "A", "Pn"}, "badFrame")
+        self.trace.status(
+            report.state if report.substate is None else f"{report.state}:{report.substate}",
+            self.poll_ns,
+        )
         self.observe(report)
         return report
 
     def _poll(self) -> None:
         self._write(STATUS)
+        self.poll_ns = time.monotonic_ns()
         self.last_poll = time.monotonic()
 
     def status(self) -> Report:
@@ -160,6 +187,7 @@ class Channel:
                 continue
             event = self._event(raw)
             if event.kind == "ack":
+                self.trace.finish("ok")
                 return results
             expected = {
                 "$$": "setting",
@@ -187,7 +215,10 @@ class Channel:
                 continue
             if value is not None:
                 check(self._event(raw).kind == "ack", "espReport", 409)
+                self.trace.finish("ok")
                 return value
+            if raw.startswith((b"error:", b"ALARM:")):
+                self._event(raw)
             value = esp32.parse_field(key, raw)
 
     def modes(self, air: bool = False, *, ready: bool = False) -> None:
@@ -272,6 +303,7 @@ class Channel:
     def signal(self, value: bytes) -> None:
         check(self.stoppable and value in (HOLD, RESUME), "unsafeState", 409)
         self._write(value)
+        self.trace.add(value.decode("ascii"), "sent")
 
     def home(self) -> None:
         check(self.stoppable, "unsafeState", 409)
@@ -287,9 +319,17 @@ class Channel:
                 continue
             event = self._event(raw)
             check(event.kind == "ack", "uncertain", 409)
+            self.trace.finish("ok")
             return
 
-    def execute(self, line: str, *, end: bool = False) -> None:
+    def execute(
+        self,
+        line: str,
+        *,
+        end: bool = False,
+        transfer: Transfer | None = None,
+        source: int | None = None,
+    ) -> None:
         """Exactly one normalized, prevalidated block outstanding."""
         check(self.stoppable and re.fullmatch(r"[GMNSXYFP0-9.+-]{1,79}", line), "usbSubset", 409)
         from openlaserpi.gcode.parser import tokenize
@@ -307,8 +347,11 @@ class Channel:
             "usbSubset",
             409,
         )
-        self._send(line)
-        self._response(end)
+        self._send(line, source)
+        if transfer is not None:
+            transfer.sent += 1
+            transfer.line = source
+        self._response(end, transfer)
 
     def set_origin(self) -> None:
         check(self.stoppable, "unsafeState", 409)
@@ -321,10 +364,11 @@ class Channel:
         if self.before_line:
             self.before_line()
         self._write(DRAIN)
+        self.trace.sent(DRAIN.decode("ascii").strip(), None)
         self._response(False)
         return self.status()
 
-    def _response(self, end: bool) -> None:
+    def _response(self, end: bool, transfer: Transfer | None = None) -> None:
         accepted = False
         pending = False
         moving = time.monotonic()
@@ -349,6 +393,9 @@ class Channel:
             elif event.kind == "ack":
                 check(not accepted, "badFrame")
                 accepted = True
+                self.trace.finish("ok")
+                if transfer is not None:
+                    transfer.accepted += 1
             elif (
                 end and not accepted and event.kind == "message" and event.value == self.program_end
             ):
@@ -360,11 +407,19 @@ class Channel:
         """Attempt each independent realtime command. A write proves no physical outcome."""
         if self.stoppable and not self.closed:
             self.stoppable = False
+            # Attempt both signals before formatting any diagnostic entries.
+            results = []
             for value in (HOLD, RESET):
                 try:
                     self._write(value)
+                    results.append("sent")
                 except (OSError, ValueError, Problem):
-                    pass
+                    results.append("writeFailed")
+            self.trace.finish("noReply")
+            for command, result in zip(("!", "Ctrl-X"), results, strict=True):
+                self.trace.add(command, result)
+        else:
+            self.trace.finish("noReply")
 
     def close(self) -> None:
         self.closed = True

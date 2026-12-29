@@ -5,6 +5,8 @@ import { useApp } from '../../components/context'
 import { Button, KeyValue, Modal, Notice, Panel } from '../../components/ui'
 import { useLang } from '../../locales'
 import { Enrollment, utility, type SetupInfo } from './Enrollment'
+import { ControllerIncident } from './ControllerIncident'
+import { UsbTrace } from './UsbTrace'
 import { ConnectionReport } from './ConnectionReport'
 import { ProfileSurvey } from './ProfileSurvey'
 import './usb.css'
@@ -99,6 +101,7 @@ function Active() {
       action={
         canOperate && (
           <div className="row">
+            <UsbTrace />
             {admin && <ConnectionReport />}
             <Button
               disabled={!idle}
@@ -215,10 +218,13 @@ export function UsbPanel() {
   if (active) return <Active />
   if (m.fault)
     return (
-      <Panel title={t('usbRecover')} className="usb-setup">
-        <Notice tone="error">
-          <strong>{t('error.' + m.fault)}</strong> {t('usbUncertain')}
-        </Notice>
+      <Panel
+        title={t('usbRecover')}
+        className="usb-setup"
+        action={canOperate && usb?.incident && <UsbTrace />}
+      >
+        {!online && <Notice tone="error">{t('usbUncertain')}</Notice>}
+        {usb?.incident && <ControllerIncident info={usb.incident} />}
         <p>{t('usbRecoverHint')}</p>
         {admin ? (
           <Button onClick={() => open('recover')} disabled={!online}>

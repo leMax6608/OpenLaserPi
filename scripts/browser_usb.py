@@ -90,6 +90,8 @@ class Fixture:
             self.record = candidate.record
         elif line == b"confirm":
             self.lab.keys.click()
+        elif line == b"spindle":
+            self.lab.peer.overrides["G21G90G17G94G54"] = ["ALARM:10"]
         elif line == b"release":
             self.lab.peer.release.set()
         elif line == b"drop":

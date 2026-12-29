@@ -42,6 +42,7 @@ class Run:
     paused: float = 0
     paused_at: float = 0
     draining: bool = False
+    incident: dict[str, Any] | None = None
 
     def public(self, rate: float) -> dict[str, Any]:
         elapsed = (self.paused_at or time.monotonic()) - self.started - self.paused

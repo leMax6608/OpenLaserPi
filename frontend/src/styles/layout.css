@@ -887,3 +887,23 @@ dialog > .surface-status {
     flex-wrap: wrap;
   }
 }
+
+.controller-incident {
+  margin-block: 12px;
+}
+.controller-incident h3 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+.controller-incident .kv > div {
+  gap: 2px 10px;
+  flex-wrap: wrap;
+}
+.controller-incident code {
+  font-weight: 650;
+  color: var(--red);
+  margin-right: 4px;
+}
+.controller-incident small {
+  margin-top: 6px;
+}

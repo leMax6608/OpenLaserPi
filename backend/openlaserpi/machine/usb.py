@@ -23,8 +23,9 @@ from openlaserpi.machine.operations import Operation, Permit
 from openlaserpi.safety.commission import Installation, installed, lease
 from openlaserpi.safety.gate import LocalEnable, Mode
 from openlaserpi.safety.inputs import Levels
-from openlaserpi.transport.grbl_channel import INTERVAL, STALE, Channel, SerialLink
+from openlaserpi.transport.grbl_channel import INTERVAL, STALE, Channel, SerialLink, Transfer
 from openlaserpi.transport.local import Hardware
+from openlaserpi.transport.trace import Trace
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +75,21 @@ class ConnectionReport:
     resolution: Resolution
 
 
+@dataclass(frozen=True, slots=True)
+class Incident:
+    """Safe diagnostic evidence. No serial bytes, file content or device identifiers."""
+
+    at: int
+    phase: str
+    dialect: str
+    kind: str | None
+    number: int | None
+    line: int | None
+    sent: int
+    accepted: int
+    executed: int
+
+
 class Mailbox:
     """One user request, one hold release and out-of-band stop flags. Never queue jobs."""
 
@@ -88,6 +104,8 @@ class Mailbox:
         self.view: View | None = None
         self.report: ConnectionReport | None = None
         self.failure: str | None = None
+        self.incident: Incident | None = None
+        self.trace: Trace | None = None
 
 
 class Controller:
@@ -98,6 +116,7 @@ class Controller:
         self.gate = rig.enable
         self.wire = Channel(rig.link, self.pulse, self.observe)
         self.wire.before_line = self.before_line
+        self.box.trace = self.wire.trace
         self.phase = "opening"
         self.last: Report | None = None
         self.reference: Point | None = None
@@ -105,7 +124,9 @@ class Controller:
         self.ctx: Context | None = None
         self.air = False
         self.completed = 0
-        self.sent = self.accepted = self.executed = 0
+        self.transfer = Transfer()
+        self.executed = 0
+        self.in_operation = False
         self.seconds = 0.0
         self.progressed = 0.0
         self.changed = 0.0
@@ -148,8 +169,8 @@ class Controller:
             report.feed,
             report.spindle,
             live_air,
-            self.sent,
-            self.accepted,
+            self.transfer.sent,
+            self.transfer.accepted,
             self.executed,
             self.seconds,
         )
@@ -339,8 +360,6 @@ class Controller:
         self.gate.consume(op.mode, op.permission.requested, op.permission.generation)
         self.active = op.mode
         self.progressed = time.monotonic()
-        self.sent = self.accepted = self.executed = 0
-        self.seconds = 0.0
 
     def establish(self, op: Operation) -> None:
         check(not op.emitting and not op.content and self.active == "motion", "isolateFirst", 409)
@@ -397,9 +416,12 @@ class Controller:
             for block in op.blocks(self.before_line):
                 self.pulse()
                 self.before_line()
-                self.sent += 1
-                self.wire.execute(block.code, end=block.program_end)
-                self.accepted += 1
+                self.wire.execute(
+                    block.code,
+                    end=block.program_end,
+                    transfer=self.transfer,
+                    source=block.number if op.kind == "job" else None,
+                )
                 cumulative += block.duration
                 expected = block.end
                 # A long job may provide an execution milestone at a natural
@@ -410,10 +432,10 @@ class Controller:
                     and self.phase == "running"
                 ):
                     self.end_position(expected, block.air)
-                    self.executed = self.accepted
+                    self.executed = self.transfer.accepted
                     self.seconds = cumulative
                     fence = time.monotonic()
-            check(self.accepted == op.count, "uncertain")
+            check(self.transfer.accepted == op.count, "uncertain")
             self.before_line()
             self.transition("draining")
             self.wire.execute("M5S0")
@@ -423,9 +445,30 @@ class Controller:
         final = stationary(self.wire.status(), air=self.air)
         check(final == self.reference, "positionChange", 409)
         self.ctx = context(self.profile, self.resolution, final, self.origin)
-        self.executed = self.accepted
+        self.executed = self.transfer.accepted
+
+    def incident(self) -> Incident:
+        kind, number = self.wire.diagnostic or (None, None)
+        report = self.box.report
+        dialect = "unknown" if not report else "esp32" if report.firmware == esp32.BUILD else "grbl"
+        counts = self.transfer if self.in_operation else Transfer()
+        return Incident(
+            int(time.time()),
+            self.phase,
+            dialect,
+            kind,
+            number,
+            counts.line,
+            counts.sent,
+            counts.accepted,
+            self.executed if self.in_operation else 0,
+        )
 
     def perform(self, op: Operation) -> None:
+        self.in_operation = True
+        self.transfer = Transfer()
+        self.executed = 0
+        self.seconds = 0.0
         self.permit(op)
         if op.kind == "home":
             self.establish(op)
@@ -436,6 +479,7 @@ class Controller:
         self.active = None
         self.completed += 1
         self.transition("idle")
+        self.in_operation = False
 
     def run(self, *, settle: float = 2.0) -> None:
         self.open(settle)
@@ -470,7 +514,9 @@ def serve(
         try:
             rig.close()
         except OSError:
-            box.failure = "linkLost"
+            box.failure = box.failure or "linkLost"
+        if box.failure:
+            box.incident = controller.incident()
         box.ended.set()
 
 

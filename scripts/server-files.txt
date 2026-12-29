@@ -108,6 +108,7 @@ backend/openlaserpi/transport/grbl_channel.py
 backend/openlaserpi/transport/local.py
 backend/openlaserpi/transport/observation.py
 backend/openlaserpi/transport/serial.py
+backend/openlaserpi/transport/trace.py
 deployment/nginx/openlaserpi.conf
 deployment/offline/build.txt
 deployment/raspberry-pi/apply_update.py
@@ -189,6 +190,7 @@ docs/screenshots/setup.png
 docs/screenshots/studio.png
 docs/screenshots/target-copy-de.png
 docs/screenshots/travel-de.png
+docs/screenshots/usb-fault-de.png
 docs/screenshots/usb-survey-de.png
 docs/screenshots/welcome.png
 docs/troubleshooting/README.md
