@@ -1,0 +1,19 @@
+{
+  "insideFirst": "Cut inner contours first",
+  "insideHelp": "For closed cuts on this layer. All passes on inner shapes finish before surrounding cuts. Touching or intersecting outlines need a different plan.",
+  "insideOrder": "Cut order",
+  "insidePaths": "All {count} contours",
+  "insideStep": "{step} · {name} · contour {index}",
+  "insideLevel": "Nesting depth {depth}",
+  "insidePass": "Passes {count}",
+  "insideRange": "Program blocks {first}–{last}",
+  "insideContext": "Highlight one contour to see its position in the sequence. Check tool clearance, kerf and loose pieces separately.",
+  "insideMissing": "The selected contour has no visible segment in the sampled preview. Check the exported instructions.",
+  "insideBack": "Previous cut",
+  "insideNext": "Next cut",
+  "insideClear": "Show all cuts",
+  "error.cutComplex": "The nesting check reached its limit. Split the work into smaller layers and verify their order.",
+  "error.cutClosed": "Cut inner contours first requires closed paths. Close the contour in Edit nodes or use a separate layer for open lines.",
+  "error.cutLayer": "This layer combines cuts with another process. Place engravings and images on a separate layer before sorting inner cuts.",
+  "error.cutAmbiguous": "Outlines touch, overlap, cross or collapse at G-code precision. Inspect the points and gaps before sorting inner cuts."
+}

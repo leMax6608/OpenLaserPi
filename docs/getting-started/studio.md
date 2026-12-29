@@ -44,6 +44,12 @@ Select one vector and choose **Edit nodes**. For a primitive or text choose **Co
 - **Separate contour** creates a second object on the same layer and carries over its process settings. Check the fill preview again. A contour that previously defined a hole can now engrave independently. Undo reverses the separation.
 - Choose **Done** to return to regular selection. Review processing direction, path order, material and the generated G-code before enqueuing a new job. These edits never rewrite an existing job.
 
+### Cut openings before the outside edge
+
+For a panel with openings, place the closed outlines on the same cut layer. Keep markings on an earlier engraving layer. Enable **Cut inner contours first** and generate the preview. Use **Cut order** to highlight the first opening, step through all contours and check the number of passes. Studio finishes every pass of an opening before its surrounding cut. Travel optimization may reorder contours of the same depth.
+
+Check the highlighted paths for adequate clearance and consider how loose pieces will be supported. Studio compares centerlines at output precision. It cannot predict kerf or how a part will move. If two contours touch or cross, correct the drawing before sorting it. To plan open paths or mixed operations, put them on separate layers and review layer order manually.
+
 ### Work zero and bed limits
 
 The Studio editor stores a design in work coordinates. The preview and backend validate machine positions. For a virtual 400 × 400 mm bed with work zero at machine X 80 and Y 50, you can draw from X −80 to 320 and Y −50 to 350 mm. The small triangle identifies the machine corner. The axis marker is the work origin. The rulers, guides, grid limits and optional calibrated camera share the same offset. A dashed planning grid means that current limits are unavailable.

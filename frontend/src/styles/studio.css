@@ -657,3 +657,29 @@ i.engrave {
 .node-editor .btn svg {
   flex-shrink: 0;
 }
+
+.cut-sequence {
+  padding: 12px;
+  border-block: 1px solid var(--line);
+  background: var(--bg);
+}
+.cut-sequence-tools {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px;
+}
+.cut-sequence-tools select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+@media (max-width: 520px) {
+  .cut-sequence {
+    padding-inline: 6px;
+  }
+  .cut-sequence-tools .icon {
+    min-width: 32px;
+    width: 32px;
+  }
+}

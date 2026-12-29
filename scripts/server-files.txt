@@ -84,6 +84,7 @@ backend/openlaserpi/materials/schema.py
 backend/openlaserpi/plugins/catalog.py
 backend/openlaserpi/projects/__init__.py
 backend/openlaserpi/projects/compiler.py
+backend/openlaserpi/projects/cut_order.py
 backend/openlaserpi/projects/fonts/OFL.txt
 backend/openlaserpi/projects/fonts/outline.ttf
 backend/openlaserpi/projects/geometry.py
@@ -174,6 +175,7 @@ docs/integrations/mqtt.md
 docs/screenshots/bed-offset.png
 docs/screenshots/camera-check-de.png
 docs/screenshots/controls.png
+docs/screenshots/cut-order-de.png
 docs/screenshots/export-reference-de.png
 docs/screenshots/hardware-log-de.png
 docs/screenshots/job-presets-de.png

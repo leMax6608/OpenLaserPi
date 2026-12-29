@@ -46,6 +46,14 @@ Wähle ein Vektorobjekt und dann **Knoten bearbeiten**. Bei Text und Grundformen
 - Hat das Objekt mehrere Konturen, kannst du über **Kontur abtrennen** eine davon zum eigenen Objekt machen. So lassen sich etwa Innen- und Außenkontur auf verschiedene Ebenen legen. Achte bei Flächengravuren darauf, dass Aussparungen erhalten bleiben.
 - Tippe auf **Fertig**. Speichere das Projekt und prüfe den neu erzeugten G-Code. Bereits vorgemerkte Aufträge bleiben unverändert.
 
+## Aussparungen vor dem Außenrand schneiden
+
+Lege für eine Platte mit Öffnungen die geschlossenen Konturen auf dieselbe Schnittebene. Verschiebe Beschriftungen auf eine Gravurebene davor. Wähle **Innenkonturen zuerst schneiden** und erzeuge die Vorschau. Unter **Schnittreihenfolge** kannst du jede Kontur einzeln hervorheben. Studio führt erst alle Durchgänge für die Öffnungen aus und schneidet dann den umgebenden Rand.
+
+![Die Vorschau markiert die erste Öffnung einer simulierten Montageplatte](../screenshots/cut-order-de.png)
+
+Die Prüfung vergleicht die Mittellinien bei der Ausgabepräzision des G-Codes. Prüfe Schnittbreite, Abstände und Halt loser Teile zusätzlich. Korrigiere Berührungen oder Kreuzungen vor der automatischen Sortierung. Plane offene Linien auf eigenen Ebenen und prüfe die Ebenenreihenfolge.
+
 ## Werkstück ausrichten
 
 Wähle im Simulator **Maschine → Position und Rahmen**. Setze einen Zielpunkt auf der Karte oder gib X und Y direkt ein. So kannst du die Position kontrollieren, bevor du **Bewegung simulieren** wählst. Mit den Pfeiltasten verschiebst du die Auswahl auf der Karte. **Nullpunkt setzen** übernimmt die aktuelle Kopfposition als Werkstücknullpunkt.

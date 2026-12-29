@@ -31,6 +31,14 @@ GET and POST `/api/projects` list summaries or store a document. GET and PUT `/a
 
 A path stores one or more polylines. Each point is a fraction of the unrotated width and height in local XY. A closing point repeats the first pair exactly. The editor displays those two entries as one point and updates them together. For work-plane edits it reverses the rotation and mirror transform, changes the selected point and fits the box to the new local extents. It transforms the new center using the previous transform before normalizing the coordinates of **all** contours. This preserves untouched vertices without storing an additional pivot. A collinear path retains a nonzero frame and its vertices remain collinear. Editing individual points does not change processing settings or the source asset.
 
+### Nested cut order
+
+Set `insideFirst: true` on a layer using `process: "cut"` to complete all passes of the deepest contours first. The default is false. This setting is dormant when engraving. Each visible participating object must resolve to a vector cut with closed, simple paths. The server checks transformed centerlines after rounding to the four decimal places used in the program. Touching, collapsed, overlapping, intersecting or self-crossing edges invalidate automatic ordering. No kerf, clearance or stock support is inferred. Other layers keep their explicit order.
+
+Contours at equal nesting depth follow object and path order unless the layer requests travel optimization. That option chooses the nearest start point only within a depth. The starting vertex and assigned direction are preserved. The compiler allows at most 2,000 sorted contours per program and 80,000 vertices per sorted layer. A shared limit of 2,000,000 comparison units bounds expensive requests.
+
+`POST /api/studio/preview` includes an ordered `cutSequence` array for participating contours. Each entry has `layer` and `object` IDs, the one-based source `contour`, zero-based `depth`, effective `passes` and the inclusive one-based executable block range `first` through `last`. Comments do not count as blocks. The range includes the approach and all passes. Use the complete program when a sampled preview skips a path. Changing this option requires a new review. Existing jobs and imported G-code are unchanged.
+
 ### Machine binding in alpha.2
 
 In a new design, copy `machineId` from `machine.profileId` and set `machineBinding` to the pair `{"revision": machine.revision, "profileDigest": machine.profileDigest}` from the same authenticated status snapshot. The binding is optional for storage. Old unbound simulator designs can still run in simulation. Compiling a USB design requires a current binding. The compiler checks the ID, revision and complete profile digest, including when a restored profile happens to reuse a revision. The binding is public comparison data and conveys no permissions.

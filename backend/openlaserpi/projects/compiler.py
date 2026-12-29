@@ -14,6 +14,7 @@ from openlaserpi.core import Problem, check
 from openlaserpi.gcode.model import Context
 from openlaserpi.gcode.preview import preview
 from openlaserpi.materials.schema import Process, pwm
+from openlaserpi.projects.cut_order import MAX_CONTOURS, Budget, plan
 from openlaserpi.projects.geometry import Path, order, outlines, scanlines, transform
 from openlaserpi.projects.schema import (
     Layer,
@@ -87,9 +88,13 @@ class Compiler:
         self.at: Point = (ctx.position[0] - ctx.offset[0], ctx.position[1] - ctx.offset[1])
         self.count = 0
         self.segments = 0
+        self.blocks = 0
+        self.sequence: list[dict[str, Any]] = []
+        self.budget = Budget()
 
     def emit(self, code: str) -> None:
         self.count += 1
+        self.blocks += int(not code.startswith(";"))
         check(self.count <= 250000 and self.out.tell() + len(code) + 1 <= self.max_size, "limit")
         self.out.write(code + "\n")
 
@@ -104,10 +109,10 @@ class Compiler:
             self.emit(f"G0 {axes} S0")
         self.at = to
 
-    def vectors(self, paths: list[Path], settings: Process) -> None:
+    def vectors(self, paths: list[Path], settings: Process, first: int = 0) -> None:
         output = order(paths, self.at) if settings.optimize else iter(paths)
         power = pwm(settings.power, self.ctx.power)
-        for i, path in enumerate(output):
+        for i, path in enumerate(output, first):
             if settings.direction == "reverse" or (settings.direction == "alternate" and i % 2):
                 path = path[::-1]
             self.move(path[0])
@@ -116,11 +121,40 @@ class Compiler:
                 self.move(pt, settings, power)
             self.emit("M5 S0")
 
-    def object(self, obj: Shape, settings: Process) -> None:
+    def verify_settings(self, settings: Process) -> None:
         settings.verify(self.profile, self.key)
         settings.check_revision(self.revision)
         check(settings.feed <= self.ctx.feed, "feed")
         check(not settings.power or pwm(settings.power, self.ctx.power) > 0, "powerResolution")
+
+    def inside(self, layer: Layer, objects: list[Shape]) -> None:
+        air = False
+        for index, (depth, cut) in enumerate(plan(layer, objects, self.at, self.budget)):
+            check(len(self.sequence) < MAX_CONTOURS, "cutComplex")
+            settings = cut.settings
+            self.verify_settings(settings)
+            if settings.air != air:
+                self.emit("M8" if settings.air else "M9")
+                air = settings.air
+            first = self.blocks + 1
+            for _ in range(settings.passes):
+                self.vectors([cut.path], settings, index)
+            self.sequence.append(
+                {
+                    "layer": layer.id,
+                    "object": cut.object_id,
+                    "contour": cut.contour,
+                    "depth": depth,
+                    "passes": settings.passes,
+                    "first": first,
+                    "last": self.blocks,
+                }
+            )
+        if air:
+            self.emit("M9")
+
+    def object(self, obj: Shape, settings: Process) -> None:
+        self.verify_settings(settings)
         if settings.air:
             self.emit("M8")
         if settings.operation == "raster":
@@ -169,6 +203,9 @@ class Compiler:
                 continue
             objects = [o for o in project.objects if o.layer == layer.id]
             self.emit(f"; OLP-LAYER {index + 1} {normal(layer.name)}")
+            if layer.process == "cut" and layer.insideFirst:
+                self.inside(layer, objects)
+                continue
             while objects:
                 chosen = 0
                 if layer.settings.optimize and len(objects) > 1:
@@ -185,6 +222,9 @@ class Compiler:
         self.emit("M2")
         program = self.out.getvalue()
         report = preview(io.StringIO(program), self.ctx)
+        if self.sequence:
+            check(report["total"] == self.blocks, "integrity")
+            report["cutSequence"] = self.sequence
         return program.encode("ascii"), report
 
 

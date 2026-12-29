@@ -9,8 +9,10 @@ import { describe, useLang } from '../../locales'
 import type { Design } from './model'
 import { projectStock, stockLabel, stockNumber } from './materials'
 import { effective, operationName, pwmTarget } from './model'
+import { CutSequence, type CutStep } from './CutSequence'
 
 export type StudioReport = Preview & {
+  cutSequence?: CutStep[]
   review: { instance: string; epoch: number; design: string; program: string }
 }
 
@@ -27,6 +29,8 @@ export function Review({ project, close }: { project: Design; close: () => void 
   const [busy, wait] = useState(false)
   const [origin] = useState({ epoch: m.epoch, instance, profile: m.profile, project })
   const [file, store] = useState<Asset>()
+  const [cutIndex, choose] = useState(-1)
+  const selected = preview?.cutSequence?.[cutIndex]
   const [stock] = useState(() => projectStock(project))
   const [material, setMaterial] = useState(() =>
     stock.length === 1 ? Array.from(stockLabel(stock[0], language)).slice(0, 100).join('') : '',
@@ -96,7 +100,27 @@ export function Review({ project, close }: { project: Design; close: () => void 
       ) : preview ? (
         <>
           {changed && <Notice tone="error">{t('changedPreview')}</Notice>}
-          <Toolpath report={preview} profile={origin.profile} live={!changed} />
+          <Toolpath
+            report={preview}
+            profile={origin.profile}
+            live={!changed}
+            highlight={selected}
+          />
+          {preview.cutSequence?.length ? (
+            <CutSequence
+              project={origin.project}
+              steps={preview.cutSequence}
+              index={cutIndex}
+              choose={choose}
+              sampled={
+                !!selected &&
+                preview.sampled &&
+                !preview.segments.some(
+                  (segment) => segment[6] >= selected.first && segment[6] <= selected.last,
+                )
+              }
+            />
+          ) : null}
           <PreviewSummary report={preview} profile={origin.profile} />
           <h3>{t('effective')}</h3>
           {preview.maxPower === 0 && <Notice>{t('noOutput')}</Notice>}
@@ -105,7 +129,10 @@ export function Review({ project, close }: { project: Design; close: () => void 
               .filter((layer) => layer.visible)
               .map((layer) => (
                 <div key={layer.id} className="stack small-gap">
-                  <b>{layer.name}</b>
+                  <b>
+                    {layer.name}
+                    {layer.process === 'cut' && layer.insideFirst ? ' · ' + t('insideFirst') : ''}
+                  </b>
                   {origin.project.objects
                     .filter((o) => o.layer === layer.id)
                     .map((o) => {

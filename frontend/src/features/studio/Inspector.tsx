@@ -345,6 +345,19 @@ export function Inspector({
                 </button>
               ))}
             </div>
+            {l.process === 'cut' && (
+              <div className="stack small-gap">
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={!!l.insideFirst}
+                    onChange={(e) => modify({ insideFirst: e.target.checked })}
+                  />
+                  {t('insideFirst')}
+                </label>
+                {l.insideFirst && <small>{t('insideHelp')}</small>}
+              </div>
+            )}
             {layerObjects.some((o) => o.override) && (
               <Notice tone="info">
                 {t('mixedSettings')} · {layerObjects.filter((o) => o.override).length}

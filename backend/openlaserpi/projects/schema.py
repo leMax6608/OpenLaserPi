@@ -71,6 +71,7 @@ class Layer(Model):
     name: Name
     visible: bool = True
     process: Literal["cut", "engrave"] = "engrave"
+    insideFirst: bool = False
     cut: Process
     engrave: Process
 

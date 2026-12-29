@@ -1,0 +1,19 @@
+{
+  "insideFirst": "Innenkonturen zuerst schneiden",
+  "insideHelp": "Für geschlossene Schnitte dieser Ebene. Alle Durchgänge einer Innenkontur laufen vor dem umgebenden Schnitt. Berührungen oder Kreuzungen erfordern eine andere Planung.",
+  "insideOrder": "Schnittreihenfolge",
+  "insidePaths": "Alle {count} Konturen",
+  "insideStep": "{step} · {name} · Kontur {index}",
+  "insideLevel": "Verschachtelungstiefe {depth}",
+  "insidePass": "Durchgänge {count}",
+  "insideRange": "Programmblöcke {first}–{last}",
+  "insideContext": "Hebe eine Kontur hervor, um ihre Position im Ablauf zu prüfen. Berücksichtige zusätzlich Freiraum, Schnittbreite und lose Teile.",
+  "insideMissing": "Die ausgedünnte Vorschau enthält keine Strecke dieser Kontur. Prüfe die exportierten Befehle.",
+  "insideBack": "Vorheriger Schnitt",
+  "insideNext": "Nächster Schnitt",
+  "insideClear": "Alle Schnitte anzeigen",
+  "error.cutComplex": "Die Verschachtelung ist für die automatische Prüfung zu komplex. Teile den Entwurf in kleinere Ebenen und prüfe die Reihenfolge.",
+  "error.cutClosed": "Für Innenkonturen zuerst müssen alle Pfade geschlossen sein. Schließe die Kontur unter „Knoten bearbeiten“ oder verwende für offene Linien eine eigene Ebene.",
+  "error.cutLayer": "Diese Ebene enthält neben Schnitten weitere Verfahren. Verschiebe Gravuren und Bilder auf eine eigene Ebene, bevor du die Innenkonturen sortierst.",
+  "error.cutAmbiguous": "Konturen berühren, überlagern oder kreuzen sich oder fallen bei G-Code-Genauigkeit zusammen. Prüfe Punkte und Abstände vor dem Sortieren der Innenkonturen."
+}

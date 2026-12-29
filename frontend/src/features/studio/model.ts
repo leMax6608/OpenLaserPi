@@ -79,6 +79,7 @@ export interface Layer {
   name: string
   visible: boolean
   process: 'cut' | 'engrave'
+  insideFirst?: boolean
   cut: Process
   engrave: Process
 }

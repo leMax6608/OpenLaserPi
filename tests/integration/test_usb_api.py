@@ -887,3 +887,48 @@ def test_replacing_local_request_during_camera_capture_invalidates_start(station
     assert response.status_code == 409 and response.json()["code"] == "usbReviewExpired"
     assert "G21G90G17G94G54" not in s.peer.events
     assert s.job(key)["state"] == "queued"
+
+
+def test_nested_cut_review_matches_every_command_on_private_serial_link(station):
+    s = station
+    project = studio_program(s.ready())
+    layer = project["layers"][0]
+    layer.update(process="cut", insideFirst=True)
+    layer["cut"].update(passes=2, power=7)
+    project["objects"].append(
+        dict(project["objects"][0], id="opening", name="Hole", width=2, height=1, x=6, y=7)
+    )
+    report = ok(s.client.post("/api/studio/preview", json=project))
+    assert [(entry["object"], entry["depth"]) for entry in report["cutSequence"]] == [
+        ("opening", 1),
+        ("o", 0),
+    ]
+    body = {"project": project, "review": report["review"]}
+    layer.update(insideFirst=False)
+    assert s.client.post("/api/studio/generate", json=body).status_code == 409
+    layer.update(insideFirst=True)
+    result = ok(s.client.post("/api/studio/generate", json=body))
+    asset = result["file"]["id"]
+    key = ok(s.client.post("/api/jobs", json={"file": asset}))["id"]
+    data = s.client.get(f"/api/files/{asset}/download").text
+    expected = [
+        line.replace(" ", "") for line in data.splitlines() if line and not line.startswith(";")
+    ]
+    assert len(expected) == report["total"]
+    before = len(s.peer.events)
+    s.run(key)
+    s.until("idle")
+    assert s.job(key)["state"] == "completed"
+    wire = [event for event in s.peer.events[before:] if event != "?"]
+    assert wire[:5] == ["$I", "$N", "$$", "$G", "$#"]
+    assert wire[-4:] == ["M5S0", "G4 P0.01", "$G", "$#"]
+    # Optional synchronization can only follow an emission-off boundary.
+    for index, line in enumerate(wire[5:-4], 5):
+        if line == "G4 P0.01":
+            assert wire[index - 1] == "M5S0"
+    commands = [event for event in wire[5:-4] if event != "G4 P0.01"]
+    assert commands == expected
+    for target, step in zip(("G0X6Y7S0", "G0X5Y6S0"), report["cutSequence"], strict=True):
+        moves = commands[step["first"] - 1 : step["last"]]
+        assert [x for x in moves if x.startswith("G0")] == [target, target]
+        assert len([x for x in moves if x.startswith("G1") and x.endswith("F400S70")]) == 8

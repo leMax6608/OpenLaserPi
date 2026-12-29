@@ -52,11 +52,13 @@ def test_complete_review_matches_archives(client, project):
     )
 
 
-@pytest.mark.parametrize("change", ["notes", "power", "program", "origin"])
+@pytest.mark.parametrize("change", ["notes", "power", "cutOrder", "program", "origin"])
 def test_stale_review_cannot_write_program(client, project, observed, change):
     review = client.post(PREVIEW, json=project).json()["review"]
     if change == "notes":
         project["notes"] = "same drawing, different metadata"
+    elif change == "cutOrder":
+        project["layers"][0]["insideFirst"] = True
     elif change == "power":
         project["layers"][0]["engrave"]["power"] = 1
     elif change == "program":

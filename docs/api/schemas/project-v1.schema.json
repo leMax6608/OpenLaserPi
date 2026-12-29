@@ -41,6 +41,11 @@
           "title": "Id",
           "type": "string"
         },
+        "insideFirst": {
+          "default": false,
+          "title": "Insidefirst",
+          "type": "boolean"
+        },
         "name": {
           "maxLength": 96,
           "minLength": 1,

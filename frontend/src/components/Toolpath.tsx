@@ -41,12 +41,14 @@ export function Toolpath({
   completed = 0,
   compact = false,
   live = true,
+  highlight,
 }: {
   report: Preview
   profile: Profile
   completed?: number
   compact?: boolean
   live?: boolean
+  highlight?: { first: number; last: number }
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const { t, theme, number, decimal } = useLang()
@@ -143,7 +145,12 @@ export function Toolpath({
         lastStyle = styleKey
       }
       ctx.strokeStyle = index <= completed ? done : power ? ink : move
-      ctx.globalAlpha = power ? 0.45 + (0.55 * power) / 100 : 0.82
+      const chosen = highlight && index >= highlight.first && index <= highlight.last
+      if (highlight) {
+        ctx.lineWidth = chosen ? (power ? 3 : 2) : 1
+        ctx.strokeStyle = chosen ? color('accent-strong') : color('muted')
+      }
+      ctx.globalAlpha = highlight ? (chosen ? 1 : 0.32) : power ? 0.45 + (0.55 * power) / 100 : 0.82
       const ax = X(x1),
         ay = Y(y1),
         bx = X(x2),
@@ -196,6 +203,7 @@ export function Toolpath({
     burn,
     arrows,
     completed,
+    highlight,
     x,
     y,
     theme,
@@ -204,7 +212,8 @@ export function Toolpath({
   function inspect(px: number, py: number) {
     let best = (7 / scale) ** 2
     let fields: number[] = []
-    for (const [x1, y1, x2, y2, power, feed, , l] of report.segments) {
+    for (const [x1, y1, x2, y2, power, feed, index, l] of report.segments) {
+      if (highlight && (index < highlight.first || index > highlight.last)) continue
       if ((!travel && !power) || (!burn && power) || (layer !== -1 && layer !== l)) continue
       const dx = x2 - x1,
         dy = y2 - y1
