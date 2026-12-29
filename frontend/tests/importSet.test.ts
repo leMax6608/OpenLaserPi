@@ -7,6 +7,7 @@ import {
 } from '../src/features/studio/importSet'
 import { arrangeFiles } from '../src/features/studio/arrangeFiles'
 import {
+  artworkName,
   makeShape,
   newLayer,
   newDesign,
@@ -34,6 +35,29 @@ describe('Multiple artwork imports', () => {
       expect(batchIssue([file, { ...file, name }])).toBe('batchTypes')
     expect(batchIssue(Array(13).fill(file))).toBe('batchLimit')
     expect(batchIssue([])).toBe('batchLimit')
+  })
+  it('places a single photo before the first cut and preserves hidden or customized layers', () => {
+    const t = translator('en')
+    const project = newDesign(t, 'simulator')
+    const cut = project.layers[0]
+    cut.process = 'cut'
+    cut.cut.power = 12
+    cut.visible = false
+    const name = 'x'.repeat(95) + '🌳' + 'y'.repeat(63) + '🚀.png'
+    const result = importShape(
+      project,
+      cut,
+      { ...parts[1], kind: 'image', width: 10, height: 10 },
+      name,
+      t,
+    )
+    expect(result.project.layers.map((l) => l[l.process].power)).toEqual([0, 12])
+    expect(result.project.layers[1]).toBe(cut)
+    expect(result.project.layers[1].visible).toBe(false)
+    expect(result.object.layer).toBe(result.project.layers[0].id)
+    expect(result.object.name.endsWith('🌳')).toBe(true)
+    expect(result.object.source.endsWith('🚀')).toBe(true)
+    expect(artworkName('a/b.png')).toBe('a_b.png')
   })
   it('keeps new layers independent unless the vector destination was selected explicitly', () => {
     const project = newDesign(translator('en'), 'simulator')

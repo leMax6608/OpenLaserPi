@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import secrets
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -40,6 +41,11 @@ def uid() -> str:
 def compact_json(data: Any) -> str:
     """One deterministic representation for project snapshots and review digests."""
     return json.dumps(data, allow_nan=False, separators=(",", ":"), ensure_ascii=True)
+
+
+def search_key(text: str) -> str:
+    """Compare equivalent Unicode spellings without renaming stored files."""
+    return unicodedata.normalize("NFC", text.casefold())
 
 
 def digest(value: bytes | str) -> str:

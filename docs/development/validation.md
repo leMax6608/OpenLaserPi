@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Studio imports, file transfers and release identification · 2026-12-29
+
+On macOS arm64, 301 frontend tests passed along with TypeScript, lint, formatting, the web build, Ruff and mypy. Separate pytest selections passed for Studio and project APIs (33), Unicode file and job lookups (3), and host status and web delivery (23). Focused Chromium, Firefox and WebKit sessions exercised batch upload interruption and retry, design imports, project conflict and retry handling, small screens in both languages and stale interface detection. The WebKit download comparison initially disagreed on Unicode normalization. The updated check and normalization-aware search passed. A changed build was simulated through the status stream in all three engines. No live upgrade, physical machine or USB validation is implied.
+
 ## USB changes and job search · 2026-12-29
 
 On macOS arm64, 132 serial, observation and enrollment tests passed, with eight focused checks after the configuration update. A separate selection of 84 readback and worker cases and 45 job and live status tests passed. The selections overlap. The UI passed 300 frontend tests, lint, type checks and production build. Python checks passed with Ruff and mypy. Targeted Chromium, Firefox and WebKit scenarios covered device changes, retrying setup, editing during a survey and USB fixture diagnostics. Chromium and WebKit exercised job search and removing an entry after preflight. WebKit also opened an archived Studio design and returned to the mobile results. Reviewed German mobile search and the desktop profile suggestion. All controller traffic was isolated to fixtures or pseudo-terminals. No physical tests.

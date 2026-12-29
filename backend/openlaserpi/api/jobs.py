@@ -9,7 +9,7 @@ from pydantic import Field, StrictBool, StrictInt
 from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
 from openlaserpi.background import finish
-from openlaserpi.core import Model, check
+from openlaserpi.core import Model, check, search_key
 from openlaserpi.database.store import now
 from openlaserpi.gcode.model import Context, Resolution
 from openlaserpi.jobs.catalog import ACTIVE, STATS, Search, board
@@ -92,7 +92,7 @@ async def files(
         args.append(folder)
     if search:
         filters.append("instr(casefold(name),?)>0")
-        args.append(search.casefold())
+        args.append(search_key(search))
     if kind:
         filters.append("kind=?")
         args.append(kind)

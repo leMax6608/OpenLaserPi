@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { describe, useLang } from '../../locales'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { renderPage, type ConversionStage, type RasterPage } from './pdf'
-import { round, type Imported } from './model'
+import { artworkName, round, type Imported } from './model'
 
 function Preview({ data }: { data: RasterPage }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -137,7 +137,7 @@ export function PdfImport({
                     height: round(current.height),
                     image: current.image,
                   },
-                  file.name.slice(0, 78) + ' · ' + t('pdfPage') + ' ' + page,
+                  artworkName(file.name, 78) + ' · ' + t('pdfPage') + ' ' + page,
                   interval,
                 )
             }}

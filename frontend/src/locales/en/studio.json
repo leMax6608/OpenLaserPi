@@ -138,5 +138,6 @@
   "settingsFor": "Settings for {name}",
   "hidden": "Hidden",
   "useCurrent": "Adapt a copy",
-  "presetHelp": "Save your own settings or start a drawing with a preset."
+  "presetHelp": "Save your own settings or start a drawing with a preset.",
+  "studioOptions": "Project and view"
 }

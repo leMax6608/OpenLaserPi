@@ -74,7 +74,7 @@ async def diagnostics(request: Request, who: Administrator):
     return {
         "version": 1,
         "time": now(),
-        "host": svc.host,
+        "host": {**svc.host, **svc.build},
         "runtime": {
             "platform": platform.system(),
             "architecture": platform.machine(),

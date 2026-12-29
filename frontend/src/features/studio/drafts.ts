@@ -47,7 +47,13 @@ export interface StudioMemory {
   last: RefObject<(EditorInitial & { stored: string; instance: string }) | null>
 }
 
-type Draft = { pen?: PenDraft; project: Design; revision?: number; updated?: number }
+type Draft = {
+  contentHash?: string
+  pen?: PenDraft
+  project: Design
+  revision?: number
+  updated?: number
+}
 export type LocalInfo = {
   name: string
   path: string
@@ -117,6 +123,8 @@ export function readDraft(storage: Storage, key: string): Draft | undefined {
   if (
     !p ||
     p.version !== 1 ||
+    (draft.contentHash !== undefined &&
+      (typeof draft.contentHash !== 'string' || !/^[a-f0-9]{64}$/.test(draft.contentHash))) ||
     typeof p.name !== 'string' ||
     !Array.isArray(p.layers) ||
     !p.layers.length ||

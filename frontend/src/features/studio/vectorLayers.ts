@@ -2,10 +2,11 @@ import { ApiError } from '../../api/http'
 import type { Translate } from '../../locales'
 import { arrangeFiles, type Layout } from './arrangeFiles'
 import {
+  artworkName,
   bounds,
   id,
   importedObject,
-  insertVectorLayers,
+  insertProcessLayers,
   newLayer,
   withinProjectLimits,
   type Design,
@@ -146,7 +147,7 @@ export function insertDrawing(
     const placed = {
       ...shape,
       group,
-      name: (drawing.name.slice(0, 40) + ' · ' + name).slice(0, 96),
+      name: artworkName(artworkName(drawing.name, 40) + ' · ' + name),
       x: layout.x - plan.x * layout.scale,
       y: layout.y - plan.y * layout.scale,
       width: width * layout.scale,
@@ -156,7 +157,7 @@ export function insertDrawing(
     // change their last bit and the digest of an otherwise identical file.
     return paths === drawing.asset.paths ? placed : refit(placed, paths)
   })
-  const layers = insertVectorLayers(project, additions, t)
+  const layers = insertProcessLayers(project, additions, t)
   const result = { ...project, layers, objects: [...project.objects, ...objects] }
   const extent = bounds(objects)
   if (

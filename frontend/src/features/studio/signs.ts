@@ -5,7 +5,7 @@ import {
   id,
   makeShape,
   newLayer,
-  insertVectorLayers,
+  insertProcessLayers,
   withinProjectLimits,
   type Design,
   type Layer,
@@ -140,7 +140,7 @@ export function insertSigns(project: Design, plan: SignPlan, settings: SignSetti
     insideFirst: true,
     cut: { ...settings.cut },
   }
-  const layers = insertVectorLayers(project, [engraving, contours], t)
+  const layers = insertProcessLayers(project, [engraving, contours], t)
   const parts: Shape[] = []
   for (const [i, { frame, label, holes: circles }] of plan.signs.entries()) {
     const group = id()

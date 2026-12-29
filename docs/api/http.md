@@ -47,6 +47,8 @@ The [example](../../examples/monitor.py) prompts locally, connects only to the l
 | `GET /system/access` | Administrator session only, 20/minute per user. Returns `mode` (loopback, lan, proxy, container or unknown), `filtered`, `managed` and up to eight private IPv4 `addresses`. [Local access](../installation/linux.md#open-on-another-device) has no web write operation. No forwarding headers, credentials, DNS requests or network probes. |
 | `/system`, `/system/backups`, `/system/releases`, `/system/updates`, `/system/service` | Administrator-only diagnostic export and [maintenance](../installation/recovery.md) |
 
+`GET /status` and the `/events` stream can include two optional labels under `host`. `webBuild` identifies the served JavaScript entry file. `nativeBuild` is the first 16 hex digits of the server package digest in a native installation. Other deployments can omit it. Use these labels for troubleshooting. Check the full digest against a trusted source before installing a package.
+
 Use status codes and machine-readable error codes. Validation failures generally use 400 or 422. Expect 401 for a lost credential, 403 for a denied operation, 404 for a missing object, 409 for conflicting state or revision, 413 for a size limit, 429 for throttling and 503 during maintenance or some transport failures. An error may include a program line or field identifiers. Map codes through the [English](https://github.com/leMax6608/OpenLaserPi/tree/main/frontend/src/locales/en) or [German](https://github.com/leMax6608/OpenLaserPi/tree/main/frontend/src/locales/de) catalogs. Never retry a state-changing request automatically after an ambiguous response. Read current state and require a new operator decision.
 
 ## Supervised USB
@@ -167,7 +169,7 @@ For a simulated jog, `axis` must be supported. Linear `delta` is in millimetres 
 
 `GET /api/jobs?view=board&limit=50&offset=0` returns a consistent snapshot with `queue` (queued and in progress), `items` (one history page) and `stats`. The offset is a row count in history. This view caps the history page at 100. Rows include file name, material, project and machine, without the archived program or design.
 
-Send a reader request to `POST /api/jobs/search` with the usual account and CSRF headers to filter that same view. For example, `{"text":"beech 4 star","state":"completed","limit":50,"offset":0}` requires every word to occur in the row, ignoring letter case. Search terms are literal. Use up to 120 characters. The allowed states are `all` (default), `queued`, `completed`, `aborted`, `failed` and `interrupted`. Page size is 1–100 with a default of 50. Counts include all matches before pagination. Searching leaves the catalogue revision unchanged.
+Send a reader request to `POST /api/jobs/search` with the usual account and CSRF headers to filter that same view. For example, `{"text":"beech 4 star","state":"completed","limit":50,"offset":0}` requires every word to occur in the row, ignoring letter case. Search terms are literal. File and job lookup compare canonically equivalent Unicode spellings without modifying the records. Use up to 120 characters. The allowed states are `all` (default), `queued`, `completed`, `aborted`, `failed` and `interrupted`. Page size is 1–100 with a default of 50. Counts include all matches before pagination. Searching leaves the catalogue revision unchanged.
 
 ## Preparing a job after alpha.1
 

@@ -191,9 +191,16 @@ async def create_project(request: Request, who: Operator, data: Project):
 
 
 @router.put("/projects/{key}")
-async def save_project(request: Request, who: Operator, key: str, revision: int, data: Project):
+async def save_project(
+    request: Request, who: Operator, key: str, revision: int, data: Project, base: str | None = None
+):
     check(revision >= 1, "conflict")
     svc: Service = request.app.state.service
+    if base is not None:
+        # A restore can replay a revision with different content. Compare
+        # the serialized record inside the same single-loop write turn.
+        previous = svc.db.get("SELECT data FROM records WHERE kind='projects' AND id=?", key)
+        check(base == digest(previous["data"]), "conflict", 409)
     row = svc.db.save("projects", key, data.name, data.model_dump(), who.id, revision)
     svc.projects.invalidate()
     return row

@@ -22,6 +22,8 @@ Use **Ctrl+S** or **⌘S** even while editing the title, size or processing valu
 
 If temporary storage fails, use **Save project** or **Download project** before leaving. The downloaded `.openlaserpi.json` opens through **Import**. If Studio cannot read a damaged tab draft, download its raw backup before discarding it. A raw backup can require manual repair.
 
+For a local copy of an unsaved design, choose **Open project → Download project**. On a phone, use **More → Download project**. Finish an open path first. A local download does not mark the server copy as saved.
+
 ## Find a saved drawing
 
 Choose the folder beside the project name in Studio or press **Ctrl+O** (**⌘O** on a Mac) outside an input. Pick a thumbnail to open that drawing. Type part of a name and press Enter for a single match. Press the down arrow to focus the first available result, or Escape to keep editing. **New project** starts another drawing. Only a **Save** creates a server copy of a new drawing.
@@ -49,6 +51,12 @@ Choose **Overview → Open a file** or drop files on the overview when no job is
 PDFs, programs and projects open individually. A mixed selection with one of those types is rejected as a whole. Use **Files** to store several independent originals. Uploading the same program or drawing to Files reuses an identical entry or numbers a name collision. Nothing starts automatically.
 
 In Studio, drop a graphic onto the bed to add it to the current project. A dropped project opens separately, as does a compiled program. A project import never replaces the open drawing, changes the controller or restores a previous authorization.
+
+Opening a small graphic in an empty drawing brings it into view. Zoom changes only the display scale. A library asset uses the same placement rules as a local import. A new photo layer uses the file name and goes before existing cuts. An explicitly prepared raster preset applies to the first image on that layer. The next image starts on its own layer at zero output. When drawing with a hidden layer selected, Studio adds a separate visible layer and leaves hidden work out of the program.
+
+### Upload multiple files
+
+In **Files**, select the destination folder and choose up to 250 individual files at a time. **Stop after this file** finishes the current transfer. **Continue upload** sends only the pending files to the original folder. Review individual errors before choosing **Retry failed files**. Confirmed uploads stay in the library. You can see the final names of files renamed to avoid collisions. Pending browser files are released when you leave this page, dismiss the report or start a new selection.
 
 ### Reuse artwork
 

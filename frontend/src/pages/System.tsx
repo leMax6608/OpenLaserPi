@@ -248,6 +248,20 @@ export default function System() {
             ))}
           </Panel>
           <Panel title={t('sysRelease')}>
+            {(host.nativeBuild || host.webBuild) && (
+              <div className="row">
+                {host.nativeBuild && (
+                  <small>
+                    {t('sysServerBuild')} · <code>{host.nativeBuild}</code>
+                  </small>
+                )}
+                {host.webBuild && (
+                  <small>
+                    {t('sysWebBuild')} · <code>{host.webBuild}</code>
+                  </small>
+                )}
+              </div>
+            )}
             <div className="row">
               <b>OpenLaserPi {host.version}</b>
               <select

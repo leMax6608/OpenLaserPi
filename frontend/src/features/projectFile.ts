@@ -1,6 +1,7 @@
 import { api, ApiError, loadJson, post } from '../api/http'
 import type { Entry } from '../api/types'
 import type { Design, Summary } from './studio/model'
+import { searchKey } from '../utils/search'
 import { copiedName } from './studio/projectList'
 
 export function projectFile(name: string) {
@@ -35,7 +36,7 @@ export async function importProject(file: File, stillOpen: () => boolean = () =>
   const rows = await api<Summary[]>('/projects')
   if (!stillOpen()) return
   const name = design.name.trim()
-  const duplicate = rows.some((row) => row.name.toLowerCase() === name.toLowerCase())
+  const duplicate = rows.some((row) => searchKey(row.name) === searchKey(name))
   try {
     // Imports never update a previous ID or change the selected machine.
     const result = await post<Entry<Design>>(

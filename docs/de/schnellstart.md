@@ -7,6 +7,10 @@ Mit OpenLaserPi entwirfst du Werkstücke im Browser, legst eigene Werte für Sch
 > [!IMPORTANT]
 > Die veröffentlichte Version 0.1.0-alpha.1 unterstützt ausschließlich den Simulator und optionale USB-Diagnosen. Der Entwicklungsstand enthält außerdem eine [experimentelle USB-Steuerung für GRBL](usb-steuerung.md). Für diese Anleitung bleibt der Laser getrennt.
 
+## Nach einem Update
+
+Lass laufende Arbeiten erst zu Ende gehen. Wenn ein älterer Tab eine neue Oberfläche meldet, speichere deinen Entwurf und wähle **Seite neu laden**. Unter **System** siehst du die Kennung der Weboberfläche und bei einer nativen Installation auch den Server-Build. So kannst du verschiedene Installationen mit gleicher Versionsnummer unterscheiden.
+
 ## Auf dem Raspberry Pi
 
 1. Lade [OpenLaserPi Setup](downloads.md#server-und-setup) für deinen Computer herunter und vergleiche die SHA-256-Prüfsumme. Die Pakete sind unsigniert.
@@ -66,6 +70,8 @@ Drücke **⌘S** am Mac oder **Strg+S** unter Windows und Linux. Das funktionier
 
 Wenn der Browser keine Zwischenkopie sichern kann, speichere das Projekt auf dem Pi oder lade es direkt in der Warnung herunter. Öffne die Datei mit **Importieren** wieder im Studio. Ein beschädigter Zwischenstand lässt sich vor dem Verwerfen separat herunterladen.
 
+**Projekt öffnen → Projekt herunterladen** speichert einen ungesicherten Entwurf als `.openlaserpi.json` auf deinem Gerät. Schließe vorher einen offenen Pfad ab. Auf kleinen Handys findest du **Projekt herunterladen**, **Kopie speichern** und **Ansicht und Raster** unter **Mehr** (…). Die Kopie auf dem Pi ändert sich durch den Download nicht.
+
 ## Ein anderes Projekt öffnen
 
 Klicke in Studio auf den Ordner neben dem Projektnamen oder drücke außerhalb eines Eingabefelds **⌘O** am Mac bzw. **Strg+O** unter Windows oder Linux. Wähle das Bild aus oder tippe einen Teil des Namens ein. Bei einem einzigen Treffer reicht Enter. Mit der Pfeiltaste nach unten gelangst du zum ersten verfügbaren Eintrag. Esc bringt dich zurück zur Zeichnung.
@@ -91,6 +97,12 @@ Wenn kein Auftrag läuft, wähle **Übersicht → Datei öffnen** oder ziehe Dat
 Öffne PDFs, Programme und Projekte einzeln. Bei einer gemischten Auswahl mit einem dieser Formate bricht der gesamte Import ab. Unter **Dateien** kannst du mehrere Originaldateien gleichzeitig speichern. Gleicher Name und Inhalt öffnen einen vorhandenen Upload erneut. Bei verändertem Inhalt bekommt die neue Datei einen Zusatz wie `(2)`.
 
 Im Studio kannst du SVG, DXF oder ein Bild direkt in die Zeichnung ziehen. Abgelegter G-Code öffnet sich getrennt in der Vorschau, ein Projekt als eigene Kopie. Die aktuelle Maschine bleibt ausgewählt. Ein Import startet keinen Auftrag.
+
+Kleine Motive erscheinen beim ersten Import vergrößert. Die Maße bleiben gleich. **Maschine einpassen** zeigt wieder die ganze Fläche. Neu angelegte Bildebenen stehen vor dem ersten Schnitt. Eine vorbereitete Fotovorlage gilt nur für das erste Bild auf dieser Ebene. Das nächste Bild beginnt mit 0 % Leistung. Beim Zeichnen auf einer ausgeblendeten Ebene legt Studio eine eigene sichtbare Ebene an.
+
+### Mehrere Dateien hochladen
+
+In **Dateien** wählst du den Zielordner und bis zu 250 Dateien aus. Der Pi verarbeitet sie einzeln. **Nach dieser Datei stoppen** lässt die laufende Datei fertig werden. **Übertragung fortsetzen** sendet nur die noch ausstehenden Dateien. Prüfe bei Fehlern den Hinweis neben dem Dateinamen und wähle **Fehlgeschlagene erneut senden**. Bereits bestätigte Dateien bleiben erhalten. Die Auswahl für einen erneuten Versuch gilt bis zur nächsten Auswahl oder bis du diese Seite verlässt.
 
 ### Motive wiederverwenden
 

@@ -146,7 +146,11 @@ test('A conflict during save detaches the dirty design and waits for a new expli
     data: { ...original.data, name: 'Other editor' },
   })
   expect(concurrent.ok()).toBe(true)
+  const write = page.waitForRequest(
+    (r) => r.method() === 'PUT' && r.url().includes('/projects/' + key),
+  )
   await save.click()
+  expect(new URL((await write).url()).searchParams.get('base')).toBe(original.contentHash)
   await expect(page.locator('.content .notice')).toContainText(
     'Saving this draft creates a new project',
   )
@@ -290,4 +294,41 @@ test('A damaged tab copy remains downloadable until explicitly discarded', async
   await page.getByRole('button', { name: 'Discard draft', exact: true }).click()
   await expect(page.getByLabel('Project name')).toBeVisible()
   expect(await page.evaluate((key) => sessionStorage.getItem(key), key)).toBe(null)
+})
+
+test('Retry opening a project and draw without reviving a hidden cut', async ({ page }) => {
+  await signed(page)
+  const sample = await (await page.request.get('/api/studio/example')).json()
+  const layer = sample.layers[0]
+  layer.process = 'cut'
+  layer.cut.power = 37
+  layer.visible = false
+  const created = await page.request.post('/api/projects', {
+    headers,
+    data: {
+      ...sample,
+      name: 'Protected outline',
+      layers: [layer],
+      objects: sample.objects.filter((object: { layer: string }) => object.layer === layer.id),
+    },
+  })
+  expect(created.ok()).toBe(true)
+  const original = await created.json()
+  const route = '/api/projects/' + original.id
+  await page.route('**' + route, (r) => r.fulfill({ status: 503, json: { code: 'offline' } }), {
+    times: 1,
+  })
+  await page.goto('/#/workspace/' + original.id)
+  await expect(page.getByText('Could not open this project.')).toBeVisible()
+  await page.getByRole('button', { name: 'Try again', exact: true }).click()
+  await expect(page.getByLabel('Project name')).toHaveValue('Protected outline')
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
+  await expect(page.locator('.design-shape')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Save project', exact: true }).click()
+  await expect(page.locator('.dirty')).toHaveCount(0)
+  const { data } = await (await page.request.get(route)).json()
+  expect(data.layers).toHaveLength(2)
+  expect(data.layers[0].engrave.power).toBe(0)
+  expect(data.layers[1]).toEqual(original.data.layers[0])
+  expect(data.objects.at(-1).layer).toBe(data.layers[0].id)
 })

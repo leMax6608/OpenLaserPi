@@ -1,10 +1,11 @@
 import { useReviewWindow } from '../features/useReviewWindow'
 import { useEffect, useState, useRef } from 'react'
-import { ArrowRight, Copy, Download, FolderPlus, PenLine, Trash2, Upload } from 'lucide-react'
+import { ArrowRight, Copy, Download, FolderPlus, PenLine, Trash2, Upload, X } from 'lucide-react'
 import type { Asset, Job, Preview } from '../api/types'
 import { api, post, ApiError } from '../api/http'
 import { Thumbnail, useFilePage } from '../features/fileLibrary'
-import { libraryTypes, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
+import { useFileTransfers } from '../features/fileTransfers'
+import { libraryTypes, libraryRoute, useFileDrop } from '../features/openFile'
 import { prepareJob } from '../features/preparation'
 import { readyForWork } from '../features/usb/review'
 import { useApp } from '../components/context'
@@ -42,6 +43,7 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
   const key = [file.id, file.revision, instance, m.epoch, ready].join('.')
   const [result, display] = useState<{ key: string; preview?: FileReport; error?: unknown }>()
   const [noThumbnail, hide] = useState(false)
+  const [attempt, retryPreview] = useState(0)
   const [busy, queueing] = useState(false)
   const beginReview = useReviewWindow()
   const [entry, replace] = useState<{ key: string; value: Checks }>()
@@ -51,6 +53,8 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
   const preview = result?.key === key ? result.preview : undefined
   const error = result?.key === key ? result.error : undefined
   useEffect(() => {
+    // Returning online must wait for a fresh controller snapshot.
+    display(undefined)
     if (!ready || file.kind !== 'gcode') return
     const request = new AbortController()
     void api<FileReport>(
@@ -69,7 +73,7 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
         if (!request.signal.aborted) display({ key, error: e })
       })
     return () => request.abort()
-  }, [key, file.kind, file.revision, file.id, ready, instance, m.epoch])
+  }, [key, file.kind, file.revision, file.id, ready, instance, m.epoch, attempt])
   async function enqueue(inspect: boolean) {
     if (!preview || busy || !ready || !expected.valid || changed) return
     const current = beginReview()
@@ -149,6 +153,15 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
         ) : error ? (
           <Notice tone="error" alert>
             {describe(error, t)}
+            {error instanceof ApiError &&
+              (error.status === 0 ||
+                error.status >= 500 ||
+                error.status === 429 ||
+                error.code === 'expired') && (
+                <Button disabled={!ready} onClick={() => retryPreview((n) => n + 1)}>
+                  {t('retry')}
+                </Button>
+              )}
           </Notice>
         ) : (
           <p>{t('loading')}</p>
@@ -228,7 +241,7 @@ export default function Files() {
   const {
     action,
     canOperate,
-    notify,
+    online,
     path,
     status: { catalogRevision, instance },
   } = useApp()
@@ -246,7 +259,14 @@ export default function Files() {
   }>()
   const [file, select] = useState<Asset>()
   const [selectedId, open] = useState<string | undefined>(path.split('/')[1])
+  function inspect(id: string) {
+    failed(undefined)
+    if (id === selectedId) retryRead((n) => n + 1)
+    open(id)
+  }
   const [busy, uploading] = useState(false)
+  const [readError, failed] = useState<unknown>()
+  const [attempt, retryRead] = useState(0)
   const {
     library,
     list,
@@ -265,52 +285,36 @@ export default function Files() {
     reload,
   } = useFilePage(PAGE_SIZE, busy)
   useEffect(() => {
-    if (!selectedId) return
-    let current = true
-    void action(async () => {
+    if (!selectedId || !online) return
+    const request = new AbortController()
+    void (async () => {
       if (!/^[a-f0-9]{32}$/.test(selectedId)) throw new ApiError('notFound')
-      const row = await api<Asset>('/files/' + selectedId)
-      if (current) select(row)
-    }).then((ok) => {
-      if (current && !ok) {
-        select(undefined)
-        open(undefined)
-      }
+      const row = await api<Asset>(
+        '/files/' + selectedId,
+        'GET',
+        undefined,
+        AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
+      )
+      if (request.signal.aborted) return
+      failed(undefined)
+      select(row)
+    })().catch((error) => {
+      if (request.signal.aborted) return
+      select(undefined)
+      failed(error)
     })
-    return () => {
-      current = false
+    return () => request.abort()
+  }, [selectedId, catalogRevision, instance, attempt, online])
+  const { upload, feedback } = useFileTransfers(folder, uploading, (program) => {
+    show(0)
+    reload()
+    if (program) {
+      open(program.id)
+      failed(undefined)
+      select(program)
     }
-  }, [selectedId, action, catalogRevision, instance])
-  async function upload(files: File[]) {
-    if (!canOperate || busy) return
-    uploading(true)
-    const errors: string[] = []
-    let single: Asset | undefined
-    try {
-      for (const f of files) {
-        try {
-          const saved = await uploadFile(f, folder === '*' ? '' : folder)
-          if (files.length === 1 && saved.kind === 'gcode') single = saved
-        } catch (err) {
-          errors.push(f.name + ' · ' + describe(err, t))
-        }
-      }
-      show(0)
-      reload()
-      if (single) {
-        select(single)
-        return
-      }
-      const message =
-        errors.length > 3
-          ? [t('filesUploadFailed', { count: errors.length }), ...errors.slice(0, 3)]
-          : errors
-      notify(errors.length ? message.join(' / ') : t('saved'), !!errors.length)
-    } finally {
-      uploading(false)
-    }
-  }
-  const drop = useFileDrop(canOperate && !busy, (files) => void action(() => upload(files)))
+  })
+  const drop = useFileDrop(canOperate && online && !busy, upload)
   async function save() {
     if (!draft) return
     if (draft.file)
@@ -341,7 +345,7 @@ export default function Files() {
               {t('newFolder')}
             </Button>
             <FileButton
-              disabled={busy}
+              disabled={busy || !online}
               label={
                 <>
                   <Upload />
@@ -350,11 +354,38 @@ export default function Files() {
               }
               accept={libraryTypes}
               multiple
-              choose={(files) => void action(() => upload(files))}
+              choose={upload}
             />
           </>
         )}
       </Header>
+      {!online && <Notice>{t('offline')}</Notice>}
+      {feedback}
+      {!!selectedId && !!readError && (
+        <Notice tone="error" alert>
+          <div className="row">
+            {describe(readError, t)}
+            <Button
+              disabled={!online}
+              onClick={() => {
+                failed(undefined)
+                retryRead((n) => n + 1)
+              }}
+            >
+              {t('retry')}
+            </Button>
+            <IconButton
+              label={t('close')}
+              onClick={() => {
+                open(undefined)
+                failed(undefined)
+              }}
+            >
+              <X />
+            </IconButton>
+          </div>
+        </Notice>
+      )}
       <Panel>
         {canOperate && (
           <div className={'drop' + (drop.over ? ' over' : '')} {...drop.handlers}>
@@ -472,7 +503,7 @@ export default function Files() {
           <div key={item.id} className="list-item wrap">
             <Thumbnail item={item} />
             <div className="grow">
-              <button className="link" onClick={() => open(item.id)}>
+              <button className="link" onClick={() => inspect(item.id)}>
                 {item.name}
               </button>
               <small>
@@ -527,7 +558,7 @@ export default function Files() {
                   </IconButton>
                 </>
               )}
-              <Button onClick={() => open(item.id)}>
+              <Button onClick={() => inspect(item.id)}>
                 {t(item.kind === 'gcode' ? 'preview' : 'details')}
               </Button>
             </div>
@@ -551,6 +582,7 @@ export default function Files() {
       </Panel>
       {file && (
         <FilePreview
+          key={file.id}
           file={file}
           close={() => {
             select(undefined)

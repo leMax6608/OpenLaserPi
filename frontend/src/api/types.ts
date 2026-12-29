@@ -39,6 +39,7 @@ export interface Profile {
   >
 }
 export interface Entry<T> {
+  contentHash?: string
   id: string
   kind: string
   name: string
@@ -149,6 +150,8 @@ export interface Machine {
   rate: number | null
 }
 export interface Host {
+  webBuild?: string
+  nativeBuild?: string
   cpu?: number | null
   memory?: number
   ramTotal?: number

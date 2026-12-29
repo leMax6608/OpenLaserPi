@@ -5,6 +5,7 @@ import { PenActions, PenInspector } from '../features/studio/PenInspector'
 import { flushSync } from 'react-dom'
 import { useReviewWindow } from '../features/useReviewWindow'
 import {
+  acceptsVectors,
   batchIssue,
   readArtwork,
   isArtwork,
@@ -44,7 +45,13 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { designTypes, isProgram, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
+import {
+  libraryTypes,
+  isProgram,
+  libraryRoute,
+  uploadFile,
+  useFileDrop,
+} from '../features/openFile'
 import { importProject, projectFile } from '../features/projectFile'
 import { acceptsIntake } from '../features/studio/intake'
 import { api, ApiError, download } from '../api/http'
@@ -74,7 +81,9 @@ import { labelTarget } from '../features/studio/lettering'
 import { Review } from '../features/studio/Review'
 import { PlaceDialog } from '../features/studio/PlaceDialog'
 import {
+  artworkName,
   duplicate,
+  insertProcessLayers,
   id,
   importShape,
   localizePath,
@@ -97,6 +106,7 @@ import type {
   Summary,
 } from '../features/studio/model'
 
+import { StudioOptions, useCompactToolbar } from '../features/studio/StudioOptions'
 import { ProjectPicker } from '../features/studio/ProjectShelf'
 import { copiedName } from '../features/studio/projectList'
 import { validStockText as validName } from '../features/studio/materials'
@@ -141,7 +151,7 @@ export default function Studio() {
   const [profile] = useState(() => ({ key: m.profileId, binding: selectedBinding(m) }))
   const stored = localKey(user.id, key, asset)
   useEffect(() => {
-    if (initial || broken !== undefined) return
+    if (initial || broken !== undefined || error || unit === '') return
     let alive = true
     void action(async () => {
       let project: Design = { ...newDesign(t, profile.key), machineBinding: profile.binding }
@@ -157,7 +167,9 @@ export default function Studio() {
         }
       }
       const cached =
-        canOperate && previous?.instance === instance && previous.stored === stored
+        canOperate &&
+        previous?.stored === stored &&
+        (previous.dirty || previous.instance === instance)
           ? previous
           : null
       let draft
@@ -186,18 +198,27 @@ export default function Studio() {
       if (
         cached &&
         (cached.dirty || cached.row) &&
-        (!editing || (row && cached.row?.revision === row.revision))
+        (!editing ||
+          (row &&
+            cached.row?.revision === row.revision &&
+            cached.row.contentHash === row.contentHash))
       ) {
         show(cached)
         return
       }
       const restored = cached?.dirty ? cached : draft
       if (restored) {
-        const outdated = !!editing && (!row || row.revision !== draft?.revision)
+        const outdated =
+          !!editing &&
+          (!row ||
+            row.revision !== draft?.revision ||
+            (draft.contentHash !== undefined && row.contentHash !== draft.contentHash))
         if (!outdated && !restored.pen) notify(t('recovered'))
         show({
           project: restored.project,
           pen: restored.pen,
+          focus: cached?.focus && outdated ? { ...cached.focus, saved: undefined } : cached?.focus,
+          volatile: cached?.volatile,
           dirty: true,
           row: outdated ? undefined : row,
           outdated,
@@ -208,7 +229,7 @@ export default function Studio() {
         try {
           const { data, name, drawing } = await importFile(asset, unit ?? '')
           if (!alive) return
-          project = { ...project, name: name.slice(0, 96) }
+          project = { ...project, name: artworkName(name) }
           if (drawing && canOperate) {
             show({ project, dirty: false, drawing })
             return
@@ -219,7 +240,6 @@ export default function Studio() {
             choose('')
             return
           }
-          if (e instanceof ApiError && e.code === 'dxfUnits' && unit === '') return
           throw e
         }
       }
@@ -239,6 +259,7 @@ export default function Studio() {
   }, [
     initial,
     broken,
+    error,
     action,
     t,
     key,
@@ -291,7 +312,12 @@ export default function Studio() {
   ) : error ? (
     <div className="blank">
       <Notice tone="error">{t('failProject')}</Notice>
-      <Button onClick={() => navigate('projects')}>{t('projects')}</Button>
+      <div className="row">
+        <Button onClick={() => failed(false)}>{t('retry')}</Button>
+        <Button onClick={() => navigate(key === 'asset' ? 'files' : 'projects')}>
+          {t(key === 'asset' ? 'files' : 'projects')}
+        </Button>
+      </div>
     </div>
   ) : (
     <p>{t('loading')}</p>
@@ -336,7 +362,17 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       mounted.current = false
     }
   }, [])
-  const [project, set] = useState(initial.project)
+  const [project, set] = useState(() => {
+    // Opening an asset from the file library follows the same work offset
+    // and no-rescale placement rules as dropping it in a blank editor.
+    const { project: first, imported } = initial
+    if (!imported || !fitsMachine(first, m)) return first
+    const object = first.objects.find((o) => o.id === imported.id)
+    return object ? positionImport(first, object, drawingArea(m, online)).project : first
+  })
+  const [focusRequest, reveal] = useState<'import' | 'edit' | undefined>(
+    initial.imported ? 'import' : undefined,
+  )
   const renaming = useRef<Design | null>(null)
   const [row, record] = useState(initial.row)
   const [saved, mark] = useState(
@@ -402,8 +438,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [review, preview] = useState<'program' | 'frame' | null>(null)
   const [headSession, openHead] = useState<string>()
   const [focusMode, focusCanvas] = useState(false)
+  const compactTools = useCompactToolbar() && canOperate
+  const toggleFocus = () => {
+    openHead(undefined)
+    focusCanvas(!focusMode)
+  }
+  const exportProject = () => download(JSON.stringify(project), project.name + '.openlaserpi.json')
   const [placing, place] = useState<'single' | 'series' | 'all' | 'sheet' | 'fit' | 'head'>()
   const [busy, wait] = useState(false)
+  const editing = useRef(false)
   const [dxf, units] = useState<ArtworkFile>()
   const [gallery, browse] = useState(false)
   const [picker, switcher] = useState(false)
@@ -519,7 +562,13 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       if (dirty)
         sessionStorage.setItem(
           stored,
-          JSON.stringify({ revision: row?.revision, project, pen, updated: Date.now() / 1000 }),
+          JSON.stringify({
+            revision: row?.revision,
+            contentHash: row?.contentHash,
+            project,
+            pen,
+            updated: Date.now() / 1000,
+          }),
         )
       else sessionStorage.removeItem(stored)
       warn(false)
@@ -564,6 +613,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     const previous = source[source.length - 1]
     set(previous.project)
     choose(previous.selected)
+    if (previous.selected.length) reveal('edit')
     setLayer(previous.active)
     show(previous.tab)
     if (
@@ -604,10 +654,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     const area = project.sheet && !sheetIssue(project.sheet, bed) ? sheetArea(project.sheet) : bed
     const width = Math.min(80, (m.profile.width ?? 400) * 0.5, area.w)
     const height = Math.min(50, (m.profile.height ?? 400) * 0.5, area.h)
-    const target =
-      layer[layer.process].operation === 'raster'
-        ? newLayer(t('layer') + ' ' + (project.layers.length + 1))
-        : layer
+    const target = acceptsVectors(layer)
+      ? layer
+      : newLayer(t('layer') + ' ' + (project.layers.length + 1))
     const shape = makeShape(
       kind,
       label + ' ' + (1 + project.objects.filter((o) => o.kind === kind).length),
@@ -624,14 +673,13 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       ...initialPosition(area, w, h, project.objects.length),
       ...patch,
     }
-    const layers =
-      target === layer
-        ? project.layers.map((l) => (l === layer ? { ...l, visible: true } : l))
-        : [...project.layers, target]
+    // Drawing must never re-enable a hidden layer or its previous output.
+    const layers = target === layer ? project.layers : insertProcessLayers(project, [target], t)
     if (!change({ ...project, layers, objects: [...project.objects, o] })) return
     draw(null)
     setLayer(target.id)
     choose([o.id])
+    reveal('edit')
     show('objects')
   }
   function clone(source: Shape[] = objects, step = 1) {
@@ -639,6 +687,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     const copies = duplicate(source, project.grid * step)
     if (!change({ ...project, objects: [...project.objects, ...copies] })) return false
     choose(copies.map((o) => o.id))
+    reveal('edit')
     setLayer(copies[copies.length - 1].layer)
     show('objects')
     return true
@@ -669,10 +718,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     choose([])
   }
   async function exclusive(work: () => Promise<void>, message?: string) {
-    if (busy || !canOperate) return
+    if (busy || editing.current || direct.current || !canOperate) return
+    editing.current = true
     wait(true)
-    await action(work, message)
-    wait(false)
+    try {
+      await action(work, message)
+    } finally {
+      editing.current = false
+      if (mounted.current) wait(false)
+    }
   }
   async function save(copy = false) {
     if (path || busy || !canOperate || review) return
@@ -692,7 +746,13 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       let value: Entry<Design>
       try {
         value = await api<Entry<Design>>(
-          updating ? '/projects/' + row.id + '?revision=' + row.revision : '/projects',
+          updating
+            ? '/projects/' +
+                row.id +
+                '?revision=' +
+                row.revision +
+                (row.contentHash ? '&base=' + encodeURIComponent(row.contentHash) : '')
+            : '/projects',
           updating ? 'PUT' : 'POST',
           valueToSave,
         )
@@ -730,7 +790,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   }
   function importedName(next: Design, name: string) {
     return generatedName && !dirty && !project.objects.length && validName(name)
-      ? { ...next, name: name.slice(0, 96) }
+      ? { ...next, name: artworkName(name) }
       : next
   }
   function addShape(data: Imported, name: string, interval?: number) {
@@ -746,6 +806,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     if (!change(importedName(placed.project, name))) return
     if (placed.crowded) notify(t('studioImportCrowded'), true)
     choose([result.object.id])
+    reveal('import')
     setLayer(result.object.layer)
     show('objects')
     documentFile(undefined)
@@ -1014,6 +1075,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     active: string
   }) {
     if (!change(drawing ? importedName(next, drawing.name) : next)) return
+    reveal(drawing || batch ? 'import' : 'edit')
     setLayer(active)
     choose(selected)
     show('objects')
@@ -1031,6 +1093,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       notify(t('signAssembled'))
     } else importMany(undefined)
   }
+  const noFile = busy || !!path || errors.invalid || !validName(project.name)
   const blocked =
     !online ||
     !known ||
@@ -1076,7 +1139,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     readyForWork(m) &&
     (m.simulation || !!m.usb?.owned)
   async function quickReview() {
-    if (!canPrepare || direct.current) return
+    if (!canPrepare || direct.current || editing.current) return
     const stillHere = beginReview()
     const current = () =>
       stillHere() &&
@@ -1170,9 +1233,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             >
               <Redo2 />
             </IconButton>
-            <IconButton label={t('display')} onClick={() => configure(true)}>
-              <Ruler />
-            </IconButton>
+            {!compactTools && (
+              <IconButton label={t('display')} onClick={() => configure(true)}>
+                <Ruler />
+              </IconButton>
+            )}
             {!path && (
               <>
                 <IconButton
@@ -1193,7 +1258,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                       <span className="narrow-action">{t('import')}</span>
                     </>
                   }
-                  accept={designTypes + ',.pdf,.json'}
+                  accept={libraryTypes + ',.pdf,.json'}
                   choose={receive}
                 />
               </>
@@ -1205,7 +1270,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                 path ? t('studioFinishPath') : t('saveProject') + ' (' + t('guideCtrl') + '/⌘ S)'
               }
               aria-label={t('saveProject')}
-              disabled={busy || !!path || errors.invalid || !validName(project.name)}
+              disabled={noFile}
               onClick={() => void save()}
             >
               <Save />
@@ -1221,10 +1286,10 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               />
             ) : (
               <>
-                {row && (
+                {row && !compactTools && (
                   <IconButton
                     label={t('saveCopy')}
-                    disabled={busy || !!path || errors.invalid || !validName(project.name)}
+                    disabled={noFile}
                     onClick={() => void save(true)}
                   >
                     <CopyPlus />
@@ -1297,23 +1362,29 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </>
         )}
         {!canOperate && (
-          <Button
-            disabled={busy || !!path || errors.invalid || !validName(project.name)}
-            onClick={() => download(JSON.stringify(project), project.name + '.openlaserpi.json')}
-          >
+          <Button disabled={noFile} onClick={exportProject}>
             {t('download')}
           </Button>
         )}
-        <IconButton
-          label={t(focusMode ? 'showInspector' : 'focusCanvas')}
-          aria-pressed={focusMode}
-          onClick={() => {
-            openHead(undefined)
-            focusCanvas(!focusMode)
-          }}
-        >
-          {focusMode ? <PanelRightOpen /> : <PanelRightClose />}
-        </IconButton>
+        {compactTools ? (
+          <StudioOptions
+            name={project.name}
+            configure={() => configure(true)}
+            focusMode={focusMode}
+            toggleFocus={toggleFocus}
+            copy={row && !path ? () => void save(true) : undefined}
+            download={path ? undefined : exportProject}
+            blocked={noFile}
+          />
+        ) : (
+          <IconButton
+            label={t(focusMode ? 'showInspector' : 'focusCanvas')}
+            aria-pressed={focusMode}
+            onClick={toggleFocus}
+          >
+            {focusMode ? <PanelRightOpen /> : <PanelRightClose />}
+          </IconButton>
+        )}
       </header>
       {importProblem && (
         <Notice tone="error" alert>
@@ -1337,10 +1408,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         <Notice tone="warning" alert>
           <div className="row">
             {t('error.unsaved')}
-            <Button
-              disabled={busy || !!path || errors.invalid || !validName(project.name)}
-              onClick={() => download(JSON.stringify(project), project.name + '.openlaserpi.json')}
-            >
+            <Button disabled={noFile} onClick={exportProject}>
               {t('guideDownload')}
             </Button>
           </div>
@@ -1407,6 +1475,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </div>
         )}
         <Bed
+          focusRequest={focusRequest}
+          focused={() => reveal(undefined)}
           alignment={
             align
               ? { stamp: layoutProps.stamp, area: layoutIssue ? undefined : layoutProps.area }
@@ -1544,7 +1614,13 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         </DecimalScope.Provider>
       </div>
       {picker && (
-        <ProjectPicker active={stored} dirty={dirty} close={closeProjects} pick={pickProject} />
+        <ProjectPicker
+          active={stored}
+          dirty={dirty}
+          close={closeProjects}
+          pick={pickProject}
+          exportProject={!noFile && canOperate ? exportProject : undefined}
+        />
       )}
       {transfer && (
         <TargetCopy
@@ -1561,7 +1637,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           <PlaceDialog
             project={project}
             selected={placing === 'all' ? [] : selected}
-            change={change}
+            change={(next) => {
+              if (!change(next)) return false
+              reveal('edit')
+              return true
+            }}
             initialHead={placing === 'head'}
             initialSeries={placing === 'series'}
             initialFit={placing === 'fit'}

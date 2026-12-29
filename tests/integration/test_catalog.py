@@ -13,6 +13,12 @@ def add(client, name, folder="", data=BODY):
     return response.json()
 
 
+def test_search_accepts_equivalent_unicode_without_rewriting_original_name(client):
+    original = add(client, "Anha\u0308nger.nc")
+    found = client.get("/api/files", params={"search": "ANHÄNGER"}).json()
+    assert [row["name"] for row in found["files"]] == [original["name"]]
+
+
 def test_bounded_filters_casefold_literals_and_pagination(client):
     assert client.post("/api/folders", json={"name": "Test"}).is_success
     saved = [

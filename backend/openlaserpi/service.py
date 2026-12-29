@@ -14,7 +14,7 @@ from openlaserpi.machine.owner import Machine
 from openlaserpi.materials.schema import seed_recipes
 from openlaserpi.plugins.catalog import Catalog
 from openlaserpi.projects.index import ProjectIndex
-from openlaserpi.system.health import health
+from openlaserpi.system.health import build_info, health
 from openlaserpi.system.vault import Vault
 
 logger = logging.getLogger(__name__)
@@ -28,6 +28,7 @@ class Service:
         seed_recipes(self.db)
         self.builtins = set(builtin_profiles())
         self.auth = Auth(self.db, cfg)
+        self.build = build_info(cfg.web)
         self.host = health(cfg.root)
         self.clients = 0
         self.writers = 0
@@ -139,7 +140,7 @@ class Service:
                 **self.machine.snapshot(operator),
                 "profileBuiltin": self.machine.key in self.builtins,
             },
-            "host": self.host,
+            "host": {**self.host, **self.build},
             "camera": camera,
             "tools": tools,
             "notices": notices,

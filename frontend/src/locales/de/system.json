@@ -54,5 +54,9 @@
   "error.releaseCheck": "Versionsinformationen konnten nicht abgerufen werden. Prüfe die Verbindung und versuche es später erneut.",
   "error.releaseInvalid": "Version, Prüfsumme oder Archiv konnten nicht verifiziert werden. Es wurde kein Update installiert.",
   "error.unmanaged": "Dieser Vorgang erfordert eine native systemd-Installation.",
-  "error.backupTimeout": "Zeitüberschreitung bei der Sicherung. Prüfe den Server und versuche es erneut."
+  "error.backupTimeout": "Zeitüberschreitung bei der Sicherung. Prüfe den Server und versuche es erneut.",
+  "sysServerBuild": "Server-Build",
+  "sysWebBuild": "Weboberfläche",
+  "webReload": "Auf dem Server gibt es eine neue Oberfläche. Speichere deine Änderungen vor dem Neuladen.",
+  "reloadPage": "Seite neu laden"
 }

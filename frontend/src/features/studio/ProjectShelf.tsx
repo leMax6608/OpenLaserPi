@@ -1,7 +1,9 @@
+import { searchKey } from '../../utils/search'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   FolderOpen,
   ImageOff,
   PenLine,
@@ -110,8 +112,7 @@ export function ProjectShelf({ listing, drafts, active, controls, pick }: Props)
   const compact = !controls
   const recent = compact
     ? drafts?.filter(
-        (item) =>
-          item.stored !== active && item.name.toLowerCase().includes(query.trim().toLowerCase()),
+        (item) => item.stored !== active && searchKey(item.name).includes(searchKey(query.trim())),
       )
     : undefined
   function pageTo(value: number, focus = false) {
@@ -315,11 +316,13 @@ export function ProjectShelf({ listing, drafts, active, controls, pick }: Props)
 }
 
 export function ProjectPicker({
+  exportProject,
   active,
   dirty,
   close,
   pick,
 }: {
+  exportProject?: () => void
   active: string
   dirty: boolean
   close: () => void
@@ -340,7 +343,17 @@ export function ProjectPicker({
     <Modal title={t('openProject')} close={close} wide>
       <div className="project-picker">
         {!drafts && <Notice>{t('tabDraftFail')}</Notice>}
-        {dirty && <small>{t('projectSearchHelp')}</small>}
+        {dirty && (
+          <div className="row between">
+            <small className="grow">{t('projectSearchHelp')}</small>
+            {exportProject && (
+              <Button variant="ghost" onClick={exportProject}>
+                <Download />
+                {t('guideDownload')}
+              </Button>
+            )}
+          </div>
+        )}
         <ProjectShelf listing={listing} drafts={drafts} active={active} pick={pick} />
         <div className="row between project-footer">
           <Button onClick={() => pick('projects')}>

@@ -153,8 +153,8 @@ function LayoutReview({ project, layer, area, parts, close, apply }: Options) {
   const target = available && (empty || reuse) ? layer : undefined
   const layerName = t('batchLayer')
   const result = useMemo(
-    () => plan && insertFiles(project, parts, plan, layerName, target),
-    [project, parts, plan, layerName, target],
+    () => plan && insertFiles(project, parts, plan, layerName, target, t),
+    [project, parts, plan, layerName, target, t],
   )
   const allowed = !!result && (!scaled || allowScale)
   const size = (s: Size) => decimal(round(s.width)) + ' × ' + decimal(round(s.height)) + ' mm'

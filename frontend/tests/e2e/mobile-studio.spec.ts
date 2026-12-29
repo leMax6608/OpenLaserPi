@@ -1,5 +1,5 @@
 import { test, expect } from './isolated'
-import { signed, scan } from './helpers'
+import { signed, scan, shot } from './helpers'
 
 for (const language of ['de', 'en'] as const) {
   test(
@@ -61,6 +61,24 @@ for (const language of ['de', 'en'] as const) {
         if (width === 320) await scan(page)
       }
       await page.setViewportSize({ width: 375, height: 812 })
+      await shot(page, 'toolbar-phone-' + language)
+      const more = button(de ? 'Mehr' : 'More')
+      await more.click()
+      const options = page.getByRole('dialog', {
+        name: de ? 'Projekt und Ansicht' : 'Project and view',
+      })
+      await expect(options.getByText(de ? 'Anhänger' : 'Tag', { exact: true })).toBeVisible()
+      await expect(
+        options.getByRole('button', { name: de ? 'Kopie speichern' : 'Save a copy' }),
+      ).toBeEnabled()
+      await shot(page, 'more-tools-' + language)
+      const download = page.waitForEvent('download')
+      await options
+        .getByRole('button', { name: de ? 'Projekt herunterladen' : 'Download project' })
+        .click()
+      expect((await download).suggestedFilename().normalize('NFC')).toBe(
+        (de ? 'Anhänger' : 'Tag') + '.openlaserpi.json',
+      )
       await process.click()
       await visible('.quick-layer input')
       const speed = page.locator('.quick-values input').first()

@@ -1,3 +1,4 @@
+import { searchKey } from '../../utils/search'
 import type { Machine } from '../../api/types'
 import type { Summary } from './model'
 import { fitsSummary } from './target'
@@ -6,7 +7,7 @@ export const pageSize = 12
 
 export function copiedName(name: string, rows: Pick<Summary, 'name'>[]) {
   const taken = new Set(
-    [name, ...rows.map((row) => row.name)].map((value) => value.trim().toLowerCase()),
+    [name, ...rows.map((row) => row.name)].map((value) => searchKey(value.trim())),
   )
   const stem = name.trim().replace(/ \((?:[2-9]|[1-9]\d+)\)$/, '')
   for (let n = 2; ; n++) {
@@ -16,7 +17,7 @@ export function copiedName(name: string, rows: Pick<Summary, 'name'>[]) {
         .slice(0, 96 - ending.length)
         .join('')
         .trimEnd() + ending
-    if (!taken.has(candidate.toLowerCase())) return candidate
+    if (!taken.has(searchKey(candidate))) return candidate
   }
 }
 
@@ -29,9 +30,9 @@ export function projectPage(
   alphabetic: boolean,
   requested: number,
 ) {
-  const query = search.trim().toLowerCase()
+  const query = searchKey(search.trim())
   const matching = rows.filter(
-    (row) => row.name.toLowerCase().includes(query) && (!compatible || fitsSummary(row, machine)),
+    (row) => searchKey(row.name).includes(query) && (!compatible || fitsSummary(row, machine)),
   )
   if (alphabetic) {
     const collator = new Intl.Collator(language, { numeric: true, sensitivity: 'base' })

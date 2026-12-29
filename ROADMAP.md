@@ -3,6 +3,7 @@
 A check means there is an implementation and recorded software evidence. See the [validation matrix](docs/development/validation.md) before relying on any target.
 
 ### A · Foundation
+- [x] Installed server and UI build identifiers with an explicit stale tab reload option
 - [x] Opt-in username-only accounts on a direct local connection, including explicit conversion from an existing paired session
 - [x] Local sign-in QR codes and a guarded, reversible network configuration helper for native hosts
 - [x] Local build, versioned storage, access control, single-page bilingual setup and diagnostics
@@ -10,6 +11,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Responsive control surface, original branding and CI
 
 ### B · Control
+- [x] Report upload progress, stop after the current file, continue unsent items and retry only failed transfers
 - [x] Filter jobs across history pages, keep the query during review and remove a reviewed queue entry without starting work.
 - [x] Show numeric errors for isolated queries and identify rejected ESP32 extension names without storing device text
 - [x] Guide USB profile and local input review with field-level feedback and passive keyboard refresh
@@ -30,6 +32,9 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Version-specific S30 Grbl_Esp32 queries and XY fixture tests with synthetic values
 
 ### C · Studio
+- [x] Keep hidden cuts disabled when drawing, import into independent raster layers and reveal small artwork without rescaling it
+- [x] Detect a changed project on save, including a different drawing with the same revision after a restore
+- [x] Download the open draft and use a compact touch menu for secondary actions on small screens
 - [x] Place path points by coordinate or offset, recover unfinished paths and undo individual points
 - [x] Choose one or both processes and update linked personal values after comparing the revision
 - [x] Align edges and centers as a group while dragging, with touch selection inside simple shapes and an independent grid-only preference

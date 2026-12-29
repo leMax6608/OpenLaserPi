@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import Field, StrictInt
 
-from openlaserpi.core import Model, compact_json
+from openlaserpi.core import Model, compact_json, search_key
 from openlaserpi.jobs.scheduler import COLUMNS
 
 ACTIVE = "state IN ('queued','running','paused','aborting')"
@@ -33,7 +33,7 @@ def board(path: Path, query: Search) -> bytes:
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("PRAGMA query_only=ON")
         db.row_factory = sqlite3.Row
-        terms = tuple(dict.fromkeys(query.text.casefold().split()))
+        terms = tuple(dict.fromkeys(search_key(query.text).split()))
         where, args = ["1"], []
         if query.state != "all":
             where.append("state=?")
@@ -41,7 +41,7 @@ def board(path: Path, query: Search) -> bytes:
         if terms:
 
             def matches(name: str, material: str, project: str, machine: str) -> bool:
-                text = " ".join((name, material, project, machine)).casefold()
+                text = search_key(" ".join((name, material, project, machine)))
                 return all(term in text for term in terms)
 
             db.create_function("matches", 4, matches, deterministic=True)

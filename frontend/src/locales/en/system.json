@@ -54,5 +54,9 @@
   "error.releaseCheck": "Release information could not be retrieved. Check connectivity and retry later.",
   "error.releaseInvalid": "This version, digest or archive could not be verified. No update was installed.",
   "error.unmanaged": "Only a native systemd installation supports this operation.",
-  "error.backupTimeout": "The backup operation timed out. Check the server and try again."
+  "error.backupTimeout": "The backup operation timed out. Check the server and try again.",
+  "sysServerBuild": "Server build",
+  "sysWebBuild": "Web build",
+  "webReload": "A new interface is available on this server. Save any edits before reloading.",
+  "reloadPage": "Reload page"
 }
