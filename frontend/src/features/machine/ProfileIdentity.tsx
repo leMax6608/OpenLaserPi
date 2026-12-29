@@ -1,3 +1,4 @@
+import './profile.css'
 import { Field } from '../../components/ui'
 import { useLang } from '../../locales'
 import type { Profile } from '../../api/types'
@@ -8,7 +9,7 @@ export function ProfileIdentity({
   update,
   errors,
   suggest = false,
-  fields = ['manufacturer', 'model', 'name'],
+  fields = ['name', 'manufacturer', 'model'],
 }: {
   data: Profile
   update: (p: Profile) => void
@@ -18,10 +19,10 @@ export function ProfileIdentity({
 }) {
   const { t } = useLang()
   return (
-    <div className="form-grid">
+    <div className="form-grid profile-identity">
       {fields.map((field) => {
         const auto = suggest && field === 'name'
-        const error = errors?.[field]
+        const error = auto && !data.name.trim() ? undefined : errors?.[field]
         return (
           <Field key={field} label={t(field)}>
             <input

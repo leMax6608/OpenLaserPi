@@ -4,6 +4,10 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Find a machine by model or USB port and retry a failed profile list in place. Distinguish a busy adapter, missing service permissions and device removal while opening USB.
+
+- Suggest nameplate details on an exact match. Pick a single USB adapter in one step and review manually entered dimensions without typing them again.
+
 - Identify the installed server and UI builds under System. Display a manual reload option when an open tab detects a newer interface.
 
 - Match Unicode filenames, job labels and projects across browsers without renaming them.

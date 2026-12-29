@@ -49,7 +49,13 @@ export interface Entry<T> {
   owner: string
   builtin?: boolean
 }
+export interface LabelHint {
+  manufacturer: string
+  model: string
+  watts: number
+}
 export interface Setup {
+  labelHints?: LabelHint[]
   ready: boolean
   codeRequired?: boolean
   profiles?: Entry<Profile>[]

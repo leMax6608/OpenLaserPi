@@ -1,4 +1,4 @@
-.laser-form > .form-grid:first-of-type > :last-child {
+.profile-identity > :first-child:has([name='name']) {
   grid-column: 1 / -1;
 }
 .laser-form .profile-error {
@@ -127,5 +127,108 @@
 @media (max-height: 520px) {
   .laser-form .profile-actions {
     position: static;
+  }
+}
+
+.plate-choice {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+.plate-choice > div {
+  display: grid;
+  flex: 1 1 235px;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.plate-choice strong {
+  font-size: 0.94rem;
+}
+.plate-choice small {
+  color: var(--muted);
+}
+@media (max-width: 470px) {
+  .plate-choice > button {
+    flex-grow: 1;
+  }
+}
+
+.profile-search {
+  position: relative;
+  display: block;
+  margin-bottom: 6px;
+  min-width: 0;
+}
+.profile-search svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  width: 16px;
+  pointer-events: none;
+}
+.profile-search input[type='search'] {
+  width: 100%;
+  padding-left: 34px;
+  text-overflow: ellipsis;
+}
+.machine-choice .profile-port,
+.profile-row .profile-port {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  max-width: 100%;
+}
+.machine-choice .machine-option[aria-pressed='true'] small {
+  color: var(--accent-strong);
+}
+
+.profile-title,
+.profile-title span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.profile-title span {
+  gap: 3px;
+  color: var(--accent-strong);
+  font-size: 0.86rem;
+  font-weight: 550;
+}
+.profile-title span .lucide {
+  width: 15px;
+}
+.btn.current-machine {
+  color: var(--accent-strong);
+}
+.panel > .profile-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+@media (max-width: 560px) {
+  .page-title .row:has(> .add-profile) {
+    display: grid;
+    grid-template-columns: auto auto;
+    width: 100%;
+    gap: 6px;
+  }
+  .page-title .row:has(> .add-profile) .btn {
+    padding: 8px;
+    min-width: 0;
+    height: auto;
+    white-space: normal;
+    gap: 6px;
+  }
+  .page-title .row:has(> .add-profile) > :last-child {
+    grid-column: 1/-1;
+  }
+  .profile-row > .row .btn {
+    padding: 8px;
+    gap: 6px;
   }
 }

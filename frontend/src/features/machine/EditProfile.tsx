@@ -8,12 +8,13 @@ import { useApp } from '../../components/context'
 import { Button, Field, Notice, Modal } from '../../components/ui'
 import { namedLaser } from '../newLaser'
 import { reviseLaser, canRevise } from './profileActions'
+import { useLabelChoice } from './LabelChoice'
+import { plainNumber, readNumber } from '../../utils/numbers'
 import { ProfileIdentity } from './ProfileIdentity'
 import { canSelect, type Dimension, profileNumbers, validateProfile } from './profileDraft'
-import { unmeasured } from '../usb/survey'
+import { canCompleteFromRead } from '../usb/survey'
 import { ProfileSurvey } from '../usb/ProfileSurvey'
 import { ProfilePort } from './ProfilePort'
-import './profile.css'
 
 export function EditProfile({
   draft,
@@ -48,6 +49,17 @@ export function EditProfile({
   const adding = mode === 'add'
   const switching = adding || mode === 'copy' || !!selected
   const change = (key: keyof Profile, v: unknown) => update({ ...p, [key]: v })
+  const watts = text.watts.trim() ? readNumber(text.watts) : null
+  const plate = useLabelChoice({
+    data: { ...p, watts },
+    enabled: !sim && (adding || (mode === 'manage' && canCompleteFromRead(draft))),
+    update: (next) => {
+      if (!Object.is(next.watts, watts)) {
+        enter({ ...text, watts: next.watts == null ? '' : plainNumber(next.watts, language) })
+      }
+      update(next)
+    },
+  })
   const { profile, errors } = validateProfile(adding ? namedLaser(p) : p, text, t)
   const issue = !online
     ? 'offline'
@@ -63,19 +75,24 @@ export function EditProfile({
     mode === 'manage' &&
     !Object.keys(errors).length &&
     JSON.stringify(profile) === JSON.stringify(draft)
-  // Only prefill label and connection details. Never carry capability flags
-  // or unreviewed dimensions from the editor into a USB survey.
+  // Measurements have to pass the controller limits and an explicit review.
+  // Never bring capability flags or controller settings across from the draft.
   const proposal = {
     name: profile.name,
+    width: profile.width,
+    height: profile.height,
     port: profile.port,
     baud: profile.baud,
     notes: profile.notes,
+    module: profile.module,
+    variant: profile.variant,
+    watts: profile.watts,
   }
   const offerSurvey =
     selected &&
     !issue &&
     m.usb?.enabled &&
-    unmeasured(draft) &&
+    canCompleteFromRead(draft) &&
     !Object.keys(errors).length &&
     JSON.stringify(profile) === JSON.stringify({ ...draft, ...proposal })
   async function submit(select: boolean) {
@@ -106,7 +123,7 @@ export function EditProfile({
       if (!selected && select && goToMachine) navigate('machine')
     } else setBusy(false)
   }
-  const identity = { data: p, update, errors: attempted ? errors : undefined }
+  const identity = { data: p, update: plate.changeIdentity, errors: attempted ? errors : undefined }
   function numeric(k: Dimension) {
     const label =
       t(k) +
@@ -313,6 +330,7 @@ export function EditProfile({
       >
         {adding && <p>{t('profileSelectHelp')}</p>}
         <ProfileIdentity {...identity} suggest={adding} fields={adding ? undefined : ['name']} />
+        {plate.choice}
         {!sim && <ProfilePort value={p.port} adding={adding} choose={(v) => change('port', v)} />}
         {offerSurvey && (
           <div className="row port-suggestion">

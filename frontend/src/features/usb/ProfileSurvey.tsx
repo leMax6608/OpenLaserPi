@@ -1,6 +1,6 @@
 import { usePortWatch } from './usePortWatch'
 import { baudRates, surveySelection, onTicketExpiry } from './serialOptions'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Cable, RefreshCw } from 'lucide-react'
 import { api, post } from '../../api/http'
 import type { Profile } from '../../api/types'
@@ -10,7 +10,7 @@ import { useLang } from '../../locales'
 import { Field, Notice, Button, Modal } from '../../components/ui'
 import { reviseLaser } from '../machine/profileActions'
 import { useReviewWindow } from '../useReviewWindow'
-import { type Inventory, type PortChoice, type Survey } from './survey'
+import { type SurveyProposal, type Inventory, type PortChoice, type Survey } from './survey'
 import type { Stamp } from './review'
 import './usb.css'
 import { SurveyResult } from './SurveyResult'
@@ -21,7 +21,7 @@ export function ProfileSurvey({
   inline = false,
   saved = close,
 }: {
-  proposal?: Pick<Profile, 'name' | 'port' | 'baud' | 'notes'>
+  proposal?: SurveyProposal
   close: () => void
   inline?: boolean
   saved?: () => void
@@ -40,6 +40,7 @@ export function ProfileSurvey({
   const [expired, expire] = useState(false)
   const [changed, markChanged] = useState(false)
   const [unavailable, markUnavailable] = useState(false)
+  const portInput = useRef<HTMLSelectElement>(null)
   const [selected, select] = useState('')
   const [baud, choose] = useState(proposal?.baud ?? m.profile.baud)
   const [busy, working] = useState(false)
@@ -135,6 +136,23 @@ export function ProfileSurvey({
     working(false)
     if (done) saved()
   }
+  function pick(ticket: string) {
+    select(ticket)
+    markChanged(false)
+    fail(undefined)
+    received(undefined)
+    isolate(false)
+  }
+  const rejected = inventory?.exclusions
+  const restricted = !!(
+    rejected &&
+    (rejected.duplicate || rejected.unsupported || rejected.overflow)
+  )
+  const single =
+    inventory?.ports.length === 1 && !selected && !changed && !savedPort && !restricted
+      ? inventory.ports[0]
+      : undefined
+  const missing = savedPort && !port && !inventory?.ports.some((item) => item.path === savedPort)
   const body = (
     <div className="stack small-gap usb-setup usb-survey">
       {!fresh ? (
@@ -158,28 +176,60 @@ export function ProfileSurvey({
           {reply && <ReadStatus reply={reply} />}
           {changed && inventory && !expired && <Notice>{t('usbListChanged')}</Notice>}
           {expired && <Notice alert>{t('surveyExpired')}</Notice>}
+          {restricted && rejected && (
+            <Notice>
+              {rejected.duplicate > 0 && (
+                <div>{t('surveyDuplicateDevices', { count: rejected.duplicate })}</div>
+              )}
+              {rejected.unsupported > 0 && (
+                <div>{t('surveyUnsupportedDevices', { count: rejected.unsupported })}</div>
+              )}
+              {rejected.overflow > 0 && (
+                <div>{t('surveyExcessDevices', { count: rejected.overflow })}</div>
+              )}
+            </Notice>
+          )}
           {inventory && inventory.ports.length > 0 ? (
             <div className="stack small-gap">
-              <Field label={t('setupPortChoice')}>
-                <select
-                  value={selected}
-                  disabled={busy || expired}
-                  onChange={(e) => {
-                    select(e.target.value)
-                    markChanged(false)
-                    fail(undefined)
-                    received(undefined)
-                    isolate(false)
-                  }}
-                >
-                  <option value="">{t('surveyChoose')}</option>
-                  {inventory.ports.map((dev) => (
-                    <option key={dev.ticket} value={dev.ticket}>
-                      {dev.description} · {dev.path}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              {missing && (
+                <small role="status">
+                  {t('profileAbsent')} <code>{savedPort}</code>
+                </small>
+              )}
+              {single ? (
+                <div className="row wrap plate-choice usb-single">
+                  <div>
+                    <strong>{single.description}</strong>
+                    <code>{single.path}</code>
+                  </div>
+                  <Button
+                    disabled={busy || expired || m.inspection}
+                    onClick={() => {
+                      pick(single.ticket)
+                      requestAnimationFrame(() => portInput.current?.focus())
+                    }}
+                  >
+                    <Cable />
+                    {t('profileUsePort')}
+                  </Button>
+                </div>
+              ) : (
+                <Field label={t('setupPortChoice')}>
+                  <select
+                    ref={portInput}
+                    value={selected}
+                    disabled={busy || expired}
+                    onChange={(e) => pick(e.target.value)}
+                  >
+                    <option value="">{t('surveyChoose')}</option>
+                    {inventory.ports.map((dev) => (
+                      <option key={dev.ticket} value={dev.ticket}>
+                        {dev.description} · {dev.path}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
               <details>
                 <summary>
                   {t('baud')} · {baud}
@@ -206,7 +256,7 @@ export function ProfileSurvey({
             <p role="status">{t('loading')}</p>
           ) : unavailable ? (
             <Notice alert>{t('usbListFailed')}</Notice>
-          ) : (
+          ) : restricted ? null : (
             <Notice>
               {t('surveyNoPort')} {inventory && !error && t('watchUSB')}
             </Notice>

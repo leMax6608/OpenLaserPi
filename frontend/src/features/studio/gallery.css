@@ -24,12 +24,13 @@ dialog.wide:has(> .art-gallery) {
   align-items: center;
 }
 .art-search .lucide {
+  pointer-events: none;
   position: absolute;
   left: 11px;
   width: 17px;
   color: var(--muted);
 }
-.art-search input {
+.art-search input[type='search'] {
   padding-left: 36px;
 }
 .art-items {
@@ -177,7 +178,7 @@ dialog.wide:has(> .art-gallery) {
   .art-search .lucide {
     display: none;
   }
-  .art-search input {
+  .art-search input[type='search'] {
     padding-left: 7px;
   }
 }

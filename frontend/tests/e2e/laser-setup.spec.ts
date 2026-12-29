@@ -180,4 +180,110 @@ test('Edit saved lasers from the picker and dashboard without switching devices 
   await expect(page.getByRole('button', { name: 'Bearbeiten · Werkbank' })).toBeVisible()
   await shot(page, 'laser-list-mobile')
   await scan(page)
+  await page.getByRole('button', { name: 'Ausgewählt · Zur Maschine' }).click()
+  await expect(page).toHaveURL(/#\/machine$/)
+  expect((await status()).connected).toBe(false)
+  expect(writes).toHaveLength(3)
+})
+
+test('Use a nameplate only on request, undo or change it and keep USB disconnected', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  await page.goto('/#/profiles')
+  await page.getByRole('button', { name: 'Laser hinzufügen' }).click()
+  const modal = page.getByRole('dialog')
+  const name = modal.getByLabel('Name', { exact: true })
+  const maker = modal.getByLabel('Hersteller')
+  const model = modal.getByLabel('Modell', { exact: true })
+  const apply = modal.getByRole('button', { name: 'Angaben übernehmen' })
+  await expect(apply).toHaveCount(0)
+  await name.fill('Sculpfun S30')
+  await expect(apply).toBeVisible()
+  await expect(maker).toHaveValue('')
+  await shot(page, 'label-hint-de')
+  await apply.click()
+  await expect(maker).toHaveValue('SCULPFUN')
+  await expect(model).toHaveValue('S30')
+  await name.fill('Werkbank')
+  await model.fill('S30 Pro')
+  await expect(modal.getByText('SCULPFUN S30 Pro · 10 W')).toBeVisible()
+  await model.fill('S30')
+  await apply.click()
+  await page.setViewportSize({ width: 360, height: 740 })
+  await shot(page, 'label-selection-de')
+  await scan(page)
+  await modal.getByRole('button', { name: 'Speichern und weiter' }).click()
+  await expect(modal).toHaveCount(0)
+  const { machine } = await (await page.request.get('/api/status')).json()
+  expect(machine).toMatchObject({
+    connected: false,
+    simulation: false,
+    profile: {
+      name: 'Werkbank',
+      model: 'S30',
+      watts: 5,
+      variant: 'S30 5 W',
+      module: 'S30 5 W',
+      width: null,
+      height: null,
+      maxPower: null,
+      firmware: '',
+      port: '',
+    },
+  })
+})
+
+test('Retry the profile library and find a machine by port or model in either menu', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  for (const [index, model] of ['Mini', 'XL', 'Lite'].entries()) {
+    const response = await page.request.post('/api/profiles', {
+      headers,
+      data: {
+        version: 1,
+        name: 'Bench ' + (index + 1),
+        manufacturer: 'Werkstraße',
+        model,
+        watts: 5,
+        protocol: 'grbl',
+        port: '/dev/serial/by-id/virtual-port-' + index,
+      },
+    })
+    expect(response.ok()).toBe(true)
+  }
+  await page.route(
+    '**/api/profiles',
+    (route) => route.fulfill({ status: 503, json: { code: 'offline' } }),
+    { times: 1 },
+  )
+  await page.goto('/#/profiles')
+  await expect(page.getByText(/Could not load machine profiles/)).toBeVisible()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  const search = page.getByRole('searchbox')
+  await search.fill('werkstrasse port-2')
+  await expect(page.locator('.profile-row')).toHaveCount(1)
+  await expect(page.locator('.profile-row')).toContainText('Bench 3')
+  await search.clear()
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.getByRole('button', { name: /Switch machine/ }).click()
+  const menu = page.getByRole('dialog')
+  await menu.getByRole('searchbox').fill('XL 5W')
+  await expect(menu.locator('.machine-option')).toHaveCount(1)
+  await expect(menu.locator('.machine-option')).toContainText('Bench 2')
+  expect(
+    await menu.getByRole('searchbox').evaluate((input) => {
+      const lens = input.parentElement!.querySelector('svg')!.getBoundingClientRect()
+      return (
+        input.getBoundingClientRect().left +
+          parseFloat(getComputedStyle(input).paddingInlineStart) >
+        lens.right
+      )
+    }),
+  ).toBe(true)
+  await shot(page, 'pick-by-model')
+  await scan(page)
+  expect((await (await page.request.get('/api/status')).json()).machine.simulation).toBe(true)
 })

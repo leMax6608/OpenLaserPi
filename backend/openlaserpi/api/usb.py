@@ -427,12 +427,15 @@ async def inventory(instance: str, epoch: int, who: Administrator, request: Requ
     generation = m.diagnostics.inventory(devices)
     _, _, frames = source(svc.db, m.key)
     eligible = []
+    exclusions = {"duplicate": 0, "unsupported": 0, "overflow": max(0, len(devices) - 24)}
     for device in devices[:24]:
         try:
             commission.usb(device)
         except Problem:
+            exclusions["unsupported"] += 1
             continue
         if sum(d.get("usb") == device["usb"] or d["path"] == device["path"] for d in devices) != 1:
+            exclusions["duplicate"] += 1
             continue
         eligible.append(
             {
@@ -441,7 +444,13 @@ async def inventory(instance: str, epoch: int, who: Administrator, request: Requ
                 "ticket": m.diagnostics.review(who.key, m.epoch, device, survey=True),
             }
         )
-    return {"ports": eligible, "frames": frames, "named": esp32.CHANNELS, "generation": generation}
+    return {
+        "ports": eligible,
+        "exclusions": exclusions,
+        "frames": frames,
+        "named": esp32.CHANNELS,
+        "generation": generation,
+    }
 
 
 @router.post("/survey")

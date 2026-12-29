@@ -339,9 +339,9 @@ async function surveyS30(page: Page) {
   const modal = page.getByRole('dialog')
   const testPort = (name: string) => panel.getByRole('button', { name, exact: true })
   const get = async () => (await (await page.request.get('/api/status')).json()).machine
+  await expect(panel.getByRole('checkbox')).toHaveCount(0)
   const devices = panel.getByLabel('Erkannte Geräte')
-  await expect(devices).toHaveValue('')
-  await devices.selectOption({ index: 1 })
+  await testPort('Anschluss übernehmen').click()
   await expect(testPort('Controller auslesen')).toBeDisabled()
   await panel.getByRole('checkbox').check()
   await panel.locator('summary').filter({ hasText: 'Baudrate' }).click()

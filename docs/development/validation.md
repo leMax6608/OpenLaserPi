@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Laser labels, profile recovery and USB acquisition · 2026-12-29
+
+On macOS arm64, 302 Vitest tests passed. Separate pytest runs passed 45 profile and simulation tests, 62 USB enrollment tests, and 117 serial and readback tests. A pseudo-terminal reproduced exclusive-lock contention without a serial write. Ruff, mypy (99 files), ESLint, TypeScript, formatting and the web build passed. Focused Chromium, Firefox and WebKit runs covered an optional nameplate in setup, reusing out-of-range dimensions without accepting them, explicit device choice, a lost adapter, catalog retry, profile changes and mobile layouts. An initial refresh collapsed the open profile menu. After keeping matching rows mounted, the history and restoration scenario passed in Firefox and Chromium. Search field text and a mobile USB notice were corrected after inspecting the rendered views. Fixture and simulation evidence only.
+
 ## Studio imports, file transfers and release identification · 2026-12-29
 
 On macOS arm64, 301 frontend tests passed along with TypeScript, lint, formatting, the web build, Ruff and mypy. Separate pytest selections passed for Studio and project APIs (33), Unicode file and job lookups (3), and host status and web delivery (23). Focused Chromium, Firefox and WebKit sessions exercised batch upload interruption and retry, design imports, project conflict and retry handling, small screens in both languages and stale interface detection. The WebKit download comparison initially disagreed on Unicode normalization. The updated check and normalization-aware search passed. A changed build was simulated through the status stream in all three engines. No live upgrade, physical machine or USB validation is implied.

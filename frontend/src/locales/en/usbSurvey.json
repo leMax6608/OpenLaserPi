@@ -50,5 +50,9 @@
   "usbListChanged": "USB devices changed. Check the port and confirm again.",
   "usbConfigFailed": "USB settings could not be loaded.",
   "usbUseDraft": "Use these edits for the review. Save after checking the controller readings.",
-  "usbNameplateHint": "Suggested from your profile. Check the model and power on the label."
+  "usbNameplateHint": "Suggested from your profile. Check the model and power on the label.",
+  "surveyOwnMeasurements": "Check the measurements you entered against the usable area. Adjust them before confirming.",
+  "surveyDuplicateDevices": "USB devices without a unique port or hardware location ({count}). Check the adapters and cables before scanning again.",
+  "surveyUnsupportedDevices": "USB devices without a supported Linux port or hardware location ({count}). Check the adapter and the USB connection to the server.",
+  "surveyExcessDevices": "More devices than can be reviewed at once. {count} ports were omitted."
 }

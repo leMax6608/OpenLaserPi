@@ -1,8 +1,8 @@
 {
   "profileSelectNext": "Speichern und weiter",
-  "profileSelectHelp": "Hersteller und Modell genügen. USB kannst du später auswählen.",
+  "profileSelectHelp": "Tippe den vollständigen Namen ein oder gib Hersteller und Modell unten an. USB kannst du später auswählen.",
   "profileAdvanced": "Maschinendaten",
-  "profileSuggest": "Name aus Hersteller und Modell",
+  "profileSuggest": "Automatisch aus Hersteller und Modell",
   "profileBadName": "Gib „{field}“ ohne Schrägstriche oder Steuerzeichen ein.",
   "profileRange": "„{field}“ muss größer als null sein und darf höchstens {limit} betragen.",
   "profileFeedRange": "Gib einen maximalen Vorschub zwischen 1 und 100000 mm/min ein.",
@@ -165,7 +165,7 @@
   "stockNotCurrent": "Materialvorgaben sind gerade nicht verfügbar. Deine Ebeneneinstellungen bleiben erhalten.",
   "stockChoicesChanged": "Die Bibliothek hat sich geändert. Prüfe die aktuellen Vorgaben vor dem Übernehmen.",
   "watchUSB": "Stecke das USB-Kabel ein. Die Geräteliste aktualisiert sich automatisch.",
-  "profileStablePort": "Für dasselbe Gerät gibt es einen festen USB-Pfad.",
+  "profileStablePort": "Für den Anschluss gibt es auch einen USB-Gerätepfad (by-id). Prüfe den Adapter vor Ort.",
   "duplicateLaser": "Laser duplizieren",
   "logoutFailed": "Abmeldung nicht bestätigt. Lass den Browser nicht unbeaufsichtigt und versuche es erneut.",
   "penCount": "{count} Punkte",
@@ -182,5 +182,14 @@
   "penFinish": "Beenden",
   "penOne": "1 Punkt",
   "penRecovered": "Angefangener Pfad wiederhergestellt.",
-  "penInProgress": "Pfad in Arbeit · {count}"
+  "penInProgress": "Pfad in Arbeit · {count}",
+  "profileMissingName": "Ergänze „{field}“ oder übernimm das passende Typenschild.",
+  "labelHintCheck": "Stehen Modell und Leistung so auf deinem Gerät und Lasermodul?",
+  "labelHintApply": "Angaben übernehmen",
+  "labelHintApplied": "Modul und Nennleistung ergänzt. USB bleibt getrennt.",
+  "profileSearch": "Name, Modell oder USB-Anschluss suchen",
+  "profileReadFailed": "Die Maschinenprofile konnten nicht geladen werden.",
+  "profileNoPort": "Ohne Anschluss",
+  "profileNoResults": "Keine passende Maschine gefunden.",
+  "profileOpenMachine": "Zur Maschine"
 }

@@ -202,6 +202,7 @@ docs/screenshots/harbor-de.png
 docs/screenshots/hardware-log-de.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/label-de.png
+docs/screenshots/label-hint-de.png
 docs/screenshots/material-grid-de.png
 docs/screenshots/material-versions-de.png
 docs/screenshots/materials-de.png

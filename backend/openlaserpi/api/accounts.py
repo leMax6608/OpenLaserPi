@@ -22,6 +22,7 @@ from openlaserpi.authentication.service import (
     verify,
 )
 from openlaserpi.configuration.profiles import Language, Profile, Theme
+from openlaserpi.configuration.simulations import label_hints
 from openlaserpi.core import Model, Problem, check, digest, uid
 from openlaserpi.database.store import now
 
@@ -74,6 +75,7 @@ async def first_run(request: Request):
         "ready": False,
         "codeRequired": remote(request),
         "profiles": svc.profiles(),
+        "labelHints": label_hints(),
         "diagnostics": svc.cfg.serial_enabled,
     }
 

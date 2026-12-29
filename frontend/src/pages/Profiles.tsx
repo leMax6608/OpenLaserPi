@@ -3,8 +3,26 @@ import { EditProfile } from '../features/machine/EditProfile'
 import { selectProfile, canRevise, updateProfile } from '../features/machine/profileActions'
 import { canSelect } from '../features/machine/profileDraft'
 import { newLaser } from '../features/newLaser'
-import { useEffect, useState } from 'react'
-import { ClipboardCheck, Copy, Download, Pencil, Plus, Trash2, Upload, Monitor } from 'lucide-react'
+import { useState } from 'react'
+import {
+  useProfileList,
+  matchProfiles,
+  ProfileSearch,
+  ProfileReadError,
+  DeviceSummary,
+} from '../features/machine/profileList'
+import {
+  ArrowRight,
+  Check,
+  ClipboardCheck,
+  Copy,
+  Download,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+  Monitor,
+} from 'lucide-react'
 import { api, post, loadJson } from '../api/http'
 import type { Entry, Profile } from '../api/types'
 import { useApp } from '../components/context'
@@ -23,42 +41,43 @@ export default function Profiles() {
     admin,
     online,
     action,
+    navigate,
   } = useApp()
   const [versions, compare] = useState<string>()
   const [log, openLog] = useState<{ id: string; start: Observation }>()
   const [simulation, plan] = useState<Entry<Profile>>()
   const [exporting, share] = useState<Profile>()
-  const [list, setList] = useState<Entry<Profile>[]>([])
+  const [search, find] = useState('')
   const [draft, edit] = useState<{
     row?: Entry<Profile>
     data: Profile
     adding?: boolean
     selected?: boolean
   }>()
-  const refresh = async () => setList(await api('/profiles'))
-  useEffect(() => {
-    let current = true
-    void action(async () => {
-      const result = await api<Entry<Profile>[]>('/profiles')
-      if (current) setList(result)
-    })
-    return () => {
-      current = false
-    }
-  }, [action, profilesRevision, instance])
+  const { items, changing, error, refresh } = useProfileList()
+  const list = items ?? []
+  const matches = matchProfiles(list, search)
   const save = (data: Profile) =>
     action(async () => {
       const row = draft?.row
       if (row) await updateProfile(row, data)
       else await post('/profiles', data)
-      void action(refresh)
+      if (!row) find('')
+      if (profilesRevision == null) void refresh()
     }, t('saved'))
   return (
     <>
       <Header title={t('profiles')}>
         {admin && (
           <>
-            <FirmwareReport profiles={list} />
+            <Button
+              className="add-profile"
+              variant="primary"
+              onClick={() => edit({ data: newLaser(), adding: true })}
+            >
+              <Plus />
+              {t('addLaser')}
+            </Button>
             <FileButton
               label={
                 <>
@@ -70,24 +89,42 @@ export default function Profiles() {
               choose={(files) =>
                 void action(async () => {
                   await post('/profiles', await loadJson(files[0]))
-                  await refresh()
+                  find('')
+                  if (profilesRevision == null) void refresh()
                 })
               }
             />
 
-            <Button variant="primary" onClick={() => edit({ data: newLaser(), adding: true })}>
-              <Plus />
-              {t('addLaser')}
-            </Button>
+            <FirmwareReport profiles={list} />
           </>
         )}
       </Header>
       <Panel>
+        {error ? (
+          <ProfileReadError error={error} retry={refresh} />
+        ) : !items && online ? (
+          <p role="status">{t('loading')}</p>
+        ) : null}
         {list.length === 1 && <p>{t('profileLocked')}</p>}
-        {list.map((row) => (
-          <div key={row.id} className="list-item wrap profile-row">
+        {(list.length > 3 || !!search) && <ProfileSearch value={search} change={find} />}
+        {items && search && !matches.length && <p role="status">{t('profileNoResults')}</p>}
+        {matches.map((row) => (
+          <div
+            key={row.id}
+            className="list-item wrap profile-row"
+            inert={changing}
+            aria-busy={changing}
+          >
             <div className="grow">
-              <b>{row.name}</b>
+              <div className="profile-title">
+                <b>{row.name}</b>
+                {m.profileId === row.id && (
+                  <span>
+                    <Check />
+                    {t('selected')}
+                  </span>
+                )}
+              </div>
               <small>
                 {row.data.protocol === 'simulator'
                   ? t('simulation')
@@ -99,6 +136,7 @@ export default function Profiles() {
                 {' · ' +
                   (row.builtin ? t('builtin') : t('profileRevision', { number: row.revision }))}
               </small>
+              <DeviceSummary profile={row.data} />
             </div>
             <div className="row small-gap">
               {admin && (
@@ -115,14 +153,32 @@ export default function Profiles() {
                       {t('edit')}
                     </Button>
                   )}
-                  <Button
-                    disabled={m.profileId === row.id || !online || !canSelect(m)}
-                    onClick={() =>
-                      void action(() => selectProfile(row, { instance, epoch: m.epoch }))
-                    }
-                  >
-                    {t(m.profileId === row.id ? 'selected' : 'select')}
-                  </Button>
+                  {m.profileId === row.id ? (
+                    <Button
+                      className="current-machine"
+                      aria-label={t('selected') + ' · ' + t('profileOpenMachine')}
+                      onClick={() => navigate('machine')}
+                    >
+                      {t('profileOpenMachine')} <ArrowRight />
+                    </Button>
+                  ) : (
+                    <Button
+                      disabled={!online || !canSelect(m)}
+                      title={
+                        !online ? t('offline') : !canSelect(m) ? t('profileSwitchBusy') : undefined
+                      }
+                      onClick={() =>
+                        void action(
+                          () => selectProfile(row, { instance, epoch: m.epoch }),
+                          row.data.protocol === 'simulator'
+                            ? t('selected') + ' · ' + row.name
+                            : t('profileSelectedOffline'),
+                        )
+                      }
+                    >
+                      {t('select')}
+                    </Button>
+                  )}
                 </>
               )}
             </div>
@@ -192,7 +248,8 @@ export default function Profiles() {
                                 '/profiles/' + row.id + '?revision=' + row.revision,
                                 'DELETE',
                               )
-                              await refresh()
+                              find('')
+                              if (profilesRevision == null) void refresh()
                             })
                         }}
                       >
@@ -206,7 +263,15 @@ export default function Profiles() {
             </details>
           </div>
         ))}
-        {!m.simulation && <Notice>{t('usbProfileHint')}</Notice>}
+        {!m.simulation && (
+          <Notice tone="info">
+            {t(
+              m.usb?.enabled && m.profile.protocol === 'grbl'
+                ? 'usbProfileHint'
+                : 'diagnosticsOnly',
+            )}
+          </Notice>
+        )}
       </Panel>
       {log && (
         <HardwareLog

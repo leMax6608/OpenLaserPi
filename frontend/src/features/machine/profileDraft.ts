@@ -32,7 +32,9 @@ export function profileIdentity(data: Profile, t: Translate) {
       /[/\\]/.test(profile[k]) ||
       Array.from(profile[k]).some((c) => c.charCodeAt(0) < 32)
     )
-      errors[k] = t('profileBadName', { field: t(k) })
+      errors[k] = t(!profile[k] && k !== 'name' ? 'profileMissingName' : 'profileBadName', {
+        field: t(k),
+      })
   }
   return { profile, errors }
 }

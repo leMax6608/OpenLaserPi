@@ -41,7 +41,7 @@ Wähle **Deutsch**, gib einen Benutzernamen ein und lege ein Passwort fest. Mit 
 Falls der Server einen einmaligen Einrichtungscode verlangt, lies ihn auf dem Pi mit `sudo cat /var/lib/openlaserpi/private/setup-code` aus. Er schützt die Ersteinrichtung eines neuen Servers im Netzwerk.
 
 - **Ausprobieren** – Lass **Simulation** ausgewählt, bestätige den Hinweis und wähle **Simulator starten**. In der Übersicht öffnet **Übungsprojekt anlegen** eine Kompassrose mit 0 % Leistung.
-- **Eigener Laser** – Gib Hersteller und Modell an. **Einrichtung abschließen** öffnet die Maschinenansicht. Der USB-Anschluss bleibt geschlossen, bis du vor Ort eine Prüfung anforderst. [Zur USB-Anleitung](usb-steuerung.md)
+- **Eigener Laser** – Gib den vollständigen Namen oder Hersteller und Modell an. Prüfe einen passenden Vorschlag am Typenschild und wähle **Angaben übernehmen**. **Einrichtung abschließen** öffnet die Maschinenansicht. Der USB-Anschluss bleibt geschlossen, bis du vor Ort eine Prüfung anforderst. [Zur USB-Anleitung](usb-steuerung.md)
 - **Weitere Optionen** – Hier findest du Darstellung, Kamera, MQTT und den Profilimport für den Simulator. Du kannst diese Punkte auch später bearbeiten.
 
 ![Einrichtung auf einem Smartphone](../screenshots/simple-setup-de.png)
@@ -56,11 +56,11 @@ Unter **Weiterarbeiten** erscheinen Entwürfe in diesem Tab vor den zuletzt gesp
 
 ## Einen Laser ändern
 
-Klicke oben auf den Maschinennamen und dann auf den Stift neben dem Laser. Die Auswahl bleibt dabei erhalten. Ist dein Laser bereits ausgewählt und USB getrennt, geht es auch direkt über **Übersicht → Laser bearbeiten**.
+Ab vier Profilen kannst du nach Name, Modell, Leistung und Anschluss suchen. Klicke oben auf den Maschinennamen und dann auf den Stift neben dem Laser. Die Auswahl bleibt dabei erhalten. Ist dein Laser bereits ausgewählt und USB getrennt, geht es auch direkt über **Übersicht → Laser bearbeiten**.
 
 Name, USB-Anschluss, Breite und Höhe stehen oben. Die Geräteliste aktualisiert sich automatisch, solange das Formular sichtbar ist. **Anschluss übernehmen** wählt den Vorschlag oder ersetzt einen vorläufigen USB-Pfad durch den passenden festen Gerätenamen. Wenn ein gespeicherter Anschluss fehlt, bleibt der Pfad erhalten. Über das Kreissymbol aktualisierst du die Liste. **Speichern** öffnet keine Verbindung.
 
-Bei einem neuen GRBL-Profil ohne Messdaten bietet die USB-Steuerung **USB-Profil auslesen** an. Name, Anschluss, Baudrate und Notizen kannst du noch vor dem Speichern zur [Prüfung vor Ort](usb-steuerung.md) mitnehmen. Modell und Leistung können einen Vorschlag für die Auswahl liefern. Gleiche die Angaben mit dem Typenschild ab. Bei einem erkannten Gerätewechsel musst du die Auswahl und die Trennung von Motoren und Laser erneut prüfen. Das Ergebnis enthält unter anderem die Firmware, den Verfahrweg und die PWM-Skala. Prüfe Modell, Lasermodul und nutzbare Fläche selbst. Unter **Maschinenprofile → Weitere Aktionen** findest du unter anderem den Profilverlauf und den Export.
+Bei einem neuen GRBL-Profil ohne Messdaten bietet die USB-Steuerung **USB-Profil auslesen** an. Name, Anschluss, Baudrate, vorhandene Maße, Modul und Notizen kannst du noch vor dem Speichern zur [Prüfung vor Ort](usb-steuerung.md) mitnehmen. Modell und Leistung können einen Vorschlag für die Auswahl liefern. Gleiche die Angaben mit dem Typenschild ab. Bei einem erkannten Gerätewechsel musst du die Auswahl und die Trennung von Motoren und Laser erneut prüfen. Das Ergebnis enthält unter anderem die Firmware, den Verfahrweg und die PWM-Skala. Prüfe Modell, Lasermodul und nutzbare Fläche selbst. Unter **Maschinenprofile → Weitere Aktionen** findest du unter anderem den Profilverlauf und den Export.
 
 ![Laser im Beispielprofil bearbeiten](../screenshots/edit-laser-de.png)
 

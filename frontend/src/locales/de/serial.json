@@ -5,5 +5,8 @@
   "serialPending": "Leseabfrage läuft",
   "serialExpired": "Aktualisiere die Anschlussliste für eine erneute Freigabe.",
   "serialUnknown": "Kein passendes Gerät",
-  "serialReports": "Controllerbericht"
+  "serialReports": "Controllerbericht",
+  "error.serialInUse": "USB-Anschluss belegt. Prüfe, ob etwa CNCjs oder LightBurn noch verbunden ist. Gib den Anschluss erst nach sicherem Stillstand frei.",
+  "error.serialDenied": "Dem Server fehlt der Zugriff auf den USB-Anschluss. Prüfe die seriellen Zugriffsrechte des Dienstkontos.",
+  "error.serialGone": "Beim Öffnen war der USB-Adapter nicht mehr verfügbar. Prüfe das Kabel und wähle das Gerät erneut."
 }

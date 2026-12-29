@@ -11,6 +11,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Responsive control surface, original branding and CI
 
 ### B · Control
+- [x] Opt-in nameplate suggestions, explicit single-device selection and actionable port acquisition errors
 - [x] Report upload progress, stop after the current file, continue unsent items and retry only failed transfers
 - [x] Filter jobs across history pages, keep the query during review and remove a reviewed queue entry without starting work.
 - [x] Show numeric errors for isolated queries and identify rejected ESP32 extension names without storing device text

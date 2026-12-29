@@ -1,5 +1,6 @@
 """Exercise the actual PySerial adapter against a PTY, never an attached device."""
 
+import errno
 import os
 import threading
 from collections import deque
@@ -8,7 +9,7 @@ import pytest
 import serial
 from openlaserpi.controllers.grbl import Grbl
 from openlaserpi.core import Problem
-from openlaserpi.transport.serial import inspect
+from openlaserpi.transport.serial import acquiring_port, inspect
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX pseudo-terminal")
@@ -305,3 +306,30 @@ def test_minimal_usb_check_sends_one_status_only():
     assert state == "Alarm"
     assert shape.greeting == "none"
     assert link.sent == [b"?"]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX advisory locking")
+def test_exclusive_port_contention_identifies_other_sender_without_writing():
+    import pty
+    import select
+
+    master, slave = pty.openpty()
+    try:
+        path = os.ttyname(slave)
+        with serial.Serial(path, 115200, timeout=0.1, exclusive=True):
+            with pytest.raises(Problem, match="serialInUse"), acquiring_port():
+                with serial.Serial(path, 115200, timeout=0.1, exclusive=True):
+                    pytest.fail("The second sender acquired an exclusive port")
+            assert not select.select([master], [], [], 0)[0]
+    finally:
+        os.close(slave)
+        os.close(master)
+
+
+@pytest.mark.parametrize(
+    "reason,code", [(errno.ENOENT, "serialGone"), (errno.EACCES, "serialDenied")]
+)
+def test_acquisition_error_does_not_disclose_a_path(reason, code):
+    with pytest.raises(Problem) as issue, acquiring_port():
+        raise serial.SerialException(reason, "private device path")
+    assert str(issue.value) == code
