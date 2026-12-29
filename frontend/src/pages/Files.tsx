@@ -14,6 +14,7 @@ import type { Asset, Job, Library, Preview } from '../api/types'
 import { api, post, ApiError } from '../api/http'
 import { readyForWork } from '../features/usb/review'
 import { useApp } from '../components/context'
+import { ProgramSource } from '../features/path/ProgramSource'
 import { ProgramInfo } from '../features/ProgramInfo'
 import { ExportCheck } from '../features/ExportCheck'
 import { emptyChecks, expectations, type Checks } from '../features/exchange'
@@ -98,7 +99,11 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
           <Notice>{t(m.simulation ? 'previewIdle' : 'usbPrepare')}</Notice>
         ) : preview ? (
           <>
-            <Toolpath report={preview} profile={m.profile} />
+            <Toolpath
+              report={preview}
+              profile={m.profile}
+              source={{ kind: 'files', record: file }}
+            />
             <PreviewSummary report={preview} profile={m.profile} />
             {changed ? (
               <Notice>
@@ -145,6 +150,12 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
         <small className="invalid-export">{t('error.exportScale')}</small>
       )}
       <div className="row end wrap">
+        {file.kind === 'gcode' && (
+          <ProgramSource
+            source={{ kind: 'files', record: file }}
+            line={error instanceof ApiError ? error.line : undefined}
+          />
+        )}
         <a className="btn" href={'/api/files/' + file.id + '/download'} download>
           <Download />
           {t('download')}

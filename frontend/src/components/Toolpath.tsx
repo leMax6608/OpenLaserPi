@@ -1,4 +1,5 @@
 import { Analysis } from './Extensions'
+import type { SourceRecord } from '../features/path/ProgramSource'
 import { PathSteps } from '../features/path/PathSteps'
 import { moveBounds, nearestSegment, shownSegments } from '../features/path/steps'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -44,6 +45,7 @@ export function Toolpath({
   compact = false,
   live = true,
   inspectable = true,
+  source,
   highlight,
 }: {
   report: Preview
@@ -52,6 +54,7 @@ export function Toolpath({
   compact?: boolean
   live?: boolean
   inspectable?: boolean
+  source?: SourceRecord
   highlight?: { first: number; last: number }
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -385,6 +388,7 @@ export function Toolpath({
       )}
       {open && (
         <PathSteps
+          source={source}
           report={report}
           index={current}
           cursor={cursor}

@@ -15,6 +15,7 @@ from openlaserpi.jobs.library import VISIBLE, safe_name
 from openlaserpi.jobs.processes import settings_page
 from openlaserpi.jobs.review import ExportReview
 from openlaserpi.jobs.scheduler import COLUMNS, evaluate
+from openlaserpi.jobs.source import SourceQuery, excerpt
 
 router = APIRouter(prefix="/api", tags=["library"])
 
@@ -171,6 +172,32 @@ async def delete(
     svc.library.delete(key)
     svc.db.audit(who.id, "file.delete", key)
     return {"ok": True}
+
+
+@router.post("/source/{kind}/{key}")
+async def source(
+    request: Request, who: Reader, kind: Literal["files", "jobs"], key: str, query: SourceQuery
+):
+    """Read-only. Keep search text out of URL histories and access logs."""
+    svc = request.app.state.service
+    svc.auth.limits.charge("source:" + who.id, 90)
+
+    def verify() -> None:
+        if kind == "files":
+            row = svc.library.file(key)
+            check(row["kind"] == "gcode", "compiled")
+        else:
+            row = svc.db.get("SELECT hash FROM jobs WHERE id=?", key)
+        check(row["hash"] == query.hash, "conflict", 409)
+
+    verify()
+    async with svc.worker:
+        who.recheck(svc.db)
+        verify()
+        result = await asyncio.to_thread(excerpt, svc.library, query)
+    who.recheck(svc.db)
+    verify()
+    return result
 
 
 @router.get("/files/{key}/download")

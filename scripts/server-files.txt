@@ -70,6 +70,7 @@ backend/openlaserpi/jobs/library.py
 backend/openlaserpi/jobs/processes.py
 backend/openlaserpi/jobs/review.py
 backend/openlaserpi/jobs/scheduler.py
+backend/openlaserpi/jobs/source.py
 backend/openlaserpi/machine/__init__.py
 backend/openlaserpi/machine/diagnostics.py
 backend/openlaserpi/machine/direct.py
@@ -192,6 +193,7 @@ docs/screenshots/setup-de.png
 docs/screenshots/setup-os-de.png
 docs/screenshots/setup-os-en.png
 docs/screenshots/setup.png
+docs/screenshots/source-browser.png
 docs/screenshots/studio.png
 docs/screenshots/target-copy-de.png
 docs/screenshots/travel-de.png

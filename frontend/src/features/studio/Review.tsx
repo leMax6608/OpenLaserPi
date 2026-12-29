@@ -9,6 +9,7 @@ import { describe, useLang } from '../../locales'
 import type { Design } from './model'
 import { projectStock, stockLabel, stockNumber } from './materials'
 import { effective, operationName, pwmTarget } from './model'
+import { ProgramSource } from '../path/ProgramSource'
 import { CutSequence, type CutStep } from './CutSequence'
 
 export type StudioReport = Preview & {
@@ -105,6 +106,7 @@ export function Review({ project, close }: { project: Design; close: () => void 
             profile={origin.profile}
             live={!changed}
             highlight={selected}
+            source={file ? { kind: 'files', record: file } : undefined}
           />
           {preview.cutSequence?.length ? (
             <CutSequence
@@ -184,6 +186,7 @@ export function Review({ project, close }: { project: Design; close: () => void 
           )}
           <div className="row end">
             <Button onClick={close}>{t('close')}</Button>
+            {file && <ProgramSource source={{ kind: 'files', record: file }} />}
             {file && (
               <a className="btn" href={'/api/files/' + file.id + '/download'} download>
                 <Download />

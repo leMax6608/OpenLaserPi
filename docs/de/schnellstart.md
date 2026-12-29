@@ -60,6 +60,8 @@ Tippe unter der Vorschau auf **Bahn prüfen**. Wähle mit dem Regler eine Streck
 
 Der Regler folgt den eingeblendeten Strecken. Bei großen Dateien überspringt er ausgelassene Strecken. Die Prüfung umfasst trotzdem alle Befehle. Die Anzeige löst keine Bewegung aus und meldet keine gemessene Laserleistung.
 
+Öffne **G-Code ansehen** in der Dateivorschau oder in einem gespeicherten Auftrag. Bei einem Fehler mit Zeilennummer oder einer ausgewählten Fahrt kannst du direkt zur betroffenen Zeile springen. Kommentare und Leerzeilen zählen mit. Die Ansicht zeigt die unveränderten Befehle und erlaubt keine Ausgabe an die Maschine.
+
 ## Werkstück ausrichten
 
 Wähle im Simulator **Maschine → Position und Rahmen**. Setze einen Zielpunkt auf der Karte oder gib X und Y direkt ein. So kannst du die Position kontrollieren, bevor du **Bewegung simulieren** wählst. Mit den Pfeiltasten verschiebst du die Auswahl auf der Karte. **Nullpunkt setzen** übernimmt die aktuelle Kopfposition als Werkstücknullpunkt.

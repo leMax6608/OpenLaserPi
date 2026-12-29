@@ -1,0 +1,21 @@
+{
+  "sourceOpen": "G-Code ansehen",
+  "sourceTitle": "G-Code · {name}",
+  "sourceContext": "Originaldatei, nur lesbar. Die Zeilennummern zählen Kommentare und Leerzeilen mit.",
+  "sourceSearch": "G-Code und Kommentare durchsuchen",
+  "sourceFind": "Ersten Treffer suchen",
+  "sourcePrev": "Vorherige Fundstelle",
+  "sourceNext": "Nächste Fundstelle",
+  "sourceHits": "Fundstelle {i} von {total}",
+  "sourceNoHits": "Keine passenden Zeilen",
+  "sourceWrap": "Suche am anderen Ende fortgesetzt",
+  "sourceGo": "Gehe zu Zeile",
+  "sourceField": "Zeilennummer",
+  "sourceBack": "Vorherige Seite",
+  "sourceMore": "Nächste Seite",
+  "sourceFocus": "Zeile {n} von {total}",
+  "sourceBody": "Zeilen der Originaldatei",
+  "sourceBreak": "Lange Zeilen umbrechen",
+  "sourcePlain": "Bis zu 80 druckbare ASCII-Zeichen, ohne Unterscheidung von Groß- und Kleinschreibung.",
+  "error.sourceLine": "Diese Zeilennummer liegt außerhalb der Datei."
+}

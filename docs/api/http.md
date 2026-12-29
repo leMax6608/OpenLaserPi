@@ -100,6 +100,10 @@ Use `GET /api/files` for metadata and counts. Pass `limit` (1–200, default 50)
 - `PUT /api/folders` accepts `previous` and `name`. It renames every member in one transaction. Duplicate targets fail and affected file revisions change. Folder removal requires an empty folder.
 - `GET /api/files/{id}/preview` requires an idle machine with a known work position and a valid compiled file. It returns the verified toolpath, `instance`, `epoch` and file `revision`. Send these three fields under `preview` in the queue request to reject outdated views. A queue entry created without preview also requires a fresh, mandatory server preflight before authorization.
 
+### Read a source window
+
+`POST /api/source/files/{id}` and `POST /api/source/jobs/{id}` accept a reader credential and a JSON body containing the expected `hash`, a one-based `line`, `mode` and `text`. The default `seek` needs no search text. Use `find`, `next` or `previous` with a literal ASCII substring of up to 80 characters. Searching ignores case, matches a row once and wraps in either direction. Search text stays out of URLs. Each response includes at most 15 lines, their `first` line number, `total` lines, focused `line`, `hits`, one-based `match` or zero, `wrapped` and the content digest. Readers must already have access to the record. The server verifies the immutable content and rechecks authorization after reading.
+
 ### Inspecting planned moves
 
 Preview responses keep the v1 `segments` array of bed X/Y endpoints, effective PWM percentage, feed in mm/min, one-based block ordinal and zero-based layer index. The parallel `trace` array stores `[sourceLine, elapsedSeconds, effectiveS, spindleMode, motionMode, airRequested, chord, chords]`. Blank lines and comments count toward the one-based source line. A display chord is one of the straight pieces used to draw an arc. Time is estimated from the program start through that chord. A rapid uses the configured feed limit as an estimate. A suppressed move has zero effective output even if a modal S value is present.

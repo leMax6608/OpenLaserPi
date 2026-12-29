@@ -11,13 +11,14 @@ import {
   Repeat,
   Trash2,
 } from 'lucide-react'
+import { ProgramSource } from '../features/path/ProgramSource'
 import { ControllerIncident } from '../features/usb/ControllerIncident'
 import { readyForWork } from '../features/usb/review'
 import { JobProcesses } from '../features/JobProcesses'
 import { PinnedReview, ProgramInfo } from '../features/ProgramInfo'
 import type { Design } from '../features/studio/model'
 import type { Entry, Job, JobDetails, JobsList, Proof, Preview } from '../api/types'
-import { api, post, jsonFile } from '../api/http'
+import { api, post, jsonFile, ApiError } from '../api/http'
 import { useApp } from '../components/context'
 import { Button, Header, KeyValue, Notice, Panel } from '../components/ui'
 import { JobReadout } from '../components/Status'
@@ -238,6 +239,7 @@ function JobView({ id }: { id: string }) {
                   profile={item.profile.data}
                   live={active || queued}
                   inspectable={!active}
+                  source={{ kind: 'jobs', record: item }}
                   completed={active ? m.job?.executed : item.executed}
                 />
               </Panel>
@@ -259,6 +261,15 @@ function JobView({ id }: { id: string }) {
               )}
               {item.error && !valid && <Notice tone="error">{t('error.' + item.error)}</Notice>}
               {item.metadata.incident && <ControllerIncident info={item.metadata.incident} />}
+              <div className="row">
+                <ProgramSource
+                  source={{ kind: 'jobs', record: item }}
+                  line={
+                    (error instanceof ApiError ? error.line : undefined) ??
+                    item.metadata.incident?.line
+                  }
+                />
+              </div>
               <KeyValue
                 items={[
                   [t('profile'), item.profile.data.name],

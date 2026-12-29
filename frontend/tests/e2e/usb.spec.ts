@@ -457,6 +457,13 @@ test('S30 5 W survey, personal wood presets and Studio through the ESP32 protoco
   await page.reload()
   await expect(incident.getByText('ALARM:10')).toBeVisible()
   await expect(incident.getByText('Zeile 3')).toBeVisible()
+  await go('Zeile 3 in der Datei anzeigen')
+  await expect(modal.getByText(/Zeile 3 von/)).toBeVisible()
+  await expect(modal.locator('[aria-current=true] code')).toHaveText('G21 G90 G17 G94 G54')
+  await shot(page, 'usb-incident-line-de')
+  await scan(page)
+  await page.keyboard.press('Escape')
+  await expect(incident.getByText('Zeile 3')).toBeVisible()
 })
 
 test('Transfer a virtual design to an experimental USB profile without inheriting power', async ({

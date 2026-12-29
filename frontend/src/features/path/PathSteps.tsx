@@ -4,6 +4,7 @@ import type { Preview } from '../../api/types'
 import { IconButton } from '../../components/ui'
 import { duration } from '../../utils/format'
 import { useLang } from '../../locales'
+import { ProgramSource, type SourceRecord } from './ProgramSource'
 import { workPoints } from './steps'
 import './steps.css'
 
@@ -13,6 +14,7 @@ export function PathSteps({
   cursor,
   total,
   air,
+  source,
   center,
   choose,
   close,
@@ -22,6 +24,7 @@ export function PathSteps({
   cursor: number
   total: number
   air: boolean
+  source?: SourceRecord
   center: () => void
   choose: (x: number) => void
   close: () => void
@@ -79,7 +82,10 @@ export function PathSteps({
             </IconButton>
           </div>
           <Details report={report} index={index} air={air} />
-          <small>{t('pathRead')}</small>
+          <div className="row between small-gap">
+            <small>{t('pathRead')}</small>
+            {source && <ProgramSource source={source} line={trace[0]} />}
+          </div>
         </>
       )}
     </section>

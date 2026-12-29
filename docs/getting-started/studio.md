@@ -23,6 +23,12 @@ Choose **Inspect moves** below the preview in Studio, a compiled file or a job r
 
 The slider follows only visible paths. It skips any moves omitted by sampling. It does not move the head or change job progress. Time, effective PWM and air requests are planned values. The controller may adjust output with speed. The inspector is hidden on an active job.
 
+### Read the original program
+
+Use **View G-code** in a file, saved Studio export or archived job. From a selected move or an error with a source line, open the matching line directly. Search for a literal word or command, move between matches or enter a line number. Comments and blank lines count. The viewer preserves the stored program even when preflight rejects a command.
+
+![Read-only source inspection for the selected move](../screenshots/source-browser.png)
+
 ## Move a design to another profile
 
 Open the project after selecting the new machine. Choose **Adapt a copy**. Check the target area, module, controller scale and feed ceiling. Choose a layer and assign replacements for its cut, engraving and object-specific settings. For USB the list only offers compatible presets explicitly saved for this profile. If the list is empty, create a personal preset in Materials first, or keep the zero-output defaults.
