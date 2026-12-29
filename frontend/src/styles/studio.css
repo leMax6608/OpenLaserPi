@@ -306,14 +306,6 @@
 .sheet-action-narrow {
   display: none;
 }
-@media (max-width: 365px) {
-  .sheet-action-narrow {
-    display: inline;
-  }
-  .sheet-action-long {
-    display: none;
-  }
-}
 .inspector input:not([type='checkbox'], [type='range']),
 .inspector select {
   min-height: 35px;
@@ -799,10 +791,8 @@ i.engrave {
     min-width: 110px;
   }
   .studio-actions {
+    container: studio-bar / inline-size;
     justify-content: flex-start;
-  }
-  .studio-actions .btn:not(.icon) {
-    flex-grow: 1;
   }
 }
 
@@ -854,7 +844,7 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
   .studio-actions > .btn:not(.icon) {
     order: 2;
     flex: 1 0 auto;
-    font-size: clamp(0.85rem, 3.8vw, 0.94rem);
+    font-size: clamp(0.86rem, 3.6cqi, 0.94rem);
     padding-inline: 4px;
     min-height: 40px;
   }
@@ -900,17 +890,47 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
     bottom: calc(68px + env(safe-area-inset-bottom));
   }
 }
-@media (max-width: 455px) {
-  .studio-actions > .btn:not(.icon) .lucide {
-    display: none;
+/* Use usable width after padding and any non-overlay scrollbar. Leave
+   space for the longer German label when an empty sheet becomes a drawing. */
+@media (max-width: 760px) {
+  @container studio-bar (max-width: 510px) {
+    .studio-actions > .btn:not(.icon) .lucide {
+      display: none;
+    }
+  }
+  @container studio-bar (max-width: 394px) {
+    .sheet-action-narrow {
+      display: inline;
+    }
+    .sheet-action-long {
+      display: none;
+    }
+    .studio-actions > .btn:not(.icon) {
+      padding-inline: 2px;
+    }
+  }
+  @container studio-bar (max-width: 318px) {
+    .studio-actions > .btn:not(.icon) {
+      padding-inline: 1px;
+      font-size: 0.85rem;
+    }
   }
 }
-@media (max-width: 350px) {
+@media (max-width: 375px) {
   .studio-actions {
     padding-inline: 5px;
+    gap: 2px;
   }
-  .studio-actions > .btn:not(.icon) {
-    padding-inline: 2px;
+  .studio-actions:has(.studio-dock)::after {
+    margin-bottom: -2px;
+  }
+  .studio-actions > .icon {
+    flex-basis: clamp(28px, 9.5cqi, 35px);
+    width: clamp(28px, 9.5cqi, 35px);
+  }
+  .studio-actions .project-id {
+    flex-basis: 73px;
+    min-width: 73px;
   }
 }
 

@@ -285,3 +285,43 @@ test('Deleting the last preset keeps text and a way to continue at zero without 
   await go('Apply changes')
   await expect(page.locator('.design-shape image')).toHaveCount(1)
 })
+
+test('The action row fits the remaining width with a gutter and wider lettering', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  await page.goto('/#/workspace/new')
+  const actions = page.locator('.studio-actions')
+  const commands = actions.locator(':scope > .btn:not(.icon)')
+  await expect(commands).toHaveCount(4)
+  // Reproduce reserved scrollbar space independently of the OS scrollbar policy.
+  await page.addStyleTag({
+    content:
+      '.studio-actions {margin-inline-end: 18px} .studio-actions > .btn {letter-spacing: .01em}',
+  })
+  await page.evaluate(() => document.fonts.ready)
+  for (const saved of [false, true]) {
+    if (saved) {
+      await page.getByRole('button', { name: 'Rechteck', exact: true }).click()
+      await page.getByRole('button', { name: 'Projekt speichern', exact: true }).click()
+      await expect(page).toHaveURL(/workspace\/[a-f0-9]{32}$/)
+    }
+    for (const width of [320, 350, 351, 365, 366, 375, 400, 415, 456, 475, 510, 540, 640, 760]) {
+      await page.setViewportSize({ width, height: 780 })
+      const { tops, clipped } = await actions.evaluate((row) => {
+        const btns = [...row.querySelectorAll<HTMLElement>(':scope > .btn:not(.icon)')]
+        const edge = row.getBoundingClientRect().right
+        return {
+          tops: btns.map((btn) => btn.offsetTop),
+          clipped: btns.some(
+            (btn) =>
+              btn.scrollWidth > btn.clientWidth + 1 || btn.getBoundingClientRect().right > edge + 1,
+          ),
+        }
+      })
+      const label = String(width) + (saved ? ' saved' : ' empty')
+      expect.soft(new Set(tops).size, label).toBe(1)
+      expect.soft(clipped, label).toBeFalsy()
+    }
+  }
+})

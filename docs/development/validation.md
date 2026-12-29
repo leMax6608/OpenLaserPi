@@ -8,6 +8,10 @@ On macOS arm64, all 270 frontend tests, formatting, lint, type checks and produc
 
 The QR test independently decoded a raster reconstructed from the downloaded G-code after undo, saving and reopening. The expected power scale, white edge and multilingual text matched. Checked a stale work zero and deletion of the last image preset, dark mode and access by keyboard. Reviewed the empty canvas at phone, landscape, tablet and desktop widths, including 320 px. No physical QR mark or machine was tested.
 
+### Fit the actions to the usable width
+
+Linux Chromium wrapped the German sheet actions at 375 and 475 px. On macOS arm64, reserving 18 px and increasing letter spacing reproduced the wrap before the fix. Chromium, Firefox and WebKit each passed 15 focused journeys after the change. The new regression covers both empty and saved drawings at 14 widths from 320 to 760 px. The desktop and phone layouts were inspected. All 274 frontend tests, formatting, lint, type checks and the production build passed locally.
+
 ## Open the server on a second device · 2026-12-29
 
 On macOS arm64, 195 targeted server, packaging and documentation tests and 264 frontend tests passed. Each of Chromium, Firefox and WebKit passed five focused journeys including decoding the rendered QR pixels on a mocked two-address LAN, clipboard fallback, loopback and separate account pairing. Inspected desktop, 375 and 320 px layouts. A virtual Raspberry Pi OS Lite 64-bit 2026-12-24 userland ran the installed package on a Debian 6.12.117 kernel with Python 3.13.5 and systemd 257. An initial missing execute bit after installation was fixed. The fresh run preserved an existing guard, declined an unconfirmed change, refused simulator movement and unknown state, accepted the two private test addresses reported by the authenticated API, denied a client outside the selected subnet, restored loopback and recovered the original configuration after a deliberately failed start. Interfaces were virtual aliases without a real network adapter. No Pi hardware, phone camera, router or controller qualification.
