@@ -3,7 +3,7 @@ import { editableLetter } from './lettering'
 import { drawingArea, ticks } from './workArea'
 import { localPath, objectTransform, sourcePixels } from './drawing'
 import { cameraId, useCameras, useFrame } from '../cameras/model'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Check,
@@ -187,6 +187,8 @@ const ObjectView = memo(function ObjectView({
   )
 })
 interface Props {
+  focusRequest?: 'import' | 'edit'
+  focused: () => void
   alignment?: { stamp: string; area?: Region }
   headOpen: boolean
   headToggle?: () => void
@@ -205,6 +207,8 @@ interface Props {
 }
 export function Bed({
   project: p,
+  focusRequest,
+  focused,
   alignment,
   headOpen,
   headToggle,
@@ -304,7 +308,10 @@ export function Bed({
     const b = bounds(
       marked.length === 1 ? [{ ...marked[0], kind: 'rect' }] : marked.length ? marked : objects,
     )
-    const short = Math.max(150, Math.min(...size))
+    const short = Math.max(
+      150,
+      Math.min(svg.current?.clientWidth || size[0], svg.current?.clientHeight || size[1]),
+    )
     const gap = Math.max(0.25, Math.max(b.width, b.height) * Math.max(0.15, 49 / (short - 98)))
     setView({
       x: b.minX - gap,
@@ -313,6 +320,23 @@ export function Bed({
       height: b.height + gap * 2,
     })
   }
+  const revealArtwork = useEffectEvent(() => {
+    // Change the view only. Keep the requested file dimensions and work origin.
+    const selectedArt = marked.length ? marked : objects
+    if (selectedArt.length) {
+      const b = bounds(selectedArt)
+      const outside =
+        b.minX < v.x || b.minY < v.y || b.maxX > v.x + v.width || b.maxY > v.y + v.height
+      const tiny =
+        marked.length === p.objects.length && Math.max(b.width / v.width, b.height / v.height) < 0.3
+      if ((focusRequest === 'import' && tiny) || ((view || focusRequest === 'import') && outside))
+        fit()
+    }
+    focused()
+  })
+  useLayoutEffect(() => {
+    if (focusRequest) revealArtwork()
+  }, [focusRequest])
   useEffect(() => {
     const node = svg.current!
     const prevent = (e: globalThis.WheelEvent) => e.preventDefault()

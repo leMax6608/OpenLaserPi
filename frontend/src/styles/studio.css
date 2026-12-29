@@ -1199,3 +1199,31 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
     grid-template-rows: auto;
   }
 }
+
+.studio-options {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.studio-options bdi {
+  padding: 0 10px 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.studio-options .btn {
+  justify-content: flex-start;
+  min-height: 46px;
+}
+@media (max-width: 530px) {
+  .studio-actions .project-id {
+    margin-inline-end: 0;
+  }
+  .studio-actions .project-id input:not([type]) {
+    font-size: 16px;
+  }
+  .studio-actions > .icon {
+    flex-basis: clamp(34px, 10.3cqi, 40px);
+    width: clamp(34px, 10.3cqi, 40px);
+  }
+}

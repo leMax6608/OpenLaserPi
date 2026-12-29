@@ -123,6 +123,12 @@ function Shell({
 }) {
   const { t } = useLang()
   const { status, online, refresh, pending } = useLive(user.id)
+  const [loadedWeb] = useState(() => {
+    const entry = document.querySelector<HTMLScriptElement>(
+      'script[type="module"][src^="/assets/index-"]',
+    )
+    return entry?.src.match(/\/assets\/index-([\w-]{8})\.js$/)?.[1]
+  })
   const [{ path, view }, show] = useState(() => ({ path: route(), view: 0 }))
   // Remember filters between the list and an inspection in this visit only.
   const [jobFilters, setJobFilters] = useState<JobFilters>()
@@ -516,6 +522,14 @@ function Shell({
                 )}
                 {m.simulation && canOperate && m.fault !== 'historyUnavailable' && (
                   <Button onClick={() => control('recover')}>{t('recover')}</Button>
+                )}
+              </Notice>
+            )}
+            {online && loadedWeb && status.host.webBuild && status.host.webBuild !== loadedWeb && (
+              <Notice tone="info">
+                {t('webReload')}
+                {!m.job && !m.usb?.active && !m.usb?.uncertain && (
+                  <Button onClick={() => location.reload()}>{t('reloadPage')}</Button>
                 )}
               </Notice>
             )}

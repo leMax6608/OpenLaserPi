@@ -4,7 +4,7 @@ import { arrangeFiles } from './arrangeFiles'
 import { centerOf } from './plane'
 import {
   bounds,
-  insertVectorLayers,
+  insertProcessLayers,
   makeShape,
   members,
   newLayer,
@@ -173,7 +173,7 @@ export function placeCode(
   }
   const next: Design = {
     ...project,
-    layers: editing ? project.layers : insertVectorLayers(project, [layer], t),
+    layers: editing ? project.layers : insertProcessLayers(project, [layer], t),
     objects: editing
       ? project.objects.map((o) => (o === editing ? shape : o))
       : [...project.objects, shape],

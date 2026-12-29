@@ -52,6 +52,15 @@ test('A drawing on Overview opens selected in Studio and a dropped program goes 
   await expect(page.getByLabel('Projektname')).toHaveValue('Tag.svg')
   await expect(page.locator('.design-shape')).toHaveCount(1)
   await expect(page.getByLabel('Breite', { exact: true })).toHaveValue('47')
+  await expect(page.locator('input[accept*=".svg"]')).toHaveAttribute('accept', /\.nc/)
+  await expect
+    .poll(async () =>
+      page
+        .locator('svg.design-bed')
+        .evaluate((node) => (node as SVGSVGElement).viewBox.baseVal.width),
+    )
+    .toBeLessThan(150)
+  await shot(page, 'reveal-import')
   await page.getByLabel('Projektname').fill('Neuer Anhänger')
   const bed = 'svg.design-bed'
   await drop(page, bed, [{ name: 'Detail.svg', body: vector }], 'drop-studio')
@@ -105,8 +114,16 @@ test('A single program opens on upload while multiple uploads leave the library 
   await page.goto('/#/files')
   const modal = page.getByRole('dialog')
   const input = page.locator('input[type=file]')
+  await page.route(
+    '**/api/files/*/preview',
+    (r) => r.fulfill({ status: 503, json: { code: 'transferBusy' } }),
+    { times: 1 },
+  )
   await input.setInputFiles('../examples/outline.gcode')
+  await expect(modal.getByRole('button', { name: 'Prepare job' })).toBeDisabled()
+  await modal.getByRole('button', { name: 'Try again' }).click()
   await expect(modal.getByRole('button', { name: 'Prepare job' })).toBeEnabled()
+  expect((await (await page.request.get('/api/jobs')).json()).stats.total).toBe(0)
   await page.keyboard.press('Escape')
   await input.setInputFiles(['../examples/outline.gcode', '../examples/summit.svg'])
   await expect(page.locator('.list-item')).toHaveCount(2)
@@ -238,4 +255,41 @@ test('The project download opens again without overwriting the saved design or i
   const copy = await (await page.request.get('/api/projects/' + key)).json()
   expect(copy.data).toEqual({ ...created.data, name: 'Compass rose (2)' })
   expect((await (await page.request.get('/api/jobs')).json()).items).toEqual([])
+})
+
+test('Keep successful files, continue the unsent tail and retry only a failed upload', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/#/files')
+  const files = ['Vorlage', 'Ausfall', 'Schluss'].map((name) => ({
+    name: name + '.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(vector),
+  }))
+  const attempts: string[] = []
+  await page.route('**/api/files?collision=keep', async (route) => {
+    const packet = route.request().postDataBuffer()!.toString()
+    const file = files.find((f) => packet.includes(f.name))
+    attempts.push(file?.name ?? 'missing')
+    if (attempts.length === 2) await route.fulfill({ status: 503, json: { code: 'transferBusy' } })
+    else await route.continue()
+  })
+  await page.locator('input[type=file]').setInputFiles(files)
+  const receipt = page.getByRole('region', { name: 'Dateiübertragung' })
+  await expect(receipt).toContainText('1 von 3 gespeichert')
+  await expect(receipt).toContainText('Ausfall.svg')
+  await expect(receipt).toContainText('Noch ausstehend · 1')
+  expect(attempts).toEqual(['Vorlage.svg', 'Ausfall.svg'])
+  await scan(page)
+  await shot(page, 'continue-uploads')
+  await receipt.getByRole('button', { name: 'Übertragung fortsetzen' }).click()
+  await expect(receipt).toContainText('2 von 3 gespeichert')
+  await receipt.getByRole('button', { name: 'Fehlgeschlagene erneut senden' }).click()
+  await expect(receipt).toContainText('3 von 3 gespeichert')
+  expect(attempts).toEqual(['Vorlage.svg', 'Ausfall.svg', 'Schluss.svg', 'Ausfall.svg'])
+  await expect(page.locator('.list-item')).toHaveCount(3)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect((await (await page.request.get('/api/jobs')).json()).stats.total).toBe(0)
 })

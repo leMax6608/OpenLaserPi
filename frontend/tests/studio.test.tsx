@@ -195,9 +195,12 @@ describe('Studio editing', () => {
       'photo.bmp',
       t,
     )
-    expect(result.project.layers[1].engrave.operation).toBe('raster')
+    expect(result.project.layers).toHaveLength(1)
+    expect(result.project.layers[0].engrave.operation).toBe('raster')
+    expect(result.project.layers[0].name).toBe('photo.bmp')
     expect(project.layers).toHaveLength(1)
-    expect(result.object.layer).toBe(result.project.layers[1].id)
+    expect(project.layers[0].engrave.operation).toBe('line')
+    expect(result.object.layer).toBe(result.project.layers[0].id)
   })
 })
 describe('localized numeric editing', () => {

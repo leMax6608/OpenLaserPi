@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from openlaserpi.core import MIGRATIONS, Problem, check, compact_json, digest
+from openlaserpi.core import MIGRATIONS, Problem, check, compact_json, digest, search_key
 
 
 def now() -> int:
@@ -35,7 +35,7 @@ class Store:
         self.db = sqlite3.connect(root / "state.sqlite", isolation_level=None)
         self.db.row_factory = sqlite3.Row
         # SQLite's built-in NOCASE only folds ASCII characters.
-        self.db.create_function("casefold", 1, str.casefold, deterministic=True)
+        self.db.create_function("casefold", 1, search_key, deterministic=True)
         self.db.create_function("olp_digest", 1, digest, deterministic=True)
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -143,6 +143,8 @@ class Store:
     def record(self, kind: str, key: str) -> dict[str, Any]:
         row = self.get("SELECT * FROM records WHERE kind=? AND id=?", kind, key)
         row.pop("data_bytes", None)
+        if kind == "projects":
+            row["contentHash"] = digest(row["data"])
         row["data"] = json.loads(row["data"])
         return row
 

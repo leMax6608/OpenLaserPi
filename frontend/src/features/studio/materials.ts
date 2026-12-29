@@ -1,3 +1,4 @@
+import { searchKey } from '../../utils/search'
 import { plainNumber, readNumber } from '../../utils/numbers'
 import type { Entry, Profile } from '../../api/types'
 import { translator, type Translate } from '../../locales'
@@ -228,11 +229,7 @@ export function matchesMaterial(recipe: Recipe, query: string, t: Translate) {
     p.module,
     p.protocol || '',
   ]
-  const normalize = (text: string) =>
-    text
-      .toLowerCase()
-      .replace(/(\d),(\d)/g, '$1.$2')
-      .normalize('NFC')
+  const normalize = (text: string) => searchKey(text).replace(/(\d),(\d)/g, '$1.$2')
   const text = normalize(sources.join(' '))
   const words = normalize(query)
     .replace(/(\d)\s+mm\b/g, '$1mm')

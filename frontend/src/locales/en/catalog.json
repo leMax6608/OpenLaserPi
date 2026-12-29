@@ -6,5 +6,15 @@
   "fileCount": "Files found · {total}",
   "previewIdle": "A new preview will load when the simulator is connected and idle.",
   "noImagePreview": "No thumbnail is available. Open this design in Studio to check it.",
-  "filesUploadFailed": "{count} files could not be uploaded."
+  "filesUploadFailed": "Failed uploads · {count}",
+  "fileTransferSummary": "File transfer",
+  "fileBatchLimit": "Select up to {count} files at a time.",
+  "uploadComplete": "{count} of {total} saved",
+  "uploadPosition": "Uploading file {current} of {total}",
+  "uploadStop": "Stop after this file",
+  "uploadStopping": "Finishing this file…",
+  "uploadContinue": "Continue upload",
+  "uploadRemaining": "Still waiting · {count}",
+  "uploadNames": "Saved under new names · {count}",
+  "uploadRetry": "Retry failed files"
 }

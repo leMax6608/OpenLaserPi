@@ -2,6 +2,10 @@
 
 Fetch the authenticated OpenAPI schema for exact request models. File names use the usual JSON extension. Documents are UTF-8. Unknown fields and non-finite numbers fail validation. IDs are local strings of up to 64 ASCII letters, digits, underscores or hyphens.
 
+## Saving a project after alpha.1
+
+The response envelope for one saved project includes `contentHash`, the SHA-256 digest of its stored JSON. Keep this value outside the design. To update that version send `PUT /api/projects/{id}?revision={revision}&base={contentHash}` with the project as the request body. Use the exact values from the same response. The optional `base` check lets clients detect a different document after a restore even if the revision number matches. A mismatch returns `409 conflict`. Studio keeps the local work detached and offers to create a copy on the next save. A fingerprint is not an editing permission.
+
 ## Drawing groups
 
 POST `/api/studio/import?layers=true` with a file or GET `/api/studio/assets/{id}?layers=true`. For a supported drawing with several groups, the response adds optional `groups` metadata next to the ordinary normalized `paths`. A request for a saved design may also include `revision` from `GET /api/files`. A stale revision yields HTTP 409 and a removed source yields HTTP 404. The default response is unchanged. For example, `{"source":"svg","labels":["#24546A","#C14C32"],"indexes":[0,0,1]}` identifies the third path as the outline. Indexes refer to labels in first-seen order. A subpath appears once.

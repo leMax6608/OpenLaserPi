@@ -544,7 +544,7 @@ def test_board_search_filters_before_pagination_without_returning_the_design(cli
         data = {"file": upload_a["id"], "material": "Buche 4 mm", "project": name}
         result = client.post("/api/jobs", json=data)
         assert result.is_success
-    query = {"text": "4 PRÜFung triangle", "state": "queued"}
+    query = {"text": "4 PRU\u0308Fung triangle", "state": "queued"}
     before = client.get("/api/status").json()["catalogRevision"]
     board = client.post("/api/jobs/search", json=query).json()
     assert board["stats"]["queued"] == 2 and not board["items"]

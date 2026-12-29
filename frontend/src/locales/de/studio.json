@@ -138,5 +138,6 @@
   "settingsFor": "Einstellungen für {name}",
   "hidden": "Ausgeblendet",
   "useCurrent": "Kopie anpassen",
-  "presetHelp": "Speichere eigene Werte oder starte einen Entwurf mit einer Vorlage."
+  "presetHelp": "Speichere eigene Werte oder starte einen Entwurf mit einer Vorlage.",
+  "studioOptions": "Projekt und Ansicht"
 }

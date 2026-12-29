@@ -37,6 +37,9 @@ describe('Saved drawing navigation', () => {
     expect(projectPage(sameName, machine, 'de', '  HÜTTE ', true, false, 0).items).toEqual([
       project,
     ])
+    expect(projectPage(sameName, machine, 'de', 'Hu\u0308tte', true, false, 0).items).toEqual([
+      project,
+    ])
     expect(projectPage(sameName, machine, 'en', '', false, false, 0).total).toBe(5)
   })
   it('sorts numerically on a copy and reduces the last page after deletion', () => {

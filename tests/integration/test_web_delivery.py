@@ -5,12 +5,31 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
+from openlaserpi import VERSION
 from openlaserpi.core import Config
 from openlaserpi.main import create_app
+from openlaserpi.system.health import build_info
 
 SAMPLE = b"/* OpenLaserPi */\n" * 175
 SCRIPT = "/assets/main-123HelLo.js"
 INDEX = b"<!doctype html>build one"
+
+
+def test_deployment_labels_are_bounded_and_do_not_guess_a_package_from_a_folder(tmp_path):
+    root = tmp_path / "releases" / f"{VERSION}-0123456789abcdef"
+    web = root / "frontend/dist"
+    (web / "assets").mkdir(parents=True)
+    (web / "index.html").write_text(
+        '<script type="module" src="/assets/index-x_2-0qAZ.js"></script>'
+    )
+    assert build_info(web, root) == {}
+    (web / "assets/index-x_2-0qAZ.js").write_bytes(SAMPLE)
+    assert build_info(web, root) == {"webBuild": "x_2-0qAZ"}
+    (root / "SHA256SUMS").write_text("manifest fixture")
+    assert build_info(web, root) == {"nativeBuild": "0123456789abcdef", "webBuild": "x_2-0qAZ"}
+    assert build_info(web, tmp_path) == {"webBuild": "x_2-0qAZ"}
+    (web / "index.html").write_text('<script src="/assets/index-../../home.js"></script>')
+    assert build_info(web, root) == {"nativeBuild": "0123456789abcdef"}
 
 
 @pytest.fixture

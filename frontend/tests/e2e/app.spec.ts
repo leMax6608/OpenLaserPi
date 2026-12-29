@@ -309,3 +309,32 @@ test('Offline guide finds wood by thickness and creates an editable zero-output 
   expect((await (await page.request.get('/api/jobs')).json()).items).toEqual([])
   expect(await (await page.request.get('/api/projects')).json()).toHaveLength(1)
 })
+
+test('An older open UI offers a manual reload while the server build remains identifiable', async ({
+  page,
+}) => {
+  await signed(page)
+  const { host } = await (await page.request.get('/api/status')).json()
+  expect(host.webBuild).toMatch(/^[a-zA-Z0-9_-]{8}$/)
+  await page.goto('/#/system')
+  await expect(page.getByText(host.webBuild, { exact: true })).toBeVisible()
+  let connections = 0
+  await page.routeWebSocket('**/api/events', (ws) => {
+    const server = ws.connectToServer()
+    const updated = ++connections === 1
+    server.onMessage((raw) => {
+      const packet = JSON.parse(raw.toString())
+      if (updated && packet.host) packet.host.webBuild = 'nEw_v2-A'
+      ws.send(JSON.stringify(packet))
+    })
+  })
+  await page.reload()
+  const reload = page.getByRole('button', { name: 'Reload page' })
+  await expect(reload).toBeVisible()
+  await expect(page.getByText('nEw_v2-A', { exact: true })).toBeVisible()
+  await shot(page, 'build-notice')
+  await Promise.all([page.waitForEvent('load'), reload.click()])
+  await expect(page.getByText(host.webBuild, { exact: true })).toBeVisible()
+  await expect(reload).toHaveCount(0)
+  expect((await (await page.request.get('/api/jobs')).json()).stats.total).toBe(0)
+})

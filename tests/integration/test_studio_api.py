@@ -75,6 +75,23 @@ def test_personal_presets_copy_on_apply_and_project_persistence(client):
     assert client.get("/api/projects").json() == []
 
 
+def test_studio_rejects_an_unrelated_draft_base_even_with_the_same_revision(client):
+    design = client.get("/api/studio/example").json()
+    saved = client.post("/api/projects", json=design).json()
+    url = "/api/projects/" + saved["id"]
+    changed = {**design, "name": "New edition"}
+    base = client.get(url).json()["contentHash"]
+    assert saved["contentHash"] == base
+    other = client.post("/api/projects", json=changed).json()
+    assert other["revision"] == saved["revision"] and other["contentHash"] != base
+    route = url + "?revision=1&base="
+    assert client.put(route + other["contentHash"], json=changed).status_code == 409
+    assert client.get(url).json() == saved
+    updated = client.put(route + base, json=changed).json()
+    assert updated["revision"] == 2 and updated["contentHash"] == other["contentHash"]
+    assert client.get(url).json() == updated
+
+
 def test_import_and_asset_boundary(client):
     contents = (Path(__file__).parents[1] / "fixtures" / "outline.svg").read_bytes()
     data = client.post("/api/studio/import", files={"file": ("a.svg", contents)}).json()

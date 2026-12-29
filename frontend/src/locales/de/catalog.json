@@ -6,5 +6,15 @@
   "fileCount": "Gefundene Dateien · {total}",
   "previewIdle": "Eine neue Vorschau wird geladen, sobald der Simulator verbunden und bereit ist.",
   "noImagePreview": "Keine Vorschau verfügbar. Öffne diesen Entwurf zur Prüfung in Studio.",
-  "filesUploadFailed": "{count} Dateien konnten nicht hochgeladen werden."
+  "filesUploadFailed": "Fehlgeschlagene Uploads · {count}",
+  "fileTransferSummary": "Dateiübertragung",
+  "fileBatchLimit": "Wähle höchstens {count} Dateien auf einmal.",
+  "uploadComplete": "{count} von {total} gespeichert",
+  "uploadPosition": "Datei {current} von {total} wird hochgeladen",
+  "uploadStop": "Nach dieser Datei stoppen",
+  "uploadStopping": "Letzte Datei wird übertragen …",
+  "uploadContinue": "Übertragung fortsetzen",
+  "uploadRemaining": "Noch ausstehend · {count}",
+  "uploadNames": "Unter neuem Namen gespeichert · {count}",
+  "uploadRetry": "Fehlgeschlagene erneut senden"
 }

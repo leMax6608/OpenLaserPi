@@ -1,3 +1,4 @@
+import type { Translate } from '../../locales'
 import type { IncomingArtwork } from './vectorLayers'
 import type { Asset } from '../../api/types'
 import { api, ApiError } from '../../api/http'
@@ -8,6 +9,7 @@ import {
   type Layer,
   type Shape,
   bounds,
+  insertProcessLayers,
   newLayer,
   newProcess,
   withinProjectLimits,
@@ -85,6 +87,7 @@ export function insertFiles(
   plan: Layout,
   layerName: string,
   source?: Layer,
+  t?: Translate,
 ) {
   if (
     plan.items.length !== parts.length ||
@@ -107,9 +110,7 @@ export function insertFiles(
   if (!source && imports.some((o) => o.kind !== 'image')) created.push(vectors)
   // Place the neutral engraving layers before an existing cut. Never reorder
   // the existing layers or inherit the power of a previous raster image.
-  const layers = [...project.layers]
-  const firstCut = layers.findIndex((l) => l.process === 'cut')
-  layers.splice(firstCut < 0 ? layers.length : firstCut, 0, ...created)
+  const layers = insertProcessLayers(project, created, source ? undefined : t)
   const next = { ...project, layers, objects: [...project.objects, ...imports] }
   if (!withinProjectLimits(next)) return
   return { project: next, selected: imports.map((o) => o.id), active: imports.at(-1)!.layer }

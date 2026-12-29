@@ -190,9 +190,9 @@ function stockLayer(layer: Layer, t: Translate) {
 
 // Reuse a pristine document, preserve customized layers, and never
 // reorder existing operations when adding an independent design.
-export function insertVectorLayers(project: Design, added: Layer[], t: Translate) {
+export function insertProcessLayers(project: Design, added: Layer[], t?: Translate) {
   const layers = [...project.layers]
-  if (!project.objects.length && layers.length === 1 && stockLayer(layers[0], t)) layers.pop()
+  if (t && !project.objects.length && layers.length === 1 && stockLayer(layers[0], t)) layers.pop()
   const firstCut = layers.findIndex((l) => l.process === 'cut')
   layers.splice(
     firstCut < 0 ? layers.length : firstCut,
@@ -442,11 +442,25 @@ export function recipeLabel(d: Recipe, t: Translate) {
 }
 export type Imported = Pick<Shape, 'kind' | 'width' | 'height'> &
   Partial<Pick<Shape, 'paths' | 'image'>>
+// Apply the project name limit by Unicode code point. A UTF-16 slice
+// through an emoji makes a project impossible to decode on the server.
+export function artworkName(name: string, limit = 96) {
+  return (
+    Array.from(name.trim(), (c) => (c.charCodeAt(0) < 32 || c === '/' || c === '\\' ? '_' : c))
+      .slice(0, limit)
+      .join('')
+      .trimEnd() || '_'
+  )
+}
+
 export function importedObject(asset: Imported, name: string, layer: string): Shape {
   return {
-    ...makeShape(asset.kind, name.slice(0, 96), layer, 0, 0),
-    ...asset,
-    source: name.slice(0, 160),
+    ...makeShape(asset.kind, artworkName(name), layer, 0, 0),
+    width: asset.width,
+    height: asset.height,
+    ...(asset.image ? { image: asset.image } : {}),
+    ...(asset.paths ? { paths: asset.paths } : {}),
+    source: artworkName(name, 160),
   }
 }
 export function importShape(
@@ -470,7 +484,7 @@ export function importShape(
     !project.objects.some((o) => o.layer === layer.id)
   const dedicated = !reuseImageLayer && (!layer.visible || raster || current.operation === 'raster')
   const target = dedicated
-    ? newLayer(raster ? t('image') : t('newLayer'))
+    ? newLayer(raster ? artworkName(name) : t('newLayer'))
     : reuseImageLayer
       ? { ...layer, engrave: { ...layer.engrave } }
       : layer
@@ -480,7 +494,7 @@ export function importShape(
     project: {
       ...project,
       layers: dedicated
-        ? [...project.layers, target]
+        ? insertProcessLayers(project, [target], t)
         : reuseImageLayer
           ? project.layers.map((l) => (l === layer ? target : l))
           : project.layers,

@@ -4,6 +4,15 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Identify the installed server and UI builds under System. Display a manual reload option when an open tab detects a newer interface.
+
+- Match Unicode filenames, job labels and projects across browsers without renaming them.
+
+- Show file upload progress and final names. Stop after the current file, continue unsent files and retry only the failures.
+
+- Fit small imports in the Studio view, put independent image layers before cuts, keep hidden layers off and open compiled programs from the file picker.
+- Keep the drawing accessible when saved content changes, and download a local copy of an unsaved project. On small phones, look under **More** for secondary controls.
+
 - Search the queue and full job history by material, file, project, machine and outcome. Return to the same results, remove a queued program after review and reopen an archived design under a unique name.
 - Clear USB confirmations when a visible scan detects a device change. Retry failed setup requests in place and carry edits into controller review. Explain missing version, controller, build and buffer information without exporting raw device text.
 
