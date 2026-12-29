@@ -1,21 +1,30 @@
 name: Browser compatibility
 on:
   workflow_call:
+    inputs:
+      scope:
+        description: Browser set (compatibility, chromium, or all)
+        type: string
+        default: compatibility
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: browsers-${{ github.workflow }}-${{ github.ref }}
+  group: browsers-${{ github.workflow }}-${{ github.ref }}-${{ inputs.scope || 'compatibility' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   browser:
     strategy:
       fail-fast: false
       matrix:
-        engine: [firefox, webkit]
+        engine: >-
+          ${{ fromJSON(inputs.scope == 'chromium' && '["chromium"]'
+             || inputs.scope == 'all' && '["chromium","firefox","webkit"]'
+             || '["firefox","webkit"]') }}
+        shard: [1, 2]
     runs-on: ubuntu-24.04
     # Allow a slow package mirror without reducing the browser test budget.
-    timeout-minutes: 95
+    timeout-minutes: 105
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -42,16 +51,20 @@ jobs:
         timeout-minutes: 70
         env:
           ENGINE: ${{ matrix.engine }}
-        run: pnpm --dir frontend exec playwright install --with-deps "$ENGINE"
-      - name: Run the complete browser suite against isolated simulators
-        timeout-minutes: 18
+        run: |
+          options=()
+          if [[ "$ENGINE" == chromium ]]; then options+=(--only-shell); fi
+          pnpm --dir frontend exec playwright install --with-deps "$ENGINE" "${options[@]}"
+      - name: Run browser shard against isolated simulators
+        timeout-minutes: 25
         env:
           ENGINE: ${{ matrix.engine }}
-        run: uv run --locked pnpm --dir frontend exec playwright test --browser="$ENGINE"
+          SHARD: ${{ matrix.shard }}
+        run: uv run --locked pnpm --dir frontend exec playwright test --browser="$ENGINE" --shard="$SHARD/2"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: browser-${{ matrix.engine }}-report
+          name: browser-${{ matrix.engine }}-${{ matrix.shard }}-report
           path: frontend/test-results/browser.xml
           retention-days: 7
           if-no-files-found: warn

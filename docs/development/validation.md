@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Split hosted browser runs · 2026-12-29
+
+The [previous WebKit job](https://github.com/leMax6608/OpenLaserPi/actions/runs/52601429724/job/162768042284) reported 188 passes but hit its 18-minute step timeout before a successful exit. Its result was a failure. Compatibility and Chromium jobs now use [Playwright file-level sharding](https://playwright.dev/docs/test-sharding) with one worker per runner, separate reports and a 25-minute step limit for each half. No test timeout, assertion or retry policy changed. On macOS arm64, `python -I scripts/check_browser_shards.py ENGINE` found 94 + 94 = 188 disjoint cases for each of chromium, firefox and webkit on this revision. This checks discovery, not execution. Actionlint 1.7.12, Ruff and the package mirror regression passed locally.
+
 ## Laser labels, profile recovery and USB acquisition · 2026-12-29
 
 On macOS arm64, 302 Vitest tests passed. Separate pytest runs passed 45 profile and simulation tests, 62 USB enrollment tests, and 117 serial and readback tests. A pseudo-terminal reproduced exclusive-lock contention without a serial write. Ruff, mypy (99 files), ESLint, TypeScript, formatting and the web build passed. Focused Chromium, Firefox and WebKit runs covered an optional nameplate in setup, reusing out-of-range dimensions without accepting them, explicit device choice, a lost adapter, catalog retry, profile changes and mobile layouts. An initial refresh collapsed the open profile menu. After keeping matching rows mounted, the history and restoration scenario passed in Firefox and Chromium. Search field text and a mobile USB notice were corrected after inspecting the rendered views. Fixture and simulation evidence only.
