@@ -61,9 +61,9 @@
   "setup": "Setup",
   "step": "Step {step} of {total}",
   "welcome": "Set up OpenLaserPi",
-  "welcomeBody": "Create your local administrator account. Use a unique password or trust this browser on a private device.",
+  "welcomeBody": "Create the administrator account for this device.",
   "createAdmin": "Create an administrator",
-  "adminInfo": "Choose your own password or use a trusted browser. A long, unique password is recommended.",
+  "adminInfo": "Choose a password for this account.",
   "usernameHelp": "2–48 letters (A–Z), digits, dots, underscores or hyphens.",
   "pairing": "One-time setup code",
   "pairingHelp": "On a native Pi installation, run sudo cat /var/lib/openlaserpi/private/setup-code on the Pi.",
@@ -83,7 +83,6 @@
   "safetyAgree": "I understand the limits and will follow the machine manual.",
   "summary": "Review setup",
   "completeSetup": "Finish setup",
-  "setupOptions": "Set up a camera or MQTT (optional)",
   "safety": "Safety",
   "noCloud": "Local by design",
   "dashboard": "Overview",
@@ -246,5 +245,9 @@
   "frameSave": "Saves and checks the job. The machine traces the bounding box with the laser off. Starting the job requires a separate approval.",
   "usbTest": "Test USB status (?)",
   "usbReply": "Status received",
-  "focusCanvas": "Focus canvas"
+  "focusCanvas": "Focus canvas",
+  "simConsent": "I understand that this is a simulation. No laser is connected or controlled by this setup.",
+  "ownLaser": "My laser",
+  "startSim": "Start simulator",
+  "setupMore": "More options"
 }

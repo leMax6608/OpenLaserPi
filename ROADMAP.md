@@ -3,8 +3,9 @@
 A check means there is an implementation and recorded software evidence. See the [validation matrix](docs/development/validation.md) before relying on any target.
 
 ### A · Foundation
+- [x] Opt-in username-only accounts on a direct local connection, including explicit conversion from an existing paired session
 - [x] Local sign-in QR codes and a guarded, reversible network configuration helper for native hosts
-- [x] Local build, versioned storage, access control, two-step bilingual setup and diagnostics
+- [x] Local build, versioned storage, access control, single-page bilingual setup and diagnostics
 - [x] GRBL protocol, single owner, safe simulator and failure injection
 - [x] Responsive control surface, original branding and CI
 

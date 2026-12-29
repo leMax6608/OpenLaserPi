@@ -15,6 +15,7 @@ export interface AppContextValue {
   canOperate: boolean
   refresh: () => Promise<void>
   logout: () => void
+  chooseLaser: () => void
   action: (work: () => Promise<unknown>, message?: string) => Promise<boolean>
   control: (action: string, extra?: Record<string, unknown>, scope?: ReviewWindow) => void
   notify: (text: string, error?: boolean) => void

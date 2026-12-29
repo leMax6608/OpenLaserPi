@@ -1,16 +1,16 @@
-import { useState, useEffect } from 'react'
-import { Check, FlaskConical, Usb, Plus, Settings2 } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { Check, FlaskConical, Usb, Plus, Settings2, Pencil } from 'lucide-react'
 import { api } from '../../api/http'
 import type { Entry, Profile } from '../../api/types'
 import { useApp } from '../../components/context'
 import { useLang, describe } from '../../locales'
-import { Button, Modal, Notice } from '../../components/ui'
+import { Button, IconButton, Modal, Notice } from '../../components/ui'
 import { newLaser } from '../newLaser'
 import { canSelect } from './profileDraft'
-import { selectProfile } from './profileActions'
+import { canRevise, selectProfile, updateProfile } from './profileActions'
 import { EditProfile } from './EditProfile'
 
-export default function MachinePicker({ close }: { close: () => void }) {
+export default function MachinePicker({ close, laser }: { close: () => void; laser: boolean }) {
   const {
     status: { machine: m, profilesRevision, instance },
     action,
@@ -23,6 +23,11 @@ export default function MachinePicker({ close }: { close: () => void }) {
   const [error, fail] = useState<unknown>()
   const [busy, wait] = useState(false)
   const [add, show] = useState(false)
+  const [editor, edit] = useState<{ row: Entry<Profile>; selected: boolean }>()
+  const initial = useRef(laser)
+  const [direct] = useState(() =>
+    laser && canRevise(m) ? { id: m.profileId, revision: m.revision, draft: m.profile } : undefined,
+  )
   const [search, find] = useState('')
   const issue = !online
     ? 'offline'
@@ -32,10 +37,14 @@ export default function MachinePicker({ close }: { close: () => void }) {
         ? 'profileSwitchBusy'
         : null
   useEffect(() => {
+    if (direct || editor) return
     let current = true
     void api<Entry<Profile>[]>('/profiles')
       .then((list) => {
         if (current) {
+          if (initial.current && !issue && !list.some((row) => row.data.protocol !== 'simulator'))
+            show(true)
+          initial.current = false
           set(list)
           fail(undefined)
         }
@@ -46,7 +55,7 @@ export default function MachinePicker({ close }: { close: () => void }) {
     return () => {
       current = false
     }
-  }, [instance, profilesRevision, online])
+  }, [instance, profilesRevision, online, issue, direct, editor])
   async function pick(row: Entry<Profile>) {
     if (issue || busy || row.id === m.profileId) return
     wait(true)
@@ -61,6 +70,18 @@ export default function MachinePicker({ close }: { close: () => void }) {
       close()
     else wait(false)
   }
+  if (direct)
+    return <EditProfile mode="manage" selected={direct} draft={direct.draft} close={close} />
+  if (editor)
+    return (
+      <EditProfile
+        mode="manage"
+        selected={editor.selected ? editor.row : undefined}
+        draft={editor.row.data}
+        close={close}
+        save={(profile) => action(() => updateProfile(editor.row, profile), t('saved'))}
+      />
+    )
   if (add) return <EditProfile mode="add" goToMachine draft={newLaser()} close={close} />
   const matches = items?.filter(({ name, data }) =>
     [name, data.model, data.manufacturer, data.variant]
@@ -91,29 +112,40 @@ export default function MachinePicker({ close }: { close: () => void }) {
             const sim = row.data.protocol === 'simulator'
             const selected = m.profileId === row.id
             const { width, height } = row.data
+            const locked = selected && !canRevise(m)
             return (
-              <button
-                type="button"
-                className="machine-option"
-                key={row.id}
-                aria-pressed={selected}
+              <div className="machine-choice" key={row.id}>
+                <button
+                  type="button"
+                  className="machine-option"
+                  aria-pressed={selected}
 
-                disabled={busy || selected || !!issue}
-                onClick={() => void pick(row)}
-              >
-                <span className="visually-hidden">{t('select')} · </span>
-                {sim ? <FlaskConical /> : <Usb />}
-                <span>
-                  <b>{row.name}</b>
-                  <small>
-                    {sim ? t('simulation') : row.data.protocol.toUpperCase()}
-                    {width && height
-                      ? ' · ' + decimal(width) + ' × ' + decimal(height) + ' mm'
-                      : ''}
-                  </small>
-                </span>
-                {selected && <Check />}
-              </button>
+                  disabled={busy || selected || !!issue}
+                  onClick={() => void pick(row)}
+                >
+                  <span className="visually-hidden">{t('select')} · </span>
+                  {sim ? <FlaskConical /> : <Usb />}
+                  <span>
+                    <b>{row.name}</b>
+                    <small>
+                      {sim ? t('simulation') : row.data.protocol.toUpperCase()}
+                      {width && height
+                        ? ' · ' + decimal(width) + ' × ' + decimal(height) + ' mm'
+                        : ''}
+                    </small>
+                  </span>
+                  {selected && <Check />}
+                </button>
+                {!row.builtin && (!selected || !sim) && (
+                  <IconButton
+                    label={t('edit') + ' · ' + row.name}
+                    disabled={busy || !!issue || locked}
+                    onClick={() => edit({ row, selected })}
+                  >
+                    <Pencil />
+                  </IconButton>
+                )}
+              </div>
             )
           })}
         </div>

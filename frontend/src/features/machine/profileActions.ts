@@ -16,6 +16,10 @@ export function selectProfile(row: Entry<Profile>, stamp: Stamp) {
   return post('/profiles/' + row.id + '/select?' + params)
 }
 
+export function updateProfile(row: Entry<Profile>, data: Profile) {
+  return api('/profiles/' + row.id + '?revision=' + row.revision, 'PUT', data)
+}
+
 export function reviseLaser(id: string, revision: number, stamp: Stamp, profile: Profile) {
   return api('/profiles/' + id + '/selected?revision=' + revision, 'PUT', { ...stamp, profile })
 }

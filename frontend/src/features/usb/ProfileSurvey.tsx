@@ -14,7 +14,15 @@ import type { Stamp } from './review'
 import './usb.css'
 import { SurveyResult } from './SurveyResult'
 
-export function ProfileSurvey({ close, inline = false }: { close: () => void; inline?: boolean }) {
+export function ProfileSurvey({
+  close,
+  inline = false,
+  saved = close,
+}: {
+  close: () => void
+  inline?: boolean
+  saved?: () => void
+}) {
   const { t } = useLang()
   const {
     status: { machine: m, instance },
@@ -101,7 +109,7 @@ export function ProfileSurvey({ close, inline = false }: { close: () => void; in
         : post('/profiles/select-new', { ...stamp, profile }),
     )
     working(false)
-    if (done) close()
+    if (done) saved()
   }
   const body = (
     <div className="stack small-gap usb-setup usb-survey">
@@ -125,7 +133,7 @@ export function ProfileSurvey({ close, inline = false }: { close: () => void; in
           {reply && <ReadStatus reply={reply} />}
           {expired && <Notice alert>{t('surveyExpired')}</Notice>}
           {inventory && inventory.ports.length > 0 ? (
-            <div className="form-grid">
+            <div className="stack small-gap">
               <Field label={t('setupPortChoice')}>
                 <select
                   value={selected}
@@ -145,22 +153,27 @@ export function ProfileSurvey({ close, inline = false }: { close: () => void; in
                   ))}
                 </select>
               </Field>
-              <Field label={t('baud')}>
-                <select
-                  value={baud}
-                  disabled={busy || expired}
-                  onChange={(e) => {
-                    choose(Number(e.target.value))
-                    fail(undefined)
-                    received(undefined)
-                    isolate(false)
-                  }}
-                >
-                  {baudRates.map((n) => (
-                    <option key={n}>{n}</option>
-                  ))}
-                </select>
-              </Field>
+              <details>
+                <summary>
+                  {t('baud')} · {baud}
+                </summary>
+                <Field label={t('baud')}>
+                  <select
+                    value={baud}
+                    disabled={busy || expired}
+                    onChange={(e) => {
+                      choose(Number(e.target.value))
+                      fail(undefined)
+                      received(undefined)
+                      isolate(false)
+                    }}
+                  >
+                    {baudRates.map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </select>
+                </Field>
+              </details>
             </div>
           ) : busy ? (
             <p role="status">{t('loading')}</p>

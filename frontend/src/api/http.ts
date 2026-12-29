@@ -25,9 +25,10 @@ export async function changeSignIn<T>(data: {
   password: string
   replacement: string
   passwordless: boolean
+  nameOnly?: boolean
 }) {
   if (renewal) throw new ApiError('conflict', 409)
-  if (!data.passwordless) return post<T>('/me/password', data)
+  if (!data.passwordless && !data.nameOnly) return post<T>('/me/password', data)
   let release!: () => void
   renewal = new Promise<void>((resolve) => {
     release = resolve

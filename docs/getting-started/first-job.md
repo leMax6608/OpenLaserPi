@@ -7,16 +7,16 @@ Start with the included compass design. It uses two layers at 0% power. You can 
 ## Set up the simulator
 
 1. [Start the server](../../README.md#getting-started) and open its web interface. Keep physical equipment disconnected.
-2. Choose **English** and enter a local administrator name. Use a long, unique password or [pair a private browser](../configuration/accounts.md). Select **Continue**.
-3. Keep **Simulation** selected. Check the administrator name, virtual machine and safety notice, then confirm and finish setup. Camera and MQTT are optional. If you selected password-free sign-in, save your recovery key privately before continuing.
+2. Enter a local administrator name and choose a password. [No password](../configuration/accounts.md#no-password) allows anyone on the local network to use this account by name. Enter the one-time Pi setup code when requested.
+3. Keep **Simulation** selected, confirm the simulation notice and choose **Start simulator**. Camera, MQTT and appearance are under **More options**.
 
-![Language and administrator settings in the two-step setup on the development branch](../screenshots/welcome.png)
+![Account and machine setup in one form](../screenshots/welcome.png)
 
 ## Prepare the compass
 
-1. Open **Help → Create practice project**. This creates a separate copy of the [sample design](../../examples/compass.openlaserpi.json).
+1. Choose **Create practice project** on Overview or open it from **Help**. This creates a separate copy of the [sample design](../../examples/compass.openlaserpi.json).
 2. In **Studio**, inspect the two layers and their settings. Leave the power at 0% for this exercise. Save any edits.
-3. Select **Generate G-code**. Check travel, processing paths, bounds and estimated time. In the development build, **Prepare job** saves the G-code, queues it once and opens the preflight result. In alpha.1, save the G-code and add it to the queue.
+3. Select **Review job** in Studio. In alpha.1 select **Generate G-code**. Check travel, processing paths, bounds and estimated time. In the development build, **Prepare job** saves the G-code, queues it once and opens the preflight result. In alpha.1, save the G-code and add it to the queue.
 
 ## Follow the job
 

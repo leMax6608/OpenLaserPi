@@ -1,15 +1,18 @@
 import { baudRates } from '../usb/serialOptions'
-import { useState, useEffect, useRef } from 'react'
-import { ArrowRight } from 'lucide-react'
-import { api, post } from '../../api/http'
-import type { Port, Profile } from '../../api/types'
+import { useState, useRef } from 'react'
+import { ArrowRight, Cable } from 'lucide-react'
+import { post } from '../../api/http'
+import type { Profile } from '../../api/types'
 import { useLang } from '../../locales'
 import { useApp } from '../../components/context'
 import { Button, Field, Notice, Modal } from '../../components/ui'
 import { namedLaser } from '../newLaser'
 import { reviseLaser, canRevise } from './profileActions'
 import { ProfileIdentity } from './ProfileIdentity'
-import { canSelect, dimensions, profileNumbers, validateProfile } from './profileDraft'
+import { canSelect, type Dimension, profileNumbers, validateProfile } from './profileDraft'
+import { unmeasured } from '../usb/survey'
+import { ProfileSurvey } from '../usb/ProfileSurvey'
+import { ProfilePort } from './ProfilePort'
 import './profile.css'
 
 export function EditProfile({
@@ -34,14 +37,12 @@ export function EditProfile({
     status: { machine: m, instance },
     navigate,
   } = useApp()
+  const [survey, showSurvey] = useState(false)
   const [stamp] = useState({ epoch: m.epoch, instance })
   const [p, update] = useState(draft)
   const [text, enter] = useState(() => profileNumbers(draft, language))
-  const [ports, found] = useState<Port[]>([])
-  const [manual, setManual] = useState(false)
   const [busy, setBusy] = useState(false)
   const [attempted, setAttempted] = useState(false)
-  const [expanded, setExpanded] = useState(mode !== 'add')
   const form = useRef<HTMLFormElement>(null)
   const sim = p.protocol === 'simulator'
   const adding = mode === 'add'
@@ -58,27 +59,20 @@ export function EditProfile({
       : !canSelect(m)
         ? 'profileSwitchBusy'
         : null
-  const known = !!p.port && ports.some((v) => v.path === p.port)
-  useEffect(() => {
-    if (sim) return
-    let current = true
-    void action(async () => {
-      const result = await api<{ ports: Port[] }>('/machine/ports')
-      if (current) found(result.ports)
-    })
-    return () => {
-      current = false
-    }
-  }, [sim, action])
+  const unchanged =
+    !!selected && !Object.keys(errors).length && JSON.stringify(profile) === JSON.stringify(draft)
   async function submit(select: boolean) {
-    if (busy || (select && issue)) return
+    if (busy || unchanged || (select && issue)) return
     setAttempted(true)
     const field = Object.keys(errors)[0]
     if (field) {
-      if (dimensions.some((k) => k === field)) setExpanded(true)
-      requestAnimationFrame(() =>
-        form.current?.querySelector<HTMLInputElement>('[name="' + field + '"]')?.focus(),
-      )
+      const input = form.current?.querySelector<HTMLInputElement>('[name="' + field + '"]')
+      let parent = input?.closest('details')
+      while (parent) {
+        parent.open = true
+        parent = parent.parentElement?.closest('details')
+      }
+      requestAnimationFrame(() => input?.focus())
       return
     }
     setBusy(true)
@@ -95,128 +89,186 @@ export function EditProfile({
       if (!selected && select && goToMachine) navigate('machine')
     } else setBusy(false)
   }
-  const advanced = (
-    <div className="stack">
-      <p>{t('profileHelp')}</p>
-      <div className="form-grid">
-        {(['variant', 'firmware', 'module'] as const).map((k) => (
-          <Field key={k} label={t(k)}>
-            <input
-              value={p[k]}
-              maxLength={k === 'module' ? 96 : 100}
-              onChange={(e) => change(k, e.target.value)}
-            />
-          </Field>
-        ))}
-        {!sim && (
-          <>
-            <Field label={t('protocol')}>
-              <select value={p.protocol} onChange={(e) => change('protocol', e.target.value)}>
-                {['grbl', 'grblhal', 'fluidnc'].map((v) => (
-                  <option key={v} value={v}>
-                    {v.toUpperCase()}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t('baud')}>
-              <select value={p.baud} onChange={(e) => change('baud', +e.target.value)}>
-                {baudRates.map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t('originLabel')}>
-              <select value={p.origin} onChange={(e) => change('origin', e.target.value)}>
-                {['unknown', 'bottom-left', 'top-left', 'bottom-right', 'top-right'].map((v) => (
-                  <option key={v} value={v}>
-                    {t(v)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {(['xDirection', 'yDirection'] as const).map((k) => (
-              <Field label={t(k)} key={k}>
-                <select value={p[k]} onChange={(e) => change(k, +e.target.value)}>
-                  <option value={1}>+1</option>
-                  <option value={-1}>−1</option>
-                </select>
-              </Field>
-            ))}
-          </>
-        )}
-        <Field label={t('axes')}>
-          <select
-            value={p.axes}
-            onChange={(e) =>
-              update({
-                ...p,
-                axes: e.target.value as Profile['axes'],
-                capabilities: { ...p.capabilities, rotary: e.target.value === 'XYA' },
-              })
-            }
-          >
-            {['XY', 'XYZ', 'XYA'].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </Field>
-
-        {dimensions
-          .filter((k) => k !== 'zTravel' || p.axes === 'XYZ')
-          .map((k) => {
-            const label =
-              t(k) +
-              (['width', 'height', 'zTravel'].includes(k)
-                ? ' (mm)'
-                : k === 'maxFeed'
-                  ? ' (mm/min)'
-                  : '')
-            const error = attempted && errors[k]
-            return (
-              <Field key={k} label={label}>
-                <input
-                  name={k}
-                  inputMode={k === 'maxPower' ? 'numeric' : 'decimal'}
-                  aria-label={label}
-                  aria-invalid={!!error}
-                  aria-describedby={error ? 'profile-error-' + k : undefined}
-                  placeholder={t('unknown')}
-                  value={text[k]}
-                  onChange={(e) => enter({ ...text, [k]: e.target.value })}
-                />
-                {error && (
-                  <small id={'profile-error-' + k} className="profile-error">
-                    {error}
-                  </small>
-                )}
-              </Field>
-            )
-          })}
-      </div>
-      <h3>{t('capabilities')}</h3>
-      <div className="form-grid">
-        {(Object.keys(p.capabilities) as (keyof Profile['capabilities'])[]).map((k) => (
-          <label key={k} className="check">
-            <input
-              type="checkbox"
-              disabled={k === 'rotary'}
-              checked={p.capabilities[k]}
-              onChange={(e) => change('capabilities', { ...p.capabilities, [k]: e.target.checked })}
-            />
-            {t(k === 'homing' ? 'setupHoming' : k === 'door' ? 'setupPinDoor' : k)}
-          </label>
-        ))}
-      </div>
-      <Field label={t('notes')}>
-        <textarea
-          maxLength={1000}
-          value={p.notes}
-          onChange={(e) => change('notes', e.target.value)}
+  const identity = { data: p, update, errors: attempted ? errors : undefined }
+  function numeric(k: Dimension) {
+    const label =
+      t(k) +
+      (['width', 'height', 'zTravel'].includes(k) ? ' (mm)' : k === 'maxFeed' ? ' (mm/min)' : '')
+    const error = attempted && errors[k]
+    return (
+      <Field key={k} label={label}>
+        <input
+          name={k}
+          inputMode={k === 'maxPower' ? 'numeric' : 'decimal'}
+          aria-label={label}
+          aria-invalid={!!error}
+          aria-describedby={error ? 'profile-error-' + k : undefined}
+          placeholder={t('unknown')}
+          value={text[k]}
+          onChange={(e) => enter({ ...text, [k]: e.target.value })}
         />
+        {error && (
+          <small id={'profile-error-' + k} className="profile-error">
+            {error}
+          </small>
+        )}
       </Field>
+    )
+  }
+  const area = (
+    <div className="form-grid laser-area">
+      {numeric('width')}
+      {numeric('height')}
     </div>
   )
+  const equipment = Object.keys(p.capabilities) as (keyof Profile['capabilities'])[]
+  const capability = (k: keyof Profile['capabilities']) =>
+    t(k === 'homing' ? 'setupHoming' : k === 'door' ? 'setupPinDoor' : k)
+  const sections = (
+    <div className="laser-sections">
+      <details>
+        <summary>
+          {t('laserIdentity')}
+          <small>{[p.manufacturer, p.model, p.module].filter(Boolean).join(' · ')}</small>
+        </summary>
+        {!adding && <ProfileIdentity {...identity} fields={['manufacturer', 'model']} />}
+        <div className="form-grid">
+          {(['variant', 'firmware', 'module'] as const).map((k) => (
+            <Field key={k} label={t(k)}>
+              <input
+                value={p[k]}
+                maxLength={k === 'module' ? 96 : 100}
+                onChange={(e) => change(k, e.target.value)}
+              />
+            </Field>
+          ))}
+
+          {numeric('watts')}
+        </div>
+      </details>
+      <details>
+        <summary>
+          {t('laserController')}
+          <small>{sim ? t('simulation') : p.protocol.toUpperCase() + ' · ' + p.baud}</small>
+        </summary>
+        <div className="form-grid">
+          {!sim && (
+            <>
+              <Field label={t('protocol')}>
+                <select value={p.protocol} onChange={(e) => change('protocol', e.target.value)}>
+                  {['grbl', 'grblhal', 'fluidnc'].map((v) => (
+                    <option key={v} value={v}>
+                      {v.toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t('baud')}>
+                <select value={p.baud} onChange={(e) => change('baud', +e.target.value)}>
+                  {baudRates.map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </Field>
+            </>
+          )}
+          {numeric('maxFeed')}
+          {numeric('maxPower')}
+        </div>
+        <small>{t('profileHelp')}</small>
+      </details>
+      <details>
+        <summary>
+          {t('laserAxes')}
+          <small>
+            {p.axes}
+            {!sim && ' · ' + t(p.origin)}
+          </small>
+        </summary>
+        <div className="form-grid">
+          {!sim && (
+            <>
+              <Field label={t('originLabel')}>
+                <select value={p.origin} onChange={(e) => change('origin', e.target.value)}>
+                  {['unknown', 'bottom-left', 'top-left', 'bottom-right', 'top-right'].map((v) => (
+                    <option key={v} value={v}>
+                      {t(v)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {(['xDirection', 'yDirection'] as const).map((k) => (
+                <Field label={t(k)} key={k}>
+                  <select value={p[k]} onChange={(e) => change(k, +e.target.value)}>
+                    <option value={1}>+1</option>
+                    <option value={-1}>−1</option>
+                  </select>
+                </Field>
+              ))}
+            </>
+          )}
+          <Field label={t('axes')}>
+            <select
+              value={p.axes}
+              onChange={(e) =>
+                update({
+                  ...p,
+                  axes: e.target.value as Profile['axes'],
+                  capabilities: { ...p.capabilities, rotary: e.target.value === 'XYA' },
+                })
+              }
+            >
+              {['XY', 'XYZ', 'XYA'].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </Field>
+
+          {p.axes === 'XYZ' && numeric('zTravel')}
+        </div>
+      </details>
+      <details>
+        <summary>
+          {t('laserEquipment')}
+          <small>
+            {equipment
+              .filter((k) => p.capabilities[k])
+              .map(capability)
+              .join(' · ')}
+          </small>
+        </summary>
+        <div className="form-grid">
+          {equipment.map((k) => (
+            <label key={k} className="check">
+              <input
+                type="checkbox"
+                disabled={k === 'rotary'}
+                checked={p.capabilities[k]}
+                onChange={(e) =>
+                  change('capabilities', { ...p.capabilities, [k]: e.target.checked })
+                }
+              />
+              {capability(k)}
+            </label>
+          ))}
+        </div>
+      </details>
+      <details>
+        <summary>
+          {t('notes')}
+          <small>{p.notes}</small>
+        </summary>
+        <Field label={t('notes')}>
+          <textarea
+            maxLength={1000}
+            value={p.notes}
+            onChange={(e) => change('notes', e.target.value)}
+          />
+        </Field>
+      </details>
+    </div>
+  )
+  if (survey) return <ProfileSurvey close={() => showSurvey(false)} saved={close} />
   return (
     <Modal
       title={t(adding ? 'addLaser' : selected ? 'profileRevise' : 'profile')}
@@ -234,66 +286,37 @@ export function EditProfile({
         }}
       >
         {adding && <p>{t('profileSelectHelp')}</p>}
-        {selected && <Notice>{t('profileRecheck')}</Notice>}
-        <ProfileIdentity
-          data={p}
-          update={update}
-          errors={attempted ? errors : undefined}
-          suggest={adding}
-        />
-        {!sim && (
-          <div className="form-grid">
-            {(ports.length > 0 || adding) && (
-              <Field label={t(adding ? 'profileSerial' : 'setupPortChoice')}>
-                <select
-                  value={known ? p.port : manual || p.port ? 'manual' : ''}
-                  onChange={(e) => {
-                    setManual(e.target.value === 'manual')
-                    change('port', e.target.value === 'manual' ? '' : e.target.value)
-                  }}
-                >
-                  <option value="">{t('profilePortLater')}</option>
-                  {ports.map((port) => (
-                    <option key={port.path} value={port.path}>
-                      {port.description} · {port.path}
-                    </option>
-                  ))}
-                  <option value="manual">{t('setupManual')}</option>
-                </select>
-              </Field>
-            )}
-            {(!adding || manual || (!known && p.port)) && (
-              <Field label={t('port')}>
-                <input
-                  maxLength={250}
-                  spellCheck={false}
-                  value={p.port}
-                  onChange={(e) => change('port', e.target.value)}
-                />
-              </Field>
-            )}
+        <ProfileIdentity {...identity} suggest={adding} fields={adding ? undefined : ['name']} />
+        {!sim && <ProfilePort value={p.port} adding={adding} choose={(v) => change('port', v)} />}
+        {unchanged && !issue && m.usb?.enabled && unmeasured(draft) && (
+          <div className="row port-suggestion">
+            <Button onClick={() => showSurvey(true)}>
+              <Cable />
+              {t('surveyTitle')}
+            </Button>
+            <small>{t('laserSurveyHint')}</small>
           </div>
         )}
         {adding ? (
-          <details
-            className="profile-details"
-            open={expanded}
-            onToggle={(e) => setExpanded(e.currentTarget.open)}
-          >
+          <details className="profile-details">
             <summary>
-              {t('profileAdvanced')}{' '}
-              <small className="connection-summary">
-                {' '}
-                · {p.protocol.toUpperCase()} · {p.baud}
+              {t('profileAdvanced')}
+              <small>
+                {p.protocol.toUpperCase()} · {p.baud}
               </small>
             </summary>
-            {advanced}
+            {area}
+            {sections}
           </details>
         ) : (
-          advanced
+          <>
+            {area}
+            {sections}
+          </>
         )}
         {issue && switching && <Notice tone="warning">{t(issue)}</Notice>}
         <div className="row wrap profile-actions">
+          {selected && !unchanged && <small>{t('profileRecheck')}</small>}
           {adding && save && (
             <>
               <small>{t('profileOnlyHelp')}</small>
@@ -304,7 +327,7 @@ export function EditProfile({
           )}
           <Button
             variant="primary"
-            disabled={busy || !online || !!(switching && issue)}
+            disabled={busy || unchanged || !online || !!(switching && issue)}
             type="submit"
           >
             {t(

@@ -55,3 +55,129 @@ test('Create a laser without templates, edit the administrator and frame a desig
     (await (await page.request.get('/api/' + new URL(page.url()).hash.slice(2))).json()).state,
   ).toBe('queued')
 })
+
+test('Overview goes directly to adding a first laser, then offers the saved laser instead of another copy', async ({
+  page,
+}) => {
+  await signed(page)
+  const open = () =>
+    page.getByRole('button', { name: 'Set up or select laser', exact: true }).click()
+  const modal = page.getByRole('dialog')
+  const writes: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET') writes.push(new URL(req.url()).pathname)
+  })
+  await page.goto('/#/dashboard')
+  await page.setViewportSize({ width: 360, height: 740 })
+  await open()
+  await modal.getByLabel('Manufacturer').fill('My maker')
+  await modal.getByLabel('Model').fill('Mini')
+  await modal.getByRole('button', { name: 'Save and continue' }).click()
+  await expect(page).toHaveURL(/#\/machine$/)
+  const status = async () => (await (await page.request.get('/api/status')).json()).machine
+  expect((await status()).profile.name).toBe('My maker Mini')
+  expect((await status()).connected).toBe(false)
+  await page.getByRole('button', { name: /Switch machine/ }).click()
+  await modal.getByRole('button', { name: /Virtual 400/ }).click()
+  await expect(modal).toHaveCount(0)
+  await page.goto('/#/dashboard')
+  await open()
+  await expect(modal.getByRole('heading', { name: 'Switch machine' })).toBeVisible()
+  await expect(modal.getByRole('button', { name: /Select · My maker Mini/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  expect((await status()).simulation).toBe(true)
+  expect(writes.filter((p) => p.includes('/usb') || p.includes('/control'))).toEqual([])
+})
+
+test('Edit saved lasers from the picker and dashboard without switching devices or opening USB', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const headers = { 'X-OpenLaserPi': '1' }
+  expect(
+    (await page.request.put('/api/me', { headers, data: { language: 'de', theme: 'dark' } })).ok(),
+  ).toBe(true)
+  const data = {
+    version: 1,
+    protocol: 'grbl',
+    manufacturer: 'Laserwerk',
+    model: 'Mini',
+    name: 'Werkbank',
+    notes: 'Original',
+    baud: 57600,
+  }
+  const { id } = await (await page.request.post('/api/profiles', { headers, data })).json()
+  const status = async () => (await (await page.request.get('/api/status')).json()).machine
+  const path = '/dev/serial/by-id/fixture'
+  let ports = [{ path, description: 'USB Serial', device: '/dev/fake', serial: 'Fixture 01' }]
+  await page.route('**/api/machine/ports*', (route) => route.fulfill({ json: { ports } }))
+  const writes: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET') writes.push(new URL(req.url()).pathname)
+  })
+  const modal = page.getByRole('dialog')
+  const picker = page.getByRole('button', { name: /^Maschine wechseln · / })
+  const save = modal.getByRole('button', { name: 'Speichern', exact: true })
+  const port = modal.getByLabel('Erkannte Geräte')
+  await page.goto('/#/dashboard')
+  await picker.click()
+  await modal.getByRole('button', { name: 'Bearbeiten · Werkbank' }).click()
+  await expect(port).toHaveValue('')
+  await modal.getByRole('button', { name: 'Anschluss übernehmen' }).click()
+  await expect(port).toHaveValue(path)
+  await save.click()
+  await expect(modal).toHaveCount(0)
+  expect((await status()).simulation).toBe(true)
+  expect(writes).toEqual(['/api/profiles/' + id])
+  await picker.click()
+  await modal.getByRole('button', { name: /Auswählen · Werkbank/ }).click()
+  await expect(modal).toHaveCount(0)
+  await page.getByRole('button', { name: 'Laser bearbeiten', exact: true }).click()
+  await expect(save).toBeDisabled()
+  await expect(modal.getByLabel('Baudrate')).toBeHidden()
+  await expect(modal.getByLabel('Hersteller')).toBeHidden()
+  await expect(modal.getByLabel('Breite (mm)')).toBeInViewport()
+  await expect(save).toBeInViewport()
+  await expect(port).toHaveValue(path)
+  await shot(page, 'edit-laser-de')
+  await scan(page)
+  ports = [{ ...ports[0], path: path + '2' }]
+  await modal.getByRole('button', { name: 'Geräte neu suchen' }).click()
+  await expect(modal.getByText(/Anschluss fehlt/)).toBeVisible()
+  await expect(port).toHaveValue(path)
+  await expect(modal.getByRole('button', { name: 'Anschluss übernehmen' })).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 710 })
+  await modal.getByLabel('Breite (mm)').fill('280,5')
+  await modal.getByLabel('Höhe (mm)').fill('250')
+  await shot(page, 'edit-laser-mobile')
+  await scan(page)
+  expect(await modal.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  const controller = modal.locator('summary').filter({ hasText: 'Controller' })
+  expect(
+    await controller.locator('small').evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1)
+  await controller.click()
+  const power = modal.getByLabel('PWM-Maximum')
+  await power.fill('1.5')
+  await controller.click()
+  await save.click()
+  await expect(power).toBeFocused()
+  await power.fill('')
+  await save.click()
+  await expect(modal).toHaveCount(0)
+  expect(await status()).toMatchObject({
+    profileId: id,
+    revision: 3,
+    connected: false,
+    profile: { ...data, width: 280.5, height: 250, port: path },
+  })
+  expect(writes).toEqual([
+    '/api/profiles/' + id,
+    '/api/profiles/' + id + '/select',
+    '/api/profiles/' + id + '/selected',
+  ])
+  await page.goto('/#/profiles')
+  await expect(page.getByRole('button', { name: 'Bearbeiten · Werkbank' })).toBeVisible()
+  await shot(page, 'laser-list-mobile')
+  await scan(page)
+})

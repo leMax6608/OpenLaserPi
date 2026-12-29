@@ -1,6 +1,6 @@
 {
   "profileSelectNext": "Speichern und weiter",
-  "profileSelectHelp": "Gib Hersteller und Modell vom Typenschild ein. Mit „Weiter“ wählst du den Laser aus. USB bleibt bis zur manuellen Prüfung getrennt.",
+  "profileSelectHelp": "Hersteller und Modell genügen. USB kannst du später auswählen.",
   "profileAdvanced": "Maschinendaten",
   "profileSuggest": "Name aus Hersteller und Modell",
   "profileBadName": "Gib „{field}“ ohne Schrägstriche oder Steuerzeichen ein.",
@@ -23,10 +23,10 @@
   "frameAppearance": "Darstellung des Rahmens am Bildschirm",
   "framePathHelp": "Die gestrichelte Linie zeigt den Rahmen um das Werkstück. Prüfe den freien Weg einschließlich der Anfahrt.",
   "profileChange": "Maschine wechseln",
-  "profileChangeHelp": "Wähle die Maschine für deine Arbeit. Bei einem echten Laser bleibt USB getrennt.",
+  "profileChangeHelp": "Maschine auswählen oder über den Stift bearbeiten. USB bleibt getrennt.",
   "profileManage": "Profile verwalten",
   "profileRevise": "Laser bearbeiten",
-  "profileRecheck": "Du speicherst eine neue Profilversion. Bestehende Aufträge und Vorgaben behalten die alte Version. Prüfe Einstellungen und die lokale USB-Freigabe vor dem Betrieb erneut.",
+  "profileRecheck": "Aufträge und Vorgaben bleiben unverändert. Einstellungen und USB-Freigabe neu prüfen.",
   "profileRevisionSaved": "Neue Profilversion gespeichert. USB ist getrennt.",
   "surveyUpdate": "Dieses Profil ergänzen",
   "surveyUpdateHelp": "Profil ergänzen oder Kopie auswählen. USB bleibt getrennt.",
@@ -148,5 +148,16 @@
   "batchVectorPolicy": "Die neuen Vektoren übernehmen die Werte dieser Ebene.",
   "batchVectorZero": "Die neuen Vektoren starten gemeinsam auf einer Ebene mit 0 % Leistung.",
   "error.projectFile": "Wähle ein OpenLaserPi-Projekt (.openlaserpi.json). Profile und Materialien kannst du auf ihren eigenen Seiten importieren.",
-  "openContextChanged": "Server, Auftrag oder Maschinenprofil haben sich geändert. Öffne die Dateien erneut für die aktuelle Einrichtung."
+  "openContextChanged": "Server, Auftrag oder Maschinenprofil haben sich geändert. Öffne die Dateien erneut für die aktuelle Einrichtung.",
+  "fileFormats": "Unterstützte Formate",
+  "profileNone": "Kein Gerät erkannt",
+  "profileAbsent": "Anschluss fehlt. Pfad bleibt gespeichert.",
+  "profileUsePort": "Anschluss übernehmen",
+  "laserIdentity": "Modell und Lasermodul",
+  "laserController": "Controller und Grenzwerte",
+  "laserAxes": "Achsen und Ursprung",
+  "laserEquipment": "Zubehör und Schutzeingänge",
+  "laserTools": "Weitere Aktionen",
+  "laserEditBlocked": "Vor dem Bearbeiten den Vorgang beenden und USB trennen.",
+  "laserSurveyHint": "Firmware, Verfahrweg und PWM-Skala nach Bestätigung auslesen. Nutzbare Fläche selbst prüfen."
 }

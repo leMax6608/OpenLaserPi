@@ -393,15 +393,17 @@ export default function System() {
             </Notice>
             {plan.command !== 'DELETE' && (
               <>
-                <Field label={t(user.passwordless ? 'recoveryKey' : 'password')}>
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </Field>
+                {!user.nameOnly && (
+                  <Field label={t(user.passwordless ? 'recoveryKey' : 'password')}>
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </Field>
+                )}
                 <Field label={t('sysConfirm', { word: plan.command })}>
                   <input
                     autoComplete="off"
@@ -422,7 +424,9 @@ export default function System() {
                 variant="danger"
                 type="submit"
                 disabled={
-                  disabled || (plan.command !== 'DELETE' && (word !== plan.command || !password))
+                  disabled ||
+                  (plan.command !== 'DELETE' &&
+                    (word !== plan.command || (!user.nameOnly && !password)))
                 }
               >
                 {t(titles[plan.command])}

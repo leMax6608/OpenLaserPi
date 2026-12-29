@@ -18,6 +18,7 @@ from openlaserpi.authentication.service import (
     Reader,
     Registration,
     SignIn,
+    direct_local,
     verify,
 )
 from openlaserpi.configuration.profiles import Language, Profile, Theme
@@ -28,6 +29,7 @@ router = APIRouter(prefix="/api", tags=["accounts"])
 
 
 class EditUser(Login):
+    password: str = Field(max_length=256, repr=False)
     replacement: str | None = Field(default=None, min_length=1, max_length=256, repr=False)
 
 
@@ -90,7 +92,9 @@ async def setup(data: Setup, request: Request, response: Response):
         auth.db.record("profiles", data.profile)["data"]
     )
     check(profile.simulated == (data.mode == "simulation"), "profileMismatch")
-    hashed, recovery = await auth.enroll(data.password, data.passwordless)
+    hashed, recovery = await auth.enroll(
+        data.password, data.passwordless, name_only=data.nameOnly, request=request
+    )
     with auth.db.atomic():
         check(not auth.ready(), "configured", 409)
         key = auth.add(data, hashed, "admin", data.language, data.theme)
@@ -100,6 +104,8 @@ async def setup(data: Setup, request: Request, response: Response):
             auth.db.save("profiles", pid, profile.name, profile.model_dump(), key)
         auth.db.set("profile", pid)
         auth.db.audit(key, "setup", pid)
+        if data.nameOnly:
+            auth.db.audit(key, "login.nameOnly")
         result = auth.session(response, key)
     auth.setup_key.unlink(missing_ok=True)
     svc.machine.select(pid)
@@ -110,7 +116,15 @@ async def setup(data: Setup, request: Request, response: Response):
 async def login(data: SignIn, request: Request, response: Response):
     auth = attempt(request)
     account = auth.db.one("SELECT id,password FROM users WHERE name=? AND disabled=0", data.name)
-    if data.pairing:
+    check(
+        bool(data.password) != data.nameOnly and not (data.nameOnly and data.pairing),
+        "invalid",
+        422,
+    )
+    if data.nameOnly:
+        check(direct_local(request), "localSignInOnly", 403)
+        valid = bool(account and account["password"].endswith(":local"))
+    elif data.pairing:
         valid = bool(
             account
             and account["password"].endswith(":device")
@@ -203,13 +217,18 @@ async def pair_browser(who: Reader, request: Request):
 @router.post("/me/password")
 async def change_password(data: ChangePassword, who: Reader, request: Request, response: Response):
     auth: Auth = request.app.state.service.auth
-    await auth.confirm(who, data.password)
-    hashed, recovery = await auth.enroll(data.replacement, data.passwordless)
+    await auth.confirm(who, data.password, switch_to_local=data.nameOnly)
+    hashed, recovery = await auth.enroll(
+        data.replacement, data.passwordless, name_only=data.nameOnly, request=request
+    )
     with auth.db.atomic():
         who.recheck(auth.db)
         auth.db.execute("UPDATE users SET password=? WHERE id=?", hashed, who.id)
         auth.db.execute("DELETE FROM credentials WHERE user=?", who.id)
         auth.db.audit(who.id, "password.change")
+        if data.nameOnly:
+            auth.db.audit(who.id, "login.nameOnly")
+            return auth.session(response, who.id)
         if recovery:
             return {**auth.session(response, who.id), "recoveryKey": recovery}
     response.delete_cookie(COOKIE, secure=auth.cfg.secure, httponly=True, samesite="strict")
@@ -242,18 +261,23 @@ async def revoke_sessions(who: Reader, request: Request):
 
 @router.get("/users")
 async def users(who: Administrator, request: Request):
-    return request.app.state.service.db.all(
-        "SELECT id,name,language,role,disabled FROM users ORDER BY name"
+    rows = request.app.state.service.db.all(
+        "SELECT id,name,language,role,disabled,substr(password,-6)=':local' AS nameOnly FROM users ORDER BY name"
     )
+    return [{**row, "nameOnly": bool(row["nameOnly"])} for row in rows]
 
 
 @router.post("/users")
 async def new_user(data: NewUser, who: Administrator, request: Request):
     auth: Auth = request.app.state.service.auth
-    hashed, recovery = await auth.enroll(data.password, data.passwordless)
+    hashed, recovery = await auth.enroll(
+        data.password, data.passwordless, name_only=data.nameOnly, request=request
+    )
     who.recheck(auth.db)
     key = auth.add(data, hashed, data.role, data.language)
     auth.db.audit(who.id, "user.create", key)
+    if data.nameOnly:
+        auth.db.audit(who.id, "login.nameOnly", key)
     return {"id": key, **({"recoveryKey": recovery} if recovery else {})}
 
 

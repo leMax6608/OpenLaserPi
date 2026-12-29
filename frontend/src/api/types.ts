@@ -3,6 +3,7 @@ export type Theme = 'light' | 'dark' | 'system'
 export type Role = 'admin' | 'operator' | 'monitor'
 export interface User {
   passwordless?: boolean
+  nameOnly?: boolean
   id: string
   name: string
   role: Role

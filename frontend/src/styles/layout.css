@@ -80,13 +80,71 @@
   justify-content: center;
   flex: 1;
 }
-.setup-content h1 {
-  font-size: 1.93rem;
-  outline: 0;
+.welcome-heading {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
 }
-.setup-content h1 + p {
-  margin-top: -9px;
-  margin-bottom: 5px;
+.welcome-heading h1 {
+  font-size: clamp(1.34rem, 2.1vw, 1.66rem);
+  letter-spacing: -0.03em;
+}
+.welcome-heading .lang {
+  margin-left: auto;
+}
+.setup-content {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.login-fields,
+.name-only,
+.login-pair {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.login-fields.credentials {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.login-fields .field,
+.login-fields input {
+  min-width: 0;
+  width: 100%;
+}
+.name-only .check {
+  width: fit-content;
+}
+.login-pair .btn {
+  justify-self: start;
+  padding-inline: 0;
+  color: var(--accent-strong);
+}
+.setup-content .setup-machine {
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.setup-profile:empty {
+  display: none;
+}
+.setup-body .forward {
+  width: 100%;
+  justify-content: center;
+}
+.auth-options > label {
+  margin-top: 12px;
+}
+@media (max-width: 430px), (min-width: 761px) and (max-width: 885px) {
+  .login-fields.credentials {
+    grid-template-columns: 1fr;
+  }
+  .welcome-heading .lang {
+    margin-left: 0;
+  }
 }
 .setup-content .switch button {
   min-height: 38px;
@@ -607,8 +665,11 @@
     padding: 24px;
     gap: 30px;
   }
-  .setup-content h1 {
-    font-size: 1.65rem;
+  .enroll {
+    gap: 16px;
+  }
+  .enroll .setup-content {
+    gap: 12px;
   }
   .setup-body footer .btn {
     padding-inline: 13px;

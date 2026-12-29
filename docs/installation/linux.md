@@ -75,7 +75,7 @@ The script preserves existing /etc/openlaserpi/server.env. Subsequent invocation
 
 In the build after alpha.1, sign in as an administrator and choose **Settings → Account → Open on another device**. Connect the phone to the same trusted network. Scan the code or copy the address. If there are multiple connections, select another address and try again. A candidate address does not verify connectivity through a firewall or an isolated Wi-Fi network.
 
-The code is generated locally and contains just the server address. Sign in separately. For a password-free account, request **Pair another browser** on the first device after scanning, then enter the one-time code on the second device. Keep it private.
+The code is generated locally and contains just the server address. Sign in separately. For **No password**, enter just the username. For an account with a recovery key, request **Pair another browser** on the first device after scanning, then enter the one-time code on the second device. Keep it private.
 
 If you see **Local access only**, the default listener is reachable over a local [SSH tunnel](#install-on-the-pi). The address `127.0.0.1` on your phone [points to the phone itself](https://www.rfc-editor.org/rfc/rfc1122.html#section-3.2.1.3). For encrypted multi-device access, use [private HTTPS](https.md).
 

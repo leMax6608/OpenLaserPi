@@ -344,6 +344,7 @@ async function surveyS30(page: Page) {
   await devices.selectOption({ index: 1 })
   await expect(testPort('Controller auslesen')).toBeDisabled()
   await panel.getByRole('checkbox').check()
+  await panel.locator('summary').filter({ hasText: 'Baudrate' }).click()
   await panel.getByLabel('Baudrate').selectOption('57600')
   await expect(panel.getByRole('checkbox')).not.toBeChecked()
   await panel.getByLabel('Baudrate').selectOption('115200')

@@ -2,6 +2,20 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Edit personal laser profiles from the switcher and Overview · 2026-12-29
+
+The previous build f637013 ran on the Raspberry Pi 5 host with systemd enabled. Six isolated browser journeys passed against its installed runtime, covering English and German setup, name-only sign-in and existing browser pairing. No laser was connected by the tests.
+
+The revised editor passed Chromium checks on macOS arm64 at desktop width and 320 px. Tests covered editing a saved laser without selecting it, preserving a missing USB path, refusing an unchanged selected revision, reopening invalid fields, and cancelling a read-only review without writing profile changes. A private terminal pair supplied GRBL responses. No physical compatibility or optical output was tested. Formatting, lint, type checks, 298 frontend tests, 10 firmware simulation tests and 73 documentation and packaging checks passed.
+
+## Single-page setup and optional local username sign-in · 2026-12-29
+
+The revised development build passed 140 targeted authentication, session, system, access and integration cases on macOS arm64, including a real service restart with temporary state. Chromium and WebKit each passed 26 setup, login, account, profile and file-opening journeys. Checked language selection, keyboard focus, 320 and 360 px layouts, pairing compatibility, conversion without retaining the old key, switching back to a password, use by a monitor, direct access from Overview and zero USB writes. Verified a rejected LAN setup code clears the safety acknowledgement and keeps the selected profile. No protected account is automatically converted.
+
+### Previous native deployment · a400bfc
+
+A physical Raspberry Pi 5 host running arm64 Debian 13 and Python 3.13.5 completed an in-place native systemd upgrade with the simulator selected. The installed files matched the built package manifest. The LAN service returned the expected frontend hash and rendered both sign-in languages. Chromium passed twelve journeys with the staged package, then repeated six with the installed runtime and assets in disposable instances. Serial access was disabled in those instances. The separate physical laser has not been tested. On a virtual Raspberry Pi OS Lite ARM64 system, Chromium passed 41 selected cases including simulated USB fixtures.
+
 ## Pick and align shapes on the canvas · 2026-12-29
 
 On macOS arm64, 297 frontend tests, formatting, lint, type checks and production build passed. Each of Chromium, Firefox and WebKit passed 28 focused journeys. Tests covered touch selection through nested outlines, rotated and mirrored shapes, Shift selection inside a blank, dragging centers to non-grid coordinates, Alt, cancel, undo, a return to the same position, grid-only mode and persistence of that preference. Geometry tests covered shifted origins, sheet margins, mixed layers, hidden layers and oversized selections. The German canvas was inspected in a simulated session. No real machine was involved.

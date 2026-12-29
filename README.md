@@ -21,7 +21,7 @@ Choose how you want to run OpenLaserPi.
 - **Linux server** — [Install the systemd service](docs/installation/linux.md#install-the-public-alpha) or use [Docker Compose](docs/installation/linux.md#optional-docker).
 - **Local development** — [Run the simulator from source](#run-from-source). No Pi required.
 
-Create your local administrator account, select **Simulation** and open **Help → Create practice project**. Follow the [first job guide](docs/getting-started/first-job.md) to preview and run the compass above.
+Create your local administrator account, select **Simulation** and choose **Create practice project** on Overview. Follow the [first job guide](docs/getting-started/first-job.md) to preview and run the compass above.
 
 ## Features
 

@@ -2,7 +2,7 @@
   "error.internal": "Ein Fehler ist aufgetreten. Prüfe das Serverprotokoll.",
   "error.invalid": "Prüfe deine Eingaben und das Dateiformat.",
   "error.offline": "Der Server ist nicht erreichbar.",
-  "error.badLogin": "Prüfe Benutzername und Passwort, Wiederherstellungsschlüssel oder Einmalcode.",
+  "error.badLogin": "Prüfe den Benutzernamen und die Anmeldedaten.",
   "error.unauthorized": "Bitte melde dich erneut an.",
   "error.configured": "Einrichtung bereits abgeschlossen. Melde dich neu an.",
   "error.pairing": "Gib den Einrichtungscode vom Server ein.",
