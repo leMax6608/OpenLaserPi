@@ -13,7 +13,7 @@ Dokumentiere Ergebnisse und offene Punkte im [englischen Prüfprotokoll](../hard
 
 ## Prüfprotokoll in OpenLaserPi
 
-Lege deinen Laser unter **Maschinenprofile → Laser hinzufügen** an. Öffne als Administrator **Prüfprotokoll** neben deinem Profil. Lass die Simulation ausgewählt und den Laser getrennt. Das Protokoll verbindet sich mit keiner Maschine.
+Lege deinen Laser unter **Maschinenprofile → Laser hinzufügen** an. Öffne als Administrator **Weitere Aktionen → Prüfprotokoll** bei deinem Profil. Lass die Simulation ausgewählt und den Laser getrennt. Das Protokoll verbindet sich mit keiner Maschine.
 
 ![Leeres Prüfprotokoll für einen S30 mit getrennt aufgeführten Herstellerangaben](../screenshots/hardware-log-de.png)
 
@@ -28,9 +28,9 @@ Alle Administratoren dieses Servers können die Einträge sehen. Speichere keine
 
 Im Entwicklungsstand nach Alpha 1 kannst du in **Maschinenprofile** das mitgelieferte Profil duplizieren und unter einem eigenen Namen speichern. Lass unbekannte Maße, Leistung und Grenzwerte leer. Verwende für Notizen keine Zugangsdaten. Angemeldete Konten sehen das aktuelle Profil.
 
-Unter **Profilverlauf** sehen Administratoren nach der ersten Bearbeitung bis zu zehn frühere Stände. Prüfe die Änderungen vor der Bestätigung. Durch die Wiederherstellung entsteht eine neue Version. Auswahl, Verbindung und Firmware ändern sich dabei nicht. Wechsle vor dem Bearbeiten eines aktiven Profils zum Simulator. Gelöschte Profile verlieren auch ihre Historie. Aufträge behalten ihre jeweilige Kopie.
+Unter **Weitere Aktionen → Profilverlauf** sehen Administratoren nach der ersten Bearbeitung bis zu zehn frühere Stände. Prüfe die Änderungen vor der Bestätigung. Durch die Wiederherstellung entsteht eine neue Version. Auswahl, Verbindung und Firmware ändern sich dabei nicht. Wechsle vor dem Bearbeiten eines aktiven Profils zum Simulator. Gelöschte Profile verlieren auch ihre Historie. Aufträge behalten ihre jeweilige Kopie.
 
-**Profil exportieren** lässt den USB-Anschluss und die Notizen zunächst weg. Für die eigene Sicherung lassen sich beide aufnehmen. Der Download direkt aus dem Verlauf enthält lokale Angaben. Prüfe vor dem Teilen auch die restlichen Felder.
+**Weitere Aktionen → Profil exportieren** lässt den USB-Anschluss und die Notizen zunächst weg. Für die eigene Sicherung lassen sich beide aufnehmen. Der Download direkt aus dem Verlauf enthält lokale Angaben. Prüfe vor dem Teilen auch die restlichen Felder.
 
 ## Welche Abfragen sind vorgesehen?
 

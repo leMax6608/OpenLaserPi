@@ -136,7 +136,7 @@ function Shell({
   const [rail, setRail] = useState(() => localStorage.getItem('sidebar'))
   const compact = rail === null ? page === 'workspace' : rail === 'compact'
   const [drawer, toggle] = useState(false)
-  const [choosingMachine, chooseMachine] = useState(false)
+  const [choosingMachine, chooseMachine] = useState<boolean | 'laser'>(false)
   const [review, reviewOnDevice] = useState<Review & { stillHere: ReviewWindow }>()
   const [signingOut, askToLeave] = useState(false)
   const planning = useRef(false)
@@ -329,6 +329,7 @@ function Shell({
         savedProject,
         refresh,
         logout: exit,
+        chooseLaser: () => chooseMachine('laser'),
       }}
     >
       <div
@@ -501,7 +502,10 @@ function Shell({
         {choosingMachine && admin && (
           <ViewBoundary close={() => chooseMachine(false)}>
             <Suspense fallback={null}>
-              <MachinePicker close={() => chooseMachine(false)} />
+              <MachinePicker
+                laser={choosingMachine === 'laser'}
+                close={() => chooseMachine(false)}
+              />
             </Suspense>
           </ViewBoundary>
         )}

@@ -1,4 +1,4 @@
-import { DeviceChoice, Recovery } from '../components/DeviceLogin'
+import { DeviceChoice, NameOnlyChoice, Recovery } from '../components/DeviceLogin'
 import { useState, useEffect, useCallback } from 'react'
 import { KeyRound } from 'lucide-react'
 import { api, post, ApiError, changeSignIn } from '../api/http'
@@ -44,6 +44,7 @@ function PasswordChange({ close }: { close: () => void }) {
   const { t } = useLang()
   const { action, user, setUser } = useApp()
   const [device, chooseDevice] = useState(false)
+  const [local, chooseLocal] = useState(false)
   const [recovery, showRecovery] = useState<{ key: string; user: User }>()
   const [password, old] = useState('')
   const [replacement, update] = useState('')
@@ -53,13 +54,19 @@ function PasswordChange({ close }: { close: () => void }) {
     if (busy) return
     wait(true)
     const success = await action(async () => {
-      if (!device && replacement !== confirmation) throw new ApiError('passwordMismatch')
-      const result = await changeSignIn<{ ok: boolean } | (User & { recoveryKey: string })>({
-        password,
-        replacement: device ? '' : replacement,
+      if (!local && !device && replacement !== confirmation) throw new ApiError('passwordMismatch')
+      const result = await changeSignIn<{ ok: boolean } | (User & { recoveryKey?: string })>({
+        password: local && user.passwordless ? '' : password,
+        replacement: device || local ? '' : replacement,
         passwordless: device,
+        nameOnly: local,
       })
-      if ('recoveryKey' in result) {
+      if ('id' in result && result.nameOnly) {
+        setUser(result)
+        close()
+        return
+      }
+      if ('id' in result && result.recoveryKey) {
         old('')
         update('')
         repeat('')
@@ -95,30 +102,49 @@ function PasswordChange({ close }: { close: () => void }) {
           void submit()
         }}
       >
-        <Notice>{t(device ? 'deviceRotate' : 'passwordSignOut')}</Notice>
+        {!user.nameOnly && (
+          <NameOnlyChoice
+            checked={local}
+            change={(active) => {
+              chooseLocal(active)
+              chooseDevice(false)
+              update('')
+              repeat('')
+              if (user.passwordless) old('')
+            }}
+          />
+        )}
+        <small>{t(device || local ? 'deviceRotate' : 'passwordSignOut')}</small>
         <input type="hidden" name="username" autoComplete="username" value={user.name} />
-        <PasswordField
-          label={t(user.passwordless ? 'recoveryKey' : 'currentPassword')}
-          value={password}
-          set={old}
-          current
-        />
-        <DeviceChoice
-          checked={device}
-          change={(v) => {
-            chooseDevice(v)
-            update('')
-            repeat('')
-          }}
-        />
-        {!device && (
+        {!user.nameOnly && !(local && user.passwordless) && (
+          <PasswordField
+            label={t(user.passwordless ? 'recoveryKey' : 'currentPassword')}
+            value={password}
+            set={old}
+            current
+          />
+        )}
+        {!local && (
+          <details className="auth-options" open={device || undefined}>
+            <summary>{t('deviceOption')}</summary>
+            <DeviceChoice
+              checked={device}
+              change={(v) => {
+                chooseDevice(v)
+                update('')
+                repeat('')
+              }}
+            />
+          </details>
+        )}
+        {!device && !local && (
           <>
             <PasswordField label={t('newPassword')} value={replacement} set={update} />
             <PasswordField label={t('repeatPassword')} value={confirmation} set={repeat} />
           </>
         )}
         <Button variant="primary" type="submit" disabled={busy}>
-          {t(device ? 'trustBrowser' : 'passwordAction')}
+          {t(local ? 'activateNameOnly' : device ? 'trustBrowser' : 'passwordAction')}
         </Button>
       </form>
     </Modal>
@@ -198,12 +224,14 @@ export function EditAccount({
             )}
           </>
         )}
-        <PasswordField
-          label={t(user.passwordless ? 'recoveryKey' : 'currentPassword') + ' · ' + user.name}
-          value={password}
-          set={confirm}
-          current
-        />
+        {!user.nameOnly && (
+          <PasswordField
+            label={t(user.passwordless ? 'recoveryKey' : 'currentPassword') + ' · ' + user.name}
+            value={password}
+            set={confirm}
+            current
+          />
+        )}
         <Button
           variant="primary"
           type="submit"
@@ -249,6 +277,7 @@ export function Sessions({ edit }: { edit: () => void }) {
         </Button>
       }
     >
+      {user.nameOnly && <Notice>{t('nameOnlyActive')}</Notice>}
       <Button onClick={edit}>{t('editAccount', { name: user.name })}</Button>
       {admin && <LocalAddress pair={user.passwordless ? pair : undefined} />}
       {user.passwordless && (
@@ -326,7 +355,14 @@ export function RoleChange({
         }}
       >
         <Notice>
-          {t(user.passwordless ? 'deviceRoleNotice' : 'roleNotice', { name: target.name })}
+          {t(
+            user.nameOnly
+              ? 'localRoleNotice'
+              : user.passwordless
+                ? 'deviceRoleNotice'
+                : 'roleNotice',
+            { name: target.name },
+          )}
         </Notice>
         <Field label={t('role')}>
           <select value={role} onChange={(e) => assign(e.target.value as Role)}>
@@ -337,12 +373,14 @@ export function RoleChange({
             ))}
           </select>
         </Field>
-        <PasswordField
-          label={t(user.passwordless ? 'recoveryKey' : 'currentPassword')}
-          value={password}
-          set={update}
-          current
-        />
+        {!user.nameOnly && (
+          <PasswordField
+            label={t(user.passwordless ? 'recoveryKey' : 'currentPassword')}
+            value={password}
+            set={update}
+            current
+          />
+        )}
         <Button type="submit" variant="primary" disabled={busy || role === target.role}>
           {t('roleAction')}
         </Button>

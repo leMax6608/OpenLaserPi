@@ -3,7 +3,7 @@ import { Download, History } from 'lucide-react'
 import { jsonFile } from '../api/http'
 import type { Entry, Profile } from '../api/types'
 import { useApp } from '../components/context'
-import { Button, IconButton, Modal, Notice } from '../components/ui'
+import { Button, Modal, Notice } from '../components/ui'
 import { Changes, VersionHistory, type HistoryProps } from '../components/VersionHistory'
 import { useLang } from '../locales'
 
@@ -113,8 +113,13 @@ export function ExportProfile({ data, close }: { data: Profile; close: () => voi
 export function VersionsButton({ row, open }: { row: Entry<Profile>; open: (id: string) => void }) {
   const { t } = useLang()
   return (
-    <IconButton label={t('profileVersions') + ' · ' + row.name} onClick={() => open(row.id)}>
+    <Button
+      variant="ghost"
+      aria-label={t('profileVersions') + ' · ' + row.name}
+      onClick={() => open(row.id)}
+    >
       <History />
-    </IconButton>
+      {t('profileVersions')}
+    </Button>
   )
 }

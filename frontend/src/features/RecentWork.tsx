@@ -146,7 +146,7 @@ export function Recent({ items, error, retry }: ReturnType<typeof useRecent>) {
         </button>
       </Notice>
     )
-  if (!items) return null
+  if (!items || (!items.jobs.length && !items.files.length)) return null
   return (
     <div className="form-grid recent">
       <Panel

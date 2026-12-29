@@ -64,3 +64,57 @@ test('Device discovery remains passive through reconnect, refresh, a missing por
   expect(machine.connected).toBe(false)
   expect(writes).toEqual([])
 })
+
+test('Review controller values from a basic laser profile only after explicit consent', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const data = {
+    version: 1,
+    name: 'My device',
+    manufacturer: 'SCULPFUN',
+    model: 'S30',
+    protocol: 'grbl',
+    port: '/dev/serial/by-id/integration',
+  }
+  const { id } = await (await page.request.post('/api/profiles', { headers, data })).json()
+  expect((await page.request.post('/api/profiles/' + id + '/select', { headers })).ok()).toBe(true)
+  const writes: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET') writes.push(new URL(req.url()).pathname)
+  })
+  await page.goto('/#/dashboard')
+  await page.getByRole('button', { name: 'Edit laser', exact: true }).click()
+  const modal = page.getByRole('dialog')
+  const start = modal.getByRole('button', { name: 'Read USB profile' })
+  const name = modal.getByLabel('Name', { exact: true })
+  await name.fill('Unsaved')
+  await expect(start).toHaveCount(0)
+  await name.fill(data.name)
+  await shot(page, 'edit-laser-usb')
+  await start.click()
+  await expect(modal.getByLabel('Detected devices')).not.toHaveValue('')
+  await expect(modal.getByLabel('Baud rate')).toBeHidden()
+  const read = modal.getByRole('button', { name: 'Read controller', exact: true })
+  await expect(read).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(name).toHaveValue(data.name)
+  await start.click()
+  await expect(read).toBeDisabled()
+  await modal.getByRole('checkbox').check()
+  expect(writes).toEqual([])
+  await read.click()
+  await expect(modal.locator('.survey-result')).toBeVisible()
+  await expect(modal).toContainText('1.1h')
+  await page.keyboard.press('Escape')
+  await expect(name).toHaveValue(data.name)
+  expect(writes).toEqual(['/api/machine/usb/survey'])
+  const m = (await (await page.request.get('/api/status')).json()).machine
+  expect(m).toMatchObject({
+    profileId: id,
+    revision: 1,
+    connected: false,
+    profile: { firmware: '', width: null },
+  })
+})

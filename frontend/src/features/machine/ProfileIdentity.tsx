@@ -8,16 +8,18 @@ export function ProfileIdentity({
   update,
   errors,
   suggest = false,
+  fields = ['manufacturer', 'model', 'name'],
 }: {
   data: Profile
   update: (p: Profile) => void
   errors?: Partial<Record<keyof Profile, string>>
   suggest?: boolean
+  fields?: ('manufacturer' | 'model' | 'name')[]
 }) {
   const { t } = useLang()
   return (
     <div className="form-grid">
-      {(['manufacturer', 'model', 'name'] as const).map((field) => {
+      {fields.map((field) => {
         const auto = suggest && field === 'name'
         const error = errors?.[field]
         return (

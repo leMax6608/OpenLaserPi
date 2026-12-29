@@ -32,11 +32,15 @@ make demo
 
 ## Beim ersten Start
 
-Im Entwicklungsstand führen zwei Seiten zur Oberfläche. Wähle **Deutsch**, lege deinen Benutzernamen fest und wähle ein Passwort oder auf einem privaten Gerät **Ohne Passwort**. Falls die Seite einen Einrichtungscode verlangt, lies ihn auf dem Pi mit `sudo cat /var/lib/openlaserpi/private/setup-code` aus. Klicke **Weiter**.
+Wähle **Deutsch**, gib einen Benutzernamen ein und lege ein Passwort fest. Mit **Kein Passwort** kann sich jeder in deinem lokalen Netz allein mit diesem Benutzernamen anmelden. Das gilt auch für ein Administratorkonto.
 
-Lass für einen Probelauf **Simulation** ausgewählt. Prüfe die Zusammenfassung und die Sicherheitshinweise, bestätige und wähle **Einrichtung abschließen**. Bewahre bei der Anmeldung ohne Passwort deinen Wiederherstellungsschlüssel sicher auf.
+Falls der Server einen einmaligen Einrichtungscode verlangt, lies ihn auf dem Pi mit `sudo cat /var/lib/openlaserpi/private/setup-code` aus. Er schützt die Ersteinrichtung eines neuen Servers im Netzwerk.
 
-Für deinen eigenen Laser wählst du stattdessen **USB-Diagnose**. Hersteller und Modell genügen für ein neues Profil. Ohne weitere Optionen kommst du direkt zu **Maschine**. Der USB-Anschluss bleibt geschlossen, bis du vor Ort eine Prüfung anforderst. Weitere Schritte stehen in der [Anleitung zur USB-Steuerung](usb-steuerung.md). Ein bestehendes Konto behält seine Einstellungen.
+- **Ausprobieren** – Lass **Simulation** ausgewählt, bestätige den Hinweis und wähle **Simulator starten**. In der Übersicht öffnet **Übungsprojekt anlegen** eine Kompassrose mit 0 % Leistung.
+- **Eigener Laser** – Gib Hersteller und Modell an. **Einrichtung abschließen** öffnet die Maschinenansicht. Der USB-Anschluss bleibt geschlossen, bis du vor Ort eine Prüfung anforderst. [Zur USB-Anleitung](usb-steuerung.md)
+- **Weitere Optionen** – Hier findest du Darstellung, Kamera, MQTT und den Profilimport für den Simulator. Du kannst diese Punkte auch später bearbeiten.
+
+![Einrichtung auf einem Smartphone](../screenshots/simple-setup-de.png)
 
 ## In der Übersicht loslegen
 
@@ -45,6 +49,16 @@ Für deinen eigenen Laser wählst du stattdessen **USB-Diagnose**. Hersteller un
 Unter **Weiterarbeiten** erscheinen Entwürfe in diesem Tab vor den zuletzt gespeicherten Projekten. Unter **Letzte Dateien** führt der Name direkt ins Studio oder zur Programmvorschau. Mit **Prüfen** öffnest du die Vorprüfung eines vorgemerkten Auftrags.
 
 ![Übersicht mit einem Projekt, zwei Dateien und einem vorgemerkten Auftrag im Simulator](../screenshots/recent-de.png)
+
+## Einen Laser ändern
+
+Klicke oben auf den Maschinennamen und dann auf den Stift neben dem Laser. Die Auswahl bleibt dabei erhalten. Ist dein Laser bereits ausgewählt und USB getrennt, geht es auch direkt über **Übersicht → Laser bearbeiten**.
+
+Name, USB-Anschluss, Breite und Höhe stehen oben. **Anschluss übernehmen** trägt einen einzelnen Vorschlag ein. Wenn ein gespeicherter Anschluss fehlt, bleibt der Pfad erhalten. Über das Kreissymbol aktualisierst du die Liste. **Speichern** öffnet keine Verbindung.
+
+Bei einem neuen GRBL-Profil ohne Messdaten bietet die USB-Steuerung **USB-Profil auslesen** an. Die [Prüfung vor Ort](usb-steuerung.md) ist ein eigener Schritt. Das Ergebnis enthält unter anderem die Firmware, den Verfahrweg und die PWM-Skala. Prüfe Modell, Lasermodul und nutzbare Fläche selbst. Unter **Maschinenprofile → Weitere Aktionen** findest du unter anderem den Profilverlauf und den Export.
+
+![Laser im Beispielprofil bearbeiten](../screenshots/edit-laser-de.png)
 
 ## Ein anderes Projekt öffnen
 
@@ -124,7 +138,7 @@ Im Entwicklungsstand bleibt die Leiste am unteren Rand erreichbar. **Zeichnung**
 
 ## Den ersten Auftrag simulieren
 
-1. Wähle **Deutsch** und lege ein lokales Administratorkonto mit einem eigenen Passwort oder über **Ohne Passwort** an. Wähle **Simulation** und bestätige das virtuelle Profil.
+1. Wähle **Deutsch** und lege ein lokales Administratorkonto mit einem eigenen Passwort oder über **Kein Passwort** an. Wähle **Simulation** und bestätige das virtuelle Profil.
 2. Öffne **Hilfe → Übungsprojekt anlegen**. Du erhältst eine eigene Kompassrose. Beide Ebenen sind auf 0 % Leistung eingestellt.
 3. Wähle **Auftrag prüfen**. Im Entwicklungsstand gelangst du damit direkt zur Vorprüfung. Prüfe Grenzen und Fahrwege. In Alpha 1 wählst du **G-Code erzeugen**, speicherst das Programm und stellst es in die Warteschlange.
 4. Falls die Prüfung fehlt oder abgelaufen ist, wähle unter **Aufträge** die **Vorprüfung**. Prüfe die Angaben, bestätige deine Anwesenheit und klicke auf **Simulation starten**. Jeder weitere Auftrag braucht eine neue Bestätigung.
@@ -202,7 +216,7 @@ Der Regler folgt den eingeblendeten Strecken. Bei großen Dateien überspringt e
 
 ## Konten im Entwicklungsstand verwalten
 
-Klicke in der Seitenleiste auf deinen Namen oder öffne **Einstellungen → Konto**. Du kannst deinen Namen bearbeiten oder über **Passwort ändern** auf die Anmeldung ohne Passwort umstellen. Speichere den Wiederherstellungsschlüssel privat. Administratoren können unter **Benutzer → Bearbeiten** andere Konten umbenennen und Passwörter zurücksetzen. Ein neues Passwort beendet die Sitzungen dieses Benutzers und widerruft seine API-Token.
+Klicke in der Seitenleiste auf deinen Namen oder öffne **Einstellungen → Konto**. Du kannst den Benutzernamen bearbeiten und die [Anmeldung ändern](#anmeldung-ohne-passwort). Unter **Benutzer → Bearbeiten** können Administratoren andere Konten umbenennen und Passwörter zurücksetzen. Ein neues Passwort beendet die Sitzungen dieses Benutzers und widerruft seine API-Token.
 
 ## Entwurf platzieren
 
@@ -288,8 +302,10 @@ Ein Softwarestopp ersetzt keinen unabhängigen Not-Aus. Beachte Gerätehandbuch,
 
 ## Anmeldung ohne Passwort
 
-Wähle **Einstellungen → Passwort ändern → Ohne Passwort**. Bestätige mit dem bisherigen Passwort. Speichere den einmal angezeigten Wiederherstellungsschlüssel für das Konto sicher und getrennt vom Sicherungsschlüssel für Backups. Du benötigst ihn nach einer Abmeldung oder für sensible Änderungen. Der aktuelle Browser bleibt 30 Tage angemeldet. Andere Sitzungen und API-Schlüssel werden widerrufen.
+Wähle **Einstellungen → Konto → Passwort ändern → Kein Passwort**. Bestätige bei einem passwortgeschützten Konto einmal das bisherige Passwort. Ein bereits gekoppelter Browser kann direkt umstellen. Die übrigen Sitzungen und API-Schlüssel werden ungültig.
 
-Auf dem Handy öffnest du dieselbe Serveradresse und wählst **Diesen Browser koppeln**. Am bereits angemeldeten Gerät erzeugst du unter **Einstellungen → Weiteren Browser koppeln** einen Einmalcode für drei Minuten. Gib auf dem Handy den Kontonamen und den Code ein. Verwende nur private Geräte. HTTP im Heimnetz ist unverschlüsselt. Verwende für vertrauliche Anmeldedaten HTTPS oder den SSH-Tunnel.
+Gib danach beim Anmelden nur den Namen ein und lass das Passwortfeld leer. Das funktioniert auch auf einem zweiten Gerät direkt im lokalen Netz. Wer den Namen kennt und den Server dort erreicht, erhält alle Rechte des Kontos. Verwende diese Option ausschließlich in einem isolierten, vertrauenswürdigen Netz. Über einen konfigurierten Reverse Proxy ist sie gesperrt.
+
+**Passwort ändern** lässt dich jederzeit ein neues Passwort setzen. Die bisherige Browserkopplung mit Wiederherstellungsschlüssel bleibt eine separate Option. USB-Freigaben und der Schlüssel für verschlüsselte Datensicherungen bleiben unverändert.
 
 Bei Passwörtern gibt es keine Mindestlänge oder Zeichenregeln. Das Eingabefeld ist technisch auf 256 Zeichen begrenzt. Kurze Passwörter sind leicht zu erraten.

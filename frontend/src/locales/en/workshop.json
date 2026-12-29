@@ -1,6 +1,6 @@
 {
   "profileSelectNext": "Save and continue",
-  "profileSelectHelp": "Enter the manufacturer and model on the label. Continue to select this laser. USB stays disconnected until you explicitly request a check.",
+  "profileSelectHelp": "Enter the manufacturer and model. You can choose USB later.",
   "profileAdvanced": "Machine details",
   "profileSuggest": "Name from manufacturer and model",
   "profileBadName": "Enter {field} without slashes or control characters.",
@@ -23,10 +23,10 @@
   "frameAppearance": "Frame visibility on screen",
   "framePathHelp": "The dashed rectangle shows the path around the workpiece. Check clearance for the entire move, including the approach.",
   "profileChange": "Switch machine",
-  "profileChangeHelp": "Select a machine to work with. Selecting a physical laser leaves USB disconnected.",
+  "profileChangeHelp": "Select a machine or use the pencil to edit it. USB stays disconnected.",
   "profileManage": "Manage profiles",
   "profileRevise": "Edit laser",
-  "profileRecheck": "This creates a new profile version. Existing jobs and presets keep their previous version. Review settings and local USB approval again before operation.",
+  "profileRecheck": "Jobs and presets keep their version. Recheck settings and USB approval.",
   "profileRevisionSaved": "New profile version saved. USB is disconnected.",
   "surveyUpdate": "Complete this profile",
   "surveyUpdateHelp": "Complete the current profile or select a copy. USB stays disconnected.",
@@ -148,5 +148,16 @@
   "batchVectorPolicy": "The new vectors will share this layer and its settings.",
   "batchVectorZero": "The new vectors start at 0 % power on a single layer.",
   "error.projectFile": "Choose an OpenLaserPi project (.openlaserpi.json). Import profiles and materials on their own pages.",
-  "openContextChanged": "The server, job or machine profile changed. Open the files again to use the current setup."
+  "openContextChanged": "The server, job or machine profile changed. Open the files again to use the current setup.",
+  "fileFormats": "Supported formats",
+  "profileNone": "No devices detected",
+  "profileAbsent": "Port unavailable. Saved path kept.",
+  "profileUsePort": "Use this port",
+  "laserIdentity": "Model & laser module",
+  "laserController": "Controller & limits",
+  "laserAxes": "Axes & origin",
+  "laserEquipment": "Accessories & safety inputs",
+  "laserTools": "More actions",
+  "laserEditBlocked": "Disconnect USB and finish the current operation before editing.",
+  "laserSurveyHint": "Read firmware, travel and power scale after confirmation. Verify the usable area yourself."
 }

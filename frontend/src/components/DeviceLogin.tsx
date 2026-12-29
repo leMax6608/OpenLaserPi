@@ -51,3 +51,26 @@ export function Recovery({
     </section>
   )
 }
+
+export function NameOnlyChoice({
+  checked,
+  change,
+}: {
+  checked: boolean
+  change: (active: boolean) => void
+}) {
+  const { t } = useLang()
+  return (
+    <div className="name-only">
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => change(event.target.checked)}
+        />
+        {t('nameOnly')}
+      </label>
+      {checked && <Notice>{t('nameOnlyWarning')}</Notice>}
+    </div>
+  )
+}

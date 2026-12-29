@@ -4,30 +4,128 @@
 .laser-form .profile-error {
   color: var(--red);
 }
-.laser-form .profile-details {
-  border-block: 1px solid var(--border);
-  padding-block: 8px;
+.laser-form .port-picker,
+.machine-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
 }
-.laser-form details[open] > summary {
-  margin-bottom: 12px;
+.machine-choice {
+  align-items: center;
 }
-.laser-form .profile-actions {
-  justify-content: flex-end;
+.machine-choice .machine-option {
+  min-width: 0;
 }
-.laser-form .profile-actions > small {
-  margin-right: auto;
-  flex: 1 1 180px;
-}
-.laser-form > .form-grid > .field:only-child {
-  grid-column: 1/-1;
-}
-.laser-form .connection-summary {
-  display: inline;
-  font-variant-numeric: tabular-nums;
+.port-suggestion small,
+.profile-actions small {
+  flex: 1 1 175px;
   overflow-wrap: anywhere;
 }
+.laser-form .laser-area {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.laser-form .laser-area label > span {
+  min-height: 1.5em;
+}
+.laser-form .profile-details,
+.laser-sections details {
+  border-top: 1px solid var(--border);
+}
+.laser-form summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  color: var(--text);
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+}
+.laser-form summary::-webkit-details-marker {
+  display: none;
+}
+.laser-form summary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  margin: 0 4px;
+  color: var(--accent);
+}
+.laser-form details[open] > summary::before {
+  transform: rotate(45deg);
+}
+.laser-form summary small {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 48%;
+}
+.laser-form details > :not(summary) {
+  margin: 0 0 14px;
+}
+.laser-form input,
+.laser-form select,
+.laser-form summary {
+  scroll-margin-block: 16px 140px;
+}
+.laser-form .profile-actions {
+  position: sticky;
+  bottom: -22px;
+  padding: 12px 0 16px;
+  margin: -12px 0 -16px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  justify-content: flex-end;
+  z-index: 1;
+}
+.profile-row .profile-tools {
+  flex: 1 0 100%;
+}
+.profile-tools summary {
+  font-size: 0.87rem;
+  cursor: pointer;
+  width: fit-content;
+}
+.profile-tools .row {
+  margin-top: 4px;
+}
 @media (max-width: 520px) {
+  dialog:has(.laser-form) {
+    padding: 14px;
+    max-height: 95dvh;
+    gap: 10px;
+  }
+  .laser-form.stack {
+    gap: 12px;
+  }
+  .laser-form summary {
+    font-size: 0.92rem;
+    gap: 6px;
+  }
+  .laser-form .profile-actions {
+    padding: 8px 0 10px;
+    gap: 6px;
+    bottom: -14px;
+    margin-bottom: -10px;
+  }
   .laser-form .profile-actions > * {
     flex-grow: 1;
+  }
+  .laser-form .profile-actions > small {
+    flex-basis: 100%;
+  }
+}
+@media (max-height: 520px) {
+  .laser-form .profile-actions {
+    position: static;
   }
 }

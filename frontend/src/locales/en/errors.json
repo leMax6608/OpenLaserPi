@@ -2,7 +2,7 @@
   "error.internal": "Something went wrong. Check the server log.",
   "error.invalid": "Check your entries and the file format.",
   "error.offline": "Cannot reach the server.",
-  "error.badLogin": "Check your username and password, recovery key or one-time code.",
+  "error.badLogin": "Check the username and sign-in details.",
   "error.unauthorized": "Please sign in again.",
   "error.configured": "Setup is already complete. Sign in again.",
   "error.pairing": "Enter the setup code from the server.",

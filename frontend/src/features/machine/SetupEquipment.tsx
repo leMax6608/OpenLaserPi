@@ -20,11 +20,13 @@ export function SetupEquipment({
   validate,
   busy,
   loading,
+  expanded,
 }: {
   setup: Setup
   choice: SetupChoice
   change: (choice: SetupChoice) => void
   validate: boolean
+  expanded: boolean
   busy: boolean
   loading: (value: boolean) => void
 }) {
@@ -95,7 +97,7 @@ export function SetupEquipment({
               }}
             >
               <Icon />
-              <span>{t(v)}</span>
+              <span>{t(v === 'simulation' ? 'simulation' : 'ownLaser')}</span>
               {chosen && <Check />}
             </button>
           )
@@ -103,30 +105,33 @@ export function SetupEquipment({
       </div>
       {sim ? (
         <div className="setup-profile">
-          {simulated.length > 1 || custom ? (
-            <Field label={t('profile')}>
-              <select
-                value={custom ? 'custom' : profile}
-                onChange={(e) => select({ profile: e.target.value, custom: null })}
-              >
-                {custom && <option value="custom">{custom.name}</option>}
-                {simulated.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          ) : (
-            <b>{active?.name}</b>
+          {(expanded || custom || simulated.length > 1) && (
+            <>
+              {simulated.length > 1 || custom ? (
+                <Field label={t('profile')}>
+                  <select
+                    value={custom ? 'custom' : profile}
+                    onChange={(e) => select({ profile: e.target.value, custom: null })}
+                  >
+                    {custom && <option value="custom">{custom.name}</option>}
+                    {simulated.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : (
+                <b>{active?.name}</b>
+              )}
+              {active?.width && active.height ? (
+                <small>
+                  {number(active.width)} × {number(active.height)} mm · {t('originLabel')}{' '}
+                  {t(active.origin ?? 'unknown')}
+                </small>
+              ) : null}
+            </>
           )}
-          {active?.width && active.height ? (
-            <small>
-              {number(active.width)} × {number(active.height)} mm · {t('originLabel')}{' '}
-              {t(active.origin ?? 'unknown')}
-            </small>
-          ) : null}
-          <p>{t('simulationHelp')}</p>
         </div>
       ) : (
         custom && (
@@ -154,23 +159,25 @@ export function SetupEquipment({
           </>
         )
       )}
-      <div className="row">
-        <FileButton
-          label={
-            <>
-              <Upload />
-              {t(reading ? 'loading' : 'importProfile')}
-            </>
-          }
-          accept=".json"
-          choose={(files) => void pick(files[0])}
-        />
-        {custom && sim && (
-          <Button onClick={() => select({ profile: 'simulator', custom: null })}>
-            {t('setupDefaultBed')}
-          </Button>
-        )}
-      </div>
+      {(!sim || expanded || custom) && (
+        <div className="row">
+          <FileButton
+            label={
+              <>
+                <Upload />
+                {t(reading ? 'loading' : 'importProfile')}
+              </>
+            }
+            accept=".json"
+            choose={(files) => void pick(files[0])}
+          />
+          {custom && sim && (
+            <Button onClick={() => select({ profile: 'simulator', custom: null })}>
+              {t('setupDefaultBed')}
+            </Button>
+          )}
+        </div>
+      )}
       {!!issue && (
         <Notice alert tone="error">
           {describe(issue, t)}

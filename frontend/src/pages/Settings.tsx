@@ -1,4 +1,4 @@
-import { DeviceChoice, Recovery } from '../components/DeviceLogin'
+import { NameOnlyChoice } from '../components/DeviceLogin'
 import { useEffect, useState } from 'react'
 import { KeyRound, Plus, UserRound, UserCog } from 'lucide-react'
 import { api, post, ApiError, jsonFile, loadJson } from '../api/http'
@@ -51,15 +51,14 @@ export default function Settings() {
   }
   async function add() {
     if (modal === 'users') {
-      const result = await post<{ recoveryKey?: string }>('/users', {
+      await post('/users', {
         name,
         password: device ? '' : password,
-        passwordless: device,
+        nameOnly: device,
         role,
         language,
       })
-      if (result.recoveryKey) setSecret(result.recoveryKey)
-      else close()
+      close()
       listUsers(await api('/users'))
     } else {
       const data = await post<{ token: string }>('/tokens', { name, scope, days })
@@ -167,23 +166,27 @@ export default function Settings() {
                 </Button>
               }
             >
-              {users.map((u) => (
-                <div key={u.id} className="list-item wrap">
-                  <UserRound />
-                  <div className="grow">
-                    <b>{u.name}</b>
-                    <small>{t(u.role)}</small>
-                  </div>
-                  <Button onClick={() => edit(u)}>{t('edit')}</Button>
-                  {user.id !== u.id && (
+              {users
+                .filter((u) => user.id !== u.id)
+                .map((u) => (
+                  <div key={u.id} className="list-item wrap">
+                    <UserRound />
+                    <div className="grow">
+                      <b>{u.name}</b>
+                      <small>
+                        {t(u.role)}
+                        {u.nameOnly && ' · ' + t('nameOnly')}
+                      </small>
+                    </div>
+                    <Button onClick={() => edit(u)}>{t('edit')}</Button>
+
                     <IconButton
                       label={t('roleUpdate', { name: u.name })}
                       onClick={() => changeRole(u)}
                     >
                       <UserCog />
                     </IconButton>
-                  )}
-                  {user.id !== u.id && (
+
                     <Button
                       onClick={() =>
                         void action(async () => {
@@ -194,21 +197,18 @@ export default function Settings() {
                     >
                       {t(u.disabled ? 'enable' : 'disable')}
                     </Button>
-                  )}
-                </div>
-              ))}
+                  </div>
+                ))}
             </Panel>
           )}
-          <Panel
-            title={t('tokens')}
-            action={
-              <Button onClick={() => open('tokens')}>
-                <Plus />
-                {t('create')}
-              </Button>
-            }
-          >
-            {!tokens.length && <p>{t('empty')}</p>}
+          <details className="panel">
+            <summary>
+              {t('tokens')} · {tokens.length}
+            </summary>
+            <Button onClick={() => open('tokens')}>
+              <Plus />
+              {t('create')}
+            </Button>
             {tokens.map((k) => (
               <div className="list-item" key={k.id}>
                 <KeyRound />
@@ -230,7 +230,7 @@ export default function Settings() {
                 </Button>
               </div>
             ))}
-          </Panel>
+          </details>
         </div>
       </div>
       {editing && (
@@ -250,10 +250,8 @@ export default function Settings() {
         />
       )}
       {modal && (
-        <Modal requireAction={!!secret && modal === 'users'} title={t(modal)} close={close}>
-          {secret && modal === 'users' ? (
-            <Recovery invite value={secret} done={close} />
-          ) : secret ? (
+        <Modal title={t(modal)} close={close}>
+          {secret ? (
             <>
               <Notice>{t('copyToken')}</Notice>
               <pre>{secret}</pre>
@@ -286,8 +284,7 @@ export default function Settings() {
                       ))}
                     </select>
                   </Field>
-                  <DeviceChoice
-                    invite
+                  <NameOnlyChoice
                     checked={device}
                     change={(v) => {
                       chooseDevice(v)

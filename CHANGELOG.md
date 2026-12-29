@@ -4,6 +4,11 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Edit a laser directly from Overview or the machine switcher. Review detected ports and basic GRBL settings without changing the selected device. Find secondary profile tools under **More actions**.
+
+- Set up a local account and simulator on one page. Add or select a laser directly from Overview. Empty job and file panels stay hidden until the first item.
+- Optionally choose **No password** on a trusted local network. Anyone who can reach the server there and knows the username gets that account’s permissions. Existing accounts keep their sign-in method until explicitly changed. Browser pairing remains separate.
+
 - Drag closed shapes by their interiors and align matching centers or edges on the canvas. Hold Alt or Option to bypass snapping.
 
 - Open a saved project, pick a PDF page or arrange several designs directly from Overview. Project downloads stay compact for reimport.
@@ -48,7 +53,6 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 - Review queued jobs and prepare a fresh copy from job history. Repeat checks use the current machine position and require new approval.
 
-- Set up a local account and choose a machine on two screens. Open USB setup directly when no additional connections are requested.
 - Open a design or G-code directly from the dashboard. Repeated uploads reuse identical originals or keep a separate, numbered copy.
 - Place designs on measured stock, save paired cutting and engraving presets from Studio and tune the selected layer without leaving the canvas. Switch pages or recover a separate draft from another tab.
 - Prepare the exact program from preview and review its preflight before authorizing a job. Switch profiles from the status bar and download a redacted USB diagnosis.

@@ -23,6 +23,12 @@ Only the protected simulator is installed by default. Choose **Machine → Add l
 
 ### Selection and editing after alpha.1
 
+Use the pencil in the header switcher to edit a saved laser without selecting it. For the selected, disconnected laser, **Overview → Edit laser** opens the same form. Name, USB device and bed dimensions are visible first. Expand **Model & laser module**, **Controller & limits**, **Axes & origin**, **Accessories & safety inputs** or **Notes** for the rest. In **Machine profiles**, expand **More actions** for export, duplication, history, simulation, hardware records and eligible deletions.
+
+The USB list is passive. **Use this port** copies a single suggestion into an empty draft. A missing path is preserved until you explicitly replace or clear it. A USB adapter cannot identify the attached laser module. On a USB control installation, an unchanged, unmeasured GRBL profile offers **Read USB profile**. This opens a review, with the baud rate under its own disclosure. Reading the controller requires separate local confirmation and physical isolation. Compare firmware, travel and power scale with the equipment. Supply usable dimensions separately. Closing the review discards its results.
+
+![Editing a test profile with the virtual USB fixture](../screenshots/edit-laser-usb.png)
+
 The machine switcher in the header changes the selection without leaving the current page. Selection requires an administrator, an idle or disconnected machine, no pending operation and no unresolved fault. It clears old inspection tickets and invalidates previous job approvals.
 
 - `POST /api/profiles/select-new` accepts `{"instance":"…","epoch":12,"profile":{…}}`. Use the server `instance` and `machine.epoch` observed when opening the form. Creation, selection and audit share one database transaction.
@@ -33,7 +39,7 @@ All three return the new status snapshot. They do not open a port. Use the next 
 
 ### Local version history after alpha.1
 
-Administrators can open **Profile history** on a custom profile and compare earlier values with current ones. Review the changes, check the version and confirm the restore. The server appends a new version under the existing ID. It never selects the restored profile or opens its port. History restore requires an inactive profile. Another session's edit invalidates the comparison. The first edit after the upgrade starts the local history. Up to ten previous versions are retained per profile. Deleting the profile removes its local history. Completed jobs keep their own copies.
+Administrators can open **More actions → Profile history** on a custom profile and compare earlier values with current ones. Review the changes, check the version and confirm the restore. The server appends a new version under the existing ID. It never selects the restored profile or opens its port. History restore requires an inactive profile. Another session's edit invalidates the comparison. The first edit after the upgrade starts the local history. Up to ten previous versions are retained per profile. Deleting the profile removes its local history. Completed jobs keep their own copies.
 
 - `GET /api/profiles/{id}/history` requires an administrator session and returns `current` with up to ten entries in `previous`, newest first. Prior values are private to administrators. The current record is visible to signed-in users.
 - `POST /api/profiles/{id}/restore` accepts for example `{"revision":4,"source":2,"confirm":true}`. A stale revision or active or built-in profile fails with HTTP 409. The restore rechecks the digest and input schema before saving.
@@ -44,7 +50,7 @@ Profile exports now omit the port and notes by default. Include them only for a 
 
 ### Rehearsing a physical profile after alpha.1
 
-Open **Create simulation profile** on an equipment profile. Choose a frame, enter measured XY dimensions in millimetres or use the saved dimensions. The local [reference catalogue](../../profiles/references/sculpfun-s30.json) links to the sources of the standard frame sizes. The server matches manufacturer and model names, ignoring case. Adding a reviewed JSON file under `profiles/references` extends the list. Every frame ID must be unique and each manufacturer/model pair must occur in only one file. Use a public HTTPS source with no credentials, query, or fragment. The application opens that page only on request.
+Open **More actions → Create simulation profile** on an equipment profile. Choose a frame, enter measured XY dimensions in millimetres or use the saved dimensions. The local [reference catalogue](../../profiles/references/sculpfun-s30.json) links to the sources of the standard frame sizes. The server matches manufacturer and model names, ignoring case. Adding a reviewed JSON file under `profiles/references` extends the list. Every frame ID must be unique and each manufacturer/model pair must occur in only one file. Use a public HTTPS source with no credentials, query, or fragment. The application opens that page only on request.
 
 The new profile always uses the simulator's XY axes with a lower-left origin. Simulation starts with its own offset. There is no serial access. No hardware connection, rating, pin, firmware, module, calibration, or profile note carries over. Feed and S scale can come from the original profile when known, the virtual defaults or manual input. An S value specifies a controller command. A preview cannot predict power delivered to the workpiece or cut quality.
 
@@ -73,7 +79,7 @@ Administrator sessions can request `GET /api/profiles/{id}/simulation` for `revi
 
 ### Hardware log
 
-Open **Machine profiles → Hardware log** on a physical profile without selecting or connecting a device. All routes under `/api/profiles/{id}/validation` require an administrator session. A log is private to the server's administrators. It never sets capabilities, fills profile fields, issues commands or grants permission. Always follow the [physical validation plan](../hardware/validation.md) and obtain separate local approval.
+Open **Machine profiles → More actions → Hardware log** on a physical profile without selecting or connecting a device. All routes under `/api/profiles/{id}/validation` require an administrator session. A log is private to the server's administrators. It never sets capabilities, fills profile fields, issues commands or grants permission. Always follow the [physical validation plan](../hardware/validation.md) and obtain separate local approval.
 
 | Request | Data and effect |
 | --- | --- |

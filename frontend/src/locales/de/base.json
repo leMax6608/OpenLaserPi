@@ -61,9 +61,9 @@
   "setup": "Einrichtung",
   "step": "Schritt {step} von {total}",
   "welcome": "OpenLaserPi einrichten",
-  "welcomeBody": "Lege dein lokales Administratorkonto an. Wähle ein Passwort oder nutze auf einem privaten Gerät „Ohne Passwort“.",
+  "welcomeBody": "Lege das Administratorkonto für diesen Server an.",
   "createAdmin": "Administrator anlegen",
-  "adminInfo": "Wähle ein eigenes Passwort oder nutze einen vertrauten Browser. Ein langes, einzigartiges Passwort ist empfehlenswert.",
+  "adminInfo": "Wähle ein Passwort für dieses Konto.",
   "usernameHelp": "2–48 Buchstaben (A–Z), Ziffern, Punkte, Unter- oder Bindestriche.",
   "pairing": "Einmaliger Einrichtungscode",
   "pairingHelp": "Bei einer nativen Pi-Installation zeigt dir sudo cat /var/lib/openlaserpi/private/setup-code auf dem Pi den Code an.",
@@ -83,7 +83,6 @@
   "safetyAgree": "Ich verstehe die Grenzen und beachte das Maschinenhandbuch.",
   "summary": "Einrichtung prüfen",
   "completeSetup": "Einrichtung abschließen",
-  "setupOptions": "Kamera oder MQTT einrichten (optional)",
   "safety": "Sicherheit",
   "noCloud": "Lokal betrieben",
   "dashboard": "Übersicht",
@@ -246,5 +245,9 @@
   "frameSave": "Speichert den Auftrag und prüft die Kontur. Die Maschine umfährt das Rechteck ohne Laser. Der Auftrag startet erst nach erneuter Freigabe.",
   "usbTest": "USB-Status testen (?)",
   "usbReply": "Status empfangen",
-  "focusCanvas": "Zeichenfläche vergrößern"
+  "focusCanvas": "Zeichenfläche vergrößern",
+  "simConsent": "Ich verstehe, dass die Simulation keinen echten Laser verbindet oder steuert.",
+  "ownLaser": "Eigener Laser",
+  "startSim": "Simulator starten",
+  "setupMore": "Weitere Optionen"
 }

@@ -1,3 +1,4 @@
+import { canRevise } from '../features/machine/profileActions'
 import { Customize } from '../features/DashboardLayout'
 import type { Layout } from '../features/DashboardLayout'
 import { HostExtensions } from '../components/Extensions'
@@ -194,6 +195,8 @@ export default function Dashboard() {
   const {
     status: { machine: m, instance },
     navigate,
+    chooseLaser,
+    admin,
     studio,
     notify,
     canOperate,
@@ -243,6 +246,7 @@ export default function Dashboard() {
       if (mounted.current && target) navigate(target)
     }).finally(() => working(false))
   }
+  const quickLaser = admin && online && (m.simulation ? accepts : canRevise(m))
   const drop = useFileDrop(accepts && !busy, open)
   useEffect(() => {
     void action(async () => setLayout(await api<Layout>('/me/dashboard')))
@@ -298,9 +302,12 @@ export default function Dashboard() {
                   choose={open}
                 />
                 <small>{t('fileStartHelp')}</small>
-                <small>
-                  {t('fileStartDesign')} · {t('fileStartCode')}
-                </small>
+                <details className="file-formats">
+                  <summary>{t('fileFormats')}</summary>
+                  <small>
+                    {t('fileStartDesign')} · {t('fileStartCode')}
+                  </small>
+                </details>
               </div>
               {recent.items && <ContinueWork data={recent.items} />}
             </>
@@ -322,8 +329,8 @@ export default function Dashboard() {
                 ? m.profile.width + ' × ' + m.profile.height + ' mm'
                 : t('unknown')}
             </small>
-            <Button variant="ghost" onClick={() => navigate('machine')}>
-              {t('control')}
+            <Button variant="ghost" onClick={quickLaser ? chooseLaser : () => navigate('machine')}>
+              {t(quickLaser ? (m.simulation ? 'chooseLaser' : 'profileRevise') : 'control')}
               <ArrowUpRight />
             </Button>
           </div>

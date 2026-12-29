@@ -7,6 +7,7 @@ import secrets
 import time
 from collections import OrderedDict, deque
 from dataclasses import dataclass
+from ipaddress import ip_address, ip_network
 from typing import Annotated, Literal
 
 from fastapi import Depends, Request, Response
@@ -28,22 +29,26 @@ class Login(BaseModel):
 
 
 class SignIn(Login):
+    password: str = Field(default="", max_length=256, repr=False)
+    nameOnly: StrictBool = False
     pairing: StrictBool = False
 
 
 class Registration(Login):
     password: str = Field(default="", max_length=256, repr=False)
     passwordless: StrictBool = False
+    nameOnly: StrictBool = False
 
 
 class Reauthenticate(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    password: str = Field(min_length=1, max_length=256, repr=False)
+    password: str = Field(max_length=256, repr=False)
 
 
 class ChangePassword(Reauthenticate):
     replacement: str = Field(default="", max_length=256, repr=False)
     passwordless: StrictBool = False
+    nameOnly: StrictBool = False
 
 
 class AssignRole(Reauthenticate):
@@ -76,8 +81,12 @@ class Principal:
     scope: str
     key: str
     passwordless: bool = False
+    name_only: bool = False
 
     def public(self) -> dict[str, str | bool]:
+        return {"nameOnly": True} | self._fields() if self.name_only else self._fields()
+
+    def _fields(self) -> dict[str, str | bool]:
         return {
             k: getattr(self, k)
             for k in ("id", "name", "role", "language", "theme", "scope", "passwordless")
@@ -148,6 +157,38 @@ class Pairing:
     attempts: int = 5
 
 
+_LOCAL_NETWORKS = tuple(
+    ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")
+)
+
+
+def direct_local(request: HTTPConnection) -> bool:
+    # Only the actual peer counts. A configured proxy cannot opt in on behalf of its users.
+    if (
+        not request.client
+        or request.app.state.service.cfg.public_origin
+        or any(
+            h in request.headers
+            for h in (
+                "forwarded",
+                "x-forwarded-for",
+                "x-forwarded-host",
+                "x-real-ip",
+                "x-forwarded-proto",
+            )
+        )
+    ):
+        return False
+    host = request.client.host
+    if host == "testclient":
+        return request.url.hostname == "testserver"
+    try:
+        addr = ip_address(host)
+    except ValueError:
+        return False
+    return addr.is_loopback or any(addr in net for net in _LOCAL_NETWORKS)
+
+
 class Auth:
     def __init__(self, db: Store, cfg: Config):
         self.db = db
@@ -163,8 +204,15 @@ class Auth:
     def ready(self) -> bool:
         return bool(self.db.one("SELECT 1 FROM users LIMIT 1"))
 
-    async def confirm(self, who: Principal, password: str) -> None:
+    async def confirm(
+        self, who: Principal, password: str, *, switch_to_local: bool = False
+    ) -> None:
         check(who.scope == "session", "forbidden", 403)
+        if who.name_only or (switch_to_local and who.passwordless and not password):
+            who.recheck(self.db)
+            check(not password, "invalid")
+            return
+        check(password, "invalid", 422)
         self.limits.charge("confirm:" + who.id, 6)
         async with self.hash_lock:
             who.recheck(self.db)
@@ -179,7 +227,19 @@ class Auth:
         hashed, _ = await self.enroll(user.password, False)
         return hashed
 
-    async def enroll(self, password: str, passwordless: bool) -> tuple[str, str]:
+    async def enroll(
+        self,
+        password: str,
+        passwordless: bool,
+        *,
+        name_only: bool = False,
+        request: Request | None = None,
+    ) -> tuple[str, str]:
+        if name_only:
+            check(not passwordless and not password, "invalid")
+            check(request is not None and direct_local(request), "localSignInOnly", 403)
+            # Unique marker for revocation/race checks. No reusable secret or empty password hash.
+            return secrets.token_hex(16) + ":local", ""
         check(not (passwordless and password), "invalid")
         check(passwordless or password, "chooseSignIn")
         recovery = "olp-recover-" + secrets.token_urlsafe(24) if passwordless else ""
@@ -252,7 +312,7 @@ class Auth:
 
     def session(self, response: Response, key: str) -> dict[str, str | bool]:
         stored = self.db.get("SELECT password FROM users WHERE id=?", key)["password"]
-        lifetime = 30 * 86400 if stored.endswith(":device") else self.cfg.lifetime
+        lifetime = 30 * 86400 if stored.endswith((":device", ":local")) else self.cfg.lifetime
         raw = self.issue(key, "session", "", lifetime)
         response.set_cookie(
             COOKIE,
@@ -269,21 +329,32 @@ class Auth:
             raise Problem("unauthorized", 401)
         hashed = digest(raw)
         row = self.db.one(
-            """SELECT u.id,u.name,u.role,u.language,u.theme,c.scope,substr(u.password,-7)=':device' AS passwordless FROM users u
+            """SELECT u.id,u.name,u.role,u.language,u.theme,c.scope,substr(u.password,-7)=':device' AS passwordless,substr(u.password,-6)=':local' AS name_only FROM users u
            JOIN credentials c ON u.id=c.user WHERE c.hash=? AND c.expires>? AND u.disabled=0""",
             hashed,
             now(),
         )
         if row is None or (row["scope"] == "session") == bearer:
             raise Problem("unauthorized", 401)
-        return Principal(**{**row, "passwordless": bool(row["passwordless"])}, key=hashed)
+        return Principal(
+            **{
+                **row,
+                "passwordless": bool(row["passwordless"]),
+                "name_only": bool(row["name_only"]),
+            },
+            key=hashed,
+        )
 
     def principal(self, request: HTTPConnection) -> Principal:
         headers = request.headers.getlist("authorization")
         if not headers:
-            return self.authenticate(request.cookies.get(COOKIE))
-        check(len(headers) == 1 and headers[0].startswith("Bearer "), "unauthorized", 401)
-        return self.authenticate(headers[0].removeprefix("Bearer "), True)
+            who = self.authenticate(request.cookies.get(COOKIE))
+        else:
+            check(len(headers) == 1 and headers[0].startswith("Bearer "), "unauthorized", 401)
+            who = self.authenticate(headers[0].removeprefix("Bearer "), True)
+        if who.name_only:
+            check(direct_local(request), "localSignInOnly", 403)
+        return who
 
 
 def require(permission: str):

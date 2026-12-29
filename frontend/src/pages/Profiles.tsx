@@ -1,5 +1,5 @@
 import { EditProfile } from '../features/machine/EditProfile'
-import { selectProfile, canRevise } from '../features/machine/profileActions'
+import { selectProfile, canRevise, updateProfile } from '../features/machine/profileActions'
 import { canSelect } from '../features/machine/profileDraft'
 import { newLaser } from '../features/newLaser'
 import { useEffect, useState } from 'react'
@@ -13,7 +13,7 @@ import { FirmwareReport } from '../features/FirmwareReport'
 import { SimulationCopy } from '../features/SimulationCopy'
 import { HardwareLog } from '../features/hardware/HardwareLog'
 import type { Observation } from '../features/hardware/model'
-import { Button, FileButton, Header, IconButton, Notice, Panel } from '../components/ui'
+import { Button, FileButton, Header, Notice, Panel } from '../components/ui'
 
 export default function Profiles() {
   const { t, decimal } = useLang()
@@ -48,7 +48,7 @@ export default function Profiles() {
   const save = (data: Profile) =>
     action(async () => {
       const row = draft?.row
-      if (row) await api('/profiles/' + row.id + '?revision=' + row.revision, 'PUT', data)
+      if (row) await updateProfile(row, data)
       else await post('/profiles', data)
       void action(refresh)
     }, t('saved'))
@@ -82,7 +82,7 @@ export default function Profiles() {
         )}
       </Header>
       <Panel>
-        <p>{t('profileLocked')}</p>
+        {list.length === 1 && <p>{t('profileLocked')}</p>}
         {list.map((row) => (
           <div key={row.id} className="list-item wrap profile-row">
             <div className="grow">
@@ -100,69 +100,19 @@ export default function Profiles() {
               </small>
             </div>
             <div className="row small-gap">
-              <IconButton
-                label={t('profileExport') + ' · ' + row.name}
-                onClick={() => share(row.data)}
-              >
-                <Download />
-              </IconButton>
               {admin && (
                 <>
-                  {row.data.protocol !== 'simulator' && (
-                    <IconButton
-                      label={t('hwLog') + ' · ' + row.name}
-                      onClick={() =>
-                        void action(async () => {
-                          const value = await api<Observation>(
-                            '/profiles/' + row.id + '/validation',
-                          )
-                          openLog({ id: row.id, start: value })
-                        })
-                      }
-                    >
-                      <ClipboardCheck />
-                    </IconButton>
-                  )}
-                  {row.data.protocol !== 'simulator' && (
-                    <IconButton
-                      label={t('simCopyButton') + ' · ' + row.name}
-                      onClick={() => plan(row)}
-                    >
-                      <Monitor />
-                    </IconButton>
-                  )}
-                  {!row.builtin && <VersionsButton row={row} open={compare} />}
-                  <IconButton
-                    label={t('duplicate') + ' · ' + row.name}
-                    onClick={() =>
-                      edit({ data: { ...row.data, name: row.name.slice(0, 93) + ' 2' } })
-                    }
-                  >
-                    <Copy />
-                  </IconButton>
+                  {' '}
                   {!row.builtin && (row.id !== m.profileId || canRevise(m)) && (
-                    <IconButton
-                      label={t('edit') + ' · ' + row.name}
+                    <Button
+                      aria-label={t('edit') + ' · ' + row.name}
                       onClick={() =>
                         edit({ row, data: row.data, selected: row.id === m.profileId })
                       }
                     >
                       <Pencil />
-                    </IconButton>
-                  )}
-                  {!row.builtin && row.id !== m.profileId && (
-                    <IconButton
-                      label={t('delete') + ' · ' + row.name}
-                      onClick={() => {
-                        if (confirm(t('profileDelete', { name: row.name })))
-                          void action(async () => {
-                            await api('/profiles/' + row.id + '?revision=' + row.revision, 'DELETE')
-                            await refresh()
-                          })
-                      }}
-                    >
-                      <Trash2 />
-                    </IconButton>
+                      {t('edit')}
+                    </Button>
                   )}
                   <Button
                     disabled={m.profileId === row.id || !online || !canSelect(m)}
@@ -175,9 +125,87 @@ export default function Profiles() {
                 </>
               )}
             </div>
+            {admin && !row.builtin && row.id === m.profileId && !m.simulation && !canRevise(m) && (
+              <small>{t('laserEditBlocked')}</small>
+            )}
+            <details className="profile-tools">
+              <summary aria-label={t('laserTools') + ' · ' + row.name}>{t('laserTools')}</summary>
+              <div className="row small-gap">
+                {' '}
+                <Button
+                  variant="ghost"
+                  aria-label={t('profileExport') + ' · ' + row.name}
+                  onClick={() => share(row.data)}
+                >
+                  <Download />
+                  {t('profileExport')}
+                </Button>
+                {admin && (
+                  <>
+                    {row.data.protocol !== 'simulator' && (
+                      <Button
+                        variant="ghost"
+                        aria-label={t('hwLog') + ' · ' + row.name}
+                        onClick={() =>
+                          void action(async () => {
+                            const value = await api<Observation>(
+                              '/profiles/' + row.id + '/validation',
+                            )
+                            openLog({ id: row.id, start: value })
+                          })
+                        }
+                      >
+                        <ClipboardCheck />
+                        {t('hwLog')}
+                      </Button>
+                    )}
+                    {row.data.protocol !== 'simulator' && (
+                      <Button
+                        variant="ghost"
+                        aria-label={t('simCopyButton') + ' · ' + row.name}
+                        onClick={() => plan(row)}
+                      >
+                        <Monitor />
+                        {t('simCopyButton')}
+                      </Button>
+                    )}
+                    {!row.builtin && <VersionsButton row={row} open={compare} />}
+                    <Button
+                      variant="ghost"
+                      aria-label={t('duplicate') + ' · ' + row.name}
+                      onClick={() =>
+                        edit({ data: { ...row.data, name: row.name.slice(0, 93) + ' 2' } })
+                      }
+                    >
+                      <Copy />
+                      {t('duplicate')}
+                    </Button>
+                    {!row.builtin && row.id !== m.profileId && (
+                      <Button
+                        variant="ghost"
+                        aria-label={t('delete') + ' · ' + row.name}
+                        onClick={() => {
+                          if (confirm(t('profileDelete', { name: row.name })))
+                            void action(async () => {
+                              await api(
+                                '/profiles/' + row.id + '?revision=' + row.revision,
+                                'DELETE',
+                              )
+                              await refresh()
+                            })
+                        }}
+                      >
+                        <Trash2 />
+                        {t('delete')}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            </details>
           </div>
         ))}
-        <Notice>{t('usbProfileHint')}</Notice>
+        {!m.simulation && <Notice>{t('usbProfileHint')}</Notice>}
       </Panel>
       {log && (
         <HardwareLog

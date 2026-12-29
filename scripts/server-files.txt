@@ -191,6 +191,8 @@ docs/screenshots/bed-offset.png
 docs/screenshots/camera-check-de.png
 docs/screenshots/controls.png
 docs/screenshots/cut-order-de.png
+docs/screenshots/edit-laser-de.png
+docs/screenshots/edit-laser-usb.png
 docs/screenshots/export-reference-de.png
 docs/screenshots/fit-de.png
 docs/screenshots/frame-checked-de.png
@@ -221,6 +223,7 @@ docs/screenshots/setup-os-en.png
 docs/screenshots/setup.png
 docs/screenshots/sheet-design-de.png
 docs/screenshots/signs-de.png
+docs/screenshots/simple-setup-de.png
 docs/screenshots/source-browser.png
 docs/screenshots/studio-phone-de.png
 docs/screenshots/studio-phone-en.png
