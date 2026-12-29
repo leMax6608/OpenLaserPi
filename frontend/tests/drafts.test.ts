@@ -3,6 +3,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest'
 import {
   beginDraft,
   draftShelf,
+  needsSave,
   localKey,
   localDrafts,
   readDraft,
@@ -14,6 +15,19 @@ import { translator } from '../src/locales'
 const design = newDesign(translator('de'), 'simulator')
 beforeEach(() => sessionStorage.clear())
 describe('Tab drafts', () => {
+  it('detects an evicted or changed copy at the point of leaving', () => {
+    const stored = localKey('operator', 'new')
+    const last = { stored, dirty: true, instance: 'live', project: design }
+    expect(needsSave(null)).toBe(false)
+    expect(needsSave(last)).toBe(true)
+    sessionStorage.setItem(stored, JSON.stringify({ project: design }))
+    expect(needsSave(last)).toBe(false)
+    expect(needsSave({ ...last, volatile: true })).toBe(true)
+    expect(needsSave({ ...last, project: { ...design, name: 'New' } })).toBe(true)
+    sessionStorage.clear()
+    expect(needsSave(last)).toBe(true)
+    expect(needsSave({ ...last, dirty: false })).toBe(false)
+  })
   it('prefers the open editor to a stale backup and isolates account keys', () => {
     const stored = localKey('operator', 'new')
     const last = {

@@ -24,6 +24,8 @@ export interface AppContextValue {
   notify: (text: string, error?: boolean) => void
   dismissSuccess?: () => void
   studio: StudioMemory
+  protectDrawing: (unsafe: boolean) => void
+  unsafeDrawing: boolean
   savedProject: (id: string) => boolean
   prepared?: Preparation
   navigate: (to: string, preparation?: Preparation) => void

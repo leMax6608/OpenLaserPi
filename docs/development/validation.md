@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Protect local work on reload and recovery · 2026-12-29
+
+On macOS arm64, 308 frontend tests, TypeScript, Vite, ESLint and five focused Chromium cases passed. Expanded the destructive restore scenario using an isolated simulator with an evicted tab backup. WebKit exercised the interrupted and normal restore, successful sign-in, failed reload precondition, direct return to the drawing and explicit reload after save. The locale checks and changed-file lint passed after the final wording changes. These checks did not restore or change a production account or device.
+
 ## Dashboard health and access to drafts · 2026-12-29
 
 On macOS arm64, 307 frontend tests, TypeScript, Vite, ESLint and five Chromium scenarios passed. The browser exercised disabled storage, failed project and activity reads, local draft recovery, save as copy, a clean retry and monitor permissions. Reviewed the German overview on desktop and at 320 CSS pixels. Host usage in screenshots came from the development machine. Simulation only.

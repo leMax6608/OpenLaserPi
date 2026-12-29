@@ -1,3 +1,4 @@
+import { needsSave } from '../features/studio/drafts'
 import { preference, remember } from '../utils/preferences'
 import { useCallback, useEffect, useState } from 'react'
 import { Archive, ShieldCheck, Download, Trash2, RotateCw, Power } from 'lucide-react'
@@ -76,6 +77,10 @@ export default function System() {
   const {
     admin,
     user,
+    studio,
+    navigate,
+    unsafeDrawing,
+    protectDrawing,
     status: { host, machine },
     online,
     action,
@@ -128,8 +133,13 @@ export default function System() {
     setPassword('')
     setWord('')
   }
+  const interrupts = plan && ['RESTORE', 'RESTART', 'STOP'].includes(plan.command)
   async function execute() {
     if (!plan) return
+    if (interrupts && needsSave(studio.last.current)) {
+      protectDrawing(true)
+      return
+    }
     const { command, copy, report } = plan
     const data = { confirmation: word, password }
     if (command === 'DELETE' && copy) {
@@ -406,6 +416,21 @@ export default function System() {
                       : 'sysServiceWarning',
               )}
             </Notice>
+            {interrupts && unsafeDrawing && (
+              <Notice>
+                {t(plan.command === 'RESTORE' ? 'restoreDrawingFirst' : 'saveDrawingFirst')}{' '}
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    close()
+                    navigate(studio.path)
+                  }}
+                >
+                  {t('projectReturn')}
+                </button>
+              </Notice>
+            )}
             {plan.command !== 'DELETE' && (
               <>
                 {!user.nameOnly && (
@@ -440,6 +465,7 @@ export default function System() {
                 type="submit"
                 disabled={
                   disabled ||
+                  (interrupts && unsafeDrawing) ||
                   (plan.command !== 'DELETE' &&
                     (word !== plan.command || (!user.nameOnly && !password)))
                 }

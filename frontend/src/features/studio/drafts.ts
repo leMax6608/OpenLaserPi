@@ -90,6 +90,19 @@ export function assertStored(storage: Storage, stored: string, project: Design, 
     throw new Error('Unsaved drawing')
 }
 
+// Verify the backup at the point of leaving. Another operation can clear
+// storage after the editor successfully wrote it.
+export function needsSave(last: StudioMemory['last']['current']) {
+  if (!last?.dirty) return false
+  if (last.volatile) return true
+  try {
+    assertStored(sessionStorage, last.stored, last.project, last.pen)
+    return false
+  } catch {
+    return true
+  }
+}
+
 // A library shortcut creates its own local drawing. Do not evict an older
 // memory-only edit if storage was disabled or the tab ran out of space.
 export function beginDraft(

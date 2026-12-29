@@ -4,6 +4,8 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Check the active editor against its tab backup before signing out or reloading. Return directly to an unprotected drawing before a server restore.
+
 - Keep unsaved work reachable from the overview and Projects when tab storage or the recent list fails. Show long host uptime in days and distinguish high disk use from low free space.
 
 - Identify GRBL settings that conflict with a profile, show missing status fields and retain measurements when a device list refresh fails.

@@ -375,6 +375,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     notify,
     navigate,
     savedProject,
+    protectDrawing,
     online,
   } = useApp()
   const mounted = useRef(false)
@@ -600,10 +601,12 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         )
       else sessionStorage.removeItem(stored)
       warn(false)
+      protectDrawing(false)
     } catch {
       warn(dirty)
+      protectDrawing(dirty)
     }
-  }, [dirty, project, pen, stored, row, canOperate])
+  }, [dirty, project, pen, stored, row, canOperate, protectDrawing])
   function step(): EditStep {
     return { project, selected, active: layer.id, tab }
   }

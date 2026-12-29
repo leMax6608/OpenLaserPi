@@ -1,6 +1,6 @@
 import { preference, remember } from './utils/preferences'
-import { ViewBoundary } from './components/ViewBoundary'
-import type { StudioMemory } from './features/studio/drafts'
+import { ReloadAction, ViewBoundary } from './components/ViewBoundary'
+import { needsSave, type StudioMemory } from './features/studio/drafts'
 import type { Intake } from './features/studio/intake'
 import type { Preparation } from './features/preparation'
 import { hasFiles } from './features/openFile'
@@ -134,6 +134,7 @@ function Shell({
   const [jobFilters, setJobFilters] = useState<JobFilters>()
   // Never put preflight receipts in a URL, browser history or storage.
   const [prepared, stage] = useState<Preparation>()
+  const [unsafeDrawing, protectDrawing] = useState(false)
   const [studioPath, rememberStudio] = useState('workspace')
   const entering = useRef<Intake | null>(null)
   const lastStudio = useRef<StudioMemory['last']['current']>(null)
@@ -144,7 +145,7 @@ function Shell({
   )
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
-      if (!lastStudio.current?.volatile) return
+      if (!needsSave(lastStudio.current)) return
       event.preventDefault()
       event.returnValue = true
     }
@@ -346,7 +347,9 @@ function Shell({
   }
   const exit = () => {
     if (leaving) return
-    if ((m.usb?.active && m.usb.owned) || lastStudio.current?.volatile) {
+    const unsafe = needsSave(lastStudio.current)
+    protectDrawing(unsafe)
+    if ((m.usb?.active && m.usb.owned) || unsafe) {
       toggle(false)
       askToLeave(true)
     } else void signOut()
@@ -375,6 +378,8 @@ function Shell({
         jobFilters,
         setJobFilters,
         studio,
+        unsafeDrawing,
+        protectDrawing,
         savedProject,
         refresh,
         logout: exit,
@@ -540,10 +545,12 @@ function Shell({
             )}
             {online && loadedWeb && status.host.webBuild && status.host.webBuild !== loadedWeb && (
               <Notice tone="info">
-                {t('webReload')}
-                {!m.job && !m.usb?.active && !m.usb?.uncertain && (
-                  <Button onClick={() => location.reload()}>{t('reloadPage')}</Button>
-                )}
+                {t(unsafeDrawing ? 'webSaveFirst' : 'webReload')}
+                {!m.job &&
+                  !m.usb?.active &&
+                  !m.usb?.uncertain &&
+                  !m.fault &&
+                  ['idle', 'disconnected'].includes(m.state) && <ReloadAction />}
               </Notice>
             )}
           </div>
@@ -574,7 +581,7 @@ function Shell({
                   {t(moving ? 'usbSignOutLive' : 'usbSignOut')}
                 </Notice>
               )}
-              {lastStudio.current?.volatile && <Notice>{t('studioLeaveRisk')}</Notice>}
+              {unsafeDrawing && <Notice>{t('studioLeaveRisk')}</Notice>}
               <div className="row between">
                 <Button onClick={() => askToLeave(false)}>{t('cancel')}</Button>
                 <Button

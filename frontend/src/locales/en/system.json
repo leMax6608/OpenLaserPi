@@ -58,5 +58,8 @@
   "sysServerBuild": "Server build",
   "sysWebBuild": "Web build",
   "webReload": "A new interface is available on this server. Save any edits before reloading.",
-  "reloadPage": "Reload page"
+  "reloadPage": "Reload page",
+  "webSaveFirst": "A new interface is ready. Save your drawing before reloading.",
+  "saveDrawingFirst": "Save the open drawing first. The browser has no current backup.",
+  "restoreDrawingFirst": "Download a copy of the drawing from Studio and save your changes before restoring. This backup may not contain the drawing."
 }
