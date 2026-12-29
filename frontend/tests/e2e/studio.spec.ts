@@ -610,3 +610,43 @@ test('The bed, ruler, camera and compiler use the same shifted work coordinates'
   await expect(x).toHaveValue('80')
   await expect(center).toBeEnabled()
 })
+
+test('Open a PDF on Overview and choose a page locally in a separate Studio drawing', async ({
+  page,
+}) => {
+  await signed(page)
+  const sent: string[] = []
+  page.on('request', (req) => {
+    if (
+      req.postDataBuffer()?.includes('%PDF-') ||
+      (/\/api\/(projects|files|jobs|studio\/import)/.test(req.url()) && req.method() !== 'GET')
+    )
+      sent.push(new URL(req.url()).pathname)
+  })
+  await page.goto('/#/workspace/new')
+  const name = page.getByLabel('Project name')
+  await name.fill('Keep this draft')
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
+  await page.getByRole('link', { name: 'Overview' }).click()
+  const file = page.locator('.start-upload input[type=file]')
+  await file.setInputFiles({
+    name: 'Brochure.PDF',
+    mimeType: 'application/pdf',
+    buffer: twoPages(),
+  })
+  await expect(page).toHaveURL(/workspace\/new\/[a-f0-9]{16}$/)
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('50.8 × 25.4 mm', { timeout: 18000 })
+  await dialog.getByRole('combobox', { name: 'Page', exact: true }).selectOption('2')
+  await expect(dialog).toContainText('25.4 × 50.8 mm', { timeout: 18000 })
+  await dialog.getByRole('button', { name: 'Add raster layer' }).click()
+  await expect(page.locator('.design-shape')).toHaveCount(1)
+  await expect(name).toHaveValue(/Brochure.PDF/)
+  await page.reload()
+  await expect(name).toHaveValue(/Brochure.PDF/)
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('button', { name: 'Open project', exact: true }).click()
+  await page.getByRole('button', { name: 'Keep this draft', exact: true }).click()
+  await expect(name).toHaveValue('Keep this draft')
+  expect(sent).toEqual([])
+})

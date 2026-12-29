@@ -1,0 +1,16 @@
+{
+  "usbChooseKeyboard": "USB-Tastatur auswählen",
+  "usbRescanKeyboard": "USB-Tastaturen neu suchen",
+  "usbKeyboardMissing": "Schließe eine separate USB-Tastatur am Pi an und suche erneut.",
+  "usbKeyNothing": "Keine Tastatur gefunden. Prüfe den Anschluss am Pi.",
+  "usbRefreshNote": "Liste aktualisiert. Prüfe die Tastatur und wähle sie neu aus.",
+  "usbMeasureX": "Linke untere Ecke X prüfen",
+  "usbMeasureY": "Linke untere Ecke Y prüfen",
+  "usbCheckSignal": "Eingang „{name}“ prüfen",
+  "usbCheckWiring": "Rückmeldungen im Profil prüfen",
+  "usbCheckHardware": "Schutz und Grenzen prüfen",
+  "usbCheckIsolation": "Trennung vor Ort prüfen",
+  "usbCheckPrevious": "Geprüfte Freigabe kontrollieren",
+  "usbCalculated": "Berechneter Bereich in Maschinenkoordinaten",
+  "usbRescanAttached": "Angeschlossene Tastaturen suchen"
+}

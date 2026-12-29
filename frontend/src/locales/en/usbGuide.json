@@ -1,0 +1,16 @@
+{
+  "usbChooseKeyboard": "Choose the USB keyboard",
+  "usbRescanKeyboard": "Refresh USB keyboards",
+  "usbKeyboardMissing": "Connect a separate USB keyboard to the Pi, then refresh the list.",
+  "usbKeyNothing": "No keyboard found. Check the connection on the Pi.",
+  "usbRefreshNote": "Keyboard list updated. Check the device and select it again.",
+  "usbMeasureX": "Check the lower left X coordinate",
+  "usbMeasureY": "Check the lower left Y coordinate",
+  "usbCheckSignal": "Check input “{name}”",
+  "usbCheckWiring": "Check the profile’s feedback signals",
+  "usbCheckHardware": "Review safeguards and limits",
+  "usbCheckIsolation": "Check isolation on site",
+  "usbCheckPrevious": "Check the verified local input",
+  "usbCalculated": "Calculated range in machine coordinates",
+  "usbRescanAttached": "Search for connected keyboards"
+}

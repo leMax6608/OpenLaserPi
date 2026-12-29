@@ -48,8 +48,10 @@ Erst nach ausdrücklicher lokaler Freigabe und unabhängiger Trennung von Antrie
    Auf einem Server mit reiner Diagnose kannst du unter **Maschine** den Anschluss und die Baudrate direkt im eigenen Profil speichern. Ein einzelnes Gerät wird nur bei einem leeren Anschluss vorgeschlagen. Das Speichern öffnet den Anschluss nicht. Fehlt ein bisher gespeichertes Gerät, wähle den Anschluss nach einer Prüfung vor Ort selbst.
    Unter **Empfangene Statusfelder** siehst du nach dem optionalen Statustest, welche Angaben in dieser einzelnen Antwort enthalten waren. Bei gemeldetem Vorschub, Drehzahl, aktivem Zubehör oder Eingang zeigt die App auch bei `Idle` eine Warnung. Ein Statuswert beweist keinen sicheren Stillstand. Prüfe Unklarheiten vor Ort.
 
-2. Vergleiche Firmware, Meldungen, Schalter, Referenzfahrt, Schrittweite, Leistungsskala und Arbeitsbereich mit der Anlage. Mit **Dieses Profil ergänzen** übernimmst du die Werte in das leere Profil. Alternativ kannst du eine Kopie speichern. USB bleibt getrennt. Unklare oder abweichende Werte erfordern eine Prüfung am Gerät. Ändere keine Schutzparameter, um die Prüfung zu bestehen.
+2. Vergleiche Firmware, Meldungen, Schalter, Referenzfahrt, Schrittweite, Leistungsskala und Arbeitsbereich mit der Anlage. Unter **Controller-Einstellungen** findest du die Vorschubgrenzen und die gemeldete Vollaussteuerung, falls verfügbar. Trage die gemessene Nutzfläche ein. Unter Breite und Höhe steht jeweils die engere Obergrenze. Der Hinweis über den Schaltflächen springt zur nächsten offenen Eingabe und klappt bei Bedarf die Maschinenangaben auf. Alle Bestätigungen bleiben bei dir. Wähle **Dieses Profil ergänzen** für dein leeres Profil oder **Als Kopie speichern**. USB bleibt getrennt. Unklare oder abweichende Werte erfordern eine Prüfung am Gerät. Ändere keine Schutzparameter, um die Prüfung zu bestehen.
 3. Der Tastaturweg benötigt eine geprüfte XY-Referenzfahrt mit Schaltern. Ohne Referenzfahrt ist nur eine fachgerecht eingerichtete, separat rückgemeldete XY-Vorrichtung am Maschinennullpunkt vorgesehen. Das Programm nimmt keinen Startpunkt an.
+
+![Arbeitsfläche und offene Prüfung an einem virtuellen USB-Gerät](../screenshots/usb-survey-de.png)
 
 ### Wenn die USB-Prüfung scheitert
 
@@ -57,9 +59,11 @@ Im Entwicklungsstand kannst du bei einem GRBL-Profil auch unter **USB-Diagnose**
 
 Bei einem Fehler zeigt die App den Prüfschritt und die Baudrate. Unlesbare Zeichen können auf die falsche Baudrate hindeuten. Eine Antwort mit Kommas statt senkrechter Striche kann ein älteres Statusformat sein. Prüfe Gerät, Handbuch und Datenkabel. Bei fehlender Antwort ist der Maschinenzustand unbekannt.
 
+Meldet der Controller einen numerischen Fehler oder Alarm, zeigt die Diagnose auch den Code. Die Bedeutung hängt von der installierten Firmware ab. Bei einer erweiterten Abfrage steht dabei, nach welcher Einstellung gefragt wurde.
+
 Scheitert die Erkennung beim Verbinden oder unmittelbar vor einer Bewegung, findest du unter **Maschine** die letzte fehlgeschlagene Leseabfrage. Prüfe dort den Schritt, den Hinweis zum Antwortformat und die bereits beantworteten Abfragen. Diese Angaben sind für angemeldete Bediener und Administratoren sichtbar. Sie bleiben bis zum Quittieren oder bis zum Serverneustart im Arbeitsspeicher. Ein Verbindungsfehler bestätigt keinen Stillstand. Sichere die Maschine vor Ort und trenne sie vor dem Quittieren physisch von der Energieversorgung. Sie bleibt getrennt.
 
-Mit **Details zur Diagnose → USB-Bericht speichern** erhältst du eine kleine JSON-Datei mit Prüfschritt, Antwortformat, Baudrate und Zählern. Sie enthält keine Seriennummer, Anschlussnamen oder Rohdaten und bleibt auf deinem Gerät. Du kannst sie vor einer Supportanfrage selbst prüfen.
+Mit **Details zur Diagnose → USB-Bericht speichern** erhältst du eine kleine JSON-Datei. Sie enthält Prüfschritt, Antwortformat, Baudrate, Zähler und gegebenenfalls den Einstellungsnamen oder Fehlercode. Seriennummer, Anschluss, Einstellungswerte und Rohdaten sind ausgeschlossen. Die Datei bleibt auf deinem Gerät. Prüfe sie vor einer Weitergabe.
 
 ## 3. Zuerst nur Bewegung prüfen
 
@@ -70,6 +74,10 @@ Mit **Details zur Diagnose → USB-Bericht speichern** erhältst du eine kleine 
 - Verbinde das eingerichtete Profil bei weiter isolierter Maschine. Prüfe den Controllerbericht. Führe erst nach gesonderter Freigabe den örtlichen Bewegungstest nach Herstelleranweisung durch. Die Laserquelle muss während der gesamten Bewegungsprüfung unabhängig physisch getrennt bleiben.
 - Für jede angeforderte Aktion zuerst die Vorschau prüfen. Danach an der separaten Tastatur **F8 drücken und loslassen** oder den geprüften lokalen Taster verwenden. Die Freigabe gilt einmalig für höchstens 15 Sekunden. Erst die bestätigte Schaltfläche in der Sitzung, die die Verbindung geöffnet hat, sendet die Aktion.
 - Prüfe Referenz, Richtung, gemessene Wege, Nullpunkt, Freiräume und **Position und Rahmen** bei getrennter Quelle. Eine erfolgreich abgeschlossene Rahmenfahrt ist Voraussetzung für die nächste Stufe. Die örtliche Prüfung von Schutzfunktionen und Fehlerfällen bleibt zusätzlich nötig.
+
+### Tastatur nachträglich anschließen
+
+Falls die separate Tastatur fehlt, schließe sie am Pi an und wähle **Angeschlossene Tastaturen suchen**. Bei einem Wechsel verwendest du das Aktualisieren-Symbol neben dem Gerät. Die Suche liest die Liste der Eingabegeräte. Der serielle Anschluss bleibt geschlossen. Die Koordinaten bleiben im Formular erhalten. Vergleiche den berechneten Bereich beider Achsen mit der Maschine, wähle die Tastatur neu aus und prüfe die Schutzmaßnahmen erneut. Bei einer geänderten Konfiguration musst du die Maske neu öffnen.
 
 ## 4. Beaufsichtigter Betrieb
 

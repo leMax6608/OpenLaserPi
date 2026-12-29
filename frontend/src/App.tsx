@@ -1,5 +1,6 @@
 import { ViewBoundary } from './components/ViewBoundary'
 import type { StudioMemory } from './features/studio/drafts'
+import type { Intake } from './features/studio/intake'
 import type { Preparation } from './features/preparation'
 import { hasFiles } from './features/openFile'
 import { readback } from './features/usb/readback'
@@ -125,9 +126,10 @@ function Shell({
   // Never put preflight receipts in a URL, browser history or storage.
   const [prepared, stage] = useState<Preparation>()
   const [studioPath, rememberStudio] = useState('workspace')
+  const entering = useRef<Intake | null>(null)
   const lastStudio = useRef<StudioMemory['last']['current']>(null)
   const studio = useMemo(
-    () => ({ path: studioPath, remember: rememberStudio, last: lastStudio }),
+    () => ({ path: studioPath, remember: rememberStudio, last: lastStudio, entering }),
     [studioPath],
   )
   const page = path.split('/')[0]
@@ -176,6 +178,7 @@ function Shell({
   useEffect(() => {
     const change = () => {
       const destination = route()
+      if (entering.current?.path !== destination) entering.current = null
       stage((current) => (current && destination === 'jobs/' + current.id ? current : undefined))
       show((prev) => ({ path: destination, view: prev.view + 1 }))
       chooseMachine(false)

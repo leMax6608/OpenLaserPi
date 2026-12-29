@@ -1,10 +1,24 @@
 import { useState, type DragEvent } from 'react'
 import { post, ApiError } from '../api/http'
 import type { Asset } from '../api/types'
+import { maxBatch } from './studio/arrangeFiles'
 
 export const designTypes = '.svg,.dxf,.bmp,.png,.jpg,.jpeg'
 export const programTypes = '.gc,.gcode,.nc'
 export const libraryTypes = programTypes + ',' + designTypes
+const accepted = new Set(designTypes.split(','))
+
+export function isArtwork(file: Pick<File, 'name'>) {
+  return accepted.has(file.name.slice(file.name.lastIndexOf('.')).toLowerCase())
+}
+
+// Individual content checks and the configured upload cap remain server-side.
+export function batchIssue(files: Pick<File, 'name' | 'size'>[]) {
+  if (files.length < 2 || files.length > maxBatch) return 'batchLimit'
+  if (!files.every(isArtwork)) return 'batchTypes'
+  if (files.reduce((total, file) => total + file.size, 0) > 32 * 1024 * 1024) return 'batchBytes'
+}
+
 export function isProgram(name: string) {
   return /\.(?:gc|nc|gcode)$/i.test(name)
 }

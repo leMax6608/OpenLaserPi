@@ -182,9 +182,11 @@ test('Failed batches and mixed programs stay out of the design, file store and q
   await page.goto('/#/workspace/new')
   await button(page, 'Rectangle').click()
   const input = drawings(page)
-  for (const name of ['run.NC', 'cut.gcode', 'part.pdf', 'logo.txt']) {
+  for (const name of ['run.NC', 'cut.gcode', 'part.pdf', 'drawing.openlaserpi.json', 'logo.txt']) {
     await input.setInputFiles([picture('valid.svg'), picture(name)])
-    await expect(page.getByRole('alert')).toContainText(/Open PDF or G-code files individually/)
+    await expect(page.getByRole('alert')).toContainText(
+      'Open a project, PDF or G-code file separately.',
+    )
   }
   await input.setInputFiles(Array.from({ length: 13 }, (_, i) => picture(i + '.svg')))
   await expect(page.getByRole('alert')).toContainText(/up to 12 designs/)

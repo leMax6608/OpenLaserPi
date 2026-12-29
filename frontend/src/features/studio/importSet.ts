@@ -1,7 +1,6 @@
 import type { IncomingArtwork } from './vectorLayers'
 import type { Asset } from '../../api/types'
 import { api, ApiError } from '../../api/http'
-import { designTypes } from '../openFile'
 import { canPlace, centered, type WorkArea } from './workArea'
 import { arrangeFiles, maxBatch, type Layout } from './arrangeFiles'
 import {
@@ -16,18 +15,7 @@ import {
 
 export type ArtworkFile = File | Asset
 
-const accepted = new Set(designTypes.split(','))
-
-export function isArtwork(file: Pick<File, 'name'>) {
-  return accepted.has(file.name.slice(file.name.lastIndexOf('.')).toLowerCase())
-}
-
-// Individual content checks and the configured upload cap remain server-side.
-export function batchIssue(files: Pick<File, 'name' | 'size'>[]) {
-  if (files.length < 2 || files.length > maxBatch) return 'batchLimit'
-  if (!files.every(isArtwork)) return 'batchTypes'
-  if (files.reduce((total, file) => total + file.size, 0) > 32 * 1024 * 1024) return 'batchBytes'
-}
+export { batchIssue, isArtwork } from '../openFile'
 
 export async function readArtwork(
   file: ArtworkFile,

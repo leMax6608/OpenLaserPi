@@ -1,26 +1,30 @@
-import { useState, useCallback, useEffect } from 'react'
-import { Copy, Download, Plus, Trash2, Upload, Shapes, PenTool } from 'lucide-react'
-import { api, post, jsonFile, loadJson } from '../api/http'
+import { useState } from 'react'
+import { Copy, Download, Plus, Trash2, Upload, Pencil, PenTool } from 'lucide-react'
+import { api, ApiError, post, download } from '../api/http'
+import { importProject } from '../features/projectFile'
 import type { Entry } from '../api/types'
 import { useApp } from '../components/context'
 import { useLang } from '../locales'
-import { Button, FileButton, Header, IconButton, Modal, Notice, Panel } from '../components/ui'
+import {
+  Button,
+  Field,
+  FileButton,
+  Header,
+  IconButton,
+  Modal,
+  Notice,
+  Panel,
+} from '../components/ui'
 import { stamp } from '../utils/format'
-import { fitsSummary } from '../features/studio/target'
+import { ProjectShelf, useProjectList } from '../features/studio/ProjectShelf'
+import { copiedName } from '../features/studio/projectList'
+import { validStockText } from '../features/studio/materials'
 import { localDrafts, localKey, type LocalInfo } from '../features/studio/drafts'
 import { id } from '../features/studio/model'
 import type { Design, Summary } from '../features/studio/model'
 export default function Projects() {
   const { t, language } = useLang()
-  const {
-    action,
-    canOperate,
-    studio,
-    user,
-    notify,
-    navigate,
-    status: { machine: m },
-  } = useApp()
+  const { action, canOperate, studio, user, notify, navigate } = useApp()
   const [drafts, setDrafts] = useState<LocalInfo[] | undefined>(() => {
     if (!canOperate) return []
     try {
@@ -46,14 +50,47 @@ export default function Projects() {
       notify(t('tabDraftFail'), true)
     }
   }
-  const [rows, list] = useState<Summary[]>()
-  const [search, find] = useState('')
-  const reload = useCallback(async () => list(await api('/projects')), [])
-  useEffect(() => {
-    void action(reload)
-  }, [action, reload])
-  const shown = rows?.filter((r) => r.name.toLowerCase().includes(search.toLowerCase()))
-  const get = async (id: string) => (await api<Entry<Design>>('/projects/' + id)).data
+  const listing = useProjectList()
+  const { rows, reload } = listing
+  const [editing, rename] = useState<{ row: Summary; name: string }>()
+  const [saving, wait] = useState(false)
+  const changed =
+    !!editing &&
+    !!rows &&
+    rows.find((row) => row.id === editing.row.id)?.revision !== editing.row.revision
+  async function get(row: Summary) {
+    const value = await api<Entry<Design>>('/projects/' + row.id)
+    if (value.revision !== row.revision) {
+      reload()
+      throw new ApiError('projectOlder', 409)
+    }
+    return value.data
+  }
+  async function updateName() {
+    if (!editing || changed || saving || !validStockText(editing.name)) return
+    const { row, name } = editing
+    wait(true)
+    const done = await action(async () => {
+      const project = await get(row)
+      await api('/projects/' + row.id + '?revision=' + row.revision, 'PUT', {
+        ...project,
+        name: name.trim(),
+      })
+      reload()
+    }, t('saved'))
+    wait(false)
+    if (done) rename(undefined)
+  }
+  async function duplicate(row: Summary) {
+    if (saving || !rows) return
+    wait(true)
+    await action(async () => {
+      const project = await get(row)
+      await post('/projects', { ...project, name: copiedName(row.name, rows) })
+      reload()
+    }, t('saved'))
+    wait(false)
+  }
   return (
     <>
       <Header title={t('projects')} subtitle={t('projectHint')}>
@@ -69,8 +106,8 @@ export default function Projects() {
               accept=".json"
               choose={(files) =>
                 void action(async () => {
-                  await post('/projects', await loadJson(files[0]))
-                  await reload()
+                  await importProject(files[0])
+                  reload()
                 }, t('saved'))
               }
             />
@@ -125,92 +162,114 @@ export default function Projects() {
       )}
       {(!drafts?.length || rows?.length !== 0) && (
         <Panel title={drafts?.length ? t('savedProjects') : undefined}>
-          <input
-            type="search"
-            value={search}
-            aria-label={t('search')}
-            placeholder={t('search')}
-            onChange={(e) => find(e.target.value)}
-          />
-          {!shown ? (
-            <p>{t('loading')}</p>
-          ) : !shown.length ? (
-            <div className="blank">
-              <Shapes />
-              {t('empty')}
-            </div>
-          ) : (
-            shown.map((r) => (
-              <div key={r.id} className="library-line">
-                <div className="row">
-                  <Shapes />
-                  <div className="grow">
-                    <button className="link" onClick={() => navigate('workspace/' + r.id)}>
-                      {r.name}
-                    </button>
-                    <small>{stamp(r.updated, language)}</small>
-                  </div>
-                </div>
-                <div>
-                  {r.objects} {t(r.objects === 1 ? 'object' : 'objects')} · {r.layers}{' '}
-                  {t(r.layers === 1 ? 'layer' : 'layers')}
-                  <small className={!fitsSummary(r, m) ? 'caution' : ''}>
-                    {fitsSummary(r, m)
-                      ? m.profile.name
-                      : r.machineId === m.profileId
-                        ? t('transferOld')
-                        : t('incompatible')}
-                  </small>
-                </div>
-                <div className="row">
-                  <IconButton
-                    label={t('download')}
-                    onClick={() =>
-                      void action(async () => jsonFile(await get(r.id), r.name + '.openlaserpi'))
-                    }
-                  >
-                    <Download />
-                  </IconButton>
-                  {canOperate && (
-                    <>
-                      <IconButton
-                        label={t('duplicate')}
-                        onClick={() =>
+          <ProjectShelf
+            listing={listing}
+            drafts={drafts}
+            pick={navigate}
+            controls={(r) => (
+              <div className="project-actions">
+                <IconButton
+                  label={t('download') + ' · ' + r.name}
+                  onClick={() =>
+                    void action(async () =>
+                      download(JSON.stringify(await get(r)), r.name + '.openlaserpi.json'),
+                    )
+                  }
+                >
+                  <Download />
+                </IconButton>
+                {canOperate && (
+                  <>
+                    <IconButton
+                      label={t('projectRename') + ' · ' + r.name}
+                      disabled={saving}
+                      onClick={() => rename({ row: r, name: r.name })}
+                    >
+                      <Pencil />
+                    </IconButton>
+                    <IconButton
+                      label={t('duplicate') + ' · ' + r.name}
+                      disabled={saving}
+                      onClick={() => void duplicate(r)}
+                    >
+                      <Copy />
+                    </IconButton>
+                    <IconButton
+                      label={t('delete') + ' · ' + r.name}
+                      disabled={saving}
+                      onClick={() => {
+                        if (confirm(t('confirmDelete', { name: r.name })))
                           void action(async () => {
-                            await post('/projects', {
-                              ...(await get(r.id)),
-                              name: r.name.slice(0, 90) + ' (2)',
-                            })
-                            await reload()
-                          }, t('saved'))
-                        }
-                      >
-                        <Copy />
-                      </IconButton>
-                      <IconButton
-                        label={t('delete')}
-                        onClick={() => {
-                          if (confirm(t('confirmDelete', { name: r.name })))
-                            void action(async () => {
-                              await api(
-                                '/studio/projects/' + r.id + '?revision=' + r.revision,
-                                'DELETE',
-                              )
-                              if (!studio.last.current?.dirty) forget(localKey(user.id, r.id))
-                              await reload()
-                            })
-                        }}
-                      >
-                        <Trash2 />
-                      </IconButton>
-                    </>
-                  )}
-                  <Button onClick={() => navigate('workspace/' + r.id)}>{t('open')}</Button>
-                </div>
+                            await api(
+                              '/studio/projects/' + r.id + '?revision=' + r.revision,
+                              'DELETE',
+                            )
+                            if (!studio.last.current?.dirty) forget(localKey(user.id, r.id))
+                            reload()
+                          })
+                      }}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                  </>
+                )}
               </div>
-            ))
-          )}
+            )}
+          />
         </Panel>
+      )}
+      {editing && (
+        <Modal
+          title={t('projectRename')}
+          close={() => {
+            if (!saving) rename(undefined)
+          }}
+        >
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void updateName()
+            }}
+          >
+            <Field label={t('projectName')}>
+              <input
+                maxLength={96}
+                data-dialog-focus="always"
+                onFocus={(event) => event.currentTarget.select()}
+                value={editing.name}
+                disabled={saving || changed}
+                aria-invalid={!validStockText(editing.name)}
+                onChange={(event) => rename({ ...editing, name: event.target.value })}
+              />
+            </Field>
+            {changed ? (
+              <Notice tone="error" alert>
+                {t('error.projectOlder')}
+              </Notice>
+            ) : (
+              !validStockText(editing.name) && <Notice tone="error">{t('invalidName')}</Notice>
+            )}
+            <div className="row end">
+              <Button disabled={saving} onClick={() => rename(undefined)}>
+                {t('cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={
+                  saving ||
+                  !rows ||
+                  changed ||
+                  !validStockText(editing.name) ||
+                  editing.name.trim() === editing.row.name
+                }
+              >
+                {t('save')}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </>
   )

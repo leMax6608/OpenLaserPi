@@ -4,7 +4,7 @@
   "usbReportDetails": "Details zur Diagnose",
   "usbReportCounts": "{bytes} Byte empfangen · {lines} vollständige Zeilen",
   "usbSaveReport": "USB-Bericht speichern",
-  "usbReportPrivacy": "Enthält Prüfschritte, Feldkategorie, Antwortformat, Zähler und Baudrate. Portnamen, Seriennummern und Originalantworten bleiben privat.",
+  "usbReportPrivacy": "Enthält Leseschritte, Antwortformat, Zähler und Baudrate. Dazu können ein Einstellungsname oder ein Fehler- oder Alarmcode kommen. Anschluss, Seriennummer, Einstellungswerte und Rohdaten bleiben privat.",
   "usbQuery.greeting": "Startmeldung",
   "usbQuery.status": "Statusabfrage (?)",
   "usbQuery.identity": "Firmware ($I)",
@@ -66,5 +66,6 @@
   "usbField.output": "Für diesen Schritt müssen Vorschub und Spindelwert zusammen gemeldet werden (FS). Prüfe, welche Statusfelder der Controller unterstützt.",
   "usbField.extension": "Der Controller meldet ein zusätzliches Statusfeld, das die Steuerung nicht unterstützt. Prüfe die genaue Firmwarevariante.",
   "usbSettingFormat": "Eine gemeldete Einstellung ist nicht eindeutig lesbar. Prüfe Controllertyp und Firmware. Lass die Einstellungen unverändert.",
-  "usbQueryAtFault": "Letzte Controller-Abfrage"
+  "usbQueryAtFault": "Letzte Controller-Abfrage",
+  "usbCheckReplyCode": "Die Bedeutung steht im Handbuch der installierten Controller-Firmware."
 }

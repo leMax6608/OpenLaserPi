@@ -40,12 +40,32 @@ const fields = [
 ] as const
 const replies = ['status', 'identity', 'startup', 'settings', 'modes', 'offsets'] as const
 
+// These are outgoing request names from the documented Grbl_Esp32 build.
+// Only a name already known here can appear in the portable report.
+const channels = new Set([
+  'Radio/Mode',
+  'Spindle/Type',
+  'Laser/FullPower',
+  'Spindle/PWM/Invert',
+  'Spindle/PWM/Off',
+  'Spindle/PWM/Min',
+  'Spindle/PWM/Max',
+  'Spindle/PWM/Frequency',
+  'Homing/Squared',
+  ...Array.from({ length: 6 }, (_, index) => 'Homing/Cycle' + index),
+  'X/Home/Mpos',
+  'Y/Home/Mpos',
+  'Air',
+])
+
 type DiagnosticSummary = {
   stage: (typeof stages)[number]
   kind: (typeof kinds)[number]
   lines: number
   bytes: number
   baud: number
+  channel?: string
+  reply?: { kind: 'alarm' | 'error'; number: number }
   field?: (typeof fields)[number]
   answered?: (typeof replies)[number][]
 }
@@ -54,7 +74,8 @@ type DiagnosticSummary = {
 // unexpected fields from an API or upstream proxy in a shared diagnostic.
 export function readback(value: unknown): DiagnosticSummary | undefined {
   if (!value || typeof value !== 'object') return
-  const { stage, kind, lines, bytes, baud, field, answered } = value as DiagnosticSummary
+  const { stage, kind, lines, bytes, baud, field, answered, channel, reply } =
+    value as DiagnosticSummary
   if (
     !stages.includes(stage) ||
     !kinds.includes(kind) ||
@@ -68,6 +89,24 @@ export function readback(value: unknown): DiagnosticSummary | undefined {
   )
     return
   const result: DiagnosticSummary = { stage, kind, lines, bytes, baud }
+  if (stage === 'named' && typeof channel === 'string' && channels.has(channel))
+    result.channel = channel
+  if (
+    kind === 'response' &&
+    lines > 0 &&
+    reply &&
+    typeof reply === 'object' &&
+    !Array.isArray(reply)
+  ) {
+    const { kind: category, number } = reply
+    if (
+      (category === 'alarm' || category === 'error') &&
+      Number.isInteger(number) &&
+      number >= 0 &&
+      number <= 99999
+    )
+      result.reply = { kind: category, number }
+  }
   if (kind === 'status' && field && fields.includes(field)) result.field = field
   if (
     Array.isArray(answered) &&

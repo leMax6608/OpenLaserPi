@@ -95,3 +95,71 @@ describe('guided GRBL profile', () => {
     ).toBe(false)
   })
 })
+
+describe('guided profile review', () => {
+  const review = (
+    checks: Partial<Measurements>,
+    details: Partial<ReturnType<typeof labelFor>> = {},
+    settings: Record<number, number> = {},
+  ) =>
+    draftProfile(
+      { ...reading, settings: { ...reading.settings, ...settings } },
+      { ...labelFor(original, frame), ...details },
+      { ...point, ...checks },
+      '/dev/test',
+      115200,
+      frame,
+    )
+  it('presents the first unfinished field in visual order and explains every invalid setting', () => {
+    const result = review(
+      { width: '', height: '500', axes: false, limits: false },
+      { name: 'Bad/Profile', variant: ' ', module: 'Tool\u0000', watts: '9000' },
+    )
+    expect(result.notes).toEqual([
+      { field: 'width', reason: 'missing' },
+      { field: 'height', reason: 'invalid' },
+      { field: 'name', reason: 'invalid' },
+      { field: 'variant', reason: 'missing' },
+      { field: 'module', reason: 'invalid' },
+      { field: 'watts', reason: 'invalid' },
+      { field: 'limits', reason: 'review' },
+      { field: 'axes', reason: 'review' },
+    ])
+    expect(result.valid).toBe(false)
+    expect(result.error).toBeNull()
+  })
+  it('uses the tighter of controller and frame for each dimension', () => {
+    const result = review({ width: '375', height: '386' }, {}, { 130: 374.5 })
+    expect(result.area).toEqual({ width: 374.5, height: 385 })
+    expect(result.notes.map((n) => n.field)).toEqual(['width', 'height'])
+    expect(result.valid).toBe(false)
+    expect(review({ width: '374,5', height: '385' }, {}, { 130: 374.5 }).valid).toBe(true)
+  })
+  it.each(['0', '-1', '1e1', '1000.0001', '5 W', 'NaN'])(
+    'directs the user to the optical rating for %s',
+    (watts) => {
+      const report = review({}, { watts })
+      expect(report.valid).toBe(false)
+      expect(report.notes).toEqual([{ field: 'watts', reason: 'invalid' }])
+    },
+  )
+  it('allows an unknown optical rating and requires limits when hard limits are on without homing', () => {
+    const result = review({ limits: false }, { watts: '' }, { 21: 1, 22: 0 })
+    expect(result.notes).toEqual([{ field: 'limits', reason: 'review' }])
+    expect(result.profile.watts).toBeNull()
+    expect(result.valid).toBe(false)
+    expect(review({ limits: false }, { watts: '' }, { 21: 0, 22: 0 }).valid).toBe(true)
+  })
+  it('cannot accept a measurement above the profile format limit even when reported by a controller', () => {
+    const result = draftProfile(
+      { ...reading, settings: { ...reading.settings, 130: 5100 } },
+      labelFor(original, frame),
+      { ...point, width: '5001' },
+      '/dev/test',
+      115200,
+    )
+    expect(result.notes).toEqual([{ field: 'width', reason: 'invalid' }])
+    expect(result.area.width).toBe(5000)
+    expect(result.valid).toBe(false)
+  })
+})

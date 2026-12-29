@@ -29,8 +29,10 @@ with_comma = sys.argv[1:] == ["--legacy-serial-fixture"]
 with_activity = sys.argv[1:] == ["--activity-serial-fixture"]
 with_bad_axes = sys.argv[1:] == ["--axes-serial-fixture"]
 with_bad_settings = sys.argv[1:] == ["--settings-serial-fixture"]
+with_rejection = sys.argv[1:] == ["--rejected-serial-fixture"]
 with_serial = (
-    with_activity
+    with_rejection
+    or with_activity
     or with_comma
     or with_bad_axes
     or with_bad_settings
@@ -49,6 +51,7 @@ with (
         activity=with_activity,
         bad_axes=with_bad_axes,
         bad_settings=with_bad_settings,
+        rejected=with_rejection,
     )
     if with_serial
     else nullcontext(),

@@ -36,7 +36,7 @@
   "guideMaterials": "Set up a material such as 4 mm wood",
   "guideMaterialsText": "Open New material. Enter the material, thickness and optional grade. Select Cut, Engrave or both. Enter your own speed, power and passes for each process. Choose Personal for your account or Workshop to share, including notes. Stars are personal. Use Choose material on a Studio layer to copy them. Use separate layers for an engraving and its outline cut. A stock name and thickness cannot determine safe values. Open Material test beside a preset, review the grid and save individual cells as new presets.",
   "guideDesign": "Edit a project or import a drawing",
-  "guideDesignText": "Use Projects for OpenLaserPi JSON. Studio imports supported SVG, DXF, PNG, JPEG and BMP files. Select an individual PDF page to convert locally into a raster image. Check size and units, then choose a process. Fill needs closed contours. Raster is for images. Save a project before closing the tab.",
+  "guideDesignText": "Use Overview → Open a file for an OpenLaserPi project, a PDF or up to 12 images, SVGs or DXFs. Select one PDF page to convert locally. Check size and units. Fill needs closed contours. Raster is for images. Save the project before closing the tab.",
   "guideCompiled": "Use a program exported by LightBurn",
   "guideCompiledText": "Export compatible GRBL G-code in LightBurn. Upload .gc, .gcode or .nc in Files. Open the preview and check the paths. Unsupported commands are rejected. Material presets cannot change this file. For edits, use the original design and export again. Never connect two controllers to the same serial port.",
   "guidePause": "Pause, stop or repeat a job",

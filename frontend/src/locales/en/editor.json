@@ -39,5 +39,7 @@
   "draftOutdated": "The original changed or was removed. Saving this draft creates a new project.",
   "pixelFailed": "Image preview failed",
   "sourceDesign": "Original design",
-  "snapTip": "Snap to grid and guides"
+  "snapTip": "Snap to grid and guides",
+  "snapAlignment": "Align edges and centers while dragging",
+  "snapAlignmentHint": "With snapping on, lines show matching edges and centers. Hold Alt or Option to move freely. This preference stays in this browser."
 }

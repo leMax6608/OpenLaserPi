@@ -3,7 +3,7 @@
   "studioWidth": "Resize width",
   "studioHeight": "Resize height",
   "studioTurn": "Rotate · Hold Shift for 15° steps",
-  "studioDragHelp": "Drag on empty space to select. Drag corners to scale, edges to stretch or the circle to rotate. Hold Shift to rotate in 15° steps.",
+  "studioDragHelp": "Grab rectangles, ellipses and polygons inside their outlines. Drag on empty space or Shift-drag inside a blank to select. Drag corners to scale, edges to stretch or the circle to rotate. Hold Shift to rotate in 15° steps.",
   "studioPasteRemoved": "One or more source layers are hidden or missing. Restore or show them before pasting.",
   "studioChangeLimit": "The selection would exceed the project's size or coordinate limits.",
   "studioMultiple": "Select multiple objects",

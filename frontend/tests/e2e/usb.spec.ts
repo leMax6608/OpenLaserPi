@@ -362,13 +362,17 @@ async function surveyS30(page: Page) {
   await testPort('Controller auslesen').click()
   const button = (name: string) => modal.getByRole('button', { name, exact: true })
   await expect(modal.getByText('1.1h.20220925')).toBeVisible()
+  await expect(modal.getByText('0 … 1000')).toBeVisible()
+  await modal.getByText('Controller-Einstellungen').click()
   await expect(modal.getByText('Laser-Vollaussteuerung (S)')).toBeVisible()
   await expect(modal.getByText('1000', { exact: true })).toBeVisible()
+  await expect(modal.getByText('6000 / 6000 mm/min')).toBeVisible()
+  await modal.getByText('Controller-Einstellungen').click()
   await expect(modal.getByText('400 × 410 mm')).toBeVisible()
   await modal.getByLabel('Modell und Modul laut Typenschild').selectOption({ label: 'S30 · 5 W' })
   await expect(modal.getByText('380 × 385 mm')).toBeVisible()
   expect((await get()).profile.width).toBeNull()
-  const save = button('Kopie speichern und getrennt auswählen')
+  const save = button('Als Kopie speichern')
   const width = modal.getByLabel('Breite (mm)')
   await expect(width).toHaveValue('')
   await modal.getByLabel('Höhe (mm)').fill('384')
@@ -382,7 +386,7 @@ async function surveyS30(page: Page) {
   await expect(save).toBeEnabled()
   await width.fill('379,5')
   await expect(save).toBeDisabled()
-  await modal.evaluate((el) => (el.scrollTop = 0))
+  await modal.locator('.survey-content').evaluate((el) => (el.scrollTop = 0))
   await page.mouse.move(1, 1)
   await page.screenshot({ path: '../.tmp/screens/usb-survey-de.png' })
   await scan(page)
@@ -788,11 +792,75 @@ test('A user-created S30 5 W profile can be completed in place without opening a
   expect(actions).toEqual([])
   await consent.check()
   await go('Controller auslesen')
-  await modal.getByLabel('Modell und Modul laut Typenschild').selectOption({ label: 'S30 · 5 W' })
-  await modal.getByLabel('Breite (mm)').fill('370')
-  await modal.getByLabel('Höhe (mm)').fill('375,5')
-  await modal.getByLabel(/Ich habe die XY-Schalter/).check()
-  await modal.getByLabel(/Ich habe XY-Verfahrweg/).check()
+  const model = modal.getByLabel('Modell und Modul laut Typenschild')
+  const primary = modal.getByRole('button', { name: 'Dieses Profil ergänzen' })
+  const limits = modal.getByLabel(/Ich habe die XY-Schalter/)
+  const axes = modal.getByLabel(/Ich habe XY-Verfahrweg/)
+  await go('Modell laut Typenschild wählen')
+  await expect(model).toBeFocused()
+  await model.selectOption({ label: 'S30 · 5 W' })
+  await expect(modal.getByText('Max. 380 mm')).toBeVisible()
+  await expect(modal.getByText('Max. 385 mm')).toBeVisible()
+  await go('Breite eingeben')
+  const width = modal.getByLabel('Breite (mm)')
+  await expect(width).toBeFocused()
+  await expect(width).toHaveValue('')
+  await width.fill('450')
+  await expect(width).toHaveAttribute('aria-invalid', 'true')
+  await go('Breite prüfen')
+  await expect(width).toBeFocused()
+  await width.fill('370')
+  await go('Höhe eingeben')
+  const height = modal.getByLabel('Höhe (mm)')
+  await expect(height).toBeFocused()
+  await height.fill('375,5')
+  await go('Schalter prüfen')
+  await expect(limits).toBeFocused()
+  await expect(limits).not.toBeChecked()
+  await page.keyboard.press('Space')
+  await expect(primary).toBeDisabled()
+  await go('XY-Verfahrweg und Modul prüfen')
+  await expect(axes).toBeFocused()
+  await expect(axes).not.toBeChecked()
+  await page.keyboard.press('Space')
+  await expect(modal.getByText('Profil „Werkbank“')).toBeVisible()
+  await expect(primary).toBeEnabled()
+  await modal.getByText('Maschinenangaben prüfen').click()
+  await expect(modal.getByLabel('Name', { exact: true })).toHaveValue('Werkbank')
+  const moduleField = modal.getByLabel('Lasermodul', { exact: true })
+  await moduleField.fill('')
+  await modal.getByText('Maschinenangaben prüfen').click()
+  await expect(primary).toBeDisabled()
+  await go('Lasermodul eingeben')
+  await expect(moduleField).toBeFocused()
+  await moduleField.fill('S30 5 W')
+  await expect(axes).not.toBeChecked()
+  await modal.getByText('Maschinenangaben prüfen').click()
+  await go('XY-Verfahrweg und Modul prüfen')
+  await axes.check()
+  for (const [w, h] of [
+    [320, 568],
+    [360, 800],
+    [768, 1024],
+    [844, 390],
+    [1365, 768],
+  ]) {
+    await page.setViewportSize({ width: w, height: h })
+    await modal.locator('.survey-content').evaluate((el) => (el.scrollTop = 0))
+    await expect.soft(primary, 'complete at ' + w).toBeInViewport({ ratio: 0.99 })
+    for (const element of [
+      modal,
+      modal.locator('.survey-content'),
+      modal.locator('.survey-footer'),
+    ]) {
+      expect
+        .soft(await element.evaluate((el) => el.scrollWidth - el.clientWidth), 'width at ' + w)
+        .toBeLessThanOrEqual(1)
+    }
+    await page.screenshot({ path: '../.tmp/screens/usb-ready-' + w + '.png' })
+  }
+  await scan(page)
+  await page.setViewportSize({ width: 360, height: 800 })
   await go('Dieses Profil ergänzen')
   await expect(modal).toHaveCount(0)
   await expect(setup).toBeEnabled()
@@ -952,4 +1020,175 @@ test('An unexpected reply while connecting identifies the failed query and clear
   await expect(notice).toHaveCount(0)
   await expect.poll(async () => (await machine()).state).toBe('disconnected')
   expect((await machine()).usb.readback).toBeNull()
+})
+
+test('Generic label data, missing fields and measurement errors lead to the right input without reconnecting', async ({
+  page,
+}) => {
+  const machine = await station(page)
+  const before = await machine()
+  expect(before.profile.manufacturer).toBe('Test')
+  const actions: string[] = []
+  page.on('request', (req) => {
+    const route = new URL(req.url()).pathname
+    if (route.startsWith('/api/machine/') && req.method() !== 'GET') actions.push(route)
+  })
+  const modal = page.getByRole('dialog')
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await go('Read USB profile')
+  await expect(modal.getByLabel('Detected devices')).not.toHaveValue('')
+  await modal.getByRole('checkbox').check()
+  await go('Read controller')
+  await expect(modal.getByLabel('Model and module on the label')).toHaveCount(0)
+  const width = modal.getByLabel('Width (mm)')
+  await expect(width).toHaveValue('')
+  await width.fill('70')
+  await modal.getByLabel('Height (mm)').fill('67')
+  const name = modal.getByLabel('Name', { exact: true })
+  const watts = modal.getByLabel('Optical rating (W)')
+  await name.fill('Wrong/name')
+  await watts.fill('2e1')
+  await expect(modal.getByText(/Omit slashes/)).toBeVisible()
+  await modal.getByText('Review machine details').click()
+  await expect(name).toBeHidden()
+  const save = modal.getByRole('button', { name: 'Save as copy' })
+  await expect(save).toBeDisabled()
+  await go('Check “Name”')
+  await expect(name).toBeFocused()
+  await expect(name).toHaveAccessibleDescription(/Omit slashes/)
+  await name.fill('Bench copy')
+  await go('Check “Optical rating (W)”')
+  await expect(watts).toBeFocused()
+  await expect(modal.getByText(/Enter a value above 0/)).toBeVisible()
+  await watts.clear()
+  await go('Check the switches')
+  await page.keyboard.press('Space')
+  await go('Check the XY travel and module')
+  await page.keyboard.press('Space')
+  await expect(save).toBeEnabled()
+  await expect(modal.getByRole('button', { name: 'Complete this profile' })).toHaveCount(0)
+  await expect(modal.getByText('Copy “Bench copy”')).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 720 })
+  await scan(page)
+  await page.screenshot({ path: '../.tmp/screens/usb-generic-en.png' })
+  await save.click()
+  await expect(modal).toHaveCount(0)
+  const after = await machine()
+  expect(after.profileId).not.toBe(before.profileId)
+  expect(after).toMatchObject({
+    connected: false,
+    state: 'disconnected',
+    profile: {
+      name: 'Bench copy',
+      watts: null,
+      width: 70,
+      height: 67,
+      capabilities: { localEnable: false, air: false },
+    },
+  })
+  expect(actions).toEqual(['/api/machine/usb/survey'])
+})
+
+test('Discover a dedicated keyboard in place, keep coordinates and always review new hardware locally', async ({
+  page,
+}) => {
+  const machine = await station(page, 'de')
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const modal = page.getByRole('dialog')
+  const device = modal.getByRole('combobox', { name: 'Separate USB-Tastatur', exact: true })
+  const checks = modal.getByRole('checkbox')
+  const read = modal.getByRole('button', { name: 'Auslesen und lokale Prüfung vorbereiten' })
+  const refresh = modal.getByRole('button', { name: 'USB-Tastaturen neu suchen', exact: true })
+  const x = modal.getByLabel('Links unten X (mm)'),
+    y = modal.getByLabel('Links unten Y (mm)')
+  const writes: string[] = []
+  page.on('request', (req) => {
+    const route = new URL(req.url()).pathname
+    if (route.startsWith('/api/machine/') && req.method() !== 'GET') writes.push(route)
+  })
+  await go('USB-Steuerung einrichten')
+  await go('Linke untere Ecke X prüfen')
+  await expect(x).toBeFocused()
+  await x.fill('-100,0')
+  await go('Linke untere Ecke Y prüfen')
+  await expect(y).toBeFocused()
+  await y.fill('-100')
+  await expect(modal.getByText('X -100,000 … 0,000 mm')).toBeVisible()
+  await expect(modal.getByText('Y -100,000 … 0,000 mm')).toBeVisible()
+  await go('USB-Tastatur auswählen')
+  await expect(device).toBeFocused()
+  await device.selectOption({ index: 1 })
+  await go('Schutz und Grenzen prüfen')
+  await expect(checks.first()).not.toBeChecked()
+  await expect(checks.first()).toBeFocused()
+  await page.keyboard.press('Space')
+  await go('Trennung vor Ort prüfen')
+  await expect(checks.last()).not.toBeChecked()
+  await expect(checks.last()).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(read).toBeEnabled()
+  const api = '**/api/machine/usb/configuration'
+  await page.route(
+    api,
+    async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...(await response.json()), keys: [] } })
+    },
+    { times: 1 },
+  )
+  await refresh.click()
+  await expect(modal.getByText('Keine Tastatur gefunden. Prüfe den Anschluss am Pi.')).toBeVisible()
+  await expect(device).toHaveValue('')
+  await expect(checks.first()).not.toBeChecked()
+  await expect(checks.last()).not.toBeChecked()
+  await expect(read).toBeDisabled()
+  await expect(x).toHaveValue('-100,0')
+  await expect(y).toHaveValue('-100')
+  for (const [width, height] of [
+    [320, 568],
+    [375, 812],
+    [768, 1024],
+    [740, 375],
+    [844, 390],
+    [1380, 860],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await modal.locator('.survey-content').evaluate((el) => (el.scrollTop = 0))
+    await expect.soft(read, 'read at ' + width).toBeInViewport({ ratio: 0.99 })
+    for (const element of [
+      modal,
+      modal.locator('.survey-content'),
+      modal.locator('.survey-footer'),
+    ]) {
+      expect
+        .soft(await element.evaluate((el) => el.scrollWidth - el.clientWidth), 'width at ' + width)
+        .toBeLessThanOrEqual(1)
+    }
+    await page.screenshot({ path: '../.tmp/screens/usb-key-none-' + width + '.png' })
+  }
+  await scan(page)
+  await go('Angeschlossene Tastaturen suchen')
+  await expect(device.locator('option')).toHaveCount(2)
+  await expect(device).toHaveValue('')
+  await expect(
+    modal.getByText('Liste aktualisiert. Prüfe die Tastatur und wähle sie neu aus.'),
+  ).toBeVisible()
+  await device.selectOption({ index: 1 })
+  await expect(read).toBeDisabled()
+  for (const check of await checks.all()) await check.check()
+  await expect(read).toBeEnabled()
+  await page.route(
+    api,
+    async (route) => {
+      const response = await route.fetch()
+      const old = await response.json()
+      await route.fulfill({ response, json: { ...old, epoch: old.epoch + 1 } })
+    },
+    { times: 1 },
+  )
+  await refresh.click()
+  await expect(modal.getByRole('alert')).toBeVisible()
+  await expect(read).toHaveCount(0)
+  expect(writes).toEqual([])
+  expect((await machine()).connected).toBe(false)
 })

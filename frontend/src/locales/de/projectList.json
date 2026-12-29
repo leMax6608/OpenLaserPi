@@ -1,0 +1,21 @@
+{
+  "projectSearch": "Projekte suchen",
+  "projectNewest": "Zuletzt bearbeitet",
+  "projectNames": "Name A–Z",
+  "projectFits": "Nur aktuelles Profil",
+  "projectProfileOther": "Anderes Maschinenprofil",
+  "projectNone": "Kein Projekt passt zu den Filtern.",
+  "projectSeeAll": "Alle Projekte zeigen",
+  "projectEmpty": "Noch keine gespeicherten Projekte.",
+  "projectEmptyArt": "Leere Zeichnung",
+  "projectNoArt": "Keine Vorschau",
+  "projectManage": "Projekte verwalten",
+  "projectRename": "Projekt umbenennen",
+  "projectHere": "Im Studio geöffnet",
+  "projectSaveFirst": "Dieser Tab kann deine letzten Änderungen nicht behalten. Speichere das Projekt, bevor du ein anderes öffnest.",
+  "projectReturn": "Zurück zu meiner Zeichnung",
+  "projectSearchHelp": "Ungespeicherte Zeichnungen bleiben bis zum Schließen in diesem Tab.",
+  "projectEditedHere": "Lokale Änderungen",
+  "projectSavedName": "Gespeichert · {name}",
+  "error.projectOlder": "Dieses Projekt wurde in einem anderen Fenster geändert. Prüfe die aktuelle Version und versuche es erneut."
+}

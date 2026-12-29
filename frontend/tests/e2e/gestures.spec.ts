@@ -43,7 +43,7 @@ function editor(page: Page) {
     await expect(page.locator('.studio-marquee')).toBeVisible()
     await page.mouse.up()
   }
-  return { button, go, number, field, moveTo, drag, box }
+  return { button, go, number, field, screen, moveTo, drag, box }
 }
 
 test('Drag handles produce the exact reviewed contour and process commands', async ({ page }) => {
@@ -356,4 +356,115 @@ test('Inner cuts complete all passes before the outer profile and reject touchin
     'G0 X160 Y175 S0',
     'G0 X160 Y175 S0',
   ])
+})
+
+test('Align an engraving on a blank in one drag, then undo or switch to grid only', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const { go, number, field, moveTo } = editor(page)
+  await page.goto('/#/workspace/new')
+  await go('Rechteck')
+  await number('Breite', 118)
+  await number('Höhe', 82)
+  await number('X', 57)
+  await number('Y', 85)
+  await go('Ellipse')
+  await number('X', 260)
+  await number('Y', 121)
+  const drag = async () => {
+    await moveTo(285, 146)
+    await page.mouse.down()
+    await moveTo(116.7, 126.8, 6)
+    await expect(page.locator('.studio-dimensions')).toContainText('ΔX')
+  }
+  await drag()
+  await expect(page.locator('[data-align-x="center"]')).toHaveAttribute('x1', '116')
+  await expect(page.locator('[data-align-y="center"]')).toHaveAttribute('y1', '126')
+  await page.screenshot({ path: '../.tmp/screens/alignment-de.png' })
+  await page.mouse.up()
+  await expect(page.locator('.studio-alignment')).toHaveCount(0)
+  await expect(field('X')).toHaveValue('91')
+  await expect(field('Y')).toHaveValue('101')
+  // Cross the drag threshold and return to the same aligned position.
+  await moveTo(116, 126)
+  await page.mouse.down()
+  await moveTo(148, 130, 4)
+  await moveTo(117.8, 127.6, 4)
+  await page.mouse.up()
+  await expect(field('X')).toHaveValue('91')
+  await expect(field('Y')).toHaveValue('101')
+  await go('Rückgängig')
+  await expect(field('X')).toHaveValue('260')
+  await expect(field('Y')).toHaveValue('121')
+
+  await page.keyboard.down('Alt')
+  await drag()
+  await expect(page.locator('.studio-alignment')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
+  await expect(page.locator('.studio-dimensions')).toHaveCount(0)
+
+  const setting = page.getByLabel('Kanten und Mitten beim Ziehen einrasten')
+  await go('Ansicht und Raster')
+  await expect(setting).toBeChecked()
+  await setting.uncheck()
+  await go('Anwenden')
+  await expect(page.getByRole('button', { name: 'Wiederholen', exact: true })).toBeEnabled()
+  await drag()
+  await expect(page.locator('.studio-alignment')).toHaveCount(0)
+  await page.mouse.up()
+  await expect(field('X')).toHaveValue('90')
+  await expect(field('Y')).toHaveValue('100')
+  await page.reload()
+  await go('Ansicht und Raster')
+  await expect(setting).not.toBeChecked()
+  await scan(page)
+})
+
+test.describe('Shape interiors on touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('Tap inside nested outlines or start a selection box inside a larger blank', async ({
+    page,
+  }) => {
+    await signed(page)
+    await page.goto('/#/workspace/new')
+    const { go, field, number, screen, box } = editor(page)
+    const shape = async (name: string, x: number, y: number) => {
+      await go(name)
+      await number('X', x)
+      await number('Y', y)
+    }
+    await shape('Ellipse', 112, 110)
+    await shape('Polygon', 243, 116)
+    await number('Rotation (°)', 27)
+    await go('Flip horizontally')
+    await shape('Rectangle', 45, 70)
+    await number('Width', 290)
+    await number('Height', 200)
+    const clear = async () => {
+      await page.keyboard.press('Escape')
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await expect(page.locator('[data-grip]')).toHaveCount(0)
+    }
+    const tap = async (x: number, y: number, expected: number) => {
+      await clear()
+      const pt = await screen(x, y)
+      await page.touchscreen.tap(pt.x, pt.y)
+      await expect(field('X')).toHaveValue(String(expected))
+    }
+    await tap(137, 135, 112)
+    await tap(268, 141, 243)
+    await tap(200, 201, 45)
+    // An actual stroke wins over the later, enclosing shape.
+    await tap(112, 135, 112)
+    await clear()
+    await page.keyboard.down('Shift')
+    await box(82, 91, 188, 186)
+    await page.keyboard.up('Shift')
+    await expect(field('X')).toHaveValue('112')
+    await expect(field('Width')).toHaveValue('50')
+    await scan(page)
+  })
 })

@@ -4,6 +4,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from openlaserpi.controllers.esp32 import CHANNELS
 from openlaserpi.controllers.grbl import MAX_FRAME, FieldIssue, Grbl, ReplyProblem, Report
 from openlaserpi.core import Problem, check
 
@@ -16,6 +17,8 @@ _STAGES = {
     b"$G\n": "modes",
     b"$#\n": "offsets",
 }
+_NAMED = {f"[{name}]\n".encode("ascii"): name for name in CHANNELS}
+_REPLY = re.compile(rb"(ALARM|error):([0-9]{1,5})\r?\n")
 _LEGACY = re.compile(rb"<[A-Za-z]+,(?:MPos|WPos):")
 _ERRORS = frozenset(
     {
@@ -109,6 +112,8 @@ class Readback:
     lines: int = 0
     pending: int = 0
     answered: list[str] = field(default_factory=list)
+    channel: str | None = None
+    reply: tuple[str, int] | None = None
 
     def answered_query(self) -> None:
         """Remember each validated response group at most once, without any values."""
@@ -117,6 +122,8 @@ class Readback:
 
     def begin(self, query: bytes) -> None:
         self.stage = _STAGES.get(query, "named")
+        self.channel = _NAMED.get(query)
+        self.reply = None
         self.size = self.lines = self.pending = 0
         self.kind = "silent"
 
@@ -128,6 +135,10 @@ class Readback:
         self.lines += 1
         self.pending = max(0, self.pending - len(line))
         self.kind = classify(line)
+        self.reply = None
+        # Never retain device text, including vendor-specific error messages.
+        if self.kind == "response" and (match := _REPLY.fullmatch(line)):
+            self.reply = "alarm" if match[1] == b"ALARM" else "error", int(match[2])
 
     def summary(self, cause: Problem) -> dict[str, Any] | None:
         if cause.code not in _ERRORS:
@@ -144,6 +155,12 @@ class Readback:
             "lines": self.lines,
             "baud": self.baud,
         }
+        if self.stage == "named" and self.channel in CHANNELS:
+            summary["channel"] = self.channel
+        if kind == "response" and self.reply:
+            category, number = self.reply
+            if cause.code == ("alarm" if category == "alarm" else "controllerError"):
+                summary["reply"] = {"kind": category, "number": number}
         if self.answered:
             summary["answered"] = list(self.answered)
         if (

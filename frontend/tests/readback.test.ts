@@ -44,3 +44,28 @@ it('reconstructs the allowed field and earlier stages without carrying device va
     kind: 'binary',
   })
 })
+
+it('keeps bounded error numbers and the outgoing query, never setting values or error text', () => {
+  const values = { stage: 'named', kind: 'response', baud: 115200, bytes: 10, lines: 1 }
+  const reply = { kind: 'error', number: 9 }
+  const channel = 'Laser/FullPower'
+  expect(
+    readback({ ...values, reply: { ...reply, text: 'secret' }, channel, setting: 'private' }),
+  ).toEqual({ ...values, reply, channel })
+  for (const bad of [
+    null,
+    [],
+    { kind: 'name', number: 1 },
+    { kind: 'alarm', number: '9' },
+    { kind: 'alarm', number: -1 },
+    { ...reply, number: 0.5 },
+    { ...reply, number: 100000 },
+  ]) {
+    expect(readback({ ...values, reply: bad, channel: 'Laser/FullPower=private' })).toEqual(values)
+  }
+  expect(
+    readback({ ...values, stage: 'status', channel, reply: { kind: 'alarm', number: 3 } }),
+  ).toEqual({ ...values, stage: 'status', reply: { kind: 'alarm', number: 3 } })
+  expect(readback({ ...values, kind: 'binary', reply })).toEqual({ ...values, kind: 'binary' })
+  expect(readback({ ...values, lines: 0, reply })).toEqual({ ...values, lines: 0 })
+})

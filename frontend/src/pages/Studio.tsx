@@ -43,6 +43,8 @@ import {
   X,
 } from 'lucide-react'
 import { designTypes, isProgram, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
+import { importProject, projectFile } from '../features/projectFile'
+import { acceptsIntake } from '../features/studio/intake'
 import { api, ApiError, jsonFile } from '../api/http'
 import type { Entry, Asset } from '../api/types'
 import { prepareDesign } from '../features/studio/job'
@@ -83,11 +85,27 @@ import {
   snapshot,
   withinProjectLimits,
 } from '../features/studio/model'
-import type { Design, Imported, Kind, Point, Recipe, Shape } from '../features/studio/model'
+import type {
+  Design,
+  Imported,
+  Kind,
+  Point,
+  Recipe,
+  Shape,
+  Summary,
+} from '../features/studio/model'
 
-import { localKey, readDraft, type EditorInitial, type EditStep } from '../features/studio/drafts'
+import { ProjectPicker } from '../features/studio/ProjectShelf'
+import { copiedName } from '../features/studio/projectList'
+import { validStockText as validName } from '../features/studio/materials'
+import {
+  assertStored,
+  localKey,
+  readDraft,
+  type EditorInitial,
+  type EditStep,
+} from '../features/studio/drafts'
 type TextValue = { object?: Shape; initial?: string }
-const validName = (s: string) => !!s.trim() && !s.includes('/') && !s.includes('\\')
 const keyValid = (key: string) => /^[a-zA-Z0-9_-]+$/.test(key)
 async function importFile(source: ArtworkFile | string, unit: string) {
   if (typeof source === 'string') {
@@ -112,6 +130,7 @@ export default function Studio() {
     path: viewPath,
   } = useApp()
   const [initial, show] = useState<EditorInitial>()
+  const [blocked, protect] = useState(false)
   const [error, failed] = useState(false)
   const [unit, choose] = useState<string>()
   const key = viewPath.split('/')[1],
@@ -126,6 +145,14 @@ export default function Studio() {
       let row: Entry<Design> | undefined
       const editing = key && key !== 'new' && key !== 'asset'
       const previous = studio.last.current
+      if (canOperate && previous?.dirty && previous.stored !== stored) {
+        try {
+          assertStored(sessionStorage, previous.stored, previous.project)
+        } catch {
+          protect(true)
+          return
+        }
+      }
       const cached =
         canOperate && previous?.instance === instance && previous.stored === stored
           ? previous
@@ -196,6 +223,15 @@ export default function Studio() {
       alive = false
     }
   }, [initial, action, t, key, asset, unit, stored, profile, canOperate, notify, studio, instance])
+  if (blocked)
+    return (
+      <div className="blank">
+        <Notice tone="error" alert>
+          {t('projectSaveFirst')}
+        </Notice>
+        <Button onClick={() => navigate(studio.path)}>{t('projectReturn')}</Button>
+      </div>
+    )
   return initial ? (
     <Editor initial={initial} stored={stored} />
   ) : unit === '' ? (
@@ -277,6 +313,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     else write({ object })
   }
   const [grid, configure] = useState(false)
+  const [align, setAlign] = useState(() => localStorage.getItem('studio-alignment') !== 'off')
+  function rememberAlignment(enabled: boolean) {
+    setAlign(enabled)
+    try {
+      localStorage.setItem('studio-alignment', enabled ? 'on' : 'off')
+    } catch {
+      // Keep the choice in this drawing if persistent storage is unavailable.
+    }
+  }
   const errors = useDecimalErrors()
   const [transfer, adapt] = useState(false)
   const [review, preview] = useState<'program' | 'frame' | null>(null)
@@ -286,10 +331,45 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [busy, wait] = useState(false)
   const [dxf, units] = useState<ArtworkFile>()
   const [gallery, browse] = useState(false)
+  const [picker, switcher] = useState(false)
+  function openProjects() {
+    if (busy || path || review) return
+    if (errors.invalid) return errors.focus()
+    if (headSession) openHead(undefined)
+    switcher(true)
+  }
+  function closeProjects() {
+    flushSync(() => switcher(false))
+    document.getElementById('studio-open-project')?.focus({ preventScroll: true })
+  }
+  function pickProject(next: string) {
+    if (dirty) {
+      try {
+        assertStored(sessionStorage, stored, project)
+      } catch {
+        closeProjects()
+        notify(t('projectSaveFirst'), true)
+        return
+      }
+    }
+    switcher(false)
+    navigate(next)
+  }
   const [pdf, documentFile] = useState<File>()
   const [drawing, inspect] = useState<PendingDrawing | undefined>(initial.drawing)
   const [batch, importMany] = useState<ArtworkFile[]>()
   const [importProblem, reportImport] = useState<string>()
+  useEffect(() => {
+    const request = studio.entering.current
+    if (!request || request.path !== viewPath) return
+    studio.entering.current = null
+    if (!canOperate || !online || dirty || row || !acceptsIntake(request, viewPath, instance, m)) {
+      reportImport('openContextChanged')
+      return
+    }
+    if (request.files.length === 1) documentFile(request.files[0])
+    else importMany(request.files)
+  }, [studio, viewPath, canOperate, online, dirty, row, instance, m])
   const layer = project.layers.find((l) => l.id === active) ?? project.layers[0]
   const objects = project.objects.filter((o) => selected.includes(o.id))
   const mismatch = !fitsMachine(project, m)
@@ -511,12 +591,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     }
     await exclusive(async () => {
       const updating = row && !copy
+      const valueToSave = copy
+        ? { ...project, name: copiedName(project.name, await api<Summary[]>('/projects')) }
+        : project
       let value: Entry<Design>
       try {
         value = await api<Entry<Design>>(
           updating ? '/projects/' + row.id + '?revision=' + row.revision : '/projects',
           updating ? 'PUT' : 'POST',
-          project,
+          valueToSave,
         )
       } catch (error) {
         if (
@@ -592,7 +675,20 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       return
     }
     const file = files[0]
-    if (!('id' in file) && isProgram(file.name)) {
+    if (!('id' in file) && projectFile(file.name)) {
+      if (dirty) {
+        try {
+          assertStored(sessionStorage, stored, project)
+        } catch {
+          reportImport('projectSaveFirst')
+          return
+        }
+      }
+      void exclusive(async () => {
+        const path = await importProject(file, () => mounted.current)
+        if (path && mounted.current) navigate(path)
+      })
+    } else if (!('id' in file) && isProgram(file.name)) {
       void exclusive(async () => {
         const saved = await uploadFile(file)
         if (mounted.current) navigate(libraryRoute(saved))
@@ -670,6 +766,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         key = e.key.toLowerCase()
       if (cmd && key === 'enter' && !e.shiftKey && !e.altKey) {
         if (!e.repeat) void quickReview()
+      } else if (cmd && key === 'o' && !e.shiftKey && !e.altKey) {
+        if (!e.repeat) openProjects()
       } else if (cmd && key === 's') void save()
       else if (cmd && (key === 'z' || key === 'y')) history(e.shiftKey || key === 'y')
       else if (nodes.active && !cmd) {
@@ -909,7 +1007,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             <span className="dirty" title={t('draftHelp')} aria-label={t('dirty')} role="img" />
           )}
         </div>
-        <IconButton label={t('openProject')} onClick={() => navigate('projects')}>
+        <IconButton
+          id="studio-open-project"
+          label={t('openProject')}
+          title={t('openProject') + (canOperate ? ' (' + t('guideCtrl') + '/⌘ O)' : '')}
+          aria-keyshortcuts={canOperate ? 'Control+O Meta+O' : undefined}
+          disabled={busy || !!path}
+          onClick={openProjects}
+        >
           <FolderOpen />
         </IconButton>
         {canOperate && (
@@ -949,7 +1054,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                   <span className="narrow-action">{t('import')}</span>
                 </>
               }
-              accept={designTypes + ',.pdf'}
+              accept={designTypes + ',.pdf,.json'}
               choose={receive}
             />
             <Button
@@ -964,7 +1069,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             {row && (
               <IconButton
                 label={t('saveCopy')}
-                disabled={busy || errors.invalid}
+                disabled={busy || errors.invalid || !validName(project.name)}
                 onClick={() => void save(true)}
               >
                 <CopyPlus />
@@ -1121,6 +1226,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </div>
         )}
         <Bed
+          alignment={
+            align
+              ? { stamp: layoutProps.stamp, area: layoutIssue ? undefined : layoutProps.area }
+              : undefined
+          }
           start={
             layoutProps.available &&
             !busy && (
@@ -1240,6 +1350,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           )}
         </DecimalScope.Provider>
       </div>
+      {picker && (
+        <ProjectPicker active={stored} dirty={dirty} close={closeProjects} pick={pickProject} />
+      )}
       {transfer && (
         <TargetCopy
           project={project}
@@ -1264,7 +1377,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           />
         )
       )}
-      {grid && <GridSettings project={project} change={change} close={() => configure(false)} />}
+      {grid && (
+        <GridSettings
+          align={align}
+          setAlign={rememberAlignment}
+          project={project}
+          change={change}
+          close={() => configure(false)}
+        />
+      )}
       {recipe && (
         <RecipeEditor initial={recipe} close={() => savePreset(undefined)} done={reload} />
       )}

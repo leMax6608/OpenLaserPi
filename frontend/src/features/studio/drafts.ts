@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import type { Entry } from '../../api/types'
 import type { PendingDrawing } from './vectorLayers'
+import type { Intake } from './intake'
 import { id, type Design } from './model'
 
 // Shared immutable design references keep the 40-step history bounded.
@@ -32,6 +33,7 @@ export interface EditorInitial {
 
 // One editor per signed-in shell. Do not retain previews or machine approvals.
 export interface StudioMemory {
+  entering: RefObject<Intake | null>
   path: string
   remember: (path: string) => void
   last: RefObject<(EditorInitial & { stored: string; instance: string }) | null>
@@ -58,6 +60,14 @@ export function localKey(user: string, key?: string, asset?: string) {
         : key || 'new'
   return prefix(user) + part
 }
+// Verify the actual project, not just the presence of a storage key. A
+// quota error can leave the preceding version in the same slot.
+export function assertStored(storage: Storage, stored: string, project: Design) {
+  const saved = readDraft(storage, stored)
+  if (!saved || JSON.stringify(saved.project) !== JSON.stringify(project))
+    throw new Error('Unsaved drawing')
+}
+
 // A library shortcut creates its own local drawing. Do not evict an older
 // memory-only edit if storage was disabled or the tab ran out of space.
 export function beginDraft(
@@ -70,11 +80,7 @@ export function beginDraft(
   const token = id()
   const stored = localKey(user, 'new', token)
   const previous = memory.last.current
-  if (previous?.dirty) {
-    const saved = readDraft(storage, previous.stored)
-    if (!saved || JSON.stringify(saved.project) !== JSON.stringify(previous.project))
-      throw new Error('Unsaved drawing')
-  }
+  if (previous?.dirty) assertStored(storage, previous.stored, previous.project)
   if (storage.getItem(stored) !== null || previous?.stored === stored)
     throw new Error('Duplicate draft')
   storage.setItem(stored, JSON.stringify({ project, updated: Date.now() / 1000 }))

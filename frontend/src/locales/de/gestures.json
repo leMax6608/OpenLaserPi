@@ -3,7 +3,7 @@
   "studioWidth": "Breite ändern",
   "studioHeight": "Höhe ändern",
   "studioTurn": "Drehen · Umschalttaste für 15°-Schritte",
-  "studioDragHelp": "Ziehe auf der freien Fläche einen Auswahlrahmen. Ziehe an einer Ecke zum Skalieren, an einer Kante zum Strecken und am Kreis zum Drehen. Mit der Umschalttaste drehst du in 15°-Schritten.",
+  "studioDragHelp": "Greife Rechtecke, Ellipsen und Vielecke auch innen. Für einen Auswahlrahmen ziehe auf freier Fläche oder mit Umschalt im Werkstück. Ziehe Ecken zum Skalieren, Kanten zum Strecken und den Kreis zum Drehen. Mit Umschalt drehst du in 15°-Schritten.",
   "studioPasteRemoved": "Eine oder mehrere ursprüngliche Ebenen fehlen oder sind ausgeblendet. Stelle sie vor dem Einfügen wieder her oder blende sie ein.",
   "studioChangeLimit": "Die Auswahl würde die Größen- oder Koordinatengrenzen des Projekts überschreiten.",
   "studioMultiple": "Mehrere Objekte auswählen",

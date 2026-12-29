@@ -7,15 +7,20 @@ import type { Design, Guide } from './model'
 import { round } from './model'
 export function GridSettings({
   project,
+  align,
+  setAlign,
   change,
   close,
 }: {
   project: Design
+  align: boolean
+  setAlign: (value: boolean) => void
   change: (p: Design) => void
   close: () => void
 }) {
   const { t } = useLang()
   const [p, set] = useState(project)
+  const [enabled, enable] = useState(align)
   const [guide, move] = useState<Guide>({ axis: 'X', position: 20 })
   const scale = p.unit === 'mm' ? 1 : 25.4
   return (
@@ -46,6 +51,19 @@ export function GridSettings({
         />
         {t('snapTip')}
       </label>
+      <div className="stack small-gap">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={enabled}
+            disabled={!p.snap}
+            aria-describedby="studio-align-hint"
+            onChange={(event) => enable(event.target.checked)}
+          />
+          {t('snapAlignment')}
+        </label>
+        <small id="studio-align-hint">{t('snapAlignmentHint')}</small>
+      </div>
       <h3>{t('guides')}</h3>
       {p.guides.map((g, i) => (
         <div className="row between" key={i}>
@@ -99,7 +117,8 @@ export function GridSettings({
         <Button
           variant="primary"
           onClick={() => {
-            change(p)
+            if (p !== project) change(p)
+            if (align !== enabled) setAlign(enabled)
             close()
           }}
         >

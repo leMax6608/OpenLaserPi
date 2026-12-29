@@ -7,7 +7,7 @@ type Input = (
   signal: 'approve' | 'approve-bad-query' | 'confirm' | 'release' | 'spindle' | 'drop' | 'stop',
 ) => void
 export const test = base.extend<{
-  serialRig: boolean | 'comma' | 'activity' | 'axes' | 'settings'
+  serialRig: boolean | 'comma' | 'activity' | 'axes' | 'settings' | 'rejected'
   usbRig: boolean
   rig: { address: string; signal: Input }
 }>({

@@ -10,11 +10,33 @@ With an idle simulator and an empty library, select **Create practice project** 
 
 Under **Recent files**, choose a design to edit it or a program to see its preview. Under **Recent jobs**, choose **Review** for a queued program. To hide recent items, open **Customize overview** and clear **Recent projects, jobs and files**.
 
+## Find a saved drawing
+
+Choose the folder beside the project name in Studio or press **Ctrl+O** (**⌘O** on a Mac) outside an input. Pick a thumbnail to open that drawing. Type part of a name and press Enter for a single match. Press the down arrow to focus the first available result, or Escape to keep editing. **New project** starts another drawing. Only a **Save** creates a server copy of a new drawing.
+
+The picker shows recent tab drafts separately. They remain local until saved. If the tab cannot keep your latest edits, save the current drawing on the server before switching. **Current profile only** limits the saved drawings to the active profile and version when other profiles are present. Opening a project never changes the active machine.
+
+![Switching between a compass, a sign and two imported drawings](../screenshots/open-project-de.png)
+
+Use **Manage projects** to sort, rename, copy, download or delete saved drawings. Copies take the next free number. A download contains the saved project, including its embedded assets. Preview images show visible saved artwork for identification. Review the actual toolpath and material settings again before preparing a job.
+
+![Projects with thumbnail previews and individual actions](../screenshots/projects-de.png)
+
 ## Open a file
 
-In the development build, **Overview → Open a file** saves one file in the library. You can also drop it on the overview when no job is active. Drawings open selected in Studio and compiled G-code opens in preview. Reopening the same upload reuses its file record. Changed content under the same name receives a numbered copy. Use **Files** to save several independent originals to the library.
+Choose **Overview → Open a file** or drop files on the overview when no job is active.
 
-Drop a design on the canvas to add it to the current project. A dropped G-code file goes to a separate preview and does not change the design. PDF conversion stays in Studio.
+| Your selection | What opens | What is saved |
+| --- | --- | --- |
+| One SVG, DXF, PNG, JPEG or BMP | The drawing in Studio | Original in Files |
+| Two to twelve drawings | Arrangement preview in a separate Studio drawing | Save the project after inserting the set |
+| One PDF | Local page selection in Studio | Only the chosen raster when you save the project |
+| One OpenLaserPi project (`.openlaserpi.json`) | Its own editor in Studio | A new project with a numbered name if needed |
+| One G-code, NC or GC file | The program preview | Original in Files |
+
+PDFs, programs and projects open individually. A mixed selection with one of those types is rejected as a whole. Use **Files** to store several independent originals. Uploading the same program or drawing to Files reuses an identical entry or numbers a name collision. Nothing starts automatically.
+
+In Studio, drop a graphic onto the bed to add it to the current project. A dropped project opens separately, as does a compiled program. A project import never replaces the open drawing, changes the controller or restores a previous authorization.
 
 ### Reuse artwork
 
@@ -181,6 +203,14 @@ Open the project after selecting the new machine. Choose **Adapt a copy**. Check
 Review all layers before saving. The copy keeps the original geometry. A separate override stays separate even when its layer has a new preset. Unassigned settings reset to 0% power, one pass and air off. Recheck interval, travel, orientation and origin in Studio. The original project and any previously generated programs remain independent. Recreate material test grids on the new machine. Changing a file name does not convert an exported simulation program into a USB job.
 
 ## Objects and layers
+
+Grab a rectangle, ellipse or polygon inside the shape, even when it has no fill. Visible outlines and images have priority. If shapes are nested, tap the smaller one or use the object list. To draw a selection box starting inside a blank, hold Shift or turn on **Select multiple objects** first.
+
+With the magnet on, drag until dashed lines mark matching edges or centers. The guide uses the visible geometry of a group and the measured sheet inset or the work area. The readout shows the change in X and Y in the current units. Release to place the design. **Undo** reverses the move. Check the clearance and the actual toolpath before making a job.
+
+![Centering a circle on a rectangular blank by dragging in Studio](../screenshots/alignment-de.png)
+
+Hold **Alt** or **Option** to move freely. For grid and manual guides only, clear **View and grid → Align edges and centers while dragging**. This preference stays in your browser and leaves the saved project unchanged.
 
 - Drag an object to move it. Drag a corner to scale proportionally, or drag an edge to change a single dimension when the aspect lock is off. The opposite edge stays fixed. Drag the circular handle to rotate about the center. Hold Shift to step by 15°. The inspector also accepts numeric coordinates, dimensions, angles and mirror operations. The ellipse tool makes a circle at equal width and height.
 - Click to place path nodes and finish or close the path. Text is outlined using the bundled font. Re-edit text to replace the outlines, or explicitly convert it to a path to edit individual points.
