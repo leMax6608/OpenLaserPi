@@ -192,3 +192,47 @@ for (const kind of ['axes', 'settings'] as const) {
     })
   })
 }
+
+test.describe('A rejected identity query', () => {
+  test.use({ serialRig: 'rejected' })
+  test('Keep the numeric error local and export a bounded report without assigning an unverified meaning', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const status = await setup(page, 'de')
+    const consent = page.getByLabel(/Laser und Motoren sind physisch getrennt/)
+    await consent.check()
+    const requests: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST') requests.push(new URL(request.url()).pathname)
+    })
+    await page.getByRole('button', { name: 'Controller auslesen', exact: true }).click()
+    const issue = page.locator('.usb-read-error')
+    await expect(issue).toContainText('Firmware ($I)')
+    await expect(issue.locator('code')).toHaveText('error:9')
+    await expect(issue).toContainText('Handbuch der installierten Controller-Firmware')
+    await expect(consent).not.toBeChecked()
+    await issue.locator('summary').click()
+    const saved = page.waitForEvent('download')
+    await issue.getByRole('button').click()
+    const report = JSON.parse(await readFile(await (await saved).path(), 'utf8'))
+    expect(report).toEqual({
+      version: 1,
+      baud: 115200,
+      stage: 'identity',
+      kind: 'response',
+      reply: { kind: 'error', number: 9 },
+      bytes: 9,
+      lines: 1,
+      answered: ['status'],
+    })
+    expect(requests).toEqual(['/api/machine/inspect'])
+    expect(await status()).toMatchObject({
+      connected: false,
+      state: 'disconnected',
+      inspection: false,
+    })
+    await shot(page, 'readback-code-de')
+    await scan(page)
+  })
+})

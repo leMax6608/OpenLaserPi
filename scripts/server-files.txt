@@ -91,8 +91,10 @@ backend/openlaserpi/projects/fonts/outline.ttf
 backend/openlaserpi/projects/geometry.py
 backend/openlaserpi/projects/import_groups.py
 backend/openlaserpi/projects/importers.py
+backend/openlaserpi/projects/index.py
 backend/openlaserpi/projects/paths.py
 backend/openlaserpi/projects/schema.py
+backend/openlaserpi/projects/thumbnail.py
 backend/openlaserpi/projects/vector.py
 backend/openlaserpi/safety/__init__.py
 backend/openlaserpi/safety/commission.py
@@ -183,6 +185,7 @@ docs/integrations/lightburn.md
 docs/integrations/mqtt.md
 docs/screenshots/address-de.png
 docs/screenshots/align-at-head-de.png
+docs/screenshots/alignment-de.png
 docs/screenshots/batch-de.png
 docs/screenshots/bed-offset.png
 docs/screenshots/camera-check-de.png
@@ -200,10 +203,12 @@ docs/screenshots/material-grid-de.png
 docs/screenshots/material-versions-de.png
 docs/screenshots/materials-de.png
 docs/screenshots/nodes.png
+docs/screenshots/open-project-de.png
 docs/screenshots/overview.png
 docs/screenshots/path-steps.png
 docs/screenshots/placement-de.png
 docs/screenshots/prepare-de.png
+docs/screenshots/projects-de.png
 docs/screenshots/qr-artwork-de.png
 docs/screenshots/recent-de.png
 docs/screenshots/s30-simulation-de.png

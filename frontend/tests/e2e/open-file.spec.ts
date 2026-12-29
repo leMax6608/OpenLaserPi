@@ -127,3 +127,115 @@ test('A single program opens on upload while multiple uploads leave the library 
   await expect(modal.getByRole('heading', { name: 'outline (2).gcode' })).toBeVisible()
   expect((await (await page.request.get('/api/files')).json()).total).toBe(3)
 })
+
+test('Drop two drawings together from Overview, keep zero output and cancel without replaying on refresh', async ({
+  page,
+}) => {
+  await signed(page)
+  const designs = [
+    { name: 'Tag.svg', body: vector },
+    { name: 'Plate.SVG', body: vector },
+  ]
+  const posted: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET') posted.push(new URL(req.url()).pathname)
+  })
+  await page.goto('/#/dashboard')
+  await drop(page, '.start-upload', designs)
+  const modal = page.getByRole('dialog', { name: 'Arrange files' })
+  await expect(modal.getByRole('button', { name: 'Insert 2 files' })).toBeEnabled()
+  await expect(page.locator('.design-shape')).toHaveCount(0)
+  await expect(modal).toContainText('0 %')
+  await page.keyboard.press('Escape')
+  await expect(modal).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByLabel('Project name')).toBeVisible()
+  expect(posted).toEqual(['/api/studio/import', '/api/studio/import'])
+  await page.getByRole('link', { name: 'Overview' }).click()
+  await page.locator('.start-upload input[type=file]').setInputFiles(
+    designs.map((f) => ({
+      name: f.name,
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(f.body),
+    })),
+  )
+  await modal.getByRole('button', { name: 'Insert 2 files' }).click()
+  await expect(page.locator('.design-shape')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.locator('.design-shape')).toHaveCount(0)
+  expect(posted).toEqual(Array(4).fill('/api/studio/import'))
+  expect((await (await page.request.get('/api/files')).json()).total).toBe(0)
+  expect((await (await page.request.get('/api/jobs')).json()).items).toEqual([])
+})
+
+test('Open a downloaded project directly, preserve the original and never treat JSON as a program or machine profile', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const posted: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET') posted.push(new URL(req.url()).pathname)
+  })
+  const title = page.getByLabel('Projektname')
+  const file = page.locator('.start-upload input[type=file]')
+  await page.goto('/')
+  await file.setInputFiles('../profiles/machines/simulator.json')
+  await expect(page.getByRole('alert')).toContainText('OpenLaserPi-Projekt')
+  await expect(page.locator('.start-upload')).toBeVisible()
+  await drop(page, '.start-upload', [{ name: 'Mistake.json', body: program }])
+  await expect(page.getByRole('alert')).toContainText('OpenLaserPi-Projekt')
+  await file.setInputFiles('../examples/compass.openlaserpi.json')
+  await expect(title).toHaveValue('Compass rose')
+  const saved = page.url().split('/').at(-1)
+  await title.fill('Meine Änderungen')
+  const original = await (await page.request.get('/api/projects/' + saved)).json()
+  await drop(page, 'svg.design-bed', [{ name: 'Export.JSON', body: JSON.stringify(original.data) }])
+  await expect(title).toHaveValue('Compass rose (2)')
+  await expect(page.locator('.design-shape')).toHaveCount(original.data.objects.length)
+  expect(await (await page.request.get('/api/projects/' + saved)).json()).toEqual(original)
+  await page.getByRole('button', { name: 'Projekt öffnen', exact: true }).click()
+  await page.getByRole('button', { name: 'Meine Änderungen', exact: true }).click()
+  await expect(title).toHaveValue('Meine Änderungen')
+  await drop(page, 'svg.design-bed', [
+    { name: 'Invalid.json', body: JSON.stringify({ ...original.data, objects: [{ id: 'bad' }] }) },
+  ])
+  await expect(page.getByRole('alert')).toContainText('OpenLaserPi-Projekt')
+  await expect(title).toHaveValue('Meine Änderungen')
+  expect(posted).toEqual(['/api/projects', '/api/projects', '/api/projects'])
+  expect(await (await page.request.get('/api/projects')).json()).toHaveLength(2)
+  expect((await (await page.request.get('/api/files')).json()).total).toBe(0)
+  expect((await (await page.request.get('/api/jobs')).json()).items).toEqual([])
+  expect((await (await page.request.get('/api/status')).json()).machine.profileId).toBe('simulator')
+})
+
+test('The project download opens again without overwriting the saved design or its settings', async ({
+  page,
+}) => {
+  await signed(page)
+  const headers = { 'X-OpenLaserPi': '1' }
+  const source = await (await page.request.get('/api/studio/example')).json()
+  source.layers[0].engrave.power = 3.5
+  source.layers[1].cut.power = 8
+  const created = await (await page.request.post('/api/projects', { headers, data: source })).json()
+  await page.goto('/#/projects')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download · Compass rose' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('Compass rose.openlaserpi.json')
+  const { readFile } = await import('node:fs/promises')
+  const bytes = await readFile(await file.path())
+  expect(JSON.parse(bytes.toString())).toEqual(created.data)
+  expect(bytes.length).toBeLessThan(Buffer.byteLength(JSON.stringify(created.data, null, 2)))
+  await page.getByRole('link', { name: 'Overview' }).click()
+  await page.locator('.start-upload input[type=file]').setInputFiles({
+    name: file.suggestedFilename(),
+    mimeType: 'application/json',
+    buffer: bytes,
+  })
+  await expect(page.getByLabel('Project name')).toHaveValue('Compass rose (2)')
+  const key = page.url().split('/').at(-1)
+  expect(key).not.toBe(created.id)
+  const copy = await (await page.request.get('/api/projects/' + key)).json()
+  expect(copy.data).toEqual({ ...created.data, name: 'Compass rose (2)' })
+  expect((await (await page.request.get('/api/jobs')).json()).items).toEqual([])
+})

@@ -4,6 +4,7 @@ import { ApiError, jsonFile } from '../../api/http'
 import { Button, KeyValue, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
 import { readback } from './readback'
+import { replyCode } from './diagnostic'
 import './usb.css'
 
 export function ReadIssue({ error }: { error: unknown }) {
@@ -56,8 +57,21 @@ function Report({
         {summary && (
           <>
             <div className="usb-stage">
-              {t('usbQuery.' + summary.stage)} · {summary.baud} {t('usbBaudUnit')}
+              {t('usbQuery.' + summary.stage)}
+              {summary.channel && (
+                <>
+                  {' '}
+                  <code>[{summary.channel}]</code>
+                </>
+              )}
+              {' · '}
+              {summary.baud} {t('usbBaudUnit')}
             </div>
+            {summary.reply && !!focus && (
+              <div>
+                <code>{replyCode(summary.reply)}</code> {t('usbCheckReplyCode')}
+              </div>
+            )}
             <div>
               {t(
                 summary.field

@@ -4,6 +4,14 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Drag closed shapes by their interiors and align matching centers or edges on the canvas. Hold Alt or Option to bypass snapping.
+
+- Open a saved project, pick a PDF page or arrange several designs directly from Overview. Project downloads stay compact for reimport.
+
+- Open saved artwork from Studio by thumbnail or name. Rename and number copies in Projects, and protect the latest draft when browser storage is full.
+
+- Jump to the first incomplete USB setup field, compare measured size limits, review the calculated machine range and refresh local keyboards without losing the measured corner.
+- Identify the rejected USB query by name and preserve strict numeric error or alarm codes without recording raw controller text.
 - Start with text, signs, a QR code or a library file directly on an empty bed. Create editable QR artwork offline and apply your own image engraving settings.
 - Open the private server address on another device with a locally generated QR code. Configure a trusted network on a native host with a local confirmation, a service check and recovery on startup failure.
 

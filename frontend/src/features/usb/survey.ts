@@ -50,6 +50,17 @@ export function labelFor(profile: Profile, frame?: Frame): Label {
   }
 }
 
+export const labelFields = ['name', 'manufacturer', 'model', 'variant', 'module', 'watts'] as const
+export type SurveyField = keyof Label | 'width' | 'height' | 'limits' | 'axes'
+export type SurveyNote = {
+  field: SurveyField
+  reason: 'missing' | 'invalid' | 'review'
+}
+
+export function validLabel(text: string) {
+  return !!text.trim() && text.length <= 96 && !/[/\\]|\p{Cc}/u.test(text)
+}
+
 export function draftProfile(
   report: Survey,
   label: Label,
@@ -64,23 +75,40 @@ export function draftProfile(
   const watts = label.watts.trim() ? readNumber(label.watts) : null
   const homing = limits[22] === 1
   const needsLimits = homing || limits[21] === 1
-  const error = !(width > 0 && height > 0 && width <= limits[130] && height <= limits[131])
+  const area = {
+    width: Math.min(limits[130], frame?.width ?? 5000, 5000),
+    height: Math.min(limits[131], frame?.height ?? 5000, 5000),
+  }
+  const maxWatts = 1000
+  const error = !(
+    width > 0 &&
+    height > 0 &&
+    width <= limits[130] &&
+    height <= limits[131] &&
+    width <= 5000 &&
+    height <= 5000
+  )
     ? 'surveyRange'
     : frame && (width > frame.width || height > frame.height)
       ? 'surveyFrameExceeded'
       : null
   const measured = !!checked.width && !!checked.height
-  const named = [label.name, label.model, label.manufacturer, label.module, label.variant].every(
-    (v) => v.trim().length > 0 && v.length <= 96 && !/[/\\]/.test(v),
-  )
-  const valid =
-    !!port &&
-    !report.issue &&
-    named &&
-    !error &&
-    checked.axes &&
-    (!needsLimits || checked.limits) &&
-    (watts === null || (watts > 0 && watts <= 1000))
+  const notes: SurveyNote[] = []
+  for (const field of ['width', 'height'] as const) {
+    const n = field === 'width' ? width : height
+    if (!(n > 0 && n <= area[field]))
+      notes.push({ field, reason: checked[field].trim() ? 'invalid' : 'missing' })
+  }
+  for (const field of labelFields) {
+    if (field === 'watts') {
+      if (watts !== null && !(watts > 0 && watts <= maxWatts))
+        notes.push({ field, reason: 'invalid' })
+    } else if (!validLabel(label[field]))
+      notes.push({ field, reason: label[field].trim() ? 'invalid' : 'missing' })
+  }
+  if (needsLimits && !checked.limits) notes.push({ field: 'limits', reason: 'review' })
+  if (!checked.axes) notes.push({ field: 'axes', reason: 'review' })
+  const valid = !!port && !report.issue && !error && !notes.length
   const profile: Profile = {
     version: 1,
     ...label,
@@ -109,7 +137,7 @@ export function draftProfile(
       emergencyStop: checked.feedback,
     },
   }
-  return { profile, valid, error: measured ? error : null, needsLimits }
+  return { profile, valid, notes, area, error: measured ? error : null, needsLimits }
 }
 
 // In-place completion is offered only for a basic identification form. An

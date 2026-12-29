@@ -3,6 +3,8 @@ import type { PointerEvent, WheelEvent, RefObject } from 'react'
 import type { Design, Point, Shape } from './model'
 import { snap, toggleGroup } from './model'
 import { add, subtract } from './plane'
+import { alignmentFor, movement, type Alignment, type Movement } from './alignment'
+import type { Region } from './placement'
 import { nearNode, contour, type Cursor } from './nodes'
 import type { NodeTool } from './useNodes'
 import {
@@ -36,11 +38,18 @@ type Drag = Start &
     | { mode: 'point' | 'tap' }
     | { mode: 'select'; base: string[]; opposite?: Point }
     | ({ mode: 'handle'; handle: Handle } & Selection)
-    | ({ mode: 'move'; object: Shape } & Selection)
+    | ({
+        mode: 'move'
+        object: Shape
+        references?: Alignment
+        motion?: Movement
+        stamp?: string
+      } & Selection)
   )
 type Pinch = { distance: number; center: Point; view: View; pixel: number; anchor: Point }
 interface Props {
   project: Design
+  alignment?: { stamp: string; area?: Region }
   nodes: NodeTool
   change: (p: Design) => void
   select: (keys: string[]) => void
@@ -76,6 +85,7 @@ function magnified(v: View, factor: number, at: Point, delta: Point = [0, 0]): V
 }
 export function useCanvas({
   project: p,
+  alignment,
   nodes,
   change,
   select,
@@ -169,9 +179,11 @@ export function useCanvas({
       dragging({ ...start, ...group(selected), mode: 'handle', handle: handle as Handle })
       return
     }
-    const id = target.closest('[data-object]')?.getAttribute('data-object')
-    const object = id && objects.find((o) => o.id === id)
     const extend = multiple || e.shiftKey || e.ctrlKey || e.metaKey
+    const id =
+      target.closest('[data-object]')?.getAttribute('data-object') ??
+      (!extend && target.getAttribute('data-interior'))
+    const object = id && objects.find((o) => o.id === id)
     if (!object) {
       dragging({ ...start, mode: 'select', base: extend ? selected : [] })
       return
@@ -185,7 +197,7 @@ export function useCanvas({
     if (e.pointerType === 'touch') start.pending = ids
     else select(ids)
     if (editable && ids.includes(object.id))
-      dragging({ ...start, ...group(ids), mode: 'move', object })
+      dragging({ ...start, ...group(ids), mode: 'move', object, stamp: alignment?.stamp })
     else if (start.pending) dragging({ ...start, mode: 'tap' })
   }
   function move(e: DeviceEvent) {
@@ -226,11 +238,18 @@ export function useCanvas({
     } else if (drag.mode === 'select') {
       dragging({ ...drag, opposite: moved ? at : undefined })
     } else if (drag.mode === 'move') {
-      const origin: Point = [drag.object.x, drag.object.y]
-      const end = snapped(add(origin, subtract(at, drag.at)), e.altKey)
+      if (drag.stamp !== alignment?.stamp) return cancel()
+      const references =
+        drag.references ??
+        (moved && p.snap && alignment ? alignmentFor(objects, drag.ids, alignment.area) : undefined)
+      const motion = moved
+        ? movement(p, drag.object, subtract(at, drag.at), pixel, e.altKey, references)
+        : undefined
       dragging({
         ...drag,
-        transform: moved ? translated(drag.frame, subtract(end, origin)) : undefined,
+        references,
+        motion,
+        transform: motion ? translated(drag.frame, motion.delta) : undefined,
       })
     } else if (drag.mode === 'handle') {
       dragging({
@@ -260,7 +279,7 @@ export function useCanvas({
     }
     if (!drag || drag.touch !== e.pointerId) return
     dragging(undefined)
-    if (p !== drag.source) return
+    if (p !== drag.source || (drag.mode === 'move' && drag.stamp !== alignment?.stamp)) return
     if (drag.pending) select(drag.pending)
     if (drag.mode === 'vertex' && nodes.shape && editable) {
       if (drag.target) nodes.move(drag.target, drag.cursor)
@@ -270,6 +289,9 @@ export function useCanvas({
     } else if (drag.mode === 'point' && path && editable && path.length < 5000) {
       draw([...path, snapped(point(e), e.altKey)])
     } else if ((drag.mode === 'move' || drag.mode === 'handle') && drag.transform && editable) {
+      // A tiny adjustment can snap back to exactly the same position.
+      // Keep the redo stack and the original high-precision geometry intact.
+      if (drag.mode === 'move' && drag.motion?.delta.every((d) => Math.abs(d) < 1e-8)) return
       const updated = applyTransform(p, drag.ids, drag.transform)
       if (updated) change(updated)
       else invalid()

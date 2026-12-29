@@ -29,6 +29,7 @@ export function PinFields({
           return (
             <Field label={title} key={key}>
               <input
+                data-survey={key}
                 aria-label={title}
                 aria-invalid={!!error}
                 aria-describedby={error ? 'channel-' + key : undefined}

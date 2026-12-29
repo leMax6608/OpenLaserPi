@@ -27,11 +27,13 @@ import { useApp } from '../../components/context'
 import { request } from '../../api/http'
 import { Button, IconButton } from '../../components/ui'
 import { bounds, effective, round } from './model'
+import { AlignmentLines } from './AlignmentLines'
+import type { Region } from './placement'
 import { Handles } from './Handles'
 import { NodeOverlay } from './NodeOverlay'
 import { moveNode, contour } from './nodes'
 import type { NodeTool } from './useNodes'
-import { frame, preview, rectangle } from './selection'
+import { frame, preview, rectangle, visibleShapes } from './selection'
 import { useCanvas, type View } from './useCanvas'
 import type { Design, Shape, Process, Point } from './model'
 
@@ -117,6 +119,22 @@ function PixelImage({ object: o, settings }: { object: Shape; settings: Process 
   )
 }
 
+// Place unpainted hit areas below all visible strokes and pixels. An outline
+// underneath a larger blank must remain directly selectable, even on touch.
+// Let the SVG engine use the same transformed contour as the visible object.
+const InteriorHits = memo(function InteriorHits({ project }: { project: Design }) {
+  const shapes = visibleShapes(project)
+    .filter((o) => o.kind === 'rect' || o.kind === 'ellipse' || o.kind === 'polygon')
+    .sort((a, b) => b.width * b.height - a.width * a.height)
+  return (
+    <g fill="none" stroke="none" pointerEvents="fill" aria-hidden="true" cursor="move">
+      {shapes.map((o) => (
+        <path key={o.id} data-interior={o.id} transform={objectTransform(o)} d={localPath(o)} />
+      ))}
+    </g>
+  )
+})
+
 const ObjectView = memo(function ObjectView({
   object: o,
   settings,
@@ -170,6 +188,7 @@ const ObjectView = memo(function ObjectView({
   )
 })
 interface Props {
+  alignment?: { stamp: string; area?: Region }
   headOpen: boolean
   headToggle?: () => void
   project: Design
@@ -188,6 +207,7 @@ interface Props {
 }
 export function Bed({
   project: p,
+  alignment,
   headOpen,
   headToggle,
   editSheet,
@@ -244,6 +264,7 @@ export function Bed({
   const marked = objects.filter((o) => selected.includes(o.id))
   const { pointer, drag, zoom, events } = useCanvas({
     project: p,
+    alignment,
     nodes,
     change,
     select,
@@ -448,6 +469,7 @@ export function Bed({
             vectorEffect="non-scaling-stroke"
           />
         ))}
+        {!pan && !multiple && !path && !nodes.shape && <InteriorHits project={p} />}
         {visible.map((l) => (
           <g key={l.id}>
             {objects
@@ -531,6 +553,12 @@ export function Bed({
             locked={locked}
           />
         )}
+        {drag?.mode === 'move' &&
+          drag.references &&
+          drag.motion &&
+          drag.stamp === alignment?.stamp && (
+            <AlignmentLines basis={drag.references} move={drag.motion} pixel={pixel} />
+          )}
         {marquee && (
           <rect
             className="studio-marquee"
@@ -661,9 +689,24 @@ export function Bed({
           {figure}
           {transform && (
             <output className="studio-dimensions mono">
-              {number(transform.to.width / units, '', 3)} ×{' '}
-              {number(transform.to.height / units, '', 3)} {p.unit} ·{' '}
-              {number(transform.to.angle, '', 1)}°
+              {gesture?.mode === 'move' && gesture.motion ? (
+                <>
+                  <span className={gesture.motion.x ? 'matched' : undefined}>
+                    ΔX {number(gesture.motion.delta[0] / units, '', 3)}
+                  </span>
+                  {' · '}
+                  <span className={gesture.motion.y ? 'matched' : undefined}>
+                    ΔY {number(gesture.motion.delta[1] / units, '', 3)}
+                  </span>{' '}
+                  {p.unit}
+                </>
+              ) : (
+                <>
+                  {number(transform.to.width / units, '', 3)} ×{' '}
+                  {number(transform.to.height / units, '', 3)} {p.unit} ·{' '}
+                  {number(transform.to.angle, '', 1)}°
+                </>
+              )}
             </output>
           )}
           {!headOpen &&

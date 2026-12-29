@@ -1,0 +1,359 @@
+import { useId, useState } from 'react'
+import { Check, ExternalLink } from 'lucide-react'
+import type { Profile } from '../../api/types'
+import { useApp } from '../../components/context'
+import { useLang } from '../../locales'
+import { Button, Field, KeyValue, Notice } from '../../components/ui'
+import {
+  draftProfile,
+  unmeasured,
+  labelFor,
+  labelFields,
+  type Inventory,
+  type Survey,
+  type Measurements,
+} from './survey'
+import { ReviewJump } from './ReviewJump'
+
+const blank: Measurements = {
+  width: '',
+  height: '',
+  axes: false,
+  limits: false,
+  feedback: false,
+  air: false,
+}
+
+function SurveyInput({
+  label,
+  help,
+  ...props
+}: { label: string; help?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId()
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      <input {...props} id={id} aria-describedby={help ? id + '-help' : undefined} />
+      {help && <small id={id + '-help'}>{help}</small>}
+    </div>
+  )
+}
+
+function Findings({ report: r }: { report: Survey }) {
+  const { t, number, decimal } = useLang()
+  const s = r.settings
+  const pair = (a: number, b: number, separator = ' × ') =>
+    [a, b].map((n) => (Number.isFinite(s[n]) ? decimal(s[n]) : '—')).join(separator)
+  return (
+    <>
+      <div className="survey-values">
+        <KeyValue
+          items={[
+            [t('firmware'), r.firmware],
+            [t('surveyTravel'), pair(130, 131) + ' mm'],
+            [t('surveyHoming'), t(s[22] == null ? 'unknown' : s[22] ? 'on' : 'off')],
+            [t('surveyScale'), pair(31, 30, ' … ')],
+          ]}
+        />
+      </div>
+      <details>
+        <summary>{t('usbSettingsLabel')}</summary>
+        <KeyValue
+          items={[
+            ...(r.named['Laser/FullPower'] !== undefined
+              ? [[t('surveyFullPower'), r.named['Laser/FullPower']] as [string, string]]
+              : []),
+            [t('surveyRates'), pair(110, 111, ' / ') + ' mm/min'],
+            ...(r.home
+              ? [
+                  [t('surveyHome'), r.home.map((n) => number(n, '', 3)).join(' · ') + ' mm'] as [
+                    string,
+                    string,
+                  ],
+                ]
+              : []),
+          ]}
+        />
+        <pre>
+          {Object.entries({ ...s, ...r.named })
+            .map(([k, v]) => '$' + k + '=' + v)
+            .join('\n')}
+        </pre>
+      </details>
+      {r.issue ? (
+        <Notice tone="error" alert>
+          {t('error.' + r.issue)}
+        </Notice>
+      ) : !s[22] ? (
+        <Notice>{t('surveyNoHome')}</Notice>
+      ) : null}
+    </>
+  )
+}
+
+export function SurveyResult({
+  report,
+  inventory,
+  port,
+  baud,
+  busy,
+  back,
+  save,
+}: {
+  report: Survey
+  inventory: Inventory
+  port: string
+  baud: number
+  busy: boolean
+  back: () => void
+  save: (profile: Profile, update: boolean) => void
+}) {
+  const { t, decimal } = useLang()
+  const {
+    status: {
+      machine: { profile, profileBuiltin },
+    },
+  } = useApp()
+  const completable = profileBuiltin === false && unmeasured(profile)
+  const [id, select] = useState(inventory.frames.length ? '' : 'other')
+  const defaults = (value: string) => {
+    const initial = labelFor(
+      profile,
+      inventory.frames.find((f) => f.id === value),
+    )
+    return completable ? { ...initial, name: profile.name } : initial
+  }
+  const [label, edit] = useState(() => defaults(id))
+  const [values, set] = useState(blank)
+  const frame = inventory.frames.find((f) => f.id === id)
+  const draft = draftProfile(report, label, values, port, baud, frame)
+
+  const hint = useId()
+  const next = draft.notes[0]
+  const missing = !id ? 'frame' : next?.field
+  const prompt =
+    missing === 'frame'
+      ? t('surveyActionModel')
+      : missing === 'limits'
+        ? t('surveyActionLimit')
+        : missing === 'axes'
+          ? t('surveyActionAxes')
+          : missing
+            ? t(next.reason === 'missing' ? 'surveyActionInput' : 'surveyActionInvalid', {
+                field: t(missing),
+              })
+            : ''
+  const copyName =
+    completable && label.name === profile.name ? labelFor(profile, frame).name : label.name
+  const enabled = !!id && draft.valid && !busy
+  const invalid = (key: string) =>
+    draft.notes.some((n) => n.field === key && n.reason === 'invalid')
+
+  function submit(update: boolean) {
+    if (!enabled || (update && !completable)) return
+    save(
+      update ? { ...draft.profile, notes: profile.notes } : { ...draft.profile, name: copyName },
+      update,
+    )
+  }
+
+  return (
+    <div className="survey-result">
+      <div className="survey-content stack">
+        <section className="stack small-gap" aria-label={t('surveyStatus')}>
+          <div className="row wrap survey-info">
+            <h3>{t('surveyStatus')}</h3>
+            <small className="survey-path">
+              {inventory.ports.find((dev) => dev.path === port)?.description} · {port} · {baud}
+            </small>
+          </div>
+          <Findings report={report} />
+        </section>
+        {!report.issue && (
+          <>
+            {inventory.frames.length > 0 && (
+              <div className="survey-device">
+                <Field label={t('surveyChooseVariant')}>
+                  <select
+                    data-survey="frame"
+                    required
+                    value={id}
+                    onChange={(e) => {
+                      const value = e.target.value
+                      select(value)
+                      edit(defaults(value))
+                      set(blank)
+                    }}
+                  >
+                    <option value="">{t('select')}</option>
+                    {inventory.frames.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name} · {decimal(f.watts)} W
+                      </option>
+                    ))}
+                    <option value="other">{t('surveyOther')}</option>
+                  </select>
+                </Field>
+                {frame && (
+                  <div className="survey-frame">
+                    <div>
+                      <small>{t('surveyFrame')}</small>
+                      <strong>
+                        {decimal(frame.width)} × {decimal(frame.height)} mm
+                      </strong>
+                    </div>
+                    <a target="_blank" rel="noopener noreferrer" href={frame.url}>
+                      {t('surveyModelRef')} <ExternalLink size={14} />
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
+            {id && (
+              <>
+                <section className="stack small-gap">
+                  <h3>{t('surveySize')}</h3>
+                  <small>{t(frame ? 'surveyGuide' : 'surveyOwn')}</small>
+                  <div className="survey-measures">
+                    {(['width', 'height'] as const).map((k) => (
+                      <SurveyInput
+                        key={k}
+                        label={t(k) + ' (mm)'}
+                        help={t('surveyMaximum', { value: decimal(draft.area[k]) })}
+
+                        required
+                        data-survey={k}
+                        inputMode="decimal"
+                        maxLength={14}
+                        aria-invalid={invalid(k)}
+                        value={values[k]}
+                        onChange={(e) => set({ ...values, [k]: e.target.value, axes: false })}
+                      />
+                    ))}
+                  </div>
+                  {draft.error && (
+                    <Notice tone="error" alert>
+                      {t(draft.error)}
+                    </Notice>
+                  )}
+                  <details open={!frame}>
+                    <summary>{t('surveyEdit')}</summary>
+                    <div className="form-grid">
+                      {labelFields.map((k) => (
+                        <SurveyInput
+                          key={k}
+                          label={t(k)}
+                          help={
+                            invalid(k)
+                              ? t(k === 'watts' ? 'surveyWattsInvalid' : 'surveyLabelInvalid')
+                              : k === 'watts' && !frame
+                                ? t('surveyRated')
+                                : undefined
+                          }
+
+                          value={label[k]}
+                          inputMode={k === 'watts' ? 'decimal' : 'text'}
+                          data-survey={k}
+                          maxLength={96}
+                          required={k !== 'watts'}
+                          aria-invalid={invalid(k)}
+                          readOnly={!!frame && k !== 'name' && k !== 'module'}
+                          onChange={(e) => {
+                            edit({ ...label, [k]: e.target.value })
+                            set({ ...values, axes: false })
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </details>
+                </section>
+                <section className="stack small-gap">
+                  <h3>{t('surveyReview')}</h3>
+                  <small>{t('surveyLimitReason')}</small>
+                  {(
+                    [
+                      ['limits', report.settings[22] ? 'surveyVerifyHome' : 'surveyVerifyLimits'],
+                      ['axes', 'surveyVerifyAxes'],
+                      ['air', 'surveyAir'],
+                      ['feedback', 'surveyFeedback'],
+                    ] as const
+                  ).map(([field, text]) => {
+                    const required = field === 'axes' || (field === 'limits' && draft.needsLimits)
+                    return (
+                      <label className="check" key={field}>
+                        <input
+                          type="checkbox"
+                          data-survey={field}
+                          checked={values[field]}
+                          required={required}
+                          onChange={(e) => set({ ...values, [field]: e.target.checked })}
+                        />
+                        <span>
+                          {t(text)}{' '}
+                          {required ? (
+                            '*'
+                          ) : field === 'air' ? (
+                            <small>({t('optional')})</small>
+                          ) : null}
+                        </span>
+                      </label>
+                    )
+                  })}
+                </section>
+              </>
+            )}
+          </>
+        )}
+      </div>
+      <div className="survey-footer">
+        {!report.issue && (
+          <div role="status" id={hint}>
+            {missing ? (
+              <ReviewJump field={missing} label={prompt} disabled={busy} />
+            ) : (
+              <div className="survey-ready">
+                <strong>
+                  {completable
+                    ? t('surveyUpdateName', { name: label.name })
+                    : t('surveyCopyName', { name: copyName })}
+                </strong>
+                <small>{t(completable ? 'surveyUpdateHelp' : 'surveyNext')}</small>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="row survey-buttons">
+          <Button disabled={busy} onClick={back}>
+            {t('back')}
+          </Button>
+          {!report.issue && !!id && (
+            <>
+              <Button
+                variant={completable ? 'secondary' : 'primary'}
+                disabled={!enabled}
+                aria-describedby={hint}
+                title={t('surveyCopyName', { name: copyName })}
+                onClick={() => submit(false)}
+              >
+                {t('surveySave')}
+              </Button>
+              {completable && (
+                <Button
+                  variant="primary"
+                  disabled={!enabled}
+                  aria-describedby={hint}
+                  onClick={() => submit(true)}
+                >
+                  <Check />
+                  {t('surveyUpdate')}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

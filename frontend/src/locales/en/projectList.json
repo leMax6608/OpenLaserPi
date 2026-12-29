@@ -1,0 +1,21 @@
+{
+  "projectSearch": "Search projects",
+  "projectNewest": "Recently edited",
+  "projectNames": "Name A–Z",
+  "projectFits": "Current profile only",
+  "projectProfileOther": "Other machine profile",
+  "projectNone": "No projects match your filters.",
+  "projectSeeAll": "Show all projects",
+  "projectEmpty": "No saved projects yet.",
+  "projectEmptyArt": "Empty drawing",
+  "projectNoArt": "No preview",
+  "projectManage": "Manage projects",
+  "projectRename": "Rename project",
+  "projectHere": "Open in Studio",
+  "projectSaveFirst": "This tab cannot keep your latest changes. Save this project before opening another one.",
+  "projectReturn": "Back to my drawing",
+  "projectSearchHelp": "New or unsaved drawings remain in this tab until it closes.",
+  "projectEditedHere": "Local changes",
+  "projectSavedName": "Saved · {name}",
+  "error.projectOlder": "This project was updated in another window. Check the latest version and try again."
+}

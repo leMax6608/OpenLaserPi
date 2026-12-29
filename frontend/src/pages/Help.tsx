@@ -129,6 +129,7 @@ function Shortcuts() {
   const ctrl = t('guideCtrl')
   const shift = t('guideShift')
   const commands: [string, string[]][] = [
+    ['openProject', [ctrl, 'O']],
     ['saveProject', [ctrl, 'S']],
     ['undo', [ctrl, 'Z']],
     ['redo', [ctrl, shift, 'Z']],

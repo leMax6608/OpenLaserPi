@@ -2,6 +2,28 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Pick and align shapes on the canvas · 2026-12-29
+
+On macOS arm64, 297 frontend tests, formatting, lint, type checks and production build passed. Each of Chromium, Firefox and WebKit passed 28 focused journeys. Tests covered touch selection through nested outlines, rotated and mirrored shapes, Shift selection inside a blank, dragging centers to non-grid coordinates, Alt, cancel, undo, a return to the same position, grid-only mode and persistence of that preference. Geometry tests covered shifted origins, sheet margins, mixed layers, hidden layers and oversized selections. The German canvas was inspected in a simulated session. No real machine was involved.
+
+## Open a project, PDF or set of drawings from Overview · 2026-12-29
+
+On macOS arm64, 291 frontend tests, formatting, lint, type checks and production build passed. Chromium, Firefox and WebKit each passed 45 focused journeys. Tests reopened a downloaded design under a new ID, checked that an edited tab stayed intact and rejected unrelated JSON or a program mixed with artwork. A local two-page PDF opened at the page picker without sending the source file to the server. Two dropped drawings entered a separate Studio draft with zero power and a single undo step. The desktop and phone layouts were inspected in German. No physical hardware was involved.
+
+## Find and switch saved projects in Studio · 2026-12-29
+
+On macOS arm64, 87 targeted Python tests, 288 frontend tests and 42 Studio, project, draft, account and gallery journeys per browser in Chromium and Firefox passed. The first Chromium checks identified an inaccessible button name, a narrow overflow and missing keyboard focus on dialog entry and exit. Rechecked the corrected picker, tab storage exhaustion, hidden and mirrored artwork, a concurrent rename, login expiry, read-only access and pagination. Inspected both themes, a 1420 px desktop, 768 px tablet, 844 × 390 landscape and 320 and 375 px phones. No hardware was connected.
+
+A local synthetic SQLite listing of 100 rows with 512,000 characters of image data per row took about 26 ms on the first read and under 0.01 ms for a median cached read across ten repetitions. This measures only the in-memory summary reuse and SQLite work on this Mac, excluding HTTP, thumbnail rendering, browser time and disk writes. No Pi performance claim.
+
+## Guided USB profile and local input setup · 2026-12-29
+
+On macOS arm64, 352 targeted server tests, 280 frontend tests and 32 focused journeys per browser in Chromium, Firefox and WebKit passed. After bringing in the renewed login guard, 284 frontend tests and 13 USB and device sign-in journeys in Chromium passed. Tested missing and invalid measurements, measured bounds, saving a named copy, finding a newly attached keyboard without opening a controller, retaining measurements and clearing approvals after the input list changes. Reviewed German layouts from 320 px through tablet, short landscape and 1380 px. Controller, key and machine inputs were synthetic. No real port was opened and no interlock or controller was qualified.
+
+### Rejected queries
+
+On macOS arm64, 325 targeted USB and serial tests and 285 frontend tests passed. Each of Chromium, Firefox and WebKit passed 31 focused journeys including numeric rejection of the identity query on a private terminal. The test verified one inspection request, cleared consent, the bounded export and a disconnected state. Server tests covered alarms, invalid messages, named setting failures and clearing the code before the next request. The phone report was inspected in German. Build, types, lint, formatting and exchange schemas passed. No physical port was opened.
+
 ## Create and revise a QR engraving inside Studio · 2026-12-29
 
 On macOS arm64, all 270 frontend tests, formatting, lint, type checks and production build passed. Each of Chromium, Firefox and WebKit passed 26 targeted journeys covering account access, Studio, gestures, file reuse, signs and QR artwork. A separate Chromium workflow saved, compiled, queued and completed a simulated coaster.

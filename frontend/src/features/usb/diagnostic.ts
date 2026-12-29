@@ -1,7 +1,7 @@
 import type { UsbIncident } from '../../api/types'
 import type { Translate } from '../../locales'
 
-export function replyCode(info?: UsbIncident | null) {
+export function replyCode(info?: Pick<UsbIncident, 'kind' | 'number'> | null) {
   if (!info?.kind || !Number.isInteger(info.number)) return ''
   return (info.kind === 'alarm' ? 'ALARM:' : 'error:') + info.number
 }

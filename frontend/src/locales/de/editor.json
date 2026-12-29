@@ -39,5 +39,7 @@
   "draftOutdated": "Das Original wurde geändert oder gelöscht. Beim Speichern entsteht ein neues Projekt.",
   "pixelFailed": "Bildvorschau fehlgeschlagen",
   "sourceDesign": "Ursprünglicher Entwurf",
-  "snapTip": "An Raster und Hilfslinien einrasten"
+  "snapTip": "An Raster und Hilfslinien einrasten",
+  "snapAlignment": "Kanten und Mitten beim Ziehen einrasten",
+  "snapAlignmentHint": "Bei aktivem Magneten zeigen Linien passende Kanten und Mitten. Halte Alt oder ⌥ zum freien Verschieben. Diese Wahl gilt für diesen Browser."
 }

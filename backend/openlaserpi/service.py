@@ -13,6 +13,7 @@ from openlaserpi.jobs.scheduler import Scheduler
 from openlaserpi.machine.owner import Machine
 from openlaserpi.materials.schema import seed_recipes
 from openlaserpi.plugins.catalog import Catalog
+from openlaserpi.projects.index import ProjectIndex
 from openlaserpi.system.health import health
 from openlaserpi.system.vault import Vault
 
@@ -48,6 +49,8 @@ class Service:
         self.instance = uid()
         self.sequence = 0
         self.catalog_revision = 0
+        self.projects = ProjectIndex(self.cfg.root)
+        self.project_preview = asyncio.Lock()
         self.materials_revision = 0
         self.profiles_revision = 0
         self.machine = Machine(self.db, self.cfg)

@@ -22,6 +22,7 @@ from openlaserpi.materials.schema import Collection, Process, Recipe
 from openlaserpi.projects.compiler import Compiler, pattern, processed_image
 from openlaserpi.projects.paths import label_outlines, text_paths
 from openlaserpi.projects.schema import MachineBinding, Pattern, Project, Raster
+from openlaserpi.projects.thumbnail import render_project
 from openlaserpi.projects.vector import convert
 from openlaserpi.safety.commission import identity
 from openlaserpi.service import Service
@@ -138,11 +139,41 @@ async def example(who: Reader) -> Project:
 
 
 @router.get("/projects")
-async def projects(request: Request, who: Reader):
-    return request.app.state.service.db.all("""SELECT id,name,revision,updated,owner,
-        json_extract(data,'$.machineId') machineId,json_extract(data,'$.machineBinding.revision') machineRevision,
-        json_extract(data,'$.machineBinding.profileDigest') profileDigest,json_array_length(data,'$.objects') objects,
-        json_array_length(data,'$.layers') layers FROM records WHERE kind='projects' ORDER BY updated DESC,rowid DESC""")
+async def projects(request: Request, who: Reader) -> Response:
+    svc: Service = request.app.state.service
+    payload = await svc.projects.read()
+    who.recheck(svc.db)
+    return Response(content=payload, media_type="application/json")
+
+
+@router.get(
+    "/projects/{key}/thumbnail",
+    response_class=Response,
+    responses={
+        200: {"content": {"image/png": {}}},
+        204: {"description": "No drawable artwork within the preview budget"},
+        409: {"description": "Project revision changed"},
+    },
+)
+async def project_thumbnail(request: Request, who: Reader, key: str, revision: int) -> Response:
+    """Identify a saved drawing. This is never an execution preview."""
+    svc: Service = request.app.state.service
+    # Limit gallery requests to one slot so the other stays available for
+    # preparation. Never queue whole drawings while waiting for the worker.
+    async with svc.project_preview, svc.worker:
+        who.recheck(svc.db)
+        row = svc.db.get("SELECT revision,data FROM records WHERE kind='projects' AND id=?", key)
+        check(row["revision"] == revision, "conflict", 409)
+
+        def render() -> Response:
+            image = render_project(row["data"])
+            return image_response(image) if image is not None else Response(status_code=204)
+
+        response = await finish(asyncio.to_thread(render))
+        who.recheck(svc.db)
+        current = svc.db.get("SELECT revision FROM records WHERE kind='projects' AND id=?", key)
+        check(current["revision"] == revision, "conflict", 409)
+        return response
 
 
 @router.get("/projects/{key}")
@@ -154,15 +185,18 @@ async def project(request: Request, who: Reader, key: str):
 async def create_project(request: Request, who: Operator, data: Project):
     svc: Service = request.app.state.service
     check(svc.db.get("SELECT count(*) n FROM records WHERE kind='projects'")["n"] < 500, "limit")
-    return svc.db.save("projects", uid(), data.name, data.model_dump(), who.id)
+    row = svc.db.save("projects", uid(), data.name, data.model_dump(), who.id)
+    svc.projects.invalidate()
+    return row
 
 
 @router.put("/projects/{key}")
 async def save_project(request: Request, who: Operator, key: str, revision: int, data: Project):
     check(revision >= 1, "conflict")
-    return request.app.state.service.db.save(
-        "projects", key, data.name, data.model_dump(), who.id, revision
-    )
+    svc: Service = request.app.state.service
+    row = svc.db.save("projects", key, data.name, data.model_dump(), who.id, revision)
+    svc.projects.invalidate()
+    return row
 
 
 @router.delete("/studio/{kind}/{key}")
@@ -180,6 +214,7 @@ async def remove(
         "conflict",
         409,
     )
+    svc.projects.invalidate()
     svc.db.audit(who.id, kind + ".delete", key)
     return {"ok": True}
 

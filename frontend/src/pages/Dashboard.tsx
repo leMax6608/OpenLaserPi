@@ -2,7 +2,14 @@ import { Customize } from '../features/DashboardLayout'
 import type { Layout } from '../features/DashboardLayout'
 import { HostExtensions } from '../components/Extensions'
 import { DashboardCamera } from '../features/cameras/Preview'
-import { libraryTypes, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
+import {
+  libraryTypes,
+  libraryRoute,
+  uploadFile,
+  useFileDrop,
+  batchIssue,
+} from '../features/openFile'
+import { importProject, projectFile } from '../features/projectFile'
 import { useEffect, useState, useRef } from 'react'
 import { api } from '../api/http'
 import type { Preview } from '../api/types'
@@ -185,7 +192,7 @@ function LiveBed() {
 }
 export default function Dashboard() {
   const {
-    status: { machine: m },
+    status: { machine: m, instance },
     navigate,
     studio,
     notify,
@@ -207,14 +214,33 @@ export default function Dashboard() {
   const accepts = canOperate && online && !m.job
   function open(files: File[]) {
     if (!accepts || busy) return
-    if (files.length !== 1) {
-      notify(t('fileDropOne'), true)
+    const first = files[0]
+    if (!first) return
+    if (files.length > 1 || /\.pdf$/i.test(first.name)) {
+      if (files.length > 1) {
+        const problem = batchIssue(files)
+        if (problem) {
+          notify(t(problem === 'batchTypes' ? 'fileDropOne' : problem), true)
+          return
+        }
+      }
+      const path = 'workspace/new/' + id()
+      studio.entering.current = {
+        path,
+        instance,
+        profile: m.profileId,
+        revision: m.revision,
+        files,
+      }
+      navigate(path)
       return
     }
     working(true)
     void action(async () => {
-      const file = await uploadFile(files[0])
-      if (mounted.current) navigate(libraryRoute(file))
+      const target = projectFile(first.name)
+        ? await importProject(first, () => mounted.current)
+        : libraryRoute(await uploadFile(first))
+      if (mounted.current && target) navigate(target)
     }).finally(() => working(false))
   }
   const drop = useFileDrop(accepts && !busy, open)
@@ -267,7 +293,8 @@ export default function Dashboard() {
                       {t(busy ? 'loading' : 'fileStart')}
                     </>
                   }
-                  accept={libraryTypes}
+                  accept={libraryTypes + ',.pdf,.json'}
+                  multiple
                   choose={open}
                 />
                 <small>{t('fileStartHelp')}</small>

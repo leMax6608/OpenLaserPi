@@ -46,11 +46,31 @@ Unter **Weiterarbeiten** erscheinen Entwürfe in diesem Tab vor den zuletzt gesp
 
 ![Übersicht mit einem Projekt, zwei Dateien und einem vorgemerkten Auftrag im Simulator](../screenshots/recent-de.png)
 
+## Ein anderes Projekt öffnen
+
+Klicke in Studio auf den Ordner neben dem Projektnamen oder drücke außerhalb eines Eingabefelds **⌘O** am Mac bzw. **Strg+O** unter Windows oder Linux. Wähle das Bild aus oder tippe einen Teil des Namens ein. Bei einem einzigen Treffer reicht Enter. Mit der Pfeiltaste nach unten gelangst du zum ersten verfügbaren Eintrag. Esc bringt dich zurück zur Zeichnung.
+
+![Im Studio zwischen vier Projekten wechseln](../screenshots/open-project-de.png)
+
+**Neues Projekt** beginnt einen eigenen Entwurf. Bei Platzmangel im Browser speicherst du erst die aktuelle Zeichnung auf dem Server. Sind Projekte für andere Maschinen vorhanden, kannst du **Nur aktuelles Profil** einschalten. Das Öffnen eines Projekts wechselt die Maschine nie automatisch.
+
+Unter **Projekte verwalten** kannst du umbenennen, nummerierte Kopien erstellen, herunterladen und löschen. Vorschaubilder und Downloads zeigen den gespeicherten Stand. Entwürfe im Tab bleiben lokal. Prüfe für den Auftrag immer die tatsächlichen Fahrwege und Materialwerte.
+
 ## Eine Datei öffnen
 
-Wenn kein Auftrag läuft, wähle auf der **Übersicht → Datei öffnen** oder ziehe eine Datei in die Übersicht. Im Entwicklungsstand landet eine Zeichnung direkt ausgewählt im Studio. Ein fertiges Programm wie eine `.nc`-Datei öffnet sich in der Vorschau. Beides wird unter **Dateien** abgelegt. Gleicher Name und Inhalt öffnen einen vorhandenen Upload erneut. Bei verändertem Inhalt bekommt die neue Datei einen Zusatz wie `(2)`.
+Wenn kein Auftrag läuft, wähle **Übersicht → Datei öffnen** oder ziehe Dateien in die Übersicht.
 
-Im Studio kannst du SVG, DXF oder ein Bild direkt in die Zeichnung ziehen. Abgelegter G-Code öffnet sich getrennt in der Vorschau. PDF-Seiten wählst du über **Entwurf importieren** aus. Unter **Dateien** kannst du mehrere Originaldateien gleichzeitig speichern.
+| Deine Auswahl | Was sich öffnet | Was gespeichert wird |
+| --- | --- | --- |
+| Eine SVG-, DXF-, PNG-, JPEG- oder BMP-Datei | Zeichnung in Studio | Original unter Dateien |
+| Zwei bis zwölf Zeichnungen | Anordnung in einem neuen Entwurf | Nach dem Einfügen selbst als Projekt speichern |
+| Eine PDF | Seitenauswahl im Browser | Beim Speichern nur das gewählte Rasterbild |
+| Ein OpenLaserPi-Projekt (`.openlaserpi.json`) | Eigenes Projekt in Studio | Neue Kopie, bei gleichem Namen nummeriert |
+| G-Code, NC oder GC | Programmvorschau | Original unter Dateien |
+
+Öffne PDFs, Programme und Projekte einzeln. Bei einer gemischten Auswahl mit einem dieser Formate bricht der gesamte Import ab. Unter **Dateien** kannst du mehrere Originaldateien gleichzeitig speichern. Gleicher Name und Inhalt öffnen einen vorhandenen Upload erneut. Bei verändertem Inhalt bekommt die neue Datei einen Zusatz wie `(2)`.
+
+Im Studio kannst du SVG, DXF oder ein Bild direkt in die Zeichnung ziehen. Abgelegter G-Code öffnet sich getrennt in der Vorschau, ein Projekt als eigene Kopie. Die aktuelle Maschine bleibt ausgewählt. Ein Import startet keinen Auftrag.
 
 ### Motive wiederverwenden
 
@@ -144,6 +164,16 @@ Die Werte im Bild sind reine Simulationsdaten. Stelle Tempo und Leistung für de
 Teilen sich vorhandene Motive eine Ebene, markiere einen Teil davon und wähle **Nur Auswahl gravieren** oder **Nur Auswahl schneiden**. Die übrigen Objekte behalten ihre bisherigen Einstellungen. **Rückgängig** führt die Ebene wieder zusammen.
 
 ![Schrift auf einem gedrehten Rechteck im Simulator](../screenshots/label-de.png)
+
+## Mit der Maus oder dem Finger ausrichten
+
+Greife ein Rechteck, eine Ellipse oder ein Vieleck direkt in der Form. Konturen und Bilder haben Vorrang. Bei verschachtelten Formen kannst du die kleinere innen greifen oder die Objektliste verwenden. Halte zum Aufziehen eines Auswahlrahmens im Werkstück die Umschalttaste gedrückt oder aktiviere **Mehrere Objekte auswählen**.
+
+Mit eingeschaltetem Magneten rasten Kanten und Mittelpunkte beim Ziehen ein. Gestrichelte Linien zeigen die Ausrichtung am Motiv, Materialrand oder Arbeitsbereich. ΔX und ΔY geben den Verschiebeweg an. Lass los, um die Zeichnung abzulegen. **Rückgängig** nimmt die Verschiebung in einem Schritt zurück. Prüfe Abstände und Fahrwege vor der Bearbeitung.
+
+![Die Mitte des Kreises rastet beim Ziehen auf der Mitte des Rechtecks ein](../screenshots/alignment-de.png)
+
+Für freies Verschieben halte Alt oder ⌥ gedrückt. Möchtest du nur Raster und eigene Hilfslinien nutzen, entferne unter **Ansicht und Raster** das Häkchen bei **Kanten und Mitten beim Ziehen einrasten**. Deine Wahl bleibt in diesem Browser gespeichert.
 
 ## Konturen bearbeiten
 

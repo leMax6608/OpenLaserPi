@@ -41,6 +41,14 @@ Local point pairs use the unit square, Y up. Mirror about local axes before scal
 
 GET and POST `/api/projects` list summaries or store a document. GET and PUT `/api/projects/{id}` read an entry or replace its data. PUT and DELETE require the current revision as a query parameter. Delete via `/api/studio/projects/{id}`. The entry wrapper supplies owner, revision and update time outside the portable document. A project can be stored while incompatible with the active machine.
 
+### Project gallery
+
+Use the authenticated `GET /api/projects` listing for IDs, revisions, names, timestamps, profile binding and layer and object counts. The server reads a consistent SQLite snapshot in a worker and keeps only the encoded summaries of up to 500 projects in memory. Creation, replacement, deletion and restoration invalidate this list. An edit during an existing request can still return the earlier snapshot to that caller. Clients refresh on catalog changes.
+
+`GET /api/projects/{id}/thumbnail?revision={revision}` requires read access. Expect a private, non-cacheable 216 × 144 RGB PNG for a matching revision. A stale revision yields HTTP 409, a deleted project 404 and no drawable art 204. The server checks authorization and revision again after rendering. One preview runs at a time. No thumbnail is saved to disk. The browser requests images lazily for at most 12 visible records per page.
+
+The drawing fits the transformed bounding boxes of visible objects. Rectangles, polylines, text outlines and approximated ellipses use engraving or cutting colors. Embedded images use their grayscale pixels, mirrored and rotated as in Studio. An upper bound of eight million expanded raster samples prevents excessive repeated tiles. An over-budget preview also returns 204. This representation omits travel, process passes, the material sheet and machine position. Use `POST /api/studio/preview` to review the toolpath.
+
 ### QR artwork
 
 Studio saves a QR code as an ordinary version 1 `image` shape. The `source` marker `OpenLaserPi QR v1` and plain `text` allow the editor to rebuild it. Trimmed content is limited to 120 UTF-8 bytes. Treat these fields as untrusted project data. The compiler always uses the stored grayscale raster. It never follows links or interprets the text as commands.

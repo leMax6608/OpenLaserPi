@@ -40,7 +40,7 @@ export function ArtworkGallery({ available, close, insert }: Props) {
             <Search aria-hidden="true" />
             <input
               type="search"
-              autoFocus
+              data-dialog-focus="keyboard"
               maxLength={150}
               value={search}
               placeholder={t('search')}

@@ -582,6 +582,20 @@ i.engrave {
 .design-handles [data-grip='rotate']:active {
   cursor: grabbing;
 }
+.studio-alignment {
+  stroke: var(--focus);
+  fill: var(--surface);
+}
+.studio-alignment line {
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
+}
+.studio-dimensions .matched {
+  color: var(--accent-strong);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .studio-dimensions {
   position: absolute;
   bottom: 10px;

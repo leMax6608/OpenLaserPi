@@ -135,6 +135,14 @@ export function Modal({
     const el = ref.current!
     dismissSuccess?.()
     el.showModal()
+    // React autofocus runs while a native dialog is still hidden. Only
+    // opt-in text fields may move focus after the dialog is actually open.
+    const input = el.querySelector<HTMLElement>('[data-dialog-focus]')
+    if (
+      input &&
+      (input.dataset.dialogFocus === 'always' || !window.matchMedia('(pointer:coarse)').matches)
+    )
+      input.focus({ preventScroll: true })
     return () => el.close()
   }, [dismissSuccess])
   return (

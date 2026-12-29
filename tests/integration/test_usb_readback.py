@@ -378,3 +378,76 @@ def test_partial_results_never_export_identity_or_issue_an_extra_command(
     )
     assert link.sent == [b"?", b"$I\n", b"$$\n"]
     assert link.closed
+
+
+@pytest.mark.parametrize(
+    ("payload", "cause", "kind", "number"),
+    [
+        (b"ALARM:2\r\n", "alarm", "alarm", 2),
+        (b"error:9\n", "controllerError", "error", 9),
+        (b"error:65535\r\n", "controllerError", "error", 65535),
+    ],
+)
+def test_diagnostics_present_a_numeric_reply_without_guessing_a_dialect(
+    diagnostic_client, monkeypatch, payload, cause, kind, number
+):
+    client, body = diagnostic_client
+    link = Wire(reply=payload)
+    monkeypatch.setattr(serial.serial, "Serial", lambda **kw: link)
+    response = client.post("/api/machine/inspect", json=body)
+    detail = response.json()
+    assert detail["code"] == cause
+    assert detail["usb"] == dict(
+        stage="status",
+        kind="response",
+        reply={"kind": kind, "number": number},
+        baud=115200,
+        lines=1,
+        bytes=len(payload),
+    )
+    assert link.sent == [b"?"] and link.closed
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        b"error:9 private\n",
+        b"error:123456\n",
+        b"error:09\nsecret\n",
+        b"error:9",
+        b"error:9\r\r\n",
+        b"ALARM:-1\n",
+        b"ok\n",
+        b"error: secret\n",
+    ],
+)
+def test_arbitrary_replies_never_become_shareable_numbers(invalid):
+    record = Readback(115200)
+    record.begin(b"[secret]\n")
+    record.received(invalid)
+    record.complete(invalid)
+    for reason in ("controllerError", "alarm", "badFrame"):
+        summary = record.issue(Problem(reason)).context["usb"]
+        assert "channel" not in summary and "reply" not in summary
+    assert "secret" not in repr(asdict(record))
+
+
+def test_only_the_requested_extension_is_named_and_evidence_resets():
+    record = Readback(115200)
+    record.begin(b"[Laser/FullPower]\n")
+    line = b"$Radio/Mode=private\n"
+    record.received(line)
+    record.complete(line)
+    summary = record.issue(Problem("espReport")).context["usb"]
+    assert summary["stage"] == "named" and summary["channel"] == "Laser/FullPower"
+    assert "private" not in repr(asdict(record))
+    record.begin(b"[Radio/Mode]\n")
+    record.received(b"error:10\n")
+    record.complete(b"error:10\n")
+    assert record.issue(Problem("controllerError")).context["usb"]["reply"]["number"] == 10
+    assert "reply" not in record.issue(Problem("alarm")).context["usb"]
+    record.begin(b"$I\n")
+    record.received(b"ok\n")
+    record.complete(b"ok\n")
+    summary = record.issue(Problem("controllerError")).context["usb"]
+    assert "channel" not in summary and "reply" not in summary

@@ -4,7 +4,7 @@
   "usbReportDetails": "Diagnostic details",
   "usbReportCounts": "{bytes} bytes received · {lines} complete lines",
   "usbSaveReport": "Save USB report",
-  "usbReportPrivacy": "Includes query steps, field category, reply format, counts and baud rate. No port names, serial numbers or raw replies.",
+  "usbReportPrivacy": "Shows read steps, reply format, counts and baud rate. May include a setting name or an alarm or error code. Omits ports, serial numbers, setting values and raw replies.",
   "usbQuery.greeting": "Startup message",
   "usbQuery.status": "Status (?)",
   "usbQuery.identity": "Firmware ($I)",
@@ -66,5 +66,6 @@
   "usbField.output": "This step needs feed and spindle values together (FS). Check which status fields the controller supports.",
   "usbField.extension": "The controller returned a status extension unsupported for control. Check the exact firmware variant.",
   "usbSettingFormat": "A setting could not be read unambiguously. Check the controller type and firmware. Leave the settings unchanged.",
-  "usbQueryAtFault": "Last controller query"
+  "usbQueryAtFault": "Last controller query",
+  "usbCheckReplyCode": "Look up this code in the documentation for the installed firmware."
 }

@@ -9,6 +9,8 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Responsive control surface, original branding and CI
 
 ### B · Control
+- [x] Show numeric errors for isolated queries and identify rejected ESP32 extension names without storing device text
+- [x] Guide USB profile and local input review with field-level feedback and passive keyboard refresh
 - [x] Machine profiles, read-only USB inspection, simulated controls and interlocks
 - [x] Add and select custom profiles in one step, revise disconnected lasers and complete an empty profile from a reviewed survey
 - [x] One-tap step selection, separate homing, unit conversion and profile-specific motion limits
@@ -25,6 +27,9 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Version-specific S30 Grbl_Esp32 queries and XY fixture tests with synthetic values
 
 ### C · Studio
+- [x] Align edges and centers as a group while dragging, with touch selection inside simple shapes and an independent grid-only preference
+- [x] Open a project, a local PDF or an arrangement of drawings directly from Overview without replacing existing edits
+- [x] Open a project from Studio with keyboard search, revision-checked previews, local draft protection and direct renaming in Projects
 - [x] Start a drawing directly on the bed and create editable QR engravings with local raster presets
 - [x] Design editing, imports, projects and deterministic transforms
 - [x] Fit text to rectangular and elliptical signs, preview outlines and separate selected engraving from the cut
