@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Preinstalled WebKit dependencies · 2026-12-29
+
+On macOS arm64, actionlint, the Playwright version pairing test and the referenced browser executable check passed. The published v1.66.1-noble OCI index and its Linux amd64 manifest matched their SHA-256 digests. The actual Playwright listing split into 99 and 94 unique WebKit cases. This listing is a coverage check, not execution evidence. A runner from [the previous workflow](https://github.com/leMax6608/OpenLaserPi/actions/runs/52605519882) spent over 20 minutes in the dependency installation step. The new image needs a Linux runner for execution. The local host has no Docker runtime.
+
 ## Protect local work on reload and recovery · 2026-12-29
 
 On macOS arm64, 308 frontend tests, TypeScript, Vite, ESLint and five focused Chromium cases passed. Expanded the destructive restore scenario using an isolated simulator with an evicted tab backup. WebKit exercised the interrupted and normal restore, successful sign-in, failed reload precondition, direct return to the drawing and explicit reload after save. The locale checks and changed-file lint passed after the final wording changes. These checks did not restore or change a production account or device.
