@@ -15,6 +15,8 @@ Mit OpenLaserPi entwirfst du Werkstücke im Browser, legst eigene Werte für Sch
 
 Alternativ kannst du [direkt auf dem Pi installieren](installation.md#auf-dem-raspberry-pi) oder im Entwicklungsstand nach Alpha 1 [ein Image direkt in Setup erstellen](speicherkarte.md).
 
+[OpenLaserPi auch auf dem Handy öffnen](installation.md#auf-dem-handy-öffnen)
+
 ## Ohne Raspberry Pi ausprobieren
 
 Für die lokale Entwicklung brauchst du Git, Make, Python 3.12, uv 0.14.0, Node.js 24.24.0 und pnpm 11.25.0.

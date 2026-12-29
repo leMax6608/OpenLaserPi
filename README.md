@@ -26,7 +26,7 @@ Create your local administrator account, select **Simulation** and open **Help â
 ## Features
 
 - Draw shapes and text in [Studio](docs/getting-started/studio.md) or import a bitmap. [Split SVG colors and DXF layers](docs/getting-started/studio.md#assign-colors-or-layers) into engraving and cutting operations.
-- [Make name tags](docs/getting-started/studio.md#make-name-tags) from a column of names, including the lettering, mounting holes and cut paths.
+- [Make name tags](docs/getting-started/studio.md#make-name-tags) from a column of names, add mounting holes or [engrave a QR code](docs/getting-started/studio.md#engrave-a-qr-code).
 - Keep separate **Cut** and **Engrave** settings for each [material and thickness](docs/getting-started/studio.md#material-workflow).
 - Preview G-code, including [compatible LightBurn exports](docs/integrations/lightburn.md), and check bounds before each job.
 - Inspect planned moves and original G-code, monitor a job and review its history.

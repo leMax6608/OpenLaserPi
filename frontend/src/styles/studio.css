@@ -189,6 +189,7 @@
   overflow: auto;
 }
 .drawing-viewport {
+  container-type: inline-size;
   min-height: 180px;
   position: relative;
   flex: 1;
@@ -284,6 +285,26 @@
 }
 .inspector .row.small-gap .btn {
   font-size: 0.875rem;
+}
+.inspector .layer-actions {
+  flex-wrap: nowrap;
+}
+.inspector .layer-actions .btn:first-child {
+  padding-inline: 3px;
+  gap: 4px;
+  line-height: 1.15;
+}
+.inspector .layer-actions .spacer {
+  flex-basis: 0;
+}
+@media (min-width: 761px) and (max-width: 920px) {
+  .inspector .layer-actions .icon {
+    flex-basis: 32px;
+    width: 32px;
+  }
+}
+.sheet-action-narrow {
+  display: none;
 }
 .inspector input:not([type='checkbox'], [type='range']),
 .inspector select {
@@ -770,10 +791,8 @@ i.engrave {
     min-width: 110px;
   }
   .studio-actions {
+    container: studio-bar / inline-size;
     justify-content: flex-start;
-  }
-  .studio-actions .btn:not(.icon) {
-    flex-grow: 1;
   }
 }
 
@@ -825,7 +844,7 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
   .studio-actions > .btn:not(.icon) {
     order: 2;
     flex: 1 0 auto;
-    font-size: clamp(0.85rem, 3.8vw, 0.94rem);
+    font-size: clamp(0.86rem, 3.6cqi, 0.94rem);
     padding-inline: 4px;
     min-height: 40px;
   }
@@ -871,25 +890,153 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
     bottom: calc(68px + env(safe-area-inset-bottom));
   }
 }
-@media (max-width: 455px) {
-  .studio-actions > .btn:not(.icon) .lucide {
-    display: none;
+/* Use usable width after padding and any non-overlay scrollbar. Leave
+   space for the longer German label when an empty sheet becomes a drawing. */
+@media (max-width: 760px) {
+  @container studio-bar (max-width: 510px) {
+    .studio-actions > .btn:not(.icon) .lucide {
+      display: none;
+    }
+  }
+  @container studio-bar (max-width: 394px) {
+    .sheet-action-narrow {
+      display: inline;
+    }
+    .sheet-action-long {
+      display: none;
+    }
+    .studio-actions > .btn:not(.icon) {
+      padding-inline: 2px;
+    }
+  }
+  @container studio-bar (max-width: 318px) {
+    .studio-actions > .btn:not(.icon) {
+      padding-inline: 1px;
+      font-size: 0.85rem;
+    }
   }
 }
-@media (max-width: 350px) {
+@media (max-width: 375px) {
   .studio-actions {
     padding-inline: 5px;
+    gap: 2px;
   }
-  .studio-actions > .btn:not(.icon) {
-    padding-inline: 2px;
+  .studio-actions:has(.studio-dock)::after {
+    margin-bottom: -2px;
+  }
+  .studio-actions > .icon {
+    flex-basis: clamp(28px, 9.5cqi, 35px);
+    width: clamp(28px, 9.5cqi, 35px);
+  }
+  .studio-actions .project-id {
+    flex-basis: 73px;
+    min-width: 73px;
   }
 }
 
-@media (max-width: 380px) {
+/* Keep all tools reachable in reading order on narrow screens. */
+@media (max-width: 530px) {
+  .drawing-tools {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px;
+    padding: 3px;
+  }
+  .drawing-tools .tool-set {
+    display: contents;
+  }
   .drawing-tools .icon {
-    width: clamp(24px, calc((100vw - 27px) / 11), 31px);
-    flex-basis: clamp(24px, calc((100vw - 27px) / 11), 31px);
-    padding-inline: 3px;
+    flex: 0 0 calc((100% - 13px) / 7);
+    max-width: 52px;
+    min-height: 40px;
+    padding: 4px;
+  }
+}
+@media (min-width: 761px) {
+  .drawing-tools {
+    overflow-y: auto;
+    min-height: 0;
+    scrollbar-width: thin;
+    padding-inline: 4px;
+  }
+  .drawing-tools .tool-set {
+    flex-shrink: 0;
+  }
+}
+@media (min-width: 761px) and (max-height: 765px) {
+  .drawing-tools,
+  .drawing-tools .tool-set {
+    gap: 1px;
+  }
+  .drawing-tools {
+    padding-block: 5px;
+  }
+  .drawing-tools .tool-set {
+    padding-block: 3px;
+    margin-block: 1px;
+  }
+  .drawing-tools .icon {
+    min-height: 34px;
+    flex-basis: 34px;
+  }
+}
+
+.studio-start {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 50px);
+  background: var(--surface);
+  color: var(--muted);
+  padding: 15px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.94rem;
+  text-align: center;
+}
+.studio-start > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  gap: 6px;
+}
+.studio-start .btn {
+  padding: 9px 13px;
+  flex-direction: column;
+  min-width: 85px;
+  gap: 6px;
+}
+.studio-start .lucide {
+  color: var(--accent-strong);
+  width: 20px;
+  height: 20px;
+}
+@container (max-width: 480px) {
+  .studio-start {
+    max-width: calc(100% - 56px);
+    width: min(315px, 100%);
+    gap: 10px;
+    padding: 12px;
+  }
+  .studio-start > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio-start .btn {
+    min-width: 0;
+    padding: 7px 4px;
+    flex-direction: row;
+    min-height: 42px;
+    font-size: 0.9rem;
+  }
+  .studio-start .lucide {
+    width: 17px;
+    height: 17px;
   }
 }
 

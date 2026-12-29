@@ -3,6 +3,7 @@
 A check means there is an implementation and recorded software evidence. See the [validation matrix](docs/development/validation.md) before relying on any target.
 
 ### A · Foundation
+- [x] Local sign-in QR codes and a guarded, reversible network configuration helper for native hosts
 - [x] Local build, versioned storage, access control, two-step bilingual setup and diagnostics
 - [x] GRBL protocol, single owner, safe simulator and failure injection
 - [x] Responsive control surface, original branding and CI
@@ -24,6 +25,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Version-specific S30 Grbl_Esp32 queries and XY fixture tests with synthetic values
 
 ### C · Studio
+- [x] Start a drawing directly on the bed and create editable QR engravings with local raster presets
 - [x] Design editing, imports, projects and deterministic transforms
 - [x] Fit text to rectangular and elliptical signs, preview outlines and separate selected engraving from the cut
 - [x] Plan with a disconnected profile, preview proportional reductions and restore selection on undo

@@ -4,6 +4,9 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Start with text, signs, a QR code or a library file directly on an empty bed. Create editable QR artwork offline and apply your own image engraving settings.
+- Open the private server address on another device with a locally generated QR code. Configure a trusted network on a native host with a local confirmation, a service check and recovery on startup failure.
+
 - Insert artwork from the file library without downloading it. Select across pages, paste images and find space for successive drawings.
 - Assign SVG colors and DXF layers to cutting or engraving at import, leave out guides and insert the result in one step.
 - Identify which query failed while connecting or rechecking a USB controller. Show operators the same redacted diagnostic report as the standalone inspection.

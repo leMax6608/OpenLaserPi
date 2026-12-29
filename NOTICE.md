@@ -6,6 +6,7 @@ The [MIT license](LICENSE) applies to original OpenLaserPi code, documentation a
 
 - Inter font software (the browser variable font and the Studio outline font) is supplied under the SIL Open Font License 1.1. See [the full notice](backend/openlaserpi/projects/fonts/OFL.txt).
 - React, React DOM and Scheduler are MIT licensed. Lucide icons are distributed under their ISC and MIT notices. The static server serves [these notices](frontend/public/third-party.txt) at /third-party.txt.
+- uqr 0.1.3 (MIT) generates QR codes in the browser. See the [packaged notice](frontend/public/third-party.txt). jsQR 1.4.0 (Apache-2.0) is used only to test decoding.
 - PDF.js (Copyright 2024 Mozilla Foundation) is Apache-2.0 licensed. The browser loads the unmodified library and worker on demand. See the [packaged license](frontend/public/third-party.txt).
 - Server wheels are installed with the native installer or inside the container. Their license files remain in the distribution metadata. Runtime review for the initial alpha follows.
 

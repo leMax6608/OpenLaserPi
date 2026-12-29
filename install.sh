@@ -118,7 +118,7 @@ if [[ ! -f $dest/ready ]]; then
         install -D -m 0644 "$file" "$dest/$file"
     done < "$dest/SHA256SUMS"
     (cd "$dest" && sha256sum --check --quiet SHA256SUMS)
-    chmod 0755 "$dest/deployment/raspberry-pi/usb_setup.py"
+    chmod 0755 "$dest/deployment/raspberry-pi/usb_setup.py" "$dest/deployment/raspberry-pi/network.sh"
     echo OLP_STAGE=runtime
     pins="$dest/deployment/requirements.txt"
     if [[ -n $offline ]]; then pins="$wheels/requirements.txt"; fi

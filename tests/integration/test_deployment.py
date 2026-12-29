@@ -37,6 +37,7 @@ def test_installer_shell_syntax():
         "install.sh",
         "uninstall.sh",
         "deployment/raspberry-pi/maintenance.sh",
+        "deployment/raspberry-pi/network.sh",
         "deployment/raspberry-pi/runtime.sh",
         "scripts/test_linux.sh",
         "scripts/check_ha.sh",

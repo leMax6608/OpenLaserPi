@@ -1,3 +1,5 @@
+import { isQrArtwork } from '../features/studio/qrArtwork'
+import { CodeDialog } from '../features/studio/CodeDialog'
 import { flushSync } from 'react-dom'
 import { useReviewWindow } from '../features/useReviewWindow'
 import {
@@ -34,6 +36,7 @@ import {
   Save,
   Square,
   Tag,
+  QrCode,
   Type,
   Undo2,
   Upload,
@@ -268,6 +271,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [recipe, savePreset] = useState<Recipe>()
   const [text, write] = useState<TextValue>()
   const [signs, makeSigns] = useState<string>()
+  const [qr, codeDialog] = useState<{ object?: Shape }>()
+  function editArtwork(object: Shape) {
+    if (isQrArtwork(object)) codeDialog({ object })
+    else write({ object })
+  }
   const [grid, configure] = useState(false)
   const errors = useDecimalErrors()
   const [transfer, adapt] = useState(false)
@@ -785,6 +793,10 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     if (drawing) {
       inspect(undefined)
       show('layers')
+    } else if (qr) {
+      codeDialog(undefined)
+      show(qr.object ? 'objects' : 'layers')
+      notify(t('qrSaved'))
     } else if (signs !== undefined) {
       makeSigns(undefined)
       write(undefined)
@@ -959,13 +971,20 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               </IconButton>
             )}
             <Button
-              aria-label={t(available ? 'placeTitle' : 'sheetTitle')}
+              aria-label={available ? t('placeTitle') : undefined}
               title={t(placeIssue ?? (available ? 'placeTitle' : 'sheetTitle'))}
               disabled={!!placeIssue || busy || !!path}
               onClick={() => place(available ? 'single' : 'sheet')}
             >
               {available ? <Move /> : <Ruler />}
-              {t(available ? 'placeShort' : 'sheetTitle')}
+              {available ? (
+                t('placeShort')
+              ) : (
+                <>
+                  <span className="sheet-action-long">{t('sheetTitle')}</span>
+                  <span className="sheet-action-narrow">{t('startSheet')}</span>
+                </>
+              )}
             </Button>
             <Button
               aria-label={t('frameStudio')}
@@ -1102,11 +1121,35 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </div>
         )}
         <Bed
+          start={
+            layoutProps.available &&
+            !busy && (
+              <div className="studio-start">
+                <span>{t('startHint')}</span>
+                <div role="group" aria-label={t('startCreate')}>
+                  <Button aria-label={t('startText')} onClick={() => write({})}>
+                    <Type />
+                    {t('startType')}
+                  </Button>
+                  <Button aria-label={t('startSign')} onClick={() => makeSigns('')}>
+                    <Tag />
+                    {t('startTag')}
+                  </Button>
+                  <Button aria-label={t('startQR')} onClick={() => codeDialog({})}>
+                    <QrCode />
+                    {t('qrTitle')}
+                  </Button>
+                  <Button aria-label={t('startFiles')} onClick={() => browse(true)}>
+                    <Images />
+                    {t('files')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }
           headOpen={headOpen}
           headToggle={headAvailable && !path ? toggleHead : undefined}
-          editText={
-            canOperate && !busy && !errors.invalid ? (object) => write({ object }) : undefined
-          }
+          editArtwork={canOperate && !busy && !errors.invalid ? editArtwork : undefined}
           editSheet={
             canOperate && !mismatch && !busy && !path && !errors.invalid
               ? () => place('sheet')
@@ -1155,6 +1198,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           >
             <Tag />
           </IconButton>
+          <IconButton
+            label={t('qrTitle')}
+            title={t(layoutIssue || 'qrTitle')}
+            disabled={!layoutProps.available || busy || !!path}
+            onClick={() => codeDialog({})}
+          >
+            <QrCode />
+          </IconButton>
         </Bed>
         <DecimalScope.Provider value={errors.report}>
           {headOpen ? (
@@ -1175,7 +1226,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               layer={layer}
               setLayer={setLayer}
               addLayer={addLayer}
-              editText={(object) => write({ object })}
+              editArtwork={editArtwork}
               duplicate={() => clone()}
               fitSelection={placeIssue || busy || path ? undefined : () => place('fit')}
               layoutCopies={placeIssue || busy || path ? undefined : () => place('series')}
@@ -1255,6 +1306,17 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       )}
       {pdf && <PdfImport file={pdf} close={() => documentFile(undefined)} add={addShape} />}
       {dxf && <Units close={() => units(undefined)} select={(unit) => void upload(dxf, unit)} />}
+      {qr && (
+        <CodeDialog
+          {...layoutProps}
+          project={project}
+          rows={materialsCurrent ? (recipes ?? []) : []}
+          editing={qr.object}
+          blank={!qr.object && layer.visible ? labelTarget(objects) : undefined}
+          close={() => codeDialog(undefined)}
+          apply={applyLayout}
+        />
+      )}
       {signs !== undefined && (
         <SignDialog
           {...layoutProps}

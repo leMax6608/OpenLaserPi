@@ -19,6 +19,10 @@ sudo bash install.sh --install-deps
 sudo bash install.sh --check
 sudo systemctl is-active --quiet openlaserpi
 systemd-analyze verify /etc/systemd/system/openlaserpi.service
+before=$(systemctl show -p MainPID --value openlaserpi)
+sudo /opt/openlaserpi/current/deployment/raspberry-pi/network.sh --local
+test "$(systemctl show -p MainPID --value openlaserpi)" = "$before"
+test ! -e /run/openlaserpi.maintenance
 url=http://127.0.0.1:8787
 curl -fsS "$url/api/health" | grep '"ok":true'
 curl -fsS "$url" | grep OpenLaserPi

@@ -39,6 +39,34 @@ Eine erfolgreiche Installation auf einem Linux-Runner belegt keine Prüfung auf 
 
 Für Sicherungen, Wiederherstellung und Updates siehe [Betrieb und Sicherung](sicherung.md).
 
+## Auf dem Handy öffnen
+
+Ab dem Entwicklungsstand nach Alpha 1 findest du als Administrator unter **Einstellungen → Konto → Auf anderem Gerät öffnen** einen lokalen QR-Code. Verbinde das Handy mit demselben vertrauenswürdigen Netzwerk, scanne den Code und melde dich an. Bei mehreren Adressen kannst du im Menü wechseln. Beispiel aus einem Testnetz mit zwei Adressen.
+
+![Lokaler QR-Code in den Einstellungen](../screenshots/address-de.png)
+
+Der Code enthält nur die Adresse. Für ein Konto ohne Passwort wählst du nach dem Scannen auf dem ersten Gerät **Weiteren Browser koppeln**. Auf dem Handy gibst du den Benutzernamen und den Einmalcode ein. Halte den Code geheim.
+
+**Nur lokaler Zugriff** bedeutet, dass der Server nur am Pi oder per SSH-Tunnel erreichbar ist. `127.0.0.1` auf dem Handy verweist auf das Handy selbst. Für verschlüsselten Zugriff von mehreren Geräten eignet sich [HTTPS](../installation/https.md).
+
+In einem abgeschotteten Heimnetz kannst du den Zugriff auch direkt auf dem Pi einrichten. HTTP überträgt Anmeldedaten und Sitzungs-Cookies unverschlüsselt. Alle Geräte im gewählten Netz erreichen die Anmeldung. Verwende keine Portweiterleitung.
+
+1. Wähle den Simulator, warte auf den Leerlauf und speichere offene Entwürfe.
+2. Führe diesen Befehl in deiner SSH-Sitzung am Pi aus.
+
+    ```sh
+    sudo /opt/openlaserpi/current/deployment/raspberry-pi/network.sh --lan --de
+    ```
+
+3. Prüfe das angezeigte Netz. Bestätige mit `LAN`. Der Dienst startet neu und zeigt die Adresse an. Er akzeptiert lokale Verbindungen und Geräte aus dem gewählten privaten IPv4-Netz bis zur Größe eines /24. Beim ersten Start über LAN brauchst du zusätzlich den Einrichtungscode vom Pi.
+4. Öffne die angezeigte Adresse auf dem Handy. Wenn die Seite nicht lädt, prüfe Gast-WLAN, Firewall und Netz. Bei einem fehlgeschlagenen Start versucht das Skript die alte Einstellung wiederherzustellen. Prüfe dann `sudo systemctl status openlaserpi`.
+
+Der Befehl gehört zur nativen Installation. Eigene Proxy- oder HTTPS-Konfigurationen musst du manuell verwalten. Für den Wechsel zurück zum lokalen Zugriff bestätigst du den folgenden Befehl mit `LOCAL`.
+
+```sh
+sudo /opt/openlaserpi/current/deployment/raspberry-pi/network.sh --local --de
+```
+
 ## Ohne Internetverbindung installieren
 
 Für Windows und macOS beschreibt [die Setup-Anleitung](setup.md#pi-ohne-internetzugang) die Übertragung über SSH.
