@@ -354,6 +354,11 @@ class Auth:
             who = self.authenticate(headers[0].removeprefix("Bearer "), True)
         if who.name_only:
             check(direct_local(request), "localSignInOnly", 403)
+        # Cookies are shared across tabs. An old editor must not silently
+        # start issuing commands or writing files as a different operator.
+        # This optional precondition never grants access or chooses an account.
+        expected = request.headers.getlist("x-openlaserpi-account")
+        check(not expected or expected == [who.id], "unauthorized", 401)
         return who
 
 

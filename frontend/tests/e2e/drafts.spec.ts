@@ -193,3 +193,101 @@ test('One click replaces the generated name and one undo restores it without tou
   await expect(title).toHaveValue('Oak 4 mm')
   await expect(page.locator('.dirty')).toHaveCount(0)
 })
+
+test('Save shortcuts commit the focused field and refuse invalid pending edits', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  await page.goto('/#/workspace/new')
+  const title = page.getByLabel('Projektname')
+  const writes: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/api/projects') && req.method() !== 'GET') writes.push(req.method())
+  })
+  await title.fill('Schild')
+  await title.press('Meta+s')
+  await expect(page).toHaveURL(/workspace\/[0-9a-f]{32}$/)
+  const id = page.url().split('/').at(-1)
+  await page.getByRole('button', { name: 'Rechteck', exact: true }).click()
+  const width = page.getByLabel('Breite', { exact: true })
+  await width.fill('29,75')
+  await width.press('Control+s')
+  await expect(page.locator('.dirty')).toHaveCount(0)
+  const record = async () => (await (await page.request.get('/api/projects/' + id)).json()).data
+  expect((await record()).objects[0].width).toBe(29.75)
+  const power = page.getByLabel('Leistung (%)', { exact: true })
+  await power.fill('101')
+  await power.press('Control+s')
+  await expect(power).toBeFocused()
+  await expect(power).toHaveAttribute('aria-invalid', 'true')
+  await power.fill('11,25')
+  await power.press('Meta+s')
+  await expect.poll(async () => (await record()).layers[0].engrave.power).toBe(11.25)
+  await title.fill('Fehler/Name')
+  await title.press('Control+s')
+  await expect(title).toBeFocused()
+  expect(writes).toEqual(['POST', 'PUT', 'PUT'])
+})
+
+test('Unavailable storage leaves Studio usable and warns while the latest draft is volatile', async ({
+  page,
+}) => {
+  await signed(page)
+  await page.addInitScript(() => {
+    for (const key of ['localStorage', 'sessionStorage'])
+      Object.defineProperty(window, key, {
+        configurable: true,
+        get() {
+          throw new DOMException('Denied', 'SecurityError')
+        },
+      })
+  })
+  await page.goto('/#/workspace/new')
+  await page.getByLabel('Project name').fill('Drawing')
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
+  const fallback = page.getByRole('button', { name: 'Download project', exact: true })
+  await expect(fallback).toBeVisible()
+  const result = page.waitForEvent('download')
+  await fallback.click()
+  expect((await result).suggestedFilename()).toBe('Drawing.openlaserpi.json')
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign out', exact: true }).last().click()
+  await expect(page.getByRole('dialog')).toContainText('Signing out will lose')
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'Studio', exact: true }).click()
+  await expect(page.getByLabel('Project name')).toHaveValue('Drawing')
+  await expect(page.locator('.design-shape')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Save project', exact: true }).click()
+  await expect(page).toHaveURL(/workspace\/[a-f0-9]{32}$/)
+  await expect(fallback).toHaveCount(0)
+  await page.getByLabel('Project name').fill('Edited')
+  await page.getByRole('button', { name: 'Save a copy', exact: true }).click()
+  await expect(page.getByLabel('Project name')).toHaveValue('Edited (2)')
+  await expect(fallback).toHaveCount(0)
+  await expect(page.getByText('Could not store a temporary copy.', { exact: false })).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.design-shape')).toHaveCount(1)
+})
+
+test('A damaged tab copy remains downloadable until explicitly discarded', async ({ page }) => {
+  await signed(page)
+  await page.goto('/#/workspace/new')
+  await page.getByLabel('Project name').fill('Recover')
+  const key = await page.evaluate(() =>
+    Object.keys(sessionStorage).find((key) => key.endsWith('.new'))!,
+  )
+  await page.evaluate((key) => {
+    const draft = JSON.parse(sessionStorage.getItem(key)!)
+    draft.project.layers = [null]
+    sessionStorage.setItem(key, JSON.stringify(draft))
+  }, key)
+  await page.reload()
+  await expect(page.getByText('Studio could not read', { exact: false })).toBeVisible()
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), key)).toContain('Recover')
+  const result = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  expect((await result).suggestedFilename()).toBe('studio-draft.json')
+  await page.getByRole('button', { name: 'Discard draft', exact: true }).click()
+  await expect(page.getByLabel('Project name')).toBeVisible()
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), key)).toBe(null)
+})

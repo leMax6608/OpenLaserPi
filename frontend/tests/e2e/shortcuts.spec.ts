@@ -249,3 +249,44 @@ test('The machine switcher preserves unsaved geometry and an edit revises the di
   expect(await (await page.request.get('/api/profiles')).json()).toHaveLength(2)
   expect(attempts).toEqual([])
 })
+
+test('The profile editor detects a USB cable and suggests its stable path without selecting or opening it', async ({
+  page,
+}) => {
+  await signed(page)
+  const device = {
+    path: '/dev/serial/by-id/atelier',
+    device: '/dev/ttyUSB0',
+    description: 'Atelier USB',
+    serial: 'fixture',
+  }
+  let connected = false
+  const writes: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/api/machine/') && req.method() !== 'GET') writes.push(req.url())
+  })
+  await page.route('**/api/machine/ports', (route) =>
+    route.fulfill({ json: { ports: connected ? [device] : [] } }),
+  )
+  await page.goto('/#/machine')
+  await page.getByRole('button', { name: 'Add laser' }).click()
+  const modal = page.getByRole('dialog')
+  const port = modal.getByRole('combobox', { name: 'USB connection', exact: true })
+  await expect(modal.getByText('Plug in the USB cable.', { exact: false })).toBeVisible()
+  connected = true
+  const offer = modal.getByRole('button', { name: 'Use this port' })
+  await expect(offer).toBeVisible({ timeout: 11000 })
+  await expect(port).toHaveValue('')
+  await port.selectOption('manual')
+  await modal.getByLabel('Serial port', { exact: true }).fill(device.device)
+  await modal.getByRole('button', { name: 'Rescan devices' }).click()
+  await port.selectOption(device.device)
+  await expect(modal.getByText('The same device has', { exact: false })).toBeVisible()
+  await offer.click()
+  await expect(port).toHaveValue(device.path)
+  connected = false
+  await modal.getByRole('button', { name: 'Rescan devices' }).click()
+  await expect(modal.getByText('Port unavailable.', { exact: false })).toBeVisible()
+  await expect(port).toHaveValue(device.path)
+  expect(writes).toEqual([])
+})

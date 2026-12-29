@@ -2,7 +2,7 @@ import type { RefObject } from 'react'
 import type { Entry } from '../../api/types'
 import type { PendingDrawing } from './vectorLayers'
 import type { Intake } from './intake'
-import { id, type Design } from './model'
+import { id, type Design, withinProjectLimits } from './model'
 
 // Shared immutable design references keep the 40-step history bounded.
 // Selection is local UI state and never goes into a project or a job.
@@ -17,6 +17,7 @@ export interface EditorInitial {
   project: Design
   row?: Entry<Design>
   dirty: boolean
+  volatile?: boolean
   drawing?: PendingDrawing
   imported?: { id: string; layer: string }
   outdated?: boolean
@@ -108,7 +109,30 @@ export function readDraft(storage: Storage, key: string): Draft | undefined {
     !Array.isArray(p.layers) ||
     !p.layers.length ||
     p.layers.length > 64 ||
-    !Array.isArray(p.objects)
+    !Array.isArray(p.objects) ||
+    !Array.isArray(p.guides) ||
+    p.guides.some((g) => !g || !Number.isFinite(g.position)) ||
+    !Number.isFinite(p.grid) ||
+    p.grid <= 0 ||
+    p.layers.some(
+      (l) => !l?.id || !l.cut || !l.engrave || !['cut', 'engrave'].includes(l.process),
+    ) ||
+    p.objects.some(
+      (o) =>
+        !o?.id ||
+        !p.layers.some((l) => l.id === o.layer) ||
+        !Array.isArray(o.paths) ||
+        o.paths.some(
+          (path) =>
+            !Array.isArray(path) ||
+            path.some(
+              (point) =>
+                !Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite),
+            ),
+        ) ||
+        (o.kind === 'image' && typeof o.image?.pixels !== 'string'),
+    ) ||
+    !withinProjectLimits(p)
   )
     throw new Error('draft')
   return draft

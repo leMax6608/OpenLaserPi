@@ -24,7 +24,7 @@ export function EditProfile({
   selected,
 }: {
   draft: Profile
-  mode: 'add' | 'copy' | 'manage'
+  mode: 'add' | 'copy' | 'manage' | 'duplicate'
   selected?: { id: string; revision: number }
   save?: (data: Profile) => Promise<boolean>
   close: () => void
@@ -46,7 +46,7 @@ export function EditProfile({
   const form = useRef<HTMLFormElement>(null)
   const sim = p.protocol === 'simulator'
   const adding = mode === 'add'
-  const switching = mode !== 'manage' || !!selected
+  const switching = adding || mode === 'copy' || !!selected
   const change = (key: keyof Profile, v: unknown) => update({ ...p, [key]: v })
   const { profile, errors } = validateProfile(adding ? namedLaser(p) : p, text, t)
   const issue = !online
@@ -60,7 +60,9 @@ export function EditProfile({
         ? 'profileSwitchBusy'
         : null
   const unchanged =
-    !!selected && !Object.keys(errors).length && JSON.stringify(profile) === JSON.stringify(draft)
+    mode === 'manage' &&
+    !Object.keys(errors).length &&
+    JSON.stringify(profile) === JSON.stringify(draft)
   async function submit(select: boolean) {
     if (busy || unchanged || (select && issue)) return
     setAttempted(true)
@@ -271,7 +273,15 @@ export function EditProfile({
   if (survey) return <ProfileSurvey close={() => showSurvey(false)} saved={close} />
   return (
     <Modal
-      title={t(adding ? 'addLaser' : selected ? 'profileRevise' : 'profile')}
+      title={t(
+        adding
+          ? 'addLaser'
+          : mode === 'manage'
+            ? 'profileRevise'
+            : mode === 'duplicate'
+              ? 'duplicateLaser'
+              : 'profile',
+      )}
       close={close}
       requireAction={busy}
       wide
@@ -288,7 +298,7 @@ export function EditProfile({
         {adding && <p>{t('profileSelectHelp')}</p>}
         <ProfileIdentity {...identity} suggest={adding} fields={adding ? undefined : ['name']} />
         {!sim && <ProfilePort value={p.port} adding={adding} choose={(v) => change('port', v)} />}
-        {unchanged && !issue && m.usb?.enabled && unmeasured(draft) && (
+        {selected && unchanged && !issue && m.usb?.enabled && unmeasured(draft) && (
           <div className="row port-suggestion">
             <Button onClick={() => showSurvey(true)}>
               <Cable />

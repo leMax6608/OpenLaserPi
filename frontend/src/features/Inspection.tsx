@@ -1,3 +1,4 @@
+import { usePortWatch } from './usb/usePortWatch'
 import { useReviewWindow } from './useReviewWindow'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { RefreshCw, PlugZap } from 'lucide-react'
@@ -194,6 +195,28 @@ function Reader() {
   useEffect(() => {
     if (admin && online) void search()
   }, [admin, online, search])
+  usePortWatch<Discovery>(
+    `/machine/ports?epoch=${m.epoch}`,
+    admin &&
+      online &&
+      !scanning &&
+      !loading &&
+      !m.inspection &&
+      !failure &&
+      !result &&
+      !reply &&
+      !m.observation &&
+      !!devices?.enabled &&
+      !devices.ticket &&
+      devices.ports.length === 0,
+    (list) => {
+      if (!list.ports.length) return
+      setIsolated(false)
+      setWatch(false)
+      setDevices(list)
+    },
+    fail,
+  )
   useEffect(() => {
     if (!devices?.ticket) return
     return onTicketExpiry(() => {

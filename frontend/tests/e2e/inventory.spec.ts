@@ -73,6 +73,9 @@ test('Review controller values from a basic laser profile only after explicit co
   const data = {
     version: 1,
     name: 'My device',
+    variant: 'Nameplate 5 W',
+    module: 'Diode',
+    watts: 5,
     manufacturer: 'SCULPFUN',
     model: 'S30',
     protocol: 'grbl',

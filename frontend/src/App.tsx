@@ -1,3 +1,4 @@
+import { preference, remember } from './utils/preferences'
 import { ViewBoundary } from './components/ViewBoundary'
 import type { StudioMemory } from './features/studio/drafts'
 import type { Intake } from './features/studio/intake'
@@ -47,7 +48,7 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { api, post, PreviousSession } from './api/http'
+import { api, ApiError, bindAccount, post, PreviousSession } from './api/http'
 import type { Language, Theme, User, Setup } from './api/types'
 import { describe, LocaleContext, translator, useLang } from './locales'
 import { AppContext } from './components/context'
@@ -121,7 +122,7 @@ function Shell({
   logout: () => void
 }) {
   const { t } = useLang()
-  const { status, online, refresh, pending } = useLive()
+  const { status, online, refresh, pending } = useLive(user.id)
   const [{ path, view }, show] = useState(() => ({ path: route(), view: 0 }))
   // Never put preflight receipts in a URL, browser history or storage.
   const [prepared, stage] = useState<Preparation>()
@@ -132,12 +133,22 @@ function Shell({
     () => ({ path: studioPath, remember: rememberStudio, last: lastStudio, entering }),
     [studioPath],
   )
+  useEffect(() => {
+    const guard = (event: BeforeUnloadEvent) => {
+      if (!lastStudio.current?.volatile) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [])
   const page = path.split('/')[0]
-  const [rail, setRail] = useState(() => localStorage.getItem('sidebar'))
+  const [rail, setRail] = useState(() => preference('sidebar'))
   const compact = rail === null ? page === 'workspace' : rail === 'compact'
   const [drawer, toggle] = useState(false)
   const [choosingMachine, chooseMachine] = useState<boolean | 'laser'>(false)
   const [review, reviewOnDevice] = useState<Review & { stillHere: ReviewWindow }>()
+  const [leaving, waitForLogout] = useState(false)
   const [signingOut, askToLeave] = useState(false)
   const planning = useRef(false)
   const [notice, setNotice] = useState<{ text: string; error: boolean }>()
@@ -298,11 +309,25 @@ function Shell({
       </span>
     </>
   )
+  async function signOut() {
+    if (leaving) return
+    waitForLogout(true)
+    try {
+      await post('/logout')
+      logout()
+    } catch (e) {
+      // Keep the machine controls and open work available if the network fails.
+      waitForLogout(false)
+      askToLeave(false)
+      if (!(e instanceof PreviousSession)) notify(t('logoutFailed') + ' ' + describe(e, t), true)
+    }
+  }
   const exit = () => {
-    if (m.usb?.active && m.usb.owned) {
+    if (leaving) return
+    if ((m.usb?.active && m.usb.owned) || lastStudio.current?.volatile) {
       toggle(false)
       askToLeave(true)
-    } else logout()
+    } else void signOut()
   }
   const moving = !!(
     m.usb?.owned &&
@@ -429,7 +454,7 @@ function Shell({
                   label={t(compact ? 'railOpen' : 'railClose')}
                   onClick={() => {
                     const next = compact ? 'expanded' : 'compact'
-                    localStorage.setItem('sidebar', next)
+                    remember('sidebar', next)
                     setRail(next)
                   }}
                 >
@@ -512,12 +537,19 @@ function Shell({
         {signingOut && (
           <Modal title={t('logout')} close={() => askToLeave(false)}>
             <div className="stack">
-              <Notice tone={moving ? 'error' : 'warning'}>
-                {t(moving ? 'usbSignOutLive' : 'usbSignOut')}
-              </Notice>
+              {m.usb?.active && m.usb.owned && (
+                <Notice tone={moving ? 'error' : 'warning'}>
+                  {t(moving ? 'usbSignOutLive' : 'usbSignOut')}
+                </Notice>
+              )}
+              {lastStudio.current?.volatile && <Notice>{t('studioLeaveRisk')}</Notice>}
               <div className="row between">
                 <Button onClick={() => askToLeave(false)}>{t('cancel')}</Button>
-                <Button variant={moving ? 'stop' : 'primary'} onClick={logout}>
+                <Button
+                  variant={moving ? 'stop' : 'primary'}
+                  disabled={leaving}
+                  onClick={() => void signOut()}
+                >
                   {t(moving ? 'usbSignOutButton' : 'logout')}
                 </Button>
               </div>
@@ -551,17 +583,18 @@ function Shell({
 }
 
 export default function App() {
-  const [language, setLanguage] = useState<Language>(
-    localStorage.getItem('language') === 'de' ? 'de' : 'en',
-  )
-  const [theme, setTheme] = useState<Theme>((localStorage.getItem('theme') as Theme) || 'system')
+  const [language, setLanguage] = useState<Language>(preference('language') === 'de' ? 'de' : 'en')
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = preference('theme')
+    return saved === 'light' || saved === 'dark' ? saved : 'system'
+  })
   const [setup, setSetup] = useState<Setup>()
   const [user, setUser] = useState<User>()
   const [error, setError] = useState<unknown>()
   const t = useMemo(() => translator(language), [language])
   useEffect(() => {
     document.documentElement.lang = language
-    localStorage.setItem('language', language)
+    remember('language', language)
   }, [language])
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
@@ -571,10 +604,11 @@ export default function App() {
     }
     update()
     media.addEventListener('change', update)
-    localStorage.setItem('theme', theme)
+    remember('theme', theme)
     return () => media.removeEventListener('change', update)
   }, [theme])
   function signedIn(value: User) {
+    bindAccount(value.id)
     setUser(value)
     setLanguage(value.language)
     setTheme(value.theme)
@@ -587,7 +621,10 @@ export default function App() {
         const first = await api<Setup>('/setup')
         if (!active) return
         if (first.ready) {
-          const current = await api<User>('/me').catch(() => undefined)
+          const current = await api<User>('/me').catch((e) => {
+            if (e instanceof ApiError && e.status === 401) return undefined
+            throw e
+          })
           if (!active) return
           if (current) {
             signedIn(current)
@@ -600,20 +637,21 @@ export default function App() {
       }
     }
     void load()
-    const expired = () => setUser(undefined)
+    const expired = () => {
+      bindAccount()
+      setUser(undefined)
+    }
     window.addEventListener('sessionexpired', expired)
     return () => {
       active = false
       window.removeEventListener('sessionexpired', expired)
     }
   }, [])
-  const logout = () =>
-    void post('/logout')
-      .then(() => {
-        location.hash = ''
-        setUser(undefined)
-      })
-      .catch((e) => setError(e))
+  const logout = () => {
+    bindAccount()
+    location.hash = ''
+    setUser(undefined)
+  }
   return (
     <LocaleContext.Provider value={{ language, theme, t, setLanguage, setTheme }}>
       {error || !setup ? (

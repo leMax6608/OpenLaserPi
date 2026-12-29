@@ -1,3 +1,4 @@
+import { preference, remember } from '../utils/preferences'
 import { isQrArtwork } from '../features/studio/qrArtwork'
 import { CodeDialog } from '../features/studio/CodeDialog'
 import { flushSync } from 'react-dom'
@@ -45,7 +46,7 @@ import {
 import { designTypes, isProgram, libraryRoute, uploadFile, useFileDrop } from '../features/openFile'
 import { importProject, projectFile } from '../features/projectFile'
 import { acceptsIntake } from '../features/studio/intake'
-import { api, ApiError, jsonFile } from '../api/http'
+import { api, ApiError, download } from '../api/http'
 import type { Entry, Asset } from '../api/types'
 import { prepareDesign } from '../features/studio/job'
 import { readyForWork } from '../features/usb/review'
@@ -130,6 +131,7 @@ export default function Studio() {
     path: viewPath,
   } = useApp()
   const [initial, show] = useState<EditorInitial>()
+  const [broken, setBroken] = useState<string>()
   const [blocked, protect] = useState(false)
   const [error, failed] = useState(false)
   const [unit, choose] = useState<string>()
@@ -138,7 +140,7 @@ export default function Studio() {
   const [profile] = useState(() => ({ key: m.profileId, binding: selectedBinding(m) }))
   const stored = localKey(user.id, key, asset)
   useEffect(() => {
-    if (initial) return
+    if (initial || broken !== undefined) return
     let alive = true
     void action(async () => {
       let project: Design = { ...newDesign(t, profile.key), machineBinding: profile.binding }
@@ -161,8 +163,13 @@ export default function Studio() {
       if (canOperate && !cached) {
         try {
           draft = readDraft(sessionStorage, stored)
-        } catch {
-          notify(t('error.unsaved'), true)
+        } catch (e) {
+          // A denied storage API means there is no accessible backup. A
+          // malformed backup must not be erased by mounting a clean editor.
+          if (!(e instanceof DOMException && e.name === 'SecurityError')) {
+            setBroken(sessionStorage.getItem(stored) ?? '')
+            return
+          }
         }
       }
       if (editing) {
@@ -222,7 +229,45 @@ export default function Studio() {
     return () => {
       alive = false
     }
-  }, [initial, action, t, key, asset, unit, stored, profile, canOperate, notify, studio, instance])
+  }, [
+    initial,
+    broken,
+    action,
+    t,
+    key,
+    asset,
+    unit,
+    stored,
+    profile,
+    canOperate,
+    notify,
+    studio,
+    instance,
+  ])
+  if (broken !== undefined && canOperate)
+    return (
+      <div className="blank">
+        <Notice tone="warning" alert>
+          {t('studioBrokenDraft')}
+        </Notice>
+        <div className="row wrap">
+          <Button onClick={() => download(broken, 'studio-draft.json')}>{t('download')}</Button>
+          <Button onClick={() => navigate('projects')}>{t('projects')}</Button>
+          <Button
+            onClick={() => {
+              try {
+                if (sessionStorage.getItem(stored) === broken) sessionStorage.removeItem(stored)
+                setBroken(undefined)
+              } catch {
+                notify(t('error.unsaved'), true)
+              }
+            }}
+          >
+            {t('draftRemove')}
+          </Button>
+        </div>
+      </div>
+    )
   if (blocked)
     return (
       <div className="blank">
@@ -289,6 +334,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [row, record] = useState(initial.row)
   const [saved, mark] = useState(initial.dirty ? initial.focus?.saved : initial.project)
   const dirty = project !== saved
+  const [unprotected, warn] = useState(initial.volatile ?? false)
   const [past, before] = useState<EditStep[]>(initial.focus?.past ?? [])
   const [future, after] = useState<EditStep[]>(initial.focus?.future ?? [])
   const clipboard = useRef<{ objects: Shape[]; machine: string; step: number } | undefined>(
@@ -303,7 +349,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   )
   const [tab, show] = useState(initial.focus?.tab ?? (initial.imported ? 'objects' : 'layers'))
   const [path, draw] = useState<Point[] | null>(null)
-  const { rows: recipes, reload, current: materialsCurrent } = usePresets()
+  const { rows: recipes, reload, failed: materialsFailed } = usePresets()
   const [recipe, savePreset] = useState<Recipe>()
   const [text, write] = useState<TextValue>()
   const [signs, makeSigns] = useState<string>()
@@ -313,14 +359,10 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     else write({ object })
   }
   const [grid, configure] = useState(false)
-  const [align, setAlign] = useState(() => localStorage.getItem('studio-alignment') !== 'off')
+  const [align, setAlign] = useState(() => preference('studio-alignment') !== 'off')
   function rememberAlignment(enabled: boolean) {
     setAlign(enabled)
-    try {
-      localStorage.setItem('studio-alignment', enabled ? 'on' : 'off')
-    } catch {
-      // Keep the choice in this drawing if persistent storage is unavailable.
-    }
+    remember('studio-alignment', enabled ? 'on' : 'off')
   }
   const errors = useDecimalErrors()
   const [transfer, adapt] = useState(false)
@@ -413,6 +455,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       project,
       row,
       dirty,
+      volatile: dirty && unprotected,
       outdated,
       focus: { active, selected, tab, locked, past, future, saved },
     }
@@ -425,6 +468,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     project,
     row,
     dirty,
+    unprotected,
     outdated,
     active,
     selected,
@@ -443,10 +487,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           JSON.stringify({ revision: row?.revision, project, updated: Date.now() / 1000 }),
         )
       else sessionStorage.removeItem(stored)
+      warn(false)
     } catch {
-      notify(t('error.unsaved'), true)
+      warn(dirty)
     }
-  }, [dirty, project, stored, row, canOperate, notify, t])
+  }, [dirty, project, stored, row, canOperate])
   function step(): EditStep {
     return { project, selected, active: layer.id, tab }
   }
@@ -585,6 +630,11 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     wait(false)
   }
   async function save(copy = false) {
+    if (path || busy || !canOperate || review) return
+    if (!validName(project.name)) {
+      document.getElementById('studio-title')?.focus()
+      return
+    }
     if (errors.invalid) {
       errors.focus()
       return
@@ -618,21 +668,17 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         throw error
       }
       if (!mounted.current) return
-      if (copy) {
-        notify(t('saved'))
-        navigate('workspace/' + value.id)
-        return
-      }
       if (!updating) {
         if (!savedProject(value.id)) return
         try {
           sessionStorage.removeItem(stored)
         } catch {
-          notify(t('error.unsaved'), true)
+          // The server already has this drawing, even in a storage-free tab.
         }
       }
+      if (copy) set(valueToSave)
       record(value)
-      mark(project)
+      mark(valueToSave)
       detach(false)
       notify(t('saved'))
     })
@@ -747,29 +793,45 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       receive(files)
     }
     function shortcut(e: KeyboardEvent) {
-      if (headOpen && !document.querySelector('dialog[open]')) {
-        if (e.key === 'Escape' && !(e.target as Element).closest('input,textarea,select')) {
-          e.preventDefault()
-          closeHead()
-          return
-        }
-        if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 's') return
-      }
       if (
         !canOperate ||
-        busy ||
-        document.querySelector('dialog[open]') ||
-        (e.target as Element).closest('input,textarea,select,[contenteditable]')
+        e.defaultPrevented ||
+        e.isComposing ||
+        document.querySelector('dialog[open]')
       )
         return
-      const cmd = e.metaKey || e.ctrlKey,
-        key = e.key.toLowerCase()
+      const cmd = e.metaKey || e.ctrlKey
+      const key = e.key.toLowerCase()
+      const target = e.target instanceof Element ? e.target : null
+      const field = target?.closest<HTMLElement>('input,textarea,select,[contenteditable]')
+      if (cmd && key === 's' && !e.altKey && !e.shiftKey) {
+        e.preventDefault()
+        if (busy || e.repeat) return
+        if (path) return notify(t('studioFinishPath'), true)
+        if (errors.invalid) return errors.focus()
+        if (!validName(project.name)) {
+          document.getElementById('studio-title')?.focus()
+          return
+        }
+        // Numeric controls commit on blur. Let React publish that update
+        // before dispatching to the current Save button and its fresh props.
+        if (field) flushSync(() => field.blur())
+        document.getElementById('studio-save-project')?.click()
+        return
+      }
+      if (busy || field) return
+      if (headOpen) {
+        if (key === 'escape') {
+          e.preventDefault()
+          closeHead()
+        }
+        return
+      }
       if (cmd && key === 'enter' && !e.shiftKey && !e.altKey) {
         if (!e.repeat) void quickReview()
       } else if (cmd && key === 'o' && !e.shiftKey && !e.altKey) {
         if (!e.repeat) openProjects()
-      } else if (cmd && key === 's') void save()
-      else if (cmd && (key === 'z' || key === 'y')) history(e.shiftKey || key === 'y')
+      } else if (cmd && (key === 'z' || key === 'y')) history(e.shiftKey || key === 'y')
       else if (nodes.active && !cmd) {
         if (key === 'escape') nodes.exit()
         else if (errors.invalid) return
@@ -904,6 +966,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const blocked =
     !online ||
     !known ||
+    !!path ||
     busy ||
     (!m.simulation && !readyForWork(m)) ||
     !available ||
@@ -971,6 +1034,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         <h1>{t('workspace')}</h1>
         <div className="project-id grow">
           <input
+            id="studio-title"
             aria-label={t('projectName')}
             value={project.name}
             disabled={!canOperate || busy}
@@ -1004,7 +1068,12 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             }}
           />
           {dirty && (
-            <span className="dirty" title={t('draftHelp')} aria-label={t('dirty')} role="img" />
+            <span
+              className="dirty"
+              title={t(unprotected ? 'error.unsaved' : 'draftHelp')}
+              aria-label={t('dirty')}
+              role="img"
+            />
           )}
         </div>
         <IconButton
@@ -1058,8 +1127,13 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               choose={receive}
             />
             <Button
+              id="studio-save-project"
+              aria-keyshortcuts="Control+S Meta+S"
+              title={
+                path ? t('studioFinishPath') : t('saveProject') + ' (' + t('guideCtrl') + '/⌘ S)'
+              }
               aria-label={t('saveProject')}
-              disabled={busy || errors.invalid || !validName(project.name)}
+              disabled={busy || !!path || errors.invalid || !validName(project.name)}
               onClick={() => void save()}
             >
               <Save />
@@ -1069,7 +1143,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             {row && (
               <IconButton
                 label={t('saveCopy')}
-                disabled={busy || errors.invalid || !validName(project.name)}
+                disabled={busy || !!path || errors.invalid || !validName(project.name)}
                 onClick={() => void save(true)}
               >
                 <CopyPlus />
@@ -1140,7 +1214,10 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </>
         )}
         {!canOperate && (
-          <Button onClick={() => jsonFile(project, project.name + '.openlaserpi')}>
+          <Button
+            disabled={busy || !!path || errors.invalid || !validName(project.name)}
+            onClick={() => download(JSON.stringify(project), project.name + '.openlaserpi.json')}
+          >
             {t('download')}
           </Button>
         )}
@@ -1162,6 +1239,27 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             <IconButton label={t('close')} onClick={() => reportImport(undefined)}>
               <X />
             </IconButton>
+          </div>
+        </Notice>
+      )}
+      {materialsFailed && canOperate && (
+        <Notice tone="warning">
+          <div className="row wrap">
+            {t('stockNotCurrent')}
+            <Button onClick={() => void action(reload)}>{t('retry')}</Button>
+          </div>
+        </Notice>
+      )}
+      {unprotected && dirty && (
+        <Notice tone="warning" alert>
+          <div className="row">
+            {t('error.unsaved')}
+            <Button
+              disabled={busy || !!path || errors.invalid || !validName(project.name)}
+              onClick={() => download(JSON.stringify(project), project.name + '.openlaserpi.json')}
+            >
+              {t('guideDownload')}
+            </Button>
           </div>
         </Notice>
       )}
@@ -1407,7 +1505,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           {...layoutProps}
           drawing={drawing}
           project={project}
-          rows={materialsCurrent ? (recipes ?? []) : []}
+          rows={recipes ?? []}
           close={() => {
             if (initial.drawing === drawing) navigate('files')
             else inspect(undefined)
@@ -1431,7 +1529,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         <CodeDialog
           {...layoutProps}
           project={project}
-          rows={materialsCurrent ? (recipes ?? []) : []}
+          rows={recipes ?? []}
           editing={qr.object}
           blank={!qr.object && layer.visible ? labelTarget(objects) : undefined}
           close={() => codeDialog(undefined)}
@@ -1442,7 +1540,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         <SignDialog
           {...layoutProps}
           project={project}
-          rows={materialsCurrent ? (recipes ?? []) : []}
+          rows={recipes ?? []}
           text={signs}
           close={() => makeSigns(undefined)}
           apply={applyLayout}

@@ -161,7 +161,10 @@ def create_app(config: Config | None = None) -> FastAPI:
                     return
                 viewer = svc.auth.principal(ws)
                 async with asyncio.timeout(2):
-                    await ws.send_json(svc.snapshot(viewer))
+                    packet = svc.snapshot(viewer)
+                    if viewer.scope == "session":
+                        packet["viewerId"] = viewer.id
+                    await ws.send_json(packet)
                 try:
                     async with asyncio.timeout(0.25 if svc.machine.busy else 1):
                         msg = await ws.receive()

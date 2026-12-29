@@ -10,6 +10,12 @@ With an idle simulator and an empty library, select **Create practice project** 
 
 Under **Recent files**, choose a design to edit it or a program to see its preview. Under **Recent jobs**, choose **Review** for a queued program. To hide recent items, open **Customize overview** and clear **Recent projects, jobs and files**.
 
+## Save a drawing
+
+Use **Ctrl+S** or **⌘S** even while editing the title, size or processing values. Correct any highlighted number first and finish an open path. **Save a copy** keeps your selection and history in the new project.
+
+If temporary storage fails, use **Save project** or **Download project** before leaving. The downloaded `.openlaserpi.json` opens through **Import**. If Studio cannot read a damaged tab draft, download its raw backup before discarding it. A raw backup can require manual repair.
+
 ## Find a saved drawing
 
 Choose the folder beside the project name in Studio or press **Ctrl+O** (**⌘O** on a Mac) outside an input. Pick a thumbnail to open that drawing. Type part of a name and press Enter for a single match. Press the down arrow to focus the first available result, or Escape to keep editing. **New project** starts another drawing. Only a **Save** creates a server copy of a new drawing.

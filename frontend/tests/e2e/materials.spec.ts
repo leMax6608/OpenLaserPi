@@ -781,3 +781,16 @@ test('Start a new material from a search in the library and Studio without guess
   await expect(modal.getByLabel('Geschwindigkeit')).toHaveValue('')
   await expect(modal.getByRole('button', { name: 'Speichern und anwenden' })).toBeDisabled()
 })
+
+test('Recover a failed library request in place without reloading the application', async ({
+  page,
+}) => {
+  await signed(page)
+  const library = '**/api/materials'
+  await page.route(library, (route) => route.fulfill({ status: 503, json: { code: 'offline' } }))
+  await page.goto('/#/materials')
+  await expect(page.getByText('Material presets are unavailable.', { exact: false })).toBeVisible()
+  await page.unroute(library)
+  await page.getByRole('button', { name: 'Try again', exact: true }).click()
+  await expect(page.locator('.library-line').first()).toBeVisible()
+})

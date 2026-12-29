@@ -44,6 +44,7 @@ export default function Materials() {
   const { t, language } = useLang()
   const {
     action,
+    online,
     user,
     studio,
     navigate,
@@ -51,7 +52,7 @@ export default function Materials() {
     canOperate,
     status: { machine: m, instance },
   } = useApp()
-  const { rows, reload, current } = usePresets()
+  const { rows, lastRows, reload, current, failed } = usePresets()
   const profile = activeProfile(m)
   function draw(row: Entry<Recipe>) {
     if (
@@ -251,7 +252,14 @@ export default function Materials() {
             </button>
           </div>
         )}
-        {!shown ? (
+        {failed || !online ? (
+          <Notice tone="warning">
+            <div className="row wrap">
+              {t('stockNotCurrent')}
+              {online && <Button onClick={() => void action(reload)}>{t('retry')}</Button>}
+            </div>
+          </Notice>
+        ) : !shown ? (
           <p>{t('loading')}</p>
         ) : !shown.length ? (
           <div className="blank stack">
@@ -408,11 +416,11 @@ export default function Materials() {
           }}
         />
       )}
-      {newStock && rows && (
+      {newStock && lastRows && (
         <MaterialSet
           search={search}
           filter={thickness}
-          rows={rows}
+          rows={lastRows}
           close={() => create(false)}
           done={async (saved) => {
             reveal('', String(saved[0].data.thickness))

@@ -19,7 +19,7 @@ export function newer(current: Snapshot | undefined, incoming: Snapshot, socket:
 const grace = 4500
 const retry = 1800
 
-export function useLive() {
+export function useLive(account: string) {
   const [status, setStatus] = useState<Snapshot>()
   const latest = useRef<Snapshot | undefined>(undefined)
   const [online, setOnline] = useState(false)
@@ -63,6 +63,12 @@ export function useLive() {
         if (stopped || ws !== socket) return
         try {
           const packet = JSON.parse(e.data)
+          // A login in another tab can replace the cookie during reconnect.
+          if (packet.viewerId !== undefined && packet.viewerId !== account) {
+            setOnline(false)
+            window.dispatchEvent(new Event('sessionexpired'))
+            return
+          }
           // An overlapping HTTP refresh may already have supplied newer data.
           if (!apply(packet, true)) return
         } catch {
@@ -99,6 +105,6 @@ export function useLive() {
       clearTimeout(timer)
       clearTimeout(timeout)
     }
-  }, [apply, refresh])
+  }, [apply, refresh, account])
   return { status, online, refresh, pending }
 }
