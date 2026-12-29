@@ -536,3 +536,110 @@ def test_live_pwm_reporting_is_specific_to_the_qualified_driver(driver, feed, po
             s.peer.release.set()
             assert s.await_state(lambda v: v.completed == 2).executed == 16
         assert not any(line.startswith("M3") for line in s.peer.events)
+
+
+def test_long_zero_power_transfer_with_the_production_serial_owner():
+    """Private PTY only. The optional longer run changes the block count, never the device."""
+    import os
+    from statistics import median
+
+    from openlaserpi.gcode.inspection import inspect_program
+
+    pairs = 30_000 if os.getenv("OLP_TEST_STREAM_LONG") == "1" else 600
+    payload = (
+        b"G21G90G17G94G54\nM5S0\nG0X2Y2S0\n"
+        + b"G1X2.1Y2F2000S0\nG1X2Y2F2000S0\n" * pairs
+        + b"M5S0\nM2\n"
+    )
+    sha = digest(payload)
+    count = 2 * pairs + 5
+    with workshop(stage="motion") as s:
+        ctx = s.box.view.ctx
+        started = time.perf_counter()
+        proof, report = inspect_program(io.BytesIO(payload), sha, ctx)
+        assert proof.count == report["total"] == count and proof.marks is None
+        checked = time.perf_counter()
+        permission = Permit(0, 0)
+        full = Operation("job", permission, ctx, payload, sha, count)
+        full.verify(lambda: None)
+        baseline = time.perf_counter()
+        op = Operation("job", permission, ctx, payload, sha, count, program=proof)
+        op.verify(lambda: None)
+        compared = time.perf_counter()
+        assert "G21G90G17G94G54" not in s.peer.events
+        action = Operation("job", s.confirm(), ctx, payload, sha, count, program=proof)
+        before = len(s.peer.events)
+        queued = time.perf_counter()
+        s.box.commands.put_nowait(action)
+        wait(
+            lambda: s.box.ended.is_set() or s.box.view.completed == 2,
+            seconds=180 if pairs > 600 else 20,
+        )
+        elapsed = time.perf_counter() - queued
+        assert not s.box.failure, s.box.failure
+        assert s.box.view.sent == s.box.view.accepted == s.box.view.executed == count
+        assert s.box.view.ctx.position == (2, 2, 0)
+        assert s.peer.events.count("G1X2Y2F2000S0") == pairs
+        assert s.peer.events.count("G1X2.1Y2F2000S0") == pairs
+        assert "!" not in s.peer.events and not any(line.startswith("M4") for line in s.peer.events)
+        sample = s.box.trace.snapshot()
+        assert len(sample) == 96
+        acks = [r.durationUs for r in sample if r.line is not None and r.reply == "ok"]
+        assert acks
+        print(
+            f"Virtual PTY, zero power, {count} blocks, {len(payload)} bytes, "
+            f"preflight {checked - started:.4f}s, standalone full reparse {baseline - checked:.4f}s, "
+            f"bound verification {compared - baseline:.6f}s, elapsed {elapsed:.3f}s, "
+            f"{count / elapsed:.1f} blocks/s, {s.peer.events[before:].count('?')} status requests, "
+            f"last {len(acks)} file acknowledgments median {median(acks)} us"
+        )
+
+
+def test_review_does_not_cover_changes_to_program_or_emission_at_the_last_gate():
+    from openlaserpi.gcode.inspection import inspect_program
+
+    with workshop() as s:
+        ctx = s.box.view.ctx
+        proof, _ = inspect_program(io.BytesIO(USB_JOB), digest(USB_JOB), ctx)
+        # Changing both the byte stream and its advertised checksum still cannot
+        # substitute another program after the verified check.
+        altered = USB_JOB.replace(b"S300", b"S305")
+        s.box.commands.put_nowait(
+            Operation("job", s.confirm(), ctx, altered, digest(altered), 16, True, program=proof)
+        )
+        s.fault("integrity")
+        assert "G21G90G17G94G54" not in s.peer.events
+
+
+def test_long_comment_only_gaps_continue_servicing_status_and_allow_abort(monkeypatch):
+    from openlaserpi.gcode.inspection import inspect_program
+    from openlaserpi.machine import operations
+
+    with workshop(stage="motion") as s:
+        payload = (
+            b"G21 G90 G17 G94 G54\nM5 S0\n" + b"; blank\n" * 6000 + b"G1 X3 Y3 F600 S0\nM5 S0\n"
+        )
+        ctx = s.box.view.ctx
+        proof, _ = inspect_program(io.BytesIO(payload), digest(payload), ctx)
+        real = operations.parse
+
+        def delayed(items, context):
+            def slow():
+                for text in items:
+                    if text.startswith(";"):
+                        time.sleep(0.0005)
+                    yield text
+
+            yield from real(slow(), context)
+
+        monkeypatch.setattr(operations, "parse", delayed)
+        s.box.commands.put_nowait(
+            Operation("job", s.confirm(), ctx, payload, digest(payload), 4, program=proof)
+        )
+        wait(lambda: "M5S0" in s.peer.events)
+        polls = s.peer.events.count("?")
+        wait(lambda: s.box.ended.is_set() or s.peer.events.count("?") >= polls + 2)
+        assert not s.box.ended.is_set()
+        s.box.abort.set()
+        s.fault("abortRequested")
+        assert "G1X3Y3F600S0" not in s.peer.events

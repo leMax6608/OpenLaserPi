@@ -14,6 +14,7 @@ from typing import Any
 from openlaserpi.authentication.service import Principal
 from openlaserpi.core import Problem, check, uid
 from openlaserpi.database.store import Store, now
+from openlaserpi.gcode.inspection import CheckedProgram, inspect_program
 from openlaserpi.gcode.model import Block, Context
 from openlaserpi.gcode.parser import parse
 from openlaserpi.gcode.preview import preview
@@ -38,6 +39,13 @@ def evaluate(library: Library, sha: str, ctx: Context) -> dict[str, Any]:
         return preview(iter(lambda: lines.readline(4097), ""), ctx)
 
 
+def physical_check(
+    library: Library, sha: str, ctx: Context
+) -> tuple[CheckedProgram, dict[str, Any]]:
+    with library.verified(sha) as f:
+        return inspect_program(f, sha, ctx)
+
+
 def prepare(library: Library, sha: str, ctx: Context) -> tuple[bytes, dict[str, Any]]:
     """Only execution retains immutable instructions for the lifetime of the run."""
     content = library.read(sha)
@@ -55,6 +63,7 @@ class Approval:
     fingerprint: tuple[Any, ...]
     ctx: Context
     emitting: bool = False
+    program: CheckedProgram | None = None
 
 
 class Scheduler:
@@ -218,7 +227,15 @@ class Scheduler:
                 actor, who.key, key, self.machine.epoch, time.monotonic(), self.current(row), ctx
             )
             async with self.worker:
-                report = await asyncio.to_thread(evaluate, self.library, row["hash"], ctx)
+                if ctx.physical:
+                    program, report = await asyncio.to_thread(
+                        physical_check, self.library, row["hash"], ctx
+                    )
+                    # Start the review period only once the check is complete.
+                    # The original pose, epoch and credential must still match.
+                    approval = replace(approval, program=program, stamp=time.monotonic())
+                else:
+                    report = await asyncio.to_thread(evaluate, self.library, row["hash"], ctx)
             self.verify(approval, key, who)
         except Problem as exc:
             self.db.execute("UPDATE jobs SET error=? WHERE id=? AND state='queued'", exc.code, key)
@@ -296,12 +313,25 @@ class Scheduler:
             local()
         del self.approvals[nonce]
         row = self.job(key)
+        program = approval.program
         async with self.worker:
-            content, report = await asyncio.to_thread(
-                prepare, self.library, row["hash"], approval.ctx
-            )
+            if physical:
+                check(program, "integrity")
+                assert program
+                program.require(approval.ctx, row["hash"], row["total"], approval.emitting)
+                # Re-read and hash the exact file. The serial owner will
+                # independently bind these immutable bytes to this preflight.
+                content = await asyncio.to_thread(self.library.read, row["hash"])
+                total, seconds = program.count, program.seconds
+                bounds = list(program.marks or program.bounds)
+            else:
+                content, report = await asyncio.to_thread(
+                    prepare, self.library, row["hash"], approval.ctx
+                )
+                check(approval.emitting == bool(report["markBounds"]), "integrity")
+                total, seconds = report["total"], report["seconds"]
+                bounds = report["markBounds"] or report["bounds"]
         self.verify(approval, key, who)
-        check(approval.emitting == bool(report["markBounds"]), "integrity")
         if frame:
             if physical:
                 plan = local()
@@ -309,7 +339,7 @@ class Scheduler:
                     "frame",
                     plan.permission,
                     approval.ctx,
-                    bounds=report["markBounds"] or report["bounds"],
+                    bounds=bounds,
                     speed=min(1200.0, approval.ctx.feed),
                 )
                 self.db.audit(actor, "usb.frame", key)
@@ -318,14 +348,14 @@ class Scheduler:
             self.machine.control(
                 "frame",
                 actor,
-                bounds=report["markBounds"] or report["bounds"],
+                bounds=bounds,
                 speed=min(1200.0, approval.ctx.feed),
             )
             return
         if self.before_start:
             await self.before_start(key)
             self.verify(approval, key, who)
-        run = Run("job", key, row["name"], report["total"], report["seconds"], time.monotonic())
+        run = Run("job", key, row["name"], total, seconds, time.monotonic())
         meta = {
             **row["metadata"],
             "position": approval.ctx.position,
@@ -350,6 +380,7 @@ class Scheduler:
                 row["hash"],
                 run.total,
                 approval.emitting,
+                program=program,
             )
         else:
             m.allow("start")

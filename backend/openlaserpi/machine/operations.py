@@ -1,11 +1,13 @@
 """Immutable physical requests. Only preflighted programs or bounded local actions."""
 
+import hashlib
 import io
 import math
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from openlaserpi.core import Problem, check, digest
+from openlaserpi.gcode.inspection import CheckedProgram
 from openlaserpi.gcode.model import Block, Context, Point
 from openlaserpi.gcode.parser import parse
 from openlaserpi.machine.travel import TARGETED, TravelTarget, plan_target, rectangle
@@ -28,6 +30,7 @@ class Operation:
     count: int = 0
     emitting: bool = False
     air: bool = False
+    program: CheckedProgram | None = None
 
     @property
     def mode(self) -> Mode:
@@ -48,10 +51,21 @@ class Operation:
             yield from parse(monitored(lines), ctx)
 
     def verify(self, pulse: Callable[[], None]) -> None:
-        # Even an invalid last block prevents the first instruction. The bytes are
-        # immutable across this pass and the bounded streaming pass.
+        # A reviewed job has already passed the entire parser, including the
+        # last block. Compare all relevant inputs before writing any commands.
         check(self.kind in ("job", "jog", "return", "frame", *TARGETED), "invalid")
-        check(digest(self.content) == self.checksum, "integrity")
+        check(isinstance(self.content, bytes) and self.content, "integrity")
+        hasher = hashlib.sha256()
+        view = memoryview(self.content)
+        for start in range(0, len(view), 131072):
+            pulse()
+            hasher.update(view[start : start + 131072])
+        check(hasher.hexdigest() == self.checksum, "integrity")
+        if self.program is not None:
+            check(self.kind == "job" and type(self.program) is CheckedProgram, "integrity")
+            self.program.require(self.context, self.checksum, self.count, self.emitting)
+            return
+        # Manual paths and standalone adapter calls have no scheduler record.
         count = 0
         emitting = False
         for block in self.blocks(pulse):

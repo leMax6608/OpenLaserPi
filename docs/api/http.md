@@ -63,6 +63,8 @@ All routes in this section are relative to `/api/machine/usb`. Requests tied to 
 
 For a job, use the normal preflight first. Include its approval and job ID in the plan. Submit the fresh local token as `localToken` together with the original approval, `present` and `protections` on the job's start or frame endpoint. Manual execution cannot substitute for these endpoints. Each frame, start and resume needs its own review. The backend checks the profile, file, epoch, reference, input and session again.
 
+For physical jobs the complete streaming parser finishes **before** the local confirmation request. The server retains only a frozen summary of the verified bytes, work context, count, estimate and bounds in the expiring approval. Before submission it reads the file again, verifies the content hash, revision, owner, profile, pose and epoch, then checks the session and local confirmation again after asynchronous work. The USB owner hashes the immutable bytes in interruptible chunks, compares them with the same review, checks live settings and reference, and consumes the local confirmation once. It parses and checks each block again as it streams. A different file, expired confirmation or changed input cannot inherit this review. A disconnected browser never grants automatic permission.
+
 ### Position and frame
 
 On the machine page, **Position & frame** previews a point or an axis-aligned rectangle in work coordinates. Selecting a location never sends a request. The simulator accepts `moveTo` and `dryFrame` on the control route. On supervised USB, both are manual actions under the plan and execute protocol above.

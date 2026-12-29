@@ -59,6 +59,7 @@ backend/openlaserpi/database/__init__.py
 backend/openlaserpi/database/revisions.py
 backend/openlaserpi/database/store.py
 backend/openlaserpi/gcode/__init__.py
+backend/openlaserpi/gcode/inspection.py
 backend/openlaserpi/gcode/model.py
 backend/openlaserpi/gcode/parser.py
 backend/openlaserpi/gcode/preview.py

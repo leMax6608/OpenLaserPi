@@ -806,3 +806,84 @@ def test_ack_then_external_alarm_preserves_acceptance_without_execution(station)
     assert (info["sent"], info["accepted"], info["executed"]) == (5, 5, 0)
     assert s.job(key)["state"] == "failed"
     assert "G1X7Y10F600S300" not in s.peer.events
+
+
+def test_file_corruption_after_key_never_reaches_usb(station, tmp_path):
+    s = station
+    s.ready()
+    key = s.queue()
+    approval = s.preflight(key)
+    token = s.confirm("start", job=key, approval=approval)
+    (tmp_path / "blobs" / s.job(key)["hash"]).write_bytes(RAW_JOB.replace(b"S300", b"S305"))
+    result = s.start(key, approval, token)
+    assert result.status_code == 400 and result.json()["code"] == "integrity"
+    assert s.job(key)["state"] == "queued" and s.state()["state"] == "idle"
+    assert "G21G90G17G94G54" not in s.peer.events
+    assert s.start(key, approval, token).status_code == 409
+
+
+def test_preflight_validates_the_whole_program_only_once_before_local_confirmation(
+    station, monkeypatch
+):
+    from openlaserpi.jobs import scheduler
+    from openlaserpi.machine.operations import Operation
+
+    s = station
+    s.ready()
+    observations = []
+    check = scheduler.physical_check
+    blocks = Operation.blocks
+
+    def monitor(*args):
+        program, report = check(*args)
+        observations.append(("checked", program.count))
+        return program, report
+
+    def observe(op, pulse):
+        observations.append(("stream", op.count))
+        assert op.program and op.program.checksum == op.checksum
+        yield from blocks(op, pulse)
+
+    monkeypatch.setattr(scheduler, "physical_check", monitor)
+    monkeypatch.setattr(Operation, "blocks", observe)
+    key = s.queue()
+    approval = s.preflight(key)
+    assert observations == [("checked", 16)]
+    assert not s.state()["usb"]["confirmed"] and not s.state()["usb"]["request"]
+    token = s.confirm("start", job=key, approval=approval)
+    assert observations == [("checked", 16)] and "M4S0" not in s.peer.events
+    ok(s.start(key, approval, token))
+    s.until("idle")
+    assert s.job(key)["executed"] == 16
+    assert observations == [("checked", 16), ("stream", 16)]
+
+
+def test_invalid_tail_prevents_any_local_request_or_controller_output(station):
+    s = station
+    s.ready()
+    key = s.queue(RAW_JOB + b"\nG1 X4 Y2 S200\n")
+    result = s.client.post(f"/api/jobs/{key}/preflight")
+    assert result.status_code == 400 and result.json()["code"] == "afterEnd"
+    assert not s.state()["usb"]["request"]
+    assert s.call("plan", action="start", job=key, approval="a" * 43).status_code == 409
+    assert "G21G90G17G94G54" not in s.peer.events
+    assert s.job(key)["state"] == "queued"
+
+
+def test_replacing_local_request_during_camera_capture_invalidates_start(station):
+    s = station
+    s.ready()
+    key = s.queue()
+    approval = s.preflight(key)
+    token = s.confirm("start", job=key, approval=approval)
+    svc = s.client.app.state.service
+
+    async def cancel(_key):
+        assert _key == key
+        svc.machine.usb.clear()
+
+    svc.jobs.before_start = cancel
+    response = s.start(key, approval, token)
+    assert response.status_code == 409 and response.json()["code"] == "usbReviewExpired"
+    assert "G21G90G17G94G54" not in s.peer.events
+    assert s.job(key)["state"] == "queued"

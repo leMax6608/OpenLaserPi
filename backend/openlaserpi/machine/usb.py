@@ -226,6 +226,12 @@ class Controller:
             self.tick()
             time.sleep(0.01)
 
+    def parse_tick(self) -> None:
+        # Even a long comment-only span must service status, local protection
+        # and a pending operator request before the next executable block.
+        self.tick()
+        self.before_line()
+
     def tick(self) -> None:
         self.pulse()
         if time.monotonic() - self.wire.last_poll >= INTERVAL:
@@ -413,7 +419,7 @@ class Controller:
             self.transition("running" if op.kind == "job" else "manual")
             cumulative = 0.0
             fence = time.monotonic()
-            for block in op.blocks(self.before_line):
+            for block in op.blocks(self.parse_tick):
                 self.pulse()
                 self.before_line()
                 self.wire.execute(
