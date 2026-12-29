@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 import type { StudioMemory } from '../features/studio/drafts'
+import type { ReviewWindow } from '../features/useReviewWindow'
 import type { Preparation } from '../features/preparation'
 import type { User, Snapshot } from '../api/types'
 export interface AppContextValue {
@@ -15,7 +16,7 @@ export interface AppContextValue {
   refresh: () => Promise<void>
   logout: () => void
   action: (work: () => Promise<unknown>, message?: string) => Promise<boolean>
-  control: (action: string, extra?: Record<string, unknown>) => void
+  control: (action: string, extra?: Record<string, unknown>, scope?: ReviewWindow) => void
   notify: (text: string, error?: boolean) => void
   dismissSuccess?: () => void
   studio: StudioMemory

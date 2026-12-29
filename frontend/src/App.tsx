@@ -2,6 +2,7 @@ import { ViewBoundary } from './components/ViewBoundary'
 import type { StudioMemory } from './features/studio/drafts'
 import type { Preparation } from './features/preparation'
 import { hasFiles } from './features/openFile'
+import { readback } from './features/usb/readback'
 import { replyCode } from './features/usb/diagnostic'
 import { useReviewWindow, type ReviewWindow } from './features/useReviewWindow'
 import { machineMode, plan, cancelPlan, type Review } from './features/usb/review'
@@ -236,9 +237,9 @@ function Shell({
   )
   const beginReview = useReviewWindow()
   const control = useCallback(
-    (cmd: string, extra?: Record<string, unknown>) => {
+    (cmd: string, extra?: Record<string, unknown>, scope?: ReviewWindow) => {
       if (status && !status.machine.simulation && !['abort', 'pause'].includes(cmd)) {
-        const current = beginReview()
+        const current = scope ?? beginReview()
         if (planning.current || !current()) return
         planning.current = true
         void action(async () => {
@@ -280,6 +281,7 @@ function Shell({
       </main>
     )
   const m = status.machine
+  const failedQuery = m.fault === 'badFrame' ? readback(m.usb?.readback) : undefined
   const currentMachine = (
     <>
       {' '}
@@ -471,7 +473,10 @@ function Shell({
             {online && m.fault && (
               <Notice tone="error" alert>
                 {replyCode(m.usb?.incident) && <b>{replyCode(m.usb?.incident)} · </b>}
-                {t('error.' + m.fault)} {m.usb?.uncertain && <>{t('usbUncertain')} </>}
+                {failedQuery
+                  ? t('usbReadFailed') + ' · ' + t('usbQuery.' + failedQuery.stage) + '.'
+                  : t('error.' + m.fault)}{' '}
+                {m.usb?.uncertain && <>{t('usbUncertain')} </>}
                 {!m.simulation && admin && page !== 'machine' && (
                   <Button onClick={() => navigate('machine')}>{t('recover')}</Button>
                 )}

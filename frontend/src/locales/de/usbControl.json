@@ -95,5 +95,7 @@
   "usbAwaitLocal": "Warte auf die Bestätigung am Pi. Die Seite aktualisiert sich automatisch.",
   "usbLocalConfirmed": "Der Pi hat diese Einrichtung bestätigt. Die USB-Verbindung ist noch geschlossen.",
   "usbSelectionHint": "Befehl markiert. Wähle „Kopieren“ oder drücke Strg+C bzw. ⌘C.",
-  "usbReadList": "Welche Abfragen werden gesendet?"
+  "usbReadList": "Welche Abfragen werden gesendet?",
+  "usbOpenFailed": "USB-Verbindung fehlgeschlagen",
+  "usbOpenRecovery": "Trenne die Maschine physisch von der Energieversorgung und kläre die Ursache vor Ort. Beim Quittieren bleibt die Verbindung geschlossen. Prüfe vor dem Lasereinsatz erneut die Bewegungsfreigabe und fahre den Rahmen bei getrennter Laserquelle ab."
 }

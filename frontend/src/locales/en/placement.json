@@ -70,5 +70,9 @@
   "fitStock": "Shrink to fit material",
   "shrinkBed": "Shrink to fit bed",
   "fitStockNotice": "The selection is larger than the usable material. You can shrink it or edit the measurements.",
-  "stockOutside": "Part of the selection extends beyond the material or its margin."
+  "stockOutside": "Part of the selection extends beyond the material or its margin.",
+  "placeHead": "Place design at head",
+  "placeHeadAnchor": "Point on the design",
+  "placeHeadHint": "Choose which point of the design should sit at the head. Only the design moves. Saved material margins still apply.",
+  "placeHeadOutside": "That point would put the design outside the work area or its margin. Select a different point."
 }

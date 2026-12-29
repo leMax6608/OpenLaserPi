@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { manualAccess } from '../src/features/machine/manualAccess'
 import type { Machine } from '../src/api/types'
 import {
   jogIssue,
@@ -59,5 +60,55 @@ describe('Manual work positioning', () => {
   it('uses the live speed cap and expires on stale data', () => {
     expect(plan({ x: 0, y: 0 }, 1500.0001).issue).toBe('error.feed')
     expect(planTravel(m, false, { x: 0, y: 0 }, 600).issue).toBe('error.changedState')
+  })
+})
+
+describe('Manual access', () => {
+  const active = {
+    ...m,
+    connected: true,
+    state: 'idle',
+    air: false,
+    usb: { ...m.usb, owned: true },
+  } as Machine
+  it('distinguishes operating state from a missing connection', () => {
+    expect(manualAccess(active, true, true)).toEqual({ idle: true, free: true, reason: null })
+    for (const [state, reason] of [
+      ['paused', 'manualPaused'],
+      ['running', 'studioNeedsIdle'],
+      ['homing', 'studioNeedsIdle'],
+      ['unreferenced', 'usbPrepare'],
+      ['alarm', 'manualFault'],
+      ['unknown', 'studioNeedsIdle'],
+    ]) {
+      expect(manualAccess({ ...active, state }, true, true)).toEqual({
+        idle: false,
+        free: false,
+        reason,
+      })
+    }
+    expect(manualAccess({ ...active, connected: false }, true, true).reason).toBe('needIdle')
+    expect(manualAccess({ ...active, air: true }, true, true)).toEqual({
+      idle: false,
+      free: true,
+      reason: 'error.airActive',
+    })
+  })
+  it('requires live feedback, a known pose and the session that owns the connection', () => {
+    for (const patch of [
+      { work: null },
+      { position: null },
+      { offset: null },
+      { usb: { ...active.usb, owned: false } },
+      { usb: { ...active.usb, active: false } },
+      { usb: { ...active.usb, uncertain: true } },
+    ]) {
+      expect(manualAccess({ ...active, ...patch } as Machine, true, true)).toMatchObject({
+        idle: false,
+        free: false,
+      })
+    }
+    expect(manualAccess(active, false, true).reason).toBe('offline')
+    expect(manualAccess(active, true, false).reason).toBe('readOnly')
   })
 })

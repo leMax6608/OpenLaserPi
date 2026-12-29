@@ -120,6 +120,11 @@ class Service:
             tools, notices = [], []
             self.unavailable("plugins")
         self.sequence += 1
+        operator = (
+            viewer.key
+            if viewer and viewer.scope == "session" and viewer.role in {"admin", "operator"}
+            else ""
+        )
         return {
             "instance": self.instance,
             "sequence": self.sequence,
@@ -128,7 +133,7 @@ class Service:
             "materialsRevision": self.materials_revision,
             "profilesRevision": self.profiles_revision,
             "machine": {
-                **self.machine.snapshot(viewer.key if viewer and viewer.scope == "session" else ""),
+                **self.machine.snapshot(operator),
                 "profileBuiltin": self.machine.key in self.builtins,
             },
             "host": self.host,

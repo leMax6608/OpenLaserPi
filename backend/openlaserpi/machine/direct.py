@@ -59,6 +59,7 @@ class Direct:
         self.emitting = False
         self.failure: str | None = None
         self.incident: usb.Incident | None = None
+        self.readback: dict[str, Any] | None = None
         self.previous_trace: Trace | None = None
         self.checkpoint = lambda: None
 
@@ -106,6 +107,7 @@ class Direct:
         self.owner, self.record, self.box = who.key, record, box
         self.operator = who
         self.incident = None
+        self.readback = None
         self.previous_trace = None
         self.expires = expiration
         self.target = self.generation = 0
@@ -151,6 +153,7 @@ class Direct:
             m.db.set("usbMotion", None)
             m.db.set("usbActive", None)
         self.incident = None
+        self.readback = None
         self.previous_trace = None
         m.state = State.DISCONNECTED
         m.fault = None
@@ -490,6 +493,9 @@ class Direct:
         m = self.m
         self.clear()
         self.incident = self.box.incident if error and self.box else None
+        self.readback = (
+            self.box.readback if error and self.box and self.box.failure == error else None
+        )
         self.previous_trace = self.box.trace if error and self.box else None
         if m.run and self.incident:
             # Final counts can be newer than the last rate-limited live snapshot.
@@ -573,6 +579,7 @@ class Direct:
             "usb": {
                 "owned": owned,
                 "incident": asdict(self.incident) if self.incident and m.fault else None,
+                "readback": self.readback if viewer and m.fault else None,
                 "sessionSeconds": max(0, self.expires - int(time.time())) if owned else None,
                 "sampleMs": max(0, int((time.monotonic() - view.captured) * 1000))
                 if view and fresh

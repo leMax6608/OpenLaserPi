@@ -44,6 +44,10 @@ Leave the review page open. **Copy command** selects the text if direct copying 
 
 An authorized motion test requires a separate on-site procedure with the emission source independently isolated throughout. Check the reference, directions, actual travel, fixture clearances, work zero and output-off frame. For each action inspect the request, press and release F8 on the designated keyboard or use the verified local button, then confirm the reviewed action in the session that opened the connection. A local press expires after 15 seconds and cannot initiate movement on its own.
 
+### If an identification query fails
+
+Check **Machine → Last controller query** in an operator or administrator session. For an unexpected reply during connection or the identity recheck before motion, this section reports the failed step, format and baud rate. **Diagnostic details → Save USB report** exports only classified fields and counts. Keep the system physically isolated during fault review. The information is temporary. Acknowledging a fault clears it and leaves the link closed. No check can confirm a stop on an unresponsive link.
+
 ## Supervised jobs
 
 A completed isolated frame is only one prerequisite. Independently verify all protective functions and fault responses and obtain a new qualification decision before considering laser output. Disconnect while confirmed idle, isolate the machine again, and require a second local review for the same installation. The form shows the tested lower-left corner and local input from the motion record for comparison. No retyping is needed. To change either, repeat motion qualification. Changing a profile or recovering from a fault also requires renewed motion qualification.

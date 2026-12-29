@@ -17,6 +17,7 @@ import {
 import './travel.css'
 
 interface Props {
+  control: (action: string, extra: Record<string, unknown>) => void
   enabled: boolean
   speed: number
   unit: string
@@ -157,11 +158,10 @@ function MapPreview({
   )
 }
 
-function Dialog({ speed, unit, step, enabled, close }: Props & { close: () => void }) {
+function Dialog({ speed, unit, step, enabled, control, close }: Props & { close: () => void }) {
   const { t, number, language } = useLang()
   const {
     status: { machine: m, instance },
-    control,
     online,
   } = useApp()
   const [stamp] = useState({ epoch: m.epoch, instance })

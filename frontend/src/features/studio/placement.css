@@ -183,3 +183,16 @@
     font-size: 0.9rem;
   }
 }
+
+.place-preview svg .place-head {
+  stroke: var(--red);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  fill: var(--surface);
+}
+.place-controls .switch:has(> button:nth-child(3)) button {
+  font-size: 0.85rem;
+  padding-inline: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

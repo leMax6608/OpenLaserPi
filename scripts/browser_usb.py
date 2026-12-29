@@ -21,6 +21,7 @@ class Fixture:
     def __init__(self, root):
         self.root = root
         self.record = None
+        self.bad_query = False
         self.lab = None
 
     def installed(self):
@@ -72,6 +73,8 @@ class Fixture:
             else:
                 assert profile == PROFILE
                 lab.peer.skip = "G1X7Y6F600S300"
+            if self.bad_query:
+                lab.peer.overrides["?"] = ["<Idle|MPos:12,45|FS:0,0>"]
             try:
                 usb.serve(box, record, profile, lab, settle=0.0)
             finally:
@@ -81,7 +84,8 @@ class Fixture:
             box.ended.set()
 
     def signal(self, line):
-        if line == b"approve":
+        if line in (b"approve", b"approve-bad-query"):
+            self.bad_query = line == b"approve-bad-query"
             candidate = enrollment.Candidate.model_validate_json(
                 (self.root / "private" / enrollment.PENDING).read_bytes()
             )

@@ -57,6 +57,8 @@ Im Entwicklungsstand kannst du bei einem GRBL-Profil auch unter **USB-Diagnose**
 
 Bei einem Fehler zeigt die App den Prüfschritt und die Baudrate. Unlesbare Zeichen können auf die falsche Baudrate hindeuten. Eine Antwort mit Kommas statt senkrechter Striche kann ein älteres Statusformat sein. Prüfe Gerät, Handbuch und Datenkabel. Bei fehlender Antwort ist der Maschinenzustand unbekannt.
 
+Scheitert die Erkennung beim Verbinden oder unmittelbar vor einer Bewegung, findest du unter **Maschine** die letzte fehlgeschlagene Leseabfrage. Prüfe dort den Schritt, den Hinweis zum Antwortformat und die bereits beantworteten Abfragen. Diese Angaben sind für angemeldete Bediener und Administratoren sichtbar. Sie bleiben bis zum Quittieren oder bis zum Serverneustart im Arbeitsspeicher. Ein Verbindungsfehler bestätigt keinen Stillstand. Sichere die Maschine vor Ort und trenne sie vor dem Quittieren physisch von der Energieversorgung. Sie bleibt getrennt.
+
 Mit **Details zur Diagnose → USB-Bericht speichern** erhältst du eine kleine JSON-Datei mit Prüfschritt, Antwortformat, Baudrate und Zählern. Sie enthält keine Seriennummer, Anschlussnamen oder Rohdaten und bleibt auf deinem Gerät. Du kannst sie vor einer Supportanfrage selbst prüfen.
 
 ## 3. Zuerst nur Bewegung prüfen

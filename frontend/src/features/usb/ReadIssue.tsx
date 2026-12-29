@@ -9,10 +9,6 @@ import './usb.css'
 export function ReadIssue({ error }: { error: unknown }) {
   const { t } = useLang()
   const summary = readback(error instanceof ApiError ? error.usb : undefined)
-  const region = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    region.current?.scrollIntoView({ block: 'nearest' })
-  }, [error])
   const title =
     summary &&
     error instanceof ApiError &&
@@ -27,9 +23,35 @@ export function ReadIssue({ error }: { error: unknown }) {
     ].includes(error.code)
       ? t('usbReadFailed')
       : describe(error, t)
+  return <Report title={title} summary={summary} focus={error} />
+}
+
+export function FailedRequest({ value }: { value: unknown }) {
+  const { t } = useLang()
+  const summary = readback(value)
+  if (!summary) return null
+  return <Report title={t('usbQueryAtFault')} summary={summary} />
+}
+
+function Report({
+  title,
+  summary,
+  focus,
+}: {
+  title: string
+  summary: ReturnType<typeof readback>
+  focus?: unknown
+}) {
+  const { t } = useLang()
+  const region = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // Live machine snapshots refresh continuously. Never scroll the operator
+    // away from the isolation or stop controls when new status arrives.
+    if (focus) region.current?.scrollIntoView({ block: 'nearest' })
+  }, [focus])
   return (
     <div ref={region} className="usb-read-error">
-      <Notice tone="error" alert>
+      <Notice tone="error" alert={!!focus}>
         <strong>{title}</strong>
         {summary && (
           <>

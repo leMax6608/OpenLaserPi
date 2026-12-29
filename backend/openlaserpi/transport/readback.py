@@ -129,9 +129,9 @@ class Readback:
         self.pending = max(0, self.pending - len(line))
         self.kind = classify(line)
 
-    def issue(self, cause: Problem, phase: str | None = None) -> Problem:
+    def summary(self, cause: Problem) -> dict[str, Any] | None:
         if cause.code not in _ERRORS:
-            return cause
+            return None
         kind = self.kind
         if self.pending >= MAX_FRAME:
             kind = "oversize"
@@ -152,6 +152,12 @@ class Readback:
             and kind == "status"
         ):
             summary["field"] = cause.hint.value
+        return summary
+
+    def issue(self, cause: Problem, phase: str | None = None) -> Problem:
+        summary = self.summary(cause)
+        if summary is None:
+            return cause
         if cause.code == "badFrame" and phase:
             return Problem(phase, 409, usb=summary)
         return Problem(cause.code, cause.status, usb=summary)
