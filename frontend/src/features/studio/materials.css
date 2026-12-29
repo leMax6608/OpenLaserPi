@@ -417,3 +417,14 @@
     display: none;
   }
 }
+
+.stock-apply-pair {
+  align-items: stretch;
+  gap: 8px;
+}
+.stock-apply-pair .btn {
+  flex: 1 1 124px;
+  padding-inline: 5px;
+  white-space: normal;
+  line-height: 1.35;
+}

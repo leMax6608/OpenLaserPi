@@ -3,7 +3,7 @@
   "stockSetTitle": "Material und Vorlagen",
   "stockHelp": "Wähle ein oder beide Verfahren. Geschwindigkeit und Leistung legst du für jedes einzeln fest.",
   "stockMaterial": "Material",
-  "stockExample": "z. B. Holz",
+  "stockExample": "z. B. Holz 4 mm",
   "stockVariant": "Sorte oder Qualität",
   "stockVariantHint": "z. B. Pappelsperrholz",
   "stockThicknessHint": "z. B. 4",
@@ -42,5 +42,9 @@
   "stockNamePreview": "Vorlagennamen",
   "stockHelpNew": "Lege ein Material mit deinen eigenen Werten für Vorschub und Leistung an.",
   "stockSingleDescription": "Ein Verfahren mit allen erweiterten Einstellungen",
-  "stockReset": "Geänderte Material- oder Prozesswerte sind zunächst ungeprüft. Dokumentiere neue Tests separat."
+  "stockReset": "Geänderte Material- oder Prozesswerte sind zunächst ungeprüft. Dokumentiere neue Tests separat.",
+  "stockApplyCut": "Schneiden anwenden",
+  "stockApplyEngrave": "Gravur anwenden",
+  "stockPairApply": "Beide Vorlagen laden und ein Verfahren aktivieren.",
+  "stockCreateSearch": "Aus Suche anlegen"
 }

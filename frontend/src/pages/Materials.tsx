@@ -254,7 +254,15 @@ export default function Materials() {
         {!shown ? (
           <p>{t('loading')}</p>
         ) : !shown.length ? (
-          <div className="blank">{t('empty')}</div>
+          <div className="blank stack">
+            {t('empty')}
+            {canOperate && !!search.trim() && (
+              <Button onClick={() => create(true)}>
+                <Plus />
+                {t('stockCreateSearch')}
+              </Button>
+            )}
+          </div>
         ) : (
           <div className="material-rows">
             {shown.map((r) => {
@@ -402,6 +410,8 @@ export default function Materials() {
       )}
       {newStock && rows && (
         <MaterialSet
+          search={search}
+          filter={thickness}
           rows={rows}
           close={() => create(false)}
           done={async (saved) => {

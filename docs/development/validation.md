@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Material search shortcuts · 2026-12-29
+
+On macOS arm64, 19 material unit tests and three focused Chromium journeys passed. They covered creating a draft from a German search without filling speed or power, applying paired 4 mm wood presets to a Studio layer, preserving local edits and the simulated S30 protocol workflow. The USB fixture used a pseudo-terminal. No hardware was operated.
+
 ## WebKit runner dependency download · 2026-12-29
 
 Two WebKit jobs on the same revision timed out while downloading Ubuntu packages from the Azure mirror, before any application tests ran. The WebKit job now uses the main Ubuntu archive on hosted Noble images with a matching deb822 source. It keeps distribution signatures, suite selection and the complete test suite. The source rewrite passed a fixture test including a second application and unrelated repositories. Actionlint and 60 documentation checks passed locally.

@@ -11,6 +11,7 @@ import {
   appliedEntry,
   fitsArtwork,
   matchesMaterial,
+  materialDraft,
   stockPatch,
   stockGroups,
   type StockGroup,
@@ -22,10 +23,12 @@ import './materials.css'
 
 type Row = Entry<Recipe>
 function Settings({
+  preferred,
   group,
   layer,
   apply,
 }: {
+  preferred: Family
   group: StockGroup
   layer: Layer
   apply: (patch: Partial<Layer>) => void
@@ -39,12 +42,15 @@ function Settings({
   const [lineId, engrave] = useState(
     () => appliedEntry(lines, layer.engrave)?.id ?? lines[0]?.id ?? '',
   )
-  const [mode, activate] = useState<Family>(
-    cuts.length && lines.length ? layer.process : cuts.length ? 'cut' : 'engrave',
-  )
   const selectedCut = cuts.find((r) => r.id === cutId),
     selectedLine = lines.find((r) => r.id === lineId)
-  const target = selectedCut && selectedLine ? mode : selectedCut ? 'cut' : 'engrave'
+  function applyMode(mode: Family) {
+    const patch = stockPatch(
+      [selectedCut, selectedLine].filter((r): r is Row => !!r),
+      mode,
+    )
+    if (patch) apply(patch)
+  }
   function choices(
     family: Family,
     items: Row[],
@@ -78,27 +84,30 @@ function Settings({
       <h3>{group.title}</h3>
       {choices('cut', cuts, selectedCut, cut)}
       {choices('engrave', lines, selectedLine, engrave)}
-      {selectedCut && selectedLine && (
-        <Field label={t('stockTarget')}>
-          <select value={mode} onChange={(e) => activate(e.target.value as Family)}>
-            <option value="cut">{t('cut')}</option>
-            <option value="engrave">{t('engrave')}</option>
-          </select>
-        </Field>
+      {selectedCut && selectedLine ? (
+        <div className="stack small-gap">
+          <small>{t('stockPairApply')}</small>
+          <div className="row stock-apply-pair">
+            {(['cut', 'engrave'] as const).map((family) => (
+              <Button
+                key={family}
+                variant={preferred === family ? 'primary' : 'secondary'}
+                onClick={() => applyMode(family)}
+              >
+                {t(family === 'cut' ? 'stockApplyCut' : 'stockApplyEngrave')}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <Button
+          variant="primary"
+          disabled={!selectedCut && !selectedLine}
+          onClick={() => applyMode(selectedCut ? 'cut' : 'engrave')}
+        >
+          {t('stockSelect')}
+        </Button>
       )}
-      <Button
-        variant="primary"
-        disabled={!selectedCut && !selectedLine}
-        onClick={() => {
-          const patch = stockPatch(
-            [selectedCut, selectedLine].filter((r): r is Row => !!r),
-            target,
-          )
-          if (patch) apply(patch)
-        }}
-      >
-        {t('stockSelect')}
-      </Button>
     </div>
   )
 }
@@ -136,6 +145,8 @@ export function MaterialPicker({
     return (
       <MaterialSet
         fromLayer={fromLayer}
+        search={search}
+        filter={thickness}
         rows={rows}
         layer={layer}
         kind={kind}
@@ -231,6 +242,7 @@ export function MaterialPicker({
             ))}
           </div>
           <Settings
+            preferred={materialDraft(search, thickness, t).mode ?? layer.process}
             group={active}
             layer={layer}
             key={JSON.stringify([active.id, active.entries.map((r) => [r.id, r.revision])])}
@@ -249,7 +261,15 @@ export function MaterialPicker({
           />
         </div>
       ) : (
-        <p>{t(available.length ? 'empty' : 'stockHelpNew')}</p>
+        <div className="stack small-gap">
+          <p>{t(available.length ? 'empty' : 'stockHelpNew')}</p>
+          {!!search.trim() && (
+            <Button variant="primary" onClick={() => create(true)}>
+              <Plus />
+              {t('stockCreateSearch')}
+            </Button>
+          )}
+        </div>
       )}
       {available.length < suitable.length && <small>{t('stockKindNote')}</small>}
       {suitable.length < rows.length && <Notice>{t('stockOtherProfiles')}</Notice>}

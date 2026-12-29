@@ -3,7 +3,7 @@
   "stockSetTitle": "Material and presets",
   "stockHelp": "Choose one or both processes. You set the speed and power for each one.",
   "stockMaterial": "Material",
-  "stockExample": "e.g. wood",
+  "stockExample": "e.g. Wood 4 mm",
   "stockVariant": "Type or grade",
   "stockVariantHint": "e.g. poplar plywood",
   "stockThicknessHint": "e.g. 4",
@@ -42,5 +42,9 @@
   "stockNamePreview": "Preset names",
   "stockHelpNew": "Add a material and enter your own speed and power values.",
   "stockSingleDescription": "One process and all advanced settings",
-  "stockReset": "Changed material or process values start as untested. Record any new tests separately."
+  "stockReset": "Changed material or process values start as untested. Record any new tests separately.",
+  "stockApplyCut": "Apply cut",
+  "stockApplyEngrave": "Apply engraving",
+  "stockPairApply": "Load both presets and choose the active process.",
+  "stockCreateSearch": "Create from search"
 }
