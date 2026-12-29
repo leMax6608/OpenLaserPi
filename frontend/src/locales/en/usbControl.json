@@ -77,8 +77,6 @@
   "usbFirstStage": "Start with motion only. This stage rejects jobs with laser output.",
   "usbCoordinatesHint": "Enter the measured lower left of the usable bed in the controller’s machine coordinates. Do not infer this from the frame size.",
   "usbFixtureHint": "Without verified homing, a separately sensed XY fixture at machine zero and independent GPIO feedback are required. The fixture check sends no motion.",
-  "usbPins": "Reviewed GPIO channels (JSON)",
-  "usbPinsHelp": "Use the Pins section of the installation schema and the actual isolated feedback design. Keep all inputs independent.",
   "usbChooseKey": "Choose a dedicated device",
   "usbNoKey": "No suitable USB keyboard found",
   "usbOnlyReads": "The port can reset on open. The following identification queries are read-only.",

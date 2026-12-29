@@ -19,11 +19,21 @@ Use `version: 1` and UTF-8. Dimensions and Z travel are millimetres. Maximum fee
 
 Unconfirmed dimensions, module power, controller scale and maximum feed should stay null. Do not copy spindle values or switch settings from a different machine. The optional module wattage is a separately established optical rating. The controller maximum is a numeric setpoint scale. Capabilities are declarations, never evidence of a working interlock or limit switch. See [the physical checklist](../hardware/validation.md).
 
-Only the protected simulator is installed by default. Choose **Machine profiles → Add laser** and supply your own name, manufacturer and model. The JSON files for GRBL and the S30 are optional examples. Upgrades hide inactive system templates and keep the original records for historical references. Select a different profile before changing an active custom profile. An imported file creates a new profile. Selecting a profile invalidates current assumptions and never updates controller firmware.
+Only the protected simulator is installed by default. Choose **Machine → Add laser**. Enter the manufacturer and model and change the suggested display name if needed. **Save and continue** selects the new record with the port closed. The JSON files for GRBL and the S30 are optional examples. Upgrades hide inactive system templates and keep the original records for historical references. Use **Edit laser** on a disconnected custom physical profile. Select another profile before restoring a revision or deleting a record. An imported file creates a new profile. Selecting a profile invalidates current assumptions and never updates controller firmware.
+
+### Selection and editing after alpha.1
+
+The machine switcher in the header changes the selection without leaving the current page. Selection requires an administrator, an idle or disconnected machine, no pending operation and no unresolved fault. It clears old inspection tickets and invalidates previous job approvals.
+
+- `POST /api/profiles/select-new` accepts `{"instance":"…","epoch":12,"profile":{…}}`. Use the server `instance` and `machine.epoch` observed when opening the form. Creation, selection and audit share one database transaction.
+- `POST /api/profiles/{id}/select` accepts `revision`, `instance` and `epoch` as query parameters. If either state parameter is supplied, both must match. Always send all three when selecting from a list.
+- `PUT /api/profiles/{id}/selected?revision=4` accepts the same body as `select-new`. This route applies only to the selected, disconnected custom physical profile. It cannot change a simulation into a physical target or vice versa. A new revision requires a new review. Earlier records stay in history.
+
+All three return the new status snapshot. They do not open a port. Use the next snapshot after a conflict. An administrator can separately save an inactive draft with `POST /api/profiles`.
 
 ### Local version history after alpha.1
 
-Administrators can open **Profile history** on a custom profile and compare earlier values with current ones. Review the changes, check the version and confirm the restore. The server appends a new version under the existing ID. It never selects the restored profile or opens its port. The active profile is read-only. Another session's edit invalidates the comparison. The first edit after the upgrade starts the local history. Up to ten previous versions are retained per profile. Deleting the profile removes its local history. Completed jobs keep their own copies.
+Administrators can open **Profile history** on a custom profile and compare earlier values with current ones. Review the changes, check the version and confirm the restore. The server appends a new version under the existing ID. It never selects the restored profile or opens its port. History restore requires an inactive profile. Another session's edit invalidates the comparison. The first edit after the upgrade starts the local history. Up to ten previous versions are retained per profile. Deleting the profile removes its local history. Completed jobs keep their own copies.
 
 - `GET /api/profiles/{id}/history` requires an administrator session and returns `current` with up to ten entries in `previous`, newest first. Prior values are private to administrators. The current record is visible to signed-in users.
 - `POST /api/profiles/{id}/restore` accepts for example `{"revision":4,"source":2,"confirm":true}`. A stale revision or active or built-in profile fails with HTTP 409. The restore rechecks the digest and input schema before saving.

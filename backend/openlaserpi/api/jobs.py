@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
-from pydantic import Field, StrictBool
+from pydantic import Field, StrictBool, StrictInt
 
 from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
@@ -32,6 +32,11 @@ class Change(Folder):
     revision: int | None = Field(default=None, ge=1)
     folder: str = Field(default="", max_length=150)
     duplicate: bool = False
+
+
+class CheckOrigin(Model):
+    instance: str = Field(min_length=32, max_length=32)
+    epoch: StrictInt = Field(ge=0)
 
 
 class PreviewStamp(Model):
@@ -146,10 +151,10 @@ async def delete_folder(request: Request, who: Operator, name: str):
 
 
 @router.post("/files", openapi_extra=intake.upload_schema("folder"))
-async def upload(request: Request, who: Operator):
+async def upload(request: Request, who: Operator, collision: Literal["reject", "keep"] = "reject"):
     svc = request.app.state.service
     async with intake.upload(request, who, "folder") as (file, name, folder), svc.worker:
-        return await svc.library.add(name, folder, file.file, who)
+        return await svc.library.add(name, folder, file.file, who, keep=collision == "keep")
 
 
 @router.put("/files/{key}")
@@ -357,8 +362,15 @@ async def repeat(request: Request, who: Operator, key: str):
 
 
 @router.post("/jobs/{key}/preflight")
-async def preflight(request: Request, who: Operator, key: str):
-    return JSONResponse(await request.app.state.service.jobs.preflight(key, who))
+async def preflight(request: Request, who: Operator, key: str, origin: CheckOrigin | None = None):
+    svc = request.app.state.service
+    if origin is not None:
+        check(
+            origin.instance == svc.instance and origin.epoch == svc.machine.epoch,
+            "changedState",
+            409,
+        )
+    return JSONResponse(await svc.jobs.preflight(key, who))
 
 
 @router.post("/jobs/{key}/{operation}")

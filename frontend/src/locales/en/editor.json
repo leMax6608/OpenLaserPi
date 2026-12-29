@@ -16,7 +16,6 @@
   "unverifiedPreset": "Example settings are unverified and intended for simulation only.",
   "imageIssue": "The processed image is unavailable. Check the line spacing and dimensions.",
   "drawing": "Drawing",
-  "confirmDraft": "An unsaved draft exists in this tab. Restore it?",
   "lockAspect": "Preserve aspect ratio",
   "draftHelp": "Unsaved changes are kept in this tab until it is closed.",
   "failProject": "Could not open this project.",
@@ -37,7 +36,7 @@
   "resetOverride": "Reset to layer settings",
   "runOrder": "Processing order",
   "saveCopy": "Save a copy",
-  "draftOutdated": "The saved project changed. Save the draft as a copy to keep both.",
+  "draftOutdated": "The original changed or was removed. Saving this draft creates a new project.",
   "pixelFailed": "Image preview failed",
   "sourceDesign": "Original design",
   "snapTip": "Snap to grid and guides"

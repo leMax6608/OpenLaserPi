@@ -1,0 +1,98 @@
+import { describe, it, expect } from 'vitest'
+import { translator } from '../src/locales'
+import { bounds, makeShape, newDesign, newLayer } from '../src/features/studio/model'
+import { anchors, placementObjects, positionDesign } from '../src/features/studio/placement'
+
+const area = { minX: -80, minY: -50, maxX: 320, maxY: 350, w: 400, h: 400, known: true }
+function drawing() {
+  const p = newDesign(translator('de'), 'simulator')
+  p.objects = [makeShape('rect', 'A', p.layers[0].id, 16, 24)]
+  return p
+}
+describe('Positioning relative to the machine bed or material at work zero', () => {
+  it.each(anchors)(
+    'positions the real bounds at %s, including shifted work coordinates',
+    (anchor) => {
+      const p = drawing()
+      const before = JSON.stringify(p)
+      const result = positionDesign(p, p.objects, area, { margin: 4.5, anchor })
+      if (result.issue) throw Error(result.issue)
+      const i = anchors.indexOf(anchor)
+      expect(result.box.minX).toBe([-75.5, 80, 235.5][i % 3])
+      expect(result.box.minY).toBe([295.5, 125, -45.5][Math.floor(i / 3)])
+      expect(result.result.objects[0].width).toBe(80)
+      expect(JSON.stringify(p)).toBe(before)
+      expect(result.result.layers).toBe(p.layers)
+    },
+  )
+  it('uses the work origin for the material lower-left and rejects oversize sheets', () => {
+    const p = drawing()
+    const options = { anchor: 'ne' as const, margin: 4, sheet: { width: 154, height: 99 } }
+    const result = positionDesign(p, p.objects, area, options)
+    expect(result.box).toMatchObject({ minX: 70, minY: 45, maxX: 150, maxY: 95 })
+    expect(
+      positionDesign(p, p.objects, area, { ...options, sheet: { width: 321, height: 80 } }).issue,
+    ).toBe('placeStockLimit')
+    expect(
+      positionDesign(p, p.objects, area, { ...options, sheet: { width: NaN, height: 90 } }).issue,
+    ).toBe('placeStockLimit')
+    expect(positionDesign(p, p.objects, area, { ...options, margin: 30 }).issue).toBe(
+      'placeTooLarge',
+    )
+    expect(positionDesign(p, p.objects, area, { ...options, margin: -1 }).issue).toBe(
+      'placeMarginError',
+    )
+    expect(positionDesign(p, p.objects, area, { ...options, margin: NaN }).issue).toBe(
+      'placeMarginError',
+    )
+    expect(positionDesign(p, p.objects, { ...area, known: false }, options).issue).toBe(
+      'placeUnknown',
+    )
+  })
+  it('moves a rotated mirrored group rigidly while keeping the hidden drawing and settings', () => {
+    const p = drawing()
+    p.layers.push({ ...newLayer('hidden'), visible: false })
+    p.objects[0] = { ...p.objects[0], x: 20.501, y: 50, rotation: 33, group: 'both', mirrorX: true }
+    p.objects.push({
+      ...makeShape('ellipse', 'B', p.layers[0].id, 31, 20),
+      width: 15,
+      rotation: 56,
+      group: 'both',
+    })
+    p.objects.push(makeShape('rect', 'C', p.layers[1].id, 0, 0))
+    const source = placementObjects(p, [])
+    expect(source).toHaveLength(2)
+    expect(positionDesign(p, [source[0]], area, { anchor: 'nw', margin: 8 }).issue).toBe(
+      'placeGroup',
+    )
+    const result = positionDesign(p, source, area, { anchor: 'nw', margin: 8 })
+    if (result.issue) throw Error(result.issue)
+    expect(result.box.minX).toBeCloseTo(-72, 3)
+    expect(result.box.minX).toBeGreaterThanOrEqual(-72 - 1e-8)
+    expect(result.box.maxY).toBeCloseTo(342, 3)
+    expect(result.box.maxY).toBeLessThanOrEqual(342 + 1e-8)
+    expect(result.moved[1].x - result.moved[0].x).toBeCloseTo(10.499, 6)
+    expect(result.moved[1].y - result.moved[0].y).toBeCloseTo(-30, 6)
+    expect(result.moved[0]).toMatchObject({ mirrorX: true, rotation: 33, group: 'both' })
+    expect(result.result.objects[2]).toBe(p.objects[2])
+    expect(bounds(source).width).toBeCloseTo(result.box.width, 6)
+  })
+  it('is idempotent at the edges of an inch-sized material across 360 angles', () => {
+    const p = drawing()
+    p.unit = 'in'
+    for (let i = 0; i < 360; i++) {
+      p.objects[0].rotation = i
+      const options = {
+        anchor: anchors[i % anchors.length],
+        margin: 0.125 * 25.4,
+        sheet: { width: 5 * 25.4, height: 5 * 25.4 },
+      }
+      const plan = positionDesign(p, p.objects, area, options)
+      if (plan.issue) throw Error(plan.issue)
+      expect(plan.box.minX).toBeGreaterThanOrEqual(options.margin - 1e-8)
+      expect(plan.box.maxY).toBeLessThanOrEqual(127 - options.margin + 1e-8)
+      const same = positionDesign(plan.result, plan.moved, area, options)
+      expect(Math.abs(same.dx!) + Math.abs(same.dy!)).toBe(0)
+    }
+  })
+})

@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
+import type { StudioMemory } from '../features/studio/drafts'
+import type { Preparation } from '../features/preparation'
 import type { User, Snapshot } from '../api/types'
 export interface AppContextValue {
+  path: string
   user: User
   setUser: (v: User) => void
   status: Snapshot
@@ -15,7 +18,10 @@ export interface AppContextValue {
   control: (action: string, extra?: Record<string, unknown>) => void
   notify: (text: string, error?: boolean) => void
   dismissSuccess?: () => void
-  navigate: (to: string) => void
+  studio: StudioMemory
+  savedProject: (id: string) => boolean
+  prepared?: Preparation
+  navigate: (to: string, preparation?: Preparation) => void
 }
 export const AppContext = createContext<AppContextValue | null>(null)
 export function useApp() {

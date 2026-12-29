@@ -1,0 +1,140 @@
+.placement {
+  display: grid;
+  padding: 3px;
+  min-height: 0;
+  overflow: auto;
+  scroll-padding: 7px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(275px, 42%);
+  gap: 20px;
+}
+.place-preview {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px;
+}
+.place-preview svg {
+  display: block;
+  width: 100%;
+  height: clamp(180px, 36dvh, 360px);
+}
+.place-preview svg :is(rect, path) {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.4px;
+  fill: none;
+  stroke: var(--muted);
+}
+.place-preview svg .place-bed {
+  fill: var(--surface);
+  stroke: var(--border);
+}
+.place-preview svg .place-sheet {
+  fill: var(--active);
+  stroke: var(--accent);
+}
+.place-preview svg .place-inset {
+  stroke-dasharray: 4 3;
+}
+.place-preview svg .place-shape {
+  stroke: var(--accent-strong);
+}
+.place-preview svg .place-box {
+  stroke-dasharray: 3 3;
+  stroke: var(--accent);
+}
+.place-preview svg .place-zero {
+  stroke: var(--red);
+  stroke-width: 2;
+}
+.place-caption {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  margin-top: 6px;
+  gap: 3px;
+  font-size: 0.9rem;
+}
+.place-controls,
+.place-options > * {
+  min-width: 0;
+}
+.place-controls .switch button {
+  white-space: normal;
+  padding-inline: 5px;
+}
+.place-controls .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.place-options {
+  display: grid;
+  grid-template-columns: minmax(117px, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.place-anchors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--panel);
+}
+.place-anchors > button {
+  background: var(--surface);
+  border-radius: 4px;
+  color: var(--text);
+  height: 40px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.place-anchors > button:hover {
+  border-color: var(--accent);
+}
+.place-anchors > button[aria-pressed='true'] {
+  background: var(--active);
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
+.place-anchors svg {
+  width: 19px;
+  height: 19px;
+}
+.place-footer {
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+  background: var(--surface);
+  flex-shrink: 0;
+  padding-bottom: 0;
+}
+@media (max-width: 660px) {
+  dialog.wide:has(> .placement) {
+    max-height: calc(100dvh - 24px);
+    padding: 13px;
+    gap: 8px;
+  }
+  .placement {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .place-preview {
+    padding: 8px;
+  }
+  .place-preview svg {
+    height: clamp(100px, 19dvh, 180px);
+  }
+  .place-controls.stack {
+    gap: 9px;
+  }
+  .place-footer .btn {
+    white-space: normal;
+    padding-inline: 8px;
+    flex-grow: 1;
+  }
+  .place-footer svg {
+    display: none;
+  }
+}

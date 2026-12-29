@@ -14,6 +14,7 @@ from openlaserpi.controllers.grbl import MAX_FRAME, STATUS, Grbl, Transport
 from openlaserpi.controllers.grblhal import GrblHAL
 from openlaserpi.core import Problem, check
 from openlaserpi.transport.observation import Observation, idle, public_status, unchanged
+from openlaserpi.transport.readback import Readback
 
 ADAPTERS = {"grbl": Grbl, "grblhal": GrblHAL, "fluidnc": FluidNC}
 SAFE_SETTINGS = {
@@ -90,7 +91,12 @@ def planned_queries(family: str) -> list[str]:
 
 
 def inspect(
-    port: Transport, adapter: Grbl, timeout: float = 5, *, observe: Observation | None = None
+    port: Transport,
+    adapter: Grbl,
+    timeout: float = 5,
+    *,
+    observe: Observation | None = None,
+    readback: Readback | None = None,
 ) -> dict[str, Any]:
     """Bounded send-response, no wake, unlock, reset or motion commands."""
     started = time.monotonic()
@@ -111,6 +117,8 @@ def inspect(
         check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
         check(time.monotonic() < deadline, "timeout")
         check(cmd in allowed, "forbidden", 403)
+        if readback:
+            readback.begin(cmd)
         check(port.write(cmd) == len(cmd), "linkLost")
         partial = bytearray()
         for _ in range(160):
@@ -118,12 +126,16 @@ def inspect(
             check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
             raw = port.readline(MAX_FRAME + 1)
             check(time.monotonic() < deadline, "timeout")
+            if readback:
+                readback.received(raw)
             partial.extend(raw)
             check(len(partial) <= MAX_FRAME, "badFrame")
             if not partial.endswith(b"\n"):
                 continue
             raw = bytes(partial)
             partial.clear()
+            if readback:
+                readback.complete(raw)
             if raw in (b"\r\n", b"\n"):
                 continue
             check(b"\r" not in raw.removesuffix(b"\r\n"), "badFrame")
@@ -196,14 +208,20 @@ def inspect(
             "reportIncomplete",
         )
         observe.sample(status, report["units"], taken)
-        observe.follow(port, adapter, report, started)
+        observe.follow(port, adapter, report, started, readback=readback)
     return report
 
 
 def probe(
-    profile: Profile, expected: dict[str, str], observe: Observation | None = None
+    profile: Profile,
+    expected: dict[str, str],
+    observe: Observation | None = None,
+    *,
+    status_only: bool = False,
 ) -> dict[str, Any]:
     check(profile.protocol in ADAPTERS, "profileMismatch")
+    if status_only:
+        check(not observe and profile.protocol == "grbl", "capability")
     if observe:
         check(profile.protocol == "grbl", "capability")
         check(not observe.stop.is_set(), "inspectionEnded", 409)
@@ -215,6 +233,7 @@ def probe(
     link = serial.Serial(
         port=None, baudrate=profile.baud, timeout=0.25, write_timeout=0.5, exclusive=True
     )
+    readback = Readback(profile.baud)
     try:
         link.dtr = False
         link.rts = False
@@ -228,10 +247,18 @@ def probe(
                 check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
 
             wire = Channel(link, pulse, lambda _: None)
+            wire.readback = readback
+            if status_only:
+                return {"state": wire.read_only_status()}
             wire._boot(2.0)
             check(not wire.buffer, "badFrame")
             check(not wire.lock_notice, "alarm", 409)
-        return inspect(link, ADAPTERS[profile.protocol](), observe=observe)
+        return inspect(link, ADAPTERS[profile.protocol](), observe=observe, readback=readback)
+    except Problem as exc:
+        issue = readback.issue(exc)
+        if issue is exc:
+            raise
+        raise issue from exc
     except (OSError, ValueError, serial.SerialException) as exc:
         raise Problem("linkLost", 503) from exc
     finally:

@@ -140,3 +140,65 @@ async def test_staged_upload_rechecks_owner_and_waits_for_cancellation(tmp_path,
         release.set()
         await asyncio.gather(task, return_exceptions=True)
         store.close()
+
+
+def test_interactive_upload_reopens_exact_content_and_keeps_distinct_edits(client):
+    def upload(data, folder=""):
+        r = client.post(
+            "/api/files?collision=keep",
+            files={"file": ("Laserfile.NC", data)},
+            data={"folder": folder},
+        )
+        assert r.is_success, r.text
+        return r.json()
+
+    first = upload(SAMPLE)
+    assert upload(SAMPLE) == first
+    revised = SAMPLE.replace(b"X1", b"X2")
+    second = upload(revised)
+    assert second["id"] != first["id"]
+    assert second["name"] == "Laserfile (2).NC"
+    assert upload(revised) == second
+    assert client.post("/api/files", files={"file": ("Laserfile.NC", revised)}).status_code == 409
+    assert client.post(
+        "/api/files?collision=replace", files={"file": ("Laserfile.NC", revised)}
+    ).is_error
+    assert client.post("/api/folders", json={"name": "Batch"}).is_success
+    other = upload(revised, "Batch")
+    assert other["name"] == "Laserfile.NC"
+    assert other["id"] != second["id"]
+    assert client.get("/api/files").json()["total"] == 3
+    for item, body in [(first, SAMPLE), (second, revised), (other, revised)]:
+        assert client.get("/api/files/" + item["id"] + "/download").content == body
+        assert item["hash"] == digest(body) and item["revision"] == 1
+    assert client.get("/api/jobs").json()["stats"]["queued"] == 0
+
+
+@pytest.mark.parametrize("base", ["x" * 147, "ä" * 118, "木" * 79, "🔹" * 59])
+def test_interactive_suffix_respects_byte_and_character_limits(client, base):
+    for i in range(1, 12):
+        data = SAMPLE.replace(b"X1", b"X" + str(i).encode())
+        response = client.post("/api/files?collision=keep", files={"file": (base + ".nc", data)})
+        assert response.is_success, response.text
+        name = response.json()["name"]
+        assert len(name) <= 150 and len(name.encode()) <= 240
+        if i > 1:
+            assert name.endswith(f" ({i}).nc")
+            assert "\ufffd" not in name
+    assert client.get("/api/files").json()["total"] == 11
+
+
+def test_concurrent_interactive_collision_has_one_owner(client, tmp_path):
+    def upload(data):
+        return client.post("/api/files?collision=keep", files={"file": ("a.nc", data)})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        same = list(pool.map(upload, [SAMPLE, SAMPLE]))
+        changed = list(pool.map(upload, [SAMPLE + b"\n; A", SAMPLE + b"\n; B"]))
+    assert all(r.is_success for r in same + changed)
+    assert same[0].json() == same[1].json()
+    assert {r.json()["name"] for r in changed} == {"a (2).nc", "a (3).nc"}
+    (tmp_path / "blobs" / digest(SAMPLE)).write_bytes(b"corrupt")
+    assert upload(SAMPLE).json()["code"] == "integrity"
+    assert not list((tmp_path / "blobs").glob(".incoming-*"))
+    assert client.get("/api/files").json()["total"] == 3

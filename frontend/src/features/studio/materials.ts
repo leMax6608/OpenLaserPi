@@ -1,8 +1,9 @@
 import { plainNumber, readNumber } from '../../utils/numbers'
 import type { Entry, Profile } from '../../api/types'
 import { translator, type Translate } from '../../locales'
-import type { Design, Process, Recipe, Stock } from './model'
+import type { Design, Layer, Operation, Process, Recipe, Shape, Stock } from './model'
 import {
+  copySettings,
   effective,
   newProcess,
   newRecipe,
@@ -74,9 +75,23 @@ export function quickRecipe(
   language: string,
   t: Translate,
   revision = 1,
+  engraving?: Process,
 ): Recipe {
-  const process = newProcess(family === 'cut' ? 'cut' : 'line')
-  const name = stockLabel(stock, language) + ' · ' + t(family)
+  const special =
+    family === 'engrave' && (engraving?.operation === 'raster' || engraving?.operation === 'fill')
+      ? engraving
+      : undefined
+  const process = newProcess(special?.operation ?? (family === 'cut' ? 'cut' : 'line'))
+  if (special) {
+    process.interval = special.interval
+    if (special.operation === 'raster') {
+      process.mode = special.mode
+      process.threshold = special.threshold
+      process.invert = special.invert
+    }
+  }
+  const name =
+    stockLabel(stock, language) + ' · ' + t(special ? operationName(special.operation) : family)
   const settings: Process = {
     ...process,
     speed: numeric(choice.speed),
@@ -180,4 +195,33 @@ export function projectStock(project: Design) {
     }
   }
   return [...materials.values()]
+}
+
+export type Artwork = 'empty' | 'image' | 'vector' | 'mixed'
+
+// A shape with its own process is independent of the layer's presets.
+export function artwork(shapes: Pick<Shape, 'kind' | 'override'>[]): Artwork {
+  let image = false,
+    vector = false
+  for (const shape of shapes) {
+    if (shape.override) continue
+    if (shape.kind === 'image') image = true
+    else vector = true
+  }
+  return image && vector ? 'mixed' : image ? 'image' : vector ? 'vector' : 'empty'
+}
+export function fitsArtwork(kind: Artwork, op: Operation) {
+  return kind === 'empty' || (kind !== 'mixed' && (kind === 'image') === (op === 'raster'))
+}
+
+export function stockPatch(rows: Entry<Recipe>[], preferred: Family): Partial<Layer> | undefined {
+  const patch: Partial<Layer> = {}
+  for (const row of rows) {
+    const key = row.data.settings.operation === 'cut' ? 'cut' : 'engrave'
+    if (patch[key]) return
+    patch[key] = copySettings(row.data, row)
+  }
+  if (!patch.cut && !patch.engrave) return
+  patch.process = patch[preferred] ? preferred : patch.cut ? 'cut' : 'engrave'
+  return patch
 }

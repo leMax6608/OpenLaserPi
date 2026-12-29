@@ -16,7 +16,6 @@
   "unverifiedPreset": "Beispielwerte sind ungeprüft und nur für die Simulation vorgesehen.",
   "imageIssue": "Das verarbeitete Bild ist nicht verfügbar. Zeilenabstand und Abmessungen prüfen.",
   "drawing": "Zeichnung",
-  "confirmDraft": "In diesem Tab liegt ein ungespeicherter Entwurf. Wiederherstellen?",
   "lockAspect": "Seitenverhältnis beibehalten",
   "draftHelp": "Ungespeicherte Änderungen bleiben in diesem Tab bis zum Schließen erhalten.",
   "failProject": "Dieses Projekt konnte nicht geöffnet werden.",
@@ -37,7 +36,7 @@
   "resetOverride": "Auf Ebenenwerte zurücksetzen",
   "runOrder": "Bearbeitungsreihenfolge",
   "saveCopy": "Kopie speichern",
-  "draftOutdated": "Das gespeicherte Projekt wurde geändert. Entwurf als Kopie speichern, um beide zu behalten.",
+  "draftOutdated": "Das Original wurde geändert oder gelöscht. Beim Speichern entsteht ein neues Projekt.",
   "pixelFailed": "Bildvorschau fehlgeschlagen",
   "sourceDesign": "Ursprünglicher Entwurf",
   "snapTip": "An Raster und Hilfslinien einrasten"

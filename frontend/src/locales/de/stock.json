@@ -40,7 +40,7 @@
   "stockLimit": "Gib einen Wert von {min} bis {max} ein.",
   "stockAvailable": "Nur kompatible",
   "stockNamePreview": "Vorlagennamen",
-  "stockHelpNew": "Lege unter „Materialien“ Vorlagen für deine Materialstärke an.",
+  "stockHelpNew": "Lege ein Material mit deinen eigenen Werten für Vorschub und Leistung an.",
   "stockSingleDescription": "Ein Verfahren mit allen erweiterten Einstellungen",
   "stockReset": "Geänderte Material- oder Prozesswerte sind zunächst ungeprüft. Dokumentiere neue Tests separat."
 }

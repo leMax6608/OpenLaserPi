@@ -1,6 +1,7 @@
 """From authenticated requests through the real scheduler and a private terminal pair."""
 
 import secrets
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -10,6 +11,8 @@ from openlaserpi.machine import usb
 from openlaserpi.main import create_app
 from openlaserpi.safety import commission
 from usb_lab import MIXED, PROFILE, Lab, installation, wait
+
+pytestmark = pytest.mark.usefixtures("collect_before_usb")
 
 USB = "/api/machine/usb/"
 RAW_JOB = MIXED.split(b"\n", 1)[1]
@@ -94,7 +97,13 @@ class Station:
     def run(self, key, op="start"):
         approval = self.preflight(key)
         token = self.confirm(op, job=key, approval=approval)
-        ok(self.start(key, approval, token, op))
+        result = self.start(key, approval, token, op)
+        if result.status_code != 200:
+            owner = self.client.app.state.service.machine
+            box = owner.usb.box
+            raise AssertionError(
+                (result.status_code, result.json()["code"], owner.fault, box and box.failure)
+            )
 
     def job(self, key):
         return ok(self.client.get(f"/api/jobs/{key}"))
@@ -586,6 +595,16 @@ def test_idle_link_released_without_movement_when_session_ends(station, setup_da
     assert s.execute(receipt).status_code == 403
     assert not {"$H", "!", "\x18"}.intersection(s.peer.events)
     assert s.client.portal.call(machine.db.setting, "usbActive") is None
+
+
+def test_idle_setup_time_does_not_consume_first_local_sample(station):
+    from openlaserpi.safety.gate import MAX_GAP_NS
+
+    # A slow test runner may park the station before it grants the worker
+    # ownership. The local input belongs to the worker only after open.
+    time.sleep(MAX_GAP_NS / 1e9 + 0.05)
+    assert station.open()["state"] == "unreferenced"
+    assert not any(line.startswith(("G", "M", "$H")) for line in station.peer.events)
 
 
 @pytest.mark.parametrize("action", ["job", "paused", "air"])

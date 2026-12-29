@@ -2,12 +2,13 @@ import { useState, useEffect, useCallback } from 'react'
 import { Cable, Check, Home, PowerOff, RefreshCw, SlidersHorizontal, Unplug } from 'lucide-react'
 import { api, post } from '../../api/http'
 import { useApp } from '../../components/context'
-import { Button, KeyValue, Modal, Notice, Panel } from '../../components/ui'
+import { Button, IconButton, KeyValue, Modal, Notice, Panel } from '../../components/ui'
 import { useLang } from '../../locales'
 import { Enrollment, utility, type SetupInfo } from './Enrollment'
 import { ControllerIncident } from './ControllerIncident'
 import { UsbTrace } from './UsbTrace'
 import { ConnectionReport } from './ConnectionReport'
+import { needsProfile } from './survey'
 import { ProfileSurvey } from './ProfileSurvey'
 import './usb.css'
 
@@ -202,6 +203,8 @@ export function UsbPanel() {
       : undefined
   const enabled = !!(usb?.enabled && m.profile.protocol === 'grbl')
   const active = !!usb?.active
+  const incomplete = needsProfile(m.profile)
+  const step = config?.stage ? 2 : incomplete ? 0 : 1
   const check = online && canOperate && enabled && !active && !m.fault
   const reload = useCallback(async () => {
     scan(true)
@@ -237,7 +240,17 @@ export function UsbPanel() {
         {dialog === 'recover' && <Begin recover close={close} />}
       </Panel>
     )
-  if (m.profile.protocol !== 'grbl') return null
+  if (!enabled) return null
+  const surveyButton = admin && config && !config.stage && (
+    <Button
+      variant={step === 0 ? 'primary' : 'secondary'}
+      disabled={!check || m.inspection || loading}
+      onClick={() => open('survey')}
+    >
+      <Cable />
+      {t('surveyTitle')}
+    </Button>
+  )
   return (
     <Panel
       className="usb-setup"
@@ -249,41 +262,43 @@ export function UsbPanel() {
       }
       action={
         check && (
-          <Button disabled={loading || m.inspection} onClick={() => void action(reload)}>
+          <IconButton
+            label={t('usbReload')}
+            disabled={loading || m.inspection}
+            onClick={() => void action(reload)}
+          >
             <RefreshCw />
-            {t('usbReload')}
-          </Button>
+          </IconButton>
         )
       }
     >
       <div className="stack small-gap">
-        {!enabled ? (
-          <>
-            <p>{t('usbDisabled')}</p>
-            {admin && (
-              <details>
-                <summary>{t('usbActivate')}</summary>
-                <p>{t('usbInstallHelp')}</p>
-                <pre>sudo bash install.sh --install-deps --serial-control</pre>
-              </details>
-            )}
-          </>
-        ) : !canOperate ? (
+        {!canOperate ? (
           <p>{t('readOnly')}</p>
         ) : config ? (
           <>
-            <KeyValue
-              items={[
-                [t('profile'), m.profile.name],
-                [
-                  t('mode'),
-                  config.stage
-                    ? t(config.stage === 'laser' ? 'usbLaser' : 'usbMotion')
-                    : t('usbNotSet'),
-                ],
-                [t('port'), m.profile.port || '—'],
-              ]}
-            />
+            <ol className="usb-progress" aria-live="polite" aria-label={t('usbCheckSteps')}>
+              {['usbStepRead', 'usbStepReview', 'usbStepConnect'].map((key, i) => (
+                <li key={key} aria-current={i === step ? 'step' : undefined}>
+                  <span>{i + 1}</span>
+                  {t(key)}
+                </li>
+              ))}
+            </ol>
+            <div className="usb-overview">
+              <KeyValue
+                items={[
+                  [t('profile'), m.profile.name],
+                  [
+                    t('mode'),
+                    config.stage
+                      ? t(config.stage === 'laser' ? 'usbLaser' : 'usbMotion')
+                      : t('usbNotSet'),
+                  ],
+                  [t('port'), m.profile.port || '—'],
+                ]}
+              />
+            </div>
             {config.stage ? (
               <Notice tone="info">
                 {t(
@@ -301,7 +316,9 @@ export function UsbPanel() {
                     ? 'usbNeedCopy'
                     : config.issue && config.issue !== 'physicalLocked'
                       ? 'error.' + config.issue
-                      : 'usbSetupHelp',
+                      : incomplete
+                        ? 'usbReadFirst'
+                        : 'usbPrepareNext',
                 )}
               </p>
             )}
@@ -316,20 +333,13 @@ export function UsbPanel() {
                   {t('usbOpen')}
                 </Button>
               )}
-              {admin && !config.stage && (
-                <Button
-                  variant={config.custom ? 'secondary' : 'primary'}
-                  disabled={!check || m.inspection || loading}
-                  onClick={() => open('survey')}
-                >
-                  <Cable />
-                  {t('surveyTitle')}
-                </Button>
-              )}
+              {step === 0 && surveyButton}
               {admin &&
                 (config.custom ? (
                   <Button
-                    disabled={!check || m.inspection || loading}
+                    variant={step === 1 ? 'primary' : 'secondary'}
+                    title={incomplete ? t('usbReadFirst') : t('usbSetupHelp')}
+                    disabled={!check || m.inspection || loading || incomplete}
                     onClick={() => open('setup')}
                   >
                     <SlidersHorizontal />
@@ -341,6 +351,7 @@ export function UsbPanel() {
                     {t('configureCopy')}
                   </Button>
                 ))}
+              {step !== 0 && surveyButton}
               {!admin && !config.stage && <small>{t('usbAskAdmin')}</small>}
             </div>
             {config.method === 'key' && admin && (

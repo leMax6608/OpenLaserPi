@@ -15,6 +15,7 @@ from openlaserpi.core import Model, Problem, check
 from openlaserpi.database.revisions import Restore
 from openlaserpi.machine.owner import State
 from openlaserpi.machine.travel import TravelTarget
+from openlaserpi.service import Service
 from openlaserpi.transport.serial import planned_queries, ports
 
 router = APIRouter(prefix="/api", tags=["machine"])
@@ -54,7 +55,14 @@ class Query(Model):
     command: str = Field(max_length=8)
 
 
+class ProfileSelection(Model):
+    profile: Profile
+    instance: str = Field(min_length=32, max_length=32)
+    epoch: StrictInt = Field(ge=0)
+
+
 class Inspection(Model):
+    statusOnly: StrictBool = False
     watch: StrictBool = False
     isolated: StrictBool
     ticket: str = Field(default="", max_length=32, repr=False)
@@ -135,6 +143,7 @@ async def devices(who: Administrator, request: Request, epoch: int | None = None
     svc.auth.limits.charge("ports:" + who.id, 30)
     machine = svc.machine
     found = await asyncio.to_thread(ports)
+    who.recheck(svc.db)
     selected = [dev for dev in found if machine.profile.port in (dev["path"], dev["device"])]
     ticket = None
     if (
@@ -167,9 +176,23 @@ async def inspect(data: Inspection, who: Administrator, request: Request):
             403,
         )
         check(not machine.busy and machine.state == State.DISCONNECTED, "unsafeState", 409)
-        svc.db.audit(who.id, "serial.observe" if data.watch else "serial.inspect", machine.key)
+        if data.statusOnly:
+            check(not data.watch and machine.profile.protocol == "grbl", "capability")
+        event = (
+            "serial.status"
+            if data.statusOnly
+            else "serial.observe"
+            if data.watch
+            else "serial.inspect"
+        )
+        svc.db.audit(who.id, event, machine.key)
         task = machine.diagnostics.begin(
-            data.ticket, who.key, machine.epoch, machine.profile, data.watch
+            data.ticket,
+            who.key,
+            machine.epoch,
+            machine.profile,
+            data.watch,
+            status_only=data.statusOnly,
         )
         observation = machine.diagnostics.observation
         try:
@@ -209,6 +232,72 @@ async def create_profile(profile: Profile, who: Administrator, request: Request)
     row = versions.save_new(svc.db, profile, who.id)
     svc.profiles_revision += 1
     return row
+
+
+def choose_profile(
+    svc: Service, actor: str, selection: str | Profile, revision: int | None = None
+) -> None:
+    """Commit the selection and audit before replacing the idle machine in memory.
+
+    This runs synchronously on the machine owner's event loop. No port acquisition,
+    probing, future or task switch is permitted between checking and applying.
+    """
+    check(not svc.maintenance, "maintenance", 503)
+    svc.machine.require_selectable()
+    with svc.db.atomic():
+        if isinstance(selection, Profile):
+            row = versions.insert_in_transaction(svc.db, selection, actor)
+        else:
+            row = svc.db.record("profiles", selection)
+            check(revision is None or row["revision"] == revision, "conflict", 409)
+            Profile.model_validate(row["data"])
+        key = row["id"]
+        svc.db.set("profile", key)
+        svc.db.audit(actor, "profile.select", key)
+    svc.machine.select(key)
+    if isinstance(selection, Profile):
+        svc.profiles_revision += 1
+
+
+@router.post("/profiles/select-new")
+async def select_new(data: ProfileSelection, who: Administrator, request: Request):
+    svc: Service = request.app.state.service
+    check(data.instance == svc.instance and data.epoch == svc.machine.epoch, "changedState", 409)
+    choose_profile(svc, who.id, data.profile)
+    return svc.snapshot(who)
+
+
+@router.put("/profiles/{key}/selected")
+async def update_selected(
+    key: str, revision: int, data: ProfileSelection, who: Administrator, request: Request
+):
+    """Edit a custom, disconnected physical profile without a round trip through simulation."""
+    svc: Service = request.app.state.service
+    machine = svc.machine
+    check(not svc.maintenance, "maintenance", 503)
+    check(key not in svc.builtins, "builtin", 409)
+    check(
+        key == machine.key
+        and data.instance == svc.instance
+        and data.epoch == machine.epoch
+        and revision == machine.revision,
+        "changedState",
+        409,
+    )
+    machine.require_selectable()
+    check(
+        machine.state == State.DISCONNECTED
+        and not machine.profile.simulated
+        and not data.profile.simulated,
+        "unsafeState",
+        409,
+    )
+    # The version history and audit are committed atomically. No task switch is
+    # allowed before invalidating device tickets, offsets and stale selections.
+    versions.replace(svc.db, key, revision, who.id, data.profile)
+    machine.select(key)
+    svc.profiles_revision += 1
+    return svc.snapshot(who)
 
 
 @router.get("/profiles/{key}/simulation")
@@ -283,9 +372,5 @@ async def select_profile(
     svc = request.app.state.service
     if instance is not None or epoch is not None:
         check(instance == svc.instance and epoch == svc.machine.epoch, "changedState", 409)
-    if revision is not None:
-        check(svc.db.record("profiles", key)["revision"] == revision, "conflict", 409)
-    svc.machine.select(key)
-    svc.db.set("profile", key)
-    svc.db.audit(who.id, "profile.select", key)
+    choose_profile(svc, who.id, key, revision)
     return svc.snapshot(who)

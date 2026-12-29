@@ -186,3 +186,63 @@
   display: block;
   margin-left: 26px;
 }
+
+.inspector .quick-layer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.inspector .quick-layer > .row {
+  flex-wrap: nowrap;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.inspector .quick-layer .grow {
+  min-width: 0;
+  padding-inline: 5px;
+  overflow-wrap: anywhere;
+}
+.quick-layer b {
+  color: var(--text);
+}
+.quick-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 9px;
+}
+.quick-values .field {
+  min-width: 0;
+  font-size: 0.82rem;
+}
+.quick-values input {
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+}
+.inspector .quick-stock {
+  text-align: left;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+  color: var(--accent-strong);
+}
+.quick-stock small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.stock-new-row > p {
+  flex: 1 1 250px;
+  margin: 0;
+}
+.stock-single {
+  display: grid;
+  min-width: 0;
+}
+.stock-single .form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+}
+@media (max-width: 740px) {
+  .stock-single .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

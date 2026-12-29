@@ -4,6 +4,7 @@ import { useState } from 'react'
 import {
   AlignHorizontalDistributeCenter,
   ScanLine,
+  SlidersHorizontal,
   AlignVerticalDistributeCenter,
   AlignStartVertical,
   AlignEndVertical,
@@ -50,8 +51,15 @@ import type { NodeTool } from './useNodes'
 import { BatchTransform } from './BatchTransform'
 import { visibleShapes } from './selection'
 import { MaterialPicker } from './MaterialPicker'
-import { stockLabel, stockId, appliedEntry, changedSettings } from './materials'
-import { ProcessEditor } from './ProcessEditor'
+import {
+  artwork,
+  fitsArtwork,
+  stockLabel,
+  stockId,
+  appliedEntry,
+  changedSettings,
+} from './materials'
+import { ProcessEditor, ProcessValues } from './ProcessEditor'
 
 interface Props {
   invalid: boolean
@@ -115,6 +123,7 @@ export function Inspector({
   const unit = p.unit === 'in' ? 25.4 : 1
   const settings = l[l.process]
   const layerObjects = p.objects.filter((o) => o.layer === l.id)
+  const kind = artwork(layerObjects)
   const modify = (patch: Partial<Layer>) =>
     change({
       ...p,
@@ -226,8 +235,47 @@ export function Inspector({
       </div>
     )
   }
+  const modeSwitch = (
+    <div className="switch laser-mode" role="group" aria-label={t('laserMode')}>
+      {(['cut', 'engrave'] as const).map((key) => (
+        <button
+          type="button"
+          className={key + '-text'}
+          disabled={key === 'cut' && kind === 'image'}
+          title={key === 'cut' && kind === 'image' ? t('stockImageOnly') : undefined}
+          key={key}
+          aria-pressed={l.process === key}
+          onClick={() => modify({ process: key })}
+        >
+          <i className={key} />
+          {t(key)}
+        </button>
+      ))}
+    </div>
+  )
+  const stockWarning =
+    kind === 'mixed' ? (
+      <Notice>{t('stockBothKinds')}</Notice>
+    ) : !fitsArtwork(kind, settings.operation) ? (
+      <Notice tone="error">{t('error.imageOperation')}</Notice>
+    ) : kind === 'image' ? (
+      <small>{t('stockImageOnly')}</small>
+    ) : null
+  const quick = active.length > 0 && active.every((o) => o.layer === l.id && !o.override)
+  const affected = layerObjects.filter((o) => !o.override).length
+  const activeRecipe = appliedEntry(recipes, settings)
+  const modified = activeRecipe && changedSettings(activeRecipe, settings)
+  const stockName = settings.stock
+    ? stockLabel(settings.stock, language)
+    : appliedLabel(settings, t)
+  function layerOptions() {
+    show('layers')
+    requestAnimationFrame(() =>
+      document.querySelector('.inspector .laser-mode')?.scrollIntoView({ block: 'nearest' }),
+    )
+  }
   return (
-    <section className="inspector" aria-label={t('settings')}>
+    <section tabIndex={-1} className="inspector" aria-label={t('settings')}>
       <div className="switch">
         <button
           aria-pressed={tab === 'layers'}
@@ -323,7 +371,13 @@ export function Inspector({
             </div>
           )}
           <small>{t('layerOrder')}</small>
-          <fieldset className="stack" disabled={!canOperate} key={l.id}>
+          <fieldset
+            tabIndex={-1}
+            data-studio-jump="process"
+            className="stack"
+            disabled={!canOperate}
+            key={l.id}
+          >
             <Field label={t('layerName')}>
               <input
                 value={l.name}
@@ -331,20 +385,7 @@ export function Inspector({
                 onChange={(e) => modify({ name: e.target.value })}
               />
             </Field>
-            <div className="switch laser-mode" role="group" aria-label={t('laserMode')}>
-              {(['cut', 'engrave'] as const).map((key) => (
-                <button
-                  type="button"
-                  className={key + '-text'}
-                  key={key}
-                  aria-pressed={l.process === key}
-                  onClick={() => modify({ process: key })}
-                >
-                  <i className={key} />
-                  {t(key)}
-                </button>
-              ))}
-            </div>
+            {modeSwitch}
             {l.process === 'cut' && (
               <div className="stack small-gap">
                 <label className="check">
@@ -363,10 +404,11 @@ export function Inspector({
                 {t('mixedSettings')} · {layerObjects.filter((o) => o.override).length}
               </Notice>
             )}
-            <Button disabled={!matched} onClick={() => pick(true)}>
+            <Button disabled={!matched || invalid || kind === 'mixed'} onClick={() => pick(true)}>
               <BookOpen />
               {t('stockUse')}
             </Button>
+            {stockWarning}
             {preset(settings)}
             <ProcessEditor
               key={l.process}
@@ -386,6 +428,54 @@ export function Inspector({
         <NodeEditor project={p} tool={nodes} invalid={invalid} />
       ) : (
         <>
+          {quick && (
+            <fieldset
+              disabled={!canOperate}
+              className="quick-layer"
+              data-studio-jump="process"
+              tabIndex={-1}
+              aria-label={t('quickLayer')}
+              key={l.id}
+            >
+              <div className="row small-gap">
+                <Layers size={15} />
+                <span className="grow">
+                  <b>{l.name}</b> ·{' '}
+                  {affected === 1 ? t('quickScopeOne') : t('quickScope', { count: affected })}
+                </span>
+                <IconButton label={t('editLayer')} onClick={layerOptions}>
+                  <SlidersHorizontal />
+                </IconButton>
+              </div>
+              {modeSwitch}
+              <button
+                type="button"
+                className="btn quick-stock"
+                onClick={() => pick(true)}
+                disabled={!matched || invalid || kind === 'mixed'}
+                title={t('stockUse')}
+              >
+                <BookOpen size={16} /> <span>{stockName || t('stockUse')}</span>
+                {stockName && <span className="visually-hidden"> · {t('stockUse')}</span>}
+                {modified && <small>{t('quickLocal')}</small>}
+              </button>
+              <ProcessValues
+                compact
+                key={l.process}
+                settings={settings}
+                profile={target}
+                change={(patch) => modify({ [l.process]: { ...settings, ...patch } })}
+              />
+              <small className={settings.power === 0 ? 'caution' : ''}>
+                {t(operationName(settings.operation))} · {settings.passes}×{' '}
+                {settings.air && ' · ' + t('air')} {settings.power === 0 && ' · ' + t('quickOff')}
+              </small>
+              {stockWarning}
+              {(!matched || !compatible(settings, target, m.profileId, m.revision)) && (
+                <Notice tone="error">{t('incompatible')}</Notice>
+              )}
+            </fieldset>
+          )}
           <div className="row between">
             <b>
               {t('selection')} · {active.length}
@@ -463,8 +553,23 @@ export function Inspector({
               {t('selectHint')} {t('studioDragHelp')}
             </p>
           ) : (
-            <fieldset className="stack" disabled={!canOperate}>
+            <fieldset
+              tabIndex={-1}
+              data-studio-jump="size"
+              className="stack"
+              disabled={!canOperate}
+            >
               <div className="row small-gap">
+                {frame && (
+                  <IconButton
+                    label={t('studioCenter')}
+                    aria-description={t('studioCenterHelp')}
+                    disabled={!frame.fits || invalid || !matched || (!frame.dx && !frame.dy)}
+                    onClick={() => change(centered(p, active, area))}
+                  >
+                    <ScanLine />
+                  </IconButton>
+                )}
                 <IconButton label={t('duplicate')} onClick={duplicate}>
                   <Copy />
                 </IconButton>
@@ -487,23 +592,10 @@ export function Inspector({
                   <Trash2 />
                 </IconButton>
               </div>
-              {obj && <NodeEntry object={obj} tool={nodes} disabled={invalid} />}
-              {frame && (
-                <>
-                  {frame.outside && (
-                    <small className="caution" role="status">
-                      {t(frame.fits ? 'studioOutside' : 'studioOversize')}
-                    </small>
-                  )}
-                  <Button
-                    disabled={!frame.fits || invalid || (!frame.dx && !frame.dy)}
-                    title={t('studioCenterHelp')}
-                    onClick={() => change(centered(p, active, area))}
-                  >
-                    <ScanLine />
-                    {t('studioCenter')}
-                  </Button>
-                </>
+              {frame?.outside && (
+                <small className="caution" role="status">
+                  {t(frame.fits ? 'studioOutside' : 'studioOversize')}
+                </small>
               )}
               {groups > 1 && (
                 <div className="row small-gap">
@@ -532,30 +624,8 @@ export function Inspector({
                   distribute={alignSelected}
                 />
               )}
-              <Field label={t('moveLayer')}>
-                <select
-                  value={active.every((o) => o.layer === l.id) ? l.id : ''}
-                  onChange={(e) => moveLayer(e.target.value)}
-                >
-                  <option value="" disabled>
-                    —
-                  </option>
-                  {p.layers.map((layer) => (
-                    <option key={layer.id} value={layer.id}>
-                      {layer.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
               {obj && (
                 <div className="stack" key={obj.id}>
-                  <Field label={t('name')}>
-                    <input
-                      maxLength={96}
-                      value={obj.name}
-                      onChange={(e) => update({ name: e.target.value })}
-                    />
-                  </Field>
                   <h3>
                     {t('editGeometry')} · {p.unit}
                   </h3>
@@ -620,6 +690,14 @@ export function Inspector({
                   {obj.kind === 'text' && (
                     <Button onClick={() => editText(obj)}>{t('editText')}</Button>
                   )}
+                  <Field label={t('name')}>
+                    <input
+                      maxLength={96}
+                      value={obj.name}
+                      onChange={(e) => update({ name: e.target.value })}
+                    />
+                  </Field>
+                  <NodeEntry object={obj} tool={nodes} disabled={invalid} />
                   {obj.source && (
                     <small>
                       {t('assetName')} · {obj.source}
@@ -627,7 +705,9 @@ export function Inspector({
                   )}
                   {obj.override ? (
                     <>
-                      <h3>{t('objectOverride')}</h3>
+                      <h3 tabIndex={-1} data-studio-jump="process">
+                        {t('objectOverride')}
+                      </h3>
                       <Button onClick={() => update({ override: null })}>
                         {t('removeOverride')}
                       </Button>
@@ -646,7 +726,7 @@ export function Inspector({
                     </>
                   ) : (
                     <>
-                      <Button onClick={() => show('layers')}>{t('editLayer')}</Button>
+                      {!quick && <Button onClick={layerOptions}>{t('editLayer')}</Button>}
                       <Button variant="ghost" onClick={() => update({ override: { ...settings } })}>
                         {t('objectOverride')}
                       </Button>
@@ -654,12 +734,33 @@ export function Inspector({
                   )}
                 </div>
               )}
+              <Field label={t('moveLayer')}>
+                <select
+                  value={active.every((o) => o.layer === l.id) ? l.id : ''}
+                  onChange={(e) => moveLayer(e.target.value)}
+                >
+                  <option value="" disabled>
+                    —
+                  </option>
+                  {p.layers.map((layer) => (
+                    <option key={layer.id} value={layer.id}>
+                      {layer.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
             </fieldset>
           )}
         </>
       )}
       {picking && (
-        <MaterialPicker rows={recipes} layer={l} close={() => pick(false)} apply={modify} />
+        <MaterialPicker
+          rows={recipes}
+          layer={l}
+          kind={kind}
+          close={() => pick(false)}
+          apply={modify}
+        />
       )}
     </section>
   )

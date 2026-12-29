@@ -121,6 +121,7 @@ export interface UsbStatus {
   feedLimit: number | null
 }
 export interface Machine {
+  profileBuiltin?: boolean
   profileDigest: string
   usb?: UsbStatus
   state: string

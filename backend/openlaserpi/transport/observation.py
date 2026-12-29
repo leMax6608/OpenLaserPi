@@ -8,6 +8,7 @@ from typing import Any
 
 from openlaserpi.controllers.grbl import MAX_FRAME, STATUS, Grbl, Report, Transport
 from openlaserpi.core import Problem, check, uid
+from openlaserpi.transport.readback import Readback
 
 MAX_DURATION = 30.0
 INTERVAL = 1.0
@@ -98,7 +99,13 @@ class Observation:
             )
 
     def follow(
-        self, port: Transport, adapter: Grbl, report: dict[str, Any], started: float
+        self,
+        port: Transport,
+        adapter: Grbl,
+        report: dict[str, Any],
+        started: float,
+        *,
+        readback: Readback | None = None,
     ) -> None:
         check(adapter.family == "grbl", "capability")
         deadline = started + MAX_DURATION
@@ -115,12 +122,18 @@ class Observation:
                 break
             check(self.snapshot()["status"] is not None, "timeout")
             # One request at a time. Never catch up on a missed tick with a burst.
+            if readback:
+                readback.begin(STATUS)
             check(port.write(STATUS) == len(STATUS), "linkLost")
             for _ in range(16):
                 if self.stop.is_set():
                     break
                 check(time.monotonic() < now + RESPONSE_TIMEOUT, "timeout")
                 raw = port.readline(MAX_FRAME + 1)
+                if readback:
+                    readback.received(raw)
+                    if raw.endswith(b"\n"):
+                        readback.complete(raw)
                 check(time.monotonic() < now + RESPONSE_TIMEOUT, "timeout")
                 if not raw or raw in (b"\r\n", b"\n"):
                     continue

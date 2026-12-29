@@ -49,7 +49,7 @@
   "approveInfo": "Ich bin vor Ort und habe Material, Arbeitsbereich und Schutzmaßnahmen geprüft.",
   "startSimulation": "Simulation starten",
   "revalidate": "Nach Rahmenfahrt, Bewegung oder Maschinenwechsel erneut prüfen.",
-  "frameInfo": "Die virtuelle Maschine fährt die Konturgrenzen bei null Leistung ab. Dabei verfällt die Freigabe.",
+  "frameInfo": "Fährt den Rahmen bei ausgeschaltetem Laser ab. Dabei verfällt die Freigabe.",
   "estimated": "Geschätzte Zeit",
   "duration": "Dauer",
   "record": "Auftragsdaten",

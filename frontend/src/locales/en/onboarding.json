@@ -37,5 +37,11 @@
   "setting.131": "Configured Y travel (mm)",
   "setupPinDoor": "Door input",
   "setupHoming": "Homing support",
-  "setupInvalidProfile": "Review the profile, available ports, working area and safety inputs."
+  "setupInvalidProfile": "Review the profile, available ports, working area and safety inputs.",
+  "setupProtection": "For physical operation, stay with the machine. Use an independent emergency stop and interlocks, enclosure, eye protection, extraction, compatible materials and fire precautions. Software cannot replace an emergency stop.",
+  "setupAreaRead": "Work area pending",
+  "setupDefaultBed": "Use default simulator",
+  "error.setupName": "Use 2–48 letters (A–Z), digits, dots, underscores or hyphens for the username.",
+  "error.setupIdentity": "Check the highlighted machine details.",
+  "error.setupCodeRejected": "The setup code does not match. Read it again on the Pi."
 }

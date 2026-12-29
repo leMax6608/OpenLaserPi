@@ -1,0 +1,33 @@
+.laser-form > .form-grid:first-of-type > :last-child {
+  grid-column: 1 / -1;
+}
+.laser-form .profile-error {
+  color: var(--red);
+}
+.laser-form .profile-details {
+  border-block: 1px solid var(--border);
+  padding-block: 8px;
+}
+.laser-form details[open] > summary {
+  margin-bottom: 12px;
+}
+.laser-form .profile-actions {
+  justify-content: flex-end;
+}
+.laser-form .profile-actions > small {
+  margin-right: auto;
+  flex: 1 1 180px;
+}
+.laser-form > .form-grid > .field:only-child {
+  grid-column: 1/-1;
+}
+.laser-form .connection-summary {
+  display: inline;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .laser-form .profile-actions > * {
+    flex-grow: 1;
+  }
+}

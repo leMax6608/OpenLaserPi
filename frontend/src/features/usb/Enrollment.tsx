@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { ReadIssue } from './ReadIssue'
+import { PinFields } from './PinFields'
+import { emptyWiring, offsets } from './pinForm'
 import { Check, Copy, RefreshCw, Terminal } from 'lucide-react'
 import { api, post, ApiError } from '../../api/http'
 import { useApp } from '../../components/context'
@@ -48,9 +51,11 @@ export function Enrollment({
   const [stage, setStage] = useState<'motion' | 'laser'>('motion')
   const [key, select] = useState('')
   const [gpio, setGpio] = useState(!m.profile.capabilities.homing)
-  const [pins, change] = useState('')
-  const [x, minX] = useState('')
-  const [y, minY] = useState('')
+  const fixture = !m.profile.capabilities.homing
+  const [pins, change] = useState(emptyWiring)
+  const pinCheck = offsets(pins, fixture)
+  const [x, minX] = useState(fixture ? '0' : '')
+  const [y, minY] = useState(fixture ? '0' : '')
   const [reviewed, review] = useState(false)
   const [isolated, isolate] = useState(false)
   const [pending, working] = useState(false)
@@ -65,20 +70,25 @@ export function Enrollment({
   const allowed = !changed && !pending && !m.inspection
   const decimal = (s: string) =>
     /^-?\d{1,4}([,.]\d{1,3})?$/.test(s) ? Number(s.replace(',', '.')) : NaN
-  const valid = Number.isFinite(decimal(x)) && Number.isFinite(decimal(y))
+  const validCoordinate = (v: string) => Math.abs(decimal(v)) <= 5000
+  const valid =
+    validCoordinate(x) && validCoordinate(y) && (!fixture || (decimal(x) === 0 && decimal(y) === 0))
+  const { door, emergencyStop, localEnable } = m.profile.capabilities
+  const reviewedInputs = door && emergencyStop && localEnable
+  const ready =
+    allowed && reviewed && isolated && valid && (gpio ? reviewedInputs && !!pinCheck.values : !!key)
+  function reset() {
+    review(false)
+    isolate(false)
+  }
   const command = file ? utility + (language === 'de' ? ' --de ' : ' ') + file.code : ''
   const inTime = file && time < file.expires
+  const [issue, fail] = useState<unknown>()
   const send = async () => {
+    if (!ready) return
+    fail(undefined)
     working(true)
     try {
-      let details: unknown
-      if (gpio) {
-        try {
-          details = JSON.parse(pins)
-        } catch {
-          throw new ApiError('invalid')
-        }
-      }
       const { ticket } = await api<{ ticket: string | null }>('/machine/ports?epoch=' + m.epoch)
       if (!ticket) throw new ApiError('serialReview')
       const proposal = await post<Proposal>('/machine/usb/enroll', {
@@ -91,17 +101,18 @@ export function Enrollment({
         ticket,
         minX: decimal(x),
         minY: decimal(y),
-        ...(gpio ? { pins: details } : { localKey: key }),
+        ...(gpio ? { pins: pinCheck.values } : { localKey: key }),
       })
       if (!/^[a-f0-9]{64}$/.test(proposal.code)) throw new ApiError('invalid')
       prepared(proposal)
+    } catch (error) {
+      fail(error)
     } finally {
       isolate(false)
       review(false)
       working(false)
     }
   }
-  const fixture = !m.profile.capabilities.homing
   return (
     <Modal
       title={t('usbEnroll')}
@@ -205,8 +216,7 @@ export function Enrollment({
                   value={stage}
                   onChange={(e) => {
                     setStage(e.target.value === 'laser' ? 'laser' : 'motion')
-                    review(false)
-                    isolate(false)
+                    reset()
                   }}
                 >
                   <option value="motion">{t('usbMotion')}</option>
@@ -223,8 +233,12 @@ export function Enrollment({
                   disabled={pending}
                   inputMode="decimal"
                   value={x}
-                  onChange={(e) => minX(e.target.value)}
-                  aria-invalid={x !== '' && !Number.isFinite(decimal(x))}
+                  readOnly={fixture}
+                  onChange={(e) => {
+                    minX(e.target.value)
+                    reset()
+                  }}
+                  aria-invalid={x !== '' && !validCoordinate(x)}
                 />
               </Field>
               <Field label={t('usbMinY')}>
@@ -232,34 +246,59 @@ export function Enrollment({
                   disabled={pending}
                   inputMode="decimal"
                   value={y}
-                  onChange={(e) => minY(e.target.value)}
-                  aria-invalid={y !== '' && !Number.isFinite(decimal(y))}
+                  readOnly={fixture}
+                  onChange={(e) => {
+                    minY(e.target.value)
+                    reset()
+                  }}
+                  aria-invalid={y !== '' && !validCoordinate(y)}
                 />
               </Field>
             </div>
+            {fixture ? (
+              <small>{t('usbFixedOrigin')}</small>
+            ) : (x && !validCoordinate(x)) || (y && !validCoordinate(y)) ? (
+              <Notice tone="error" alert>
+                {t('usbCoordinateRange')}
+              </Notice>
+            ) : null}
             <Field label={t('usbInput')}>
               <select
                 disabled={fixture || pending}
                 value={gpio ? 'gpio' : 'key'}
-                onChange={(e) => setGpio(e.target.value === 'gpio')}
+                onChange={(e) => {
+                  setGpio(e.target.value === 'gpio')
+                  reset()
+                }}
               >
                 <option value="key">{t('usbKey')}</option>
                 <option value="gpio">{t('usbGpio')}</option>
               </select>
             </Field>
             {gpio ? (
-              <Field label={t('usbPins')} help={t('usbPinsHelp')}>
-                <textarea
-                  rows={5}
-                  value={pins}
-                  disabled={pending}
-                  onChange={(e) => change(e.target.value)}
+              <>
+                {!reviewedInputs && <Notice>{t('usbPinFeedback')}</Notice>}
+                <PinFields
+                  form={pins}
+                  validation={pinCheck}
+                  pending={pending}
+                  set={(value) => {
+                    change(value)
+                    reset()
+                  }}
                 />
-              </Field>
+              </>
             ) : (
               <>
                 <Field label={t('usbKey')} help={t('usbKeyPrivacy')}>
-                  <select disabled={pending} value={key} onChange={(e) => select(e.target.value)}>
+                  <select
+                    disabled={pending}
+                    value={key}
+                    onChange={(e) => {
+                      select(e.target.value)
+                      reset()
+                    }}
+                  >
                     <option value="">{t(config.keys.length ? 'usbChooseKey' : 'usbNoKey')}</option>
                     {config.keys.map((k) => (
                       <option key={k.id} value={k.id}>
@@ -292,15 +331,12 @@ export function Enrollment({
               />
               {t('usbSetupIsolated')}
             </label>
+            {issue != null && <ReadIssue error={issue} />}
             <div className="row between">
               <Button onClick={close} disabled={pending}>
                 {t('cancel')}
               </Button>
-              <Button
-                disabled={!allowed || !reviewed || !isolated || !valid || !(gpio ? pins : key)}
-                variant="primary"
-                onClick={() => void action(send)}
-              >
+              <Button disabled={!ready} variant="primary" onClick={() => void action(send)}>
                 {t(pending ? 'loading' : 'usbMeasure')}
               </Button>
             </div>

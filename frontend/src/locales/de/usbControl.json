@@ -77,8 +77,6 @@
   "usbFirstStage": "Beginne mit reiner Bewegung. Diese Stufe blockiert Aufträge mit Laserleistung.",
   "usbCoordinatesHint": "Trage die gemessene linke untere Ecke des nutzbaren Arbeitsbereichs in Maschinenkoordinaten ein. Die Rahmengröße reicht dafür nicht aus.",
   "usbFixtureHint": "Ohne geprüfte Referenzfahrt sind eine separat erfasste XY-Vorrichtung am Maschinennullpunkt und unabhängige GPIO-Rückmeldungen erforderlich. Die Prüfung der Vorrichtung sendet keinen Fahrbefehl.",
-  "usbPins": "Geprüfte GPIO-Kanäle (JSON)",
-  "usbPinsHelp": "Verwende den Abschnitt „Pins“ des Installationsschemas und die tatsächlich galvanisch getrennte Rückmeldung. Jeder Eingang muss unabhängig sein.",
   "usbChooseKey": "Separates Gerät auswählen",
   "usbNoKey": "Keine passende USB-Tastatur gefunden",
   "usbOnlyReads": "Beim Öffnen kann der Controller neu starten. Diese Abfragen lesen ausschließlich Daten aus.",

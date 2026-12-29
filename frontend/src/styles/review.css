@@ -1,0 +1,123 @@
+dialog.wide:has(> .job-review) {
+  width: min(1110px, calc(100% - 24px));
+}
+.job-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(306px, 35%);
+  align-items: start;
+  flex: none;
+  gap: 20px;
+}
+.job-review .toolpath canvas {
+  height: clamp(255px, 42dvh, 500px);
+}
+.job-review .job-options {
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid var(--border);
+  gap: 12px;
+}
+.job-options .kv > div {
+  padding-block: 7px;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.job-options .kv dd {
+  margin-left: auto;
+}
+.job-options .settings-review {
+  max-height: min(30dvh, 250px);
+}
+.job-review .job-options .settings-review > .stack + .stack {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.job-options .settings-review .row {
+  flex-direction: column;
+  align-items: start;
+  gap: 2px;
+}
+.job-actions {
+  flex: none;
+  justify-content: flex-end;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.frame-bounds {
+  font-variant-numeric: tabular-nums;
+  background: var(--panel);
+  border-radius: 6px;
+  padding: 15px;
+}
+.frame-bounds strong {
+  display: block;
+  font-size: 1.26rem;
+  margin: 2px 0 12px;
+}
+.frame-power {
+  color: var(--accent-strong);
+}
+.job-options small b {
+  display: block;
+  color: var(--text);
+  font-weight: 550;
+}
+@media (min-width: 961px) and (min-height: 580px) {
+  .job-review .job-drawing:not(:has(.path-steps)) {
+    position: sticky;
+    top: 0;
+  }
+}
+@media (max-width: 900px) {
+  .job-review {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .job-review .job-options {
+    padding-inline-start: 0;
+    border-inline-start: none;
+  }
+  .job-review .toolpath canvas {
+    height: clamp(195px, 30dvh, 340px);
+  }
+  .job-review .toolpath .row {
+    gap: 5px 8px;
+  }
+  .job-review .toolpath .icon {
+    width: 36px;
+  }
+}
+@media (max-width: 600px) {
+  .job-actions > * {
+    flex-grow: 1;
+  }
+  .job-actions > .primary {
+    flex-basis: 100%;
+  }
+  .job-options .settings-review {
+    max-height: 250px;
+  }
+}
+
+/* Keep the two preparation choices reachable without pinning a full toolbar. */
+@media (max-width: 900px) and (min-height: 570px) {
+  dialog.wide:has(> .job-review) {
+    scroll-padding-bottom: 136px;
+  }
+  dialog.wide:has(> .job-review) > .job-actions {
+    position: sticky;
+    z-index: 2;
+    bottom: -16px;
+    margin-inline: -3px;
+    padding: 10px 3px 8px;
+    gap: 6px;
+  }
+  dialog.wide:has(> .job-review) > .job-actions .btn {
+    flex: auto;
+    padding-inline: 9px;
+    font-size: 0.91rem;
+  }
+  dialog.wide:has(> .job-review) > .job-actions .primary {
+    flex: 1 0 auto;
+  }
+}

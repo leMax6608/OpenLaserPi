@@ -100,8 +100,15 @@ class Machine:
     def busy(self) -> bool:
         return self.state in ACTIVE or self.diagnostics.busy or self.usb.active
 
+    def require_selectable(self) -> None:
+        check(
+            not self.busy and self.fault is None and self.state in (State.DISCONNECTED, State.IDLE),
+            "unsafeState",
+            409,
+        )
+
     def select(self, key: str) -> None:
-        check(not self.busy and self.state in (State.DISCONNECTED, State.IDLE), "unsafeState", 409)
+        self.require_selectable()
         row = self.db.record("profiles", key)
         profile = Profile.model_validate(row["data"])
         if self.wire:

@@ -37,5 +37,11 @@
   "setting.131": "Konfigurierter Y-Verfahrweg (mm)",
   "setupPinDoor": "Türeingang",
   "setupHoming": "Referenzfahrt verfügbar",
-  "setupInvalidProfile": "Prüfe Profil, verfügbare Schnittstellen, Arbeitsbereich und Sicherheitseingänge."
+  "setupInvalidProfile": "Prüfe Profil, verfügbare Schnittstellen, Arbeitsbereich und Sicherheitseingänge.",
+  "setupProtection": "Am echten Laser musst du vor Ort bleiben. Du brauchst einen unabhängigen Not-Aus, Schutzkontakte, Einhausung, Augenschutz, Absaugung, geeignete Materialien und Brandschutz. Software ersetzt keinen Not-Aus.",
+  "setupAreaRead": "Arbeitsfläche offen",
+  "setupDefaultBed": "Standardsimulator verwenden",
+  "error.setupName": "Nutze für den Benutzernamen 2–48 Buchstaben (A–Z), Ziffern, Punkte, Unter- oder Bindestriche.",
+  "error.setupIdentity": "Prüfe die markierten Maschinendaten.",
+  "error.setupCodeRejected": "Der Einrichtungscode stimmt nicht. Lies ihn auf dem Pi erneut aus."
 }

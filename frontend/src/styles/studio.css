@@ -95,6 +95,9 @@
   min-width: 145px;
   margin-right: 6px;
 }
+.project-id input:not([type]):not(:focus) {
+  text-overflow: ellipsis;
+}
 .project-id input:not([type]) {
   border-color: transparent;
   font-size: 1rem;
@@ -732,25 +735,6 @@ i.engrave {
     border-left: 1px solid var(--line);
   }
 }
-.frame-strip {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-.frame-strip svg {
-  max-width: 100%;
-  flex-shrink: 0;
-}
-.frame-strip .check {
-  flex: 1;
-  min-width: min(100%, 200px);
-}
-
 .studio-grid.focus-canvas {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -771,5 +755,121 @@ i.engrave {
   }
   .studio-actions .btn:not(.icon) {
     flex-grow: 1;
+  }
+}
+
+.studio-dock {
+  display: contents;
+}
+.studio-dock > .ghost,
+.studio-actions .narrow-action {
+  display: none;
+}
+body:has(.workspace-shell) > .toast:not(.failure) {
+  pointer-events: none;
+}
+body:has(.workspace-shell) > .toast:not(.failure) button {
+  pointer-events: auto;
+}
+@media (min-width: 761px) {
+  body:has(.workspace-shell) > .toast:not(.failure) {
+    right: auto;
+    left: clamp(142px, 25vw, 370px);
+    bottom: 60px;
+  }
+}
+@media (max-width: 760px) {
+  .workspace-shell:has(.studio-dock) .content {
+    padding-bottom: calc(65px + env(safe-area-inset-bottom));
+  }
+  .workspace-shell .inspector :is(input, select, button, summary, textarea),
+  .studio-actions input {
+    scroll-margin-block: calc(var(--top) + 10px) calc(76px + env(safe-area-inset-bottom));
+  }
+  .studio-actions .wide-action {
+    display: none;
+  }
+  .studio-actions .narrow-action {
+    display: inline;
+  }
+  .studio-actions > .icon {
+    order: -1;
+    flex-basis: clamp(29px, 9vw, 40px);
+    width: clamp(29px, 9vw, 40px);
+  }
+  .studio-actions .project-id {
+    order: -2;
+    flex: 1 1 77px;
+    min-width: 77px;
+    max-width: 100%;
+  }
+  .studio-actions > .btn:not(.icon) {
+    order: 2;
+    flex: 1 0 auto;
+    font-size: clamp(0.85rem, 3.8vw, 0.94rem);
+    padding-inline: 4px;
+    min-height: 40px;
+  }
+  .studio-actions:has(.studio-dock)::after {
+    content: '';
+    flex-basis: 100%;
+    order: 1;
+    height: 0;
+    margin-bottom: -4px;
+  }
+  .studio-dock {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    z-index: 12;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+    gap: 2px;
+  }
+  .studio-actions .studio-dock > .btn {
+    display: flex;
+    min-height: 52px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px 1px;
+    font-size: 0.82rem;
+    line-height: 1.2;
+    align-items: center;
+  }
+  .studio-dock > .ghost {
+    color: var(--text);
+  }
+  .studio-actions .studio-dock .btn .lucide {
+    display: block;
+    width: 19px;
+    height: 19px;
+  }
+  body:has(.studio-dock) > .toast {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 455px) {
+  .studio-actions > .btn:not(.icon) .lucide {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .studio-actions {
+    padding-inline: 5px;
+  }
+  .studio-actions > .btn:not(.icon) {
+    padding-inline: 2px;
+  }
+}
+
+@media (max-width: 380px) {
+  .drawing-tools .icon {
+    width: clamp(24px, calc((100vw - 27px) / 11), 31px);
+    flex-basis: clamp(24px, calc((100vw - 27px) / 11), 31px);
+    padding-inline: 3px;
   }
 }

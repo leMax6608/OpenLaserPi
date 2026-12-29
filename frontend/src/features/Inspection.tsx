@@ -1,8 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { RefreshCw, PlugZap } from 'lucide-react'
 import { api } from '../api/http'
+import { ReadIssue, ReadStatus } from './usb/ReadIssue'
 import { useApp } from '../components/context'
-import { Panel, Notice, Button, KeyValue } from '../components/ui'
+import { Panel, Notice, Button, IconButton, KeyValue } from '../components/ui'
 import { useLang } from '../locales'
 import { stamp } from '../utils/format'
 import type { Port, Observation } from '../api/types'
@@ -119,11 +120,29 @@ function Snapshot({ result }: { result: Report }) {
 export function Inspection() {
   const { t } = useLang()
   const {
+    status: { machine: m },
+  } = useApp()
+  const [open, toggle] = useState(false)
+  if (m.profile.protocol !== 'grbl' || !m.usb?.enabled) return <Reader />
+  return (
+    <details
+      className="usb-extra"
+      open={open || !!m.observation}
+      onToggle={(e) => toggle(e.currentTarget.open)}
+    >
+      <summary>{t('usbMoreTests')}</summary>
+      {(open || m.observation) && <Reader />}
+    </details>
+  )
+}
+
+function Reader() {
+  const { t } = useLang()
+  const {
     admin,
     action,
     online,
     status: { machine: m },
-    navigate,
   } = useApp()
   const [isolated, setIsolated] = useState(false)
   const [watch, setWatch] = useState(false)
@@ -135,18 +154,27 @@ export function Inspection() {
     [],
   )
   const [devices, setDevices] = useState<Discovery>()
+  const [reply, received] = useState<string>()
+  const [failure, fail] = useState<unknown>()
   const [result, setResult] = useState<Report>()
   const [loading, setLoading] = useState(false)
   const [scanning, setScanning] = useState(false)
-  const search = useCallback(async () => {
-    setDevices(undefined)
-    setWatch(false)
-    setResult(undefined)
-    setIsolated(false)
-    setScanning(true)
-    await action(async () => setDevices(await api<Discovery>('/machine/ports?epoch=' + m.epoch)))
-    setScanning(false)
-  }, [action, m.epoch])
+  const search = useCallback(
+    async (keep = false) => {
+      if (!keep) {
+        setDevices(undefined)
+        received(undefined)
+        fail(undefined)
+        setResult(undefined)
+      }
+      setWatch(false)
+      setIsolated(false)
+      setScanning(true)
+      await action(async () => setDevices(await api<Discovery>('/machine/ports?epoch=' + m.epoch)))
+      setScanning(false)
+    },
+    [action, m.epoch],
+  )
   useEffect(() => {
     if (admin && online) void search()
   }, [admin, online, search])
@@ -168,9 +196,11 @@ export function Inspection() {
     !m.inspection &&
     !loading &&
     !scanning
-  const inspect = () =>
+  const inspect = (statusOnly = false) =>
     void action(async () => {
-      if (!ready || !isolated) return
+      if (!ready || !isolated || (statusOnly && (watch || m.profile.protocol !== 'grbl'))) return
+      received(undefined)
+      fail(undefined)
       setLoading(true)
       setResult(undefined)
       setIsolated(false)
@@ -178,24 +208,54 @@ export function Inspection() {
       const ctrl = new AbortController()
       active.current = ctrl
       try {
-        setResult(
-          await api<Report>(
+        const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(45000)])
+        const request = { isolated, ticket: devices.ticket }
+        if (statusOnly) {
+          const check = await api<{ state: string }>(
             '/machine/inspect',
             'POST',
-            { isolated, ticket: devices.ticket, ...(watch ? { watch: true } : {}) },
-            AbortSignal.any([ctrl.signal, AbortSignal.timeout(45000)]),
-          ),
-        )
+            { ...request, statusOnly },
+            signal,
+          )
+          received(check.state)
+        } else {
+          setResult(
+            await api<Report>(
+              '/machine/inspect',
+              'POST',
+              { ...request, ...(watch ? { watch: true } : {}) },
+              signal,
+            ),
+          )
+        }
       } catch (error) {
-        if (!ctrl.signal.aborted) throw error
+        if (!ctrl.signal.aborted) fail(error)
       } finally {
+        // Refresh only the inventory after a one-shot status request. A new
+        // inspection still requires an unchecked, explicit isolation review.
+        if (statusOnly && !ctrl.signal.aborted) await search(true)
         active.current = null
         setLoading(false)
       }
     })
   return (
-    <Panel title={t('diagnostics')}>
-      <Notice>{t('usbReadOnly')}</Notice>
+    <Panel
+      className="usb-reader"
+      title={t('diagnostics')}
+      action={
+        admin &&
+        !m.observation && (
+          <IconButton
+            label={t('setupGetPorts')}
+            disabled={!online || scanning || loading || m.inspection}
+            onClick={() => void search()}
+          >
+            <RefreshCw />
+          </IconButton>
+        )
+      }
+    >
+      <p>{t('usbReadOnly')}</p>
       <div className={m.observation ? 'usb-sampling' : ''}>
         <KeyValue
           items={[
@@ -209,27 +269,20 @@ export function Inspection() {
       </div>
       {admin && !m.observation && (
         <>
-          <div className="row">
-            <Button
-              disabled={!online || scanning || loading || m.inspection}
-              onClick={() => void search()}
-            >
-              <RefreshCw />
-              {t(scanning ? 'loading' : 'setupGetPorts')}
-            </Button>
-            <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>
-          </div>
+          {scanning && <small role="status">{t('loading')}</small>}
           {devices && (
             <>
-              <div>
-                <h3>{t('setupPortChoice')}</h3>
-                {devices.ports.map((p) => (
-                  <p key={p.path}>
-                    {p.description} · <code>{p.path}</code>
-                  </p>
-                ))}
-                {devices.ports.length === 0 && <p>{t('serialUnknown')}</p>}
-              </div>
+              {!match && (
+                <div>
+                  <h3>{t('setupPortChoice')}</h3>
+                  {devices.ports.map((p) => (
+                    <p key={p.path}>
+                      {p.description} · <code>{p.path}</code>
+                    </p>
+                  ))}
+                  {devices.ports.length === 0 && <p>{t('serialUnknown')}</p>}
+                </div>
+              )}
               {!devices.enabled && <Notice>{t('diagnosticOff')}</Notice>}
               {devices.ticket &&
                 (devices.queries?.length ? (
@@ -241,19 +294,21 @@ export function Inspection() {
                 ) : (
                   <Notice>{t('diagnosticReviewNew')}</Notice>
                 ))}
-              <p>
-                {t(
-                  !m.profile.port
-                    ? 'setupNoPort'
-                    : !match
-                      ? 'setupOffPort'
-                      : m.inspection || loading
-                        ? 'serialPending'
-                        : !devices.ticket && devices.enabled
-                          ? 'serialExpired'
-                          : 'serialCheck',
-                )}
-              </p>
+              {devices.enabled && (!match || m.inspection || loading || !devices.ticket) && (
+                <p>
+                  {t(
+                    !m.profile.port
+                      ? m.profileBuiltin
+                        ? 'setupNoPort'
+                        : 'usbChoosePort'
+                      : !match
+                        ? 'setupOffPort'
+                        : m.inspection || loading
+                          ? 'serialPending'
+                          : 'serialExpired',
+                  )}
+                </p>
+              )}
             </>
           )}
           {m.profile.protocol === 'grbl' && devices?.enabled && match && (
@@ -282,13 +337,37 @@ export function Inspection() {
             />
             {t('isolate')}
           </label>
-          <Button onClick={inspect} disabled={!isolated || !ready}>
-            <PlugZap />
-            {t(loading ? 'loading' : watch ? 'watchAction' : 'inspection')}
-          </Button>
+          {m.profile.protocol === 'grbl' && devices?.ticket && !watch && (
+            <small>{t('usbCheckOnce')}</small>
+          )}
+          <div className="row">
+            {m.profile.protocol === 'grbl' && devices?.enabled && !watch && (
+              <Button
+                onClick={() => inspect(true)}
+                disabled={!isolated || !ready}
+                variant="primary"
+              >
+                {t('usbTest')}
+              </Button>
+            )}
+            <Button onClick={() => inspect()} disabled={!isolated || !ready}>
+              <PlugZap />
+              {t(loading ? 'loading' : watch ? 'watchAction' : 'inspection')}
+            </Button>
+          </div>
+          {failure != null && <ReadIssue error={failure} />}
+          {reply && <ReadStatus state={reply} />}
         </>
       )}
       {result && !m.inspection && <Snapshot result={result} />}
+      {admin && !m.observation && m.profile.protocol === 'grbl' && !m.usb?.enabled && (
+        <details className="usb-extra">
+          <summary>{t('usbActivate')}</summary>
+          <p>{t('usbDisabled')}</p>
+          <p>{t('usbInstallHelp')}</p>
+          <pre>sudo bash install.sh --install-deps --serial-control</pre>
+        </details>
+      )}
     </Panel>
   )
 }

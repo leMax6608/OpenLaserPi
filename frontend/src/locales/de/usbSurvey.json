@@ -1,6 +1,6 @@
 {
   "surveyTitle": "USB-Profil auslesen",
-  "surveyDescription": "Erstelle ein neues GRBL-Profil aus einer Leseprüfung. Wähle die richtige Maschine und ihre Baudrate. Beim Öffnen des Anschlusses kann der Controller neu starten.",
+  "surveyDescription": "Wähle USB-Gerät und Baudrate. Der Statustest sendet nur ein Fragezeichen. Beim Auslesen prüft die App zusätzlich Firmware und Einstellungen. Das Öffnen des Anschlusses kann den Controller neu starten.",
   "surveyNoPort": "Kein eindeutiger serieller USB-Anschluss gefunden. Prüfe Kabel, USB-Gerätekennung und lokale Berechtigungen.",
   "surveyRetry": "Geräte neu suchen",
   "surveyChoose": "USB-Gerät auswählen",
@@ -27,7 +27,6 @@
   "surveyFeedback": "Unabhängige Rückmeldungen für Schutzkontakt, Not-Aus und lokale Freigabe sind vorhanden.",
   "surveyNoHome": "Die Referenzfahrt ist aus. Der Netzschalter kann keine Position bestätigen. Für die direkte Steuerung benötigt diese Konfiguration einen separat erfassten XY-Anschlag.",
   "surveySave": "Kopie speichern und getrennt auswählen",
-  "surveySaved": "Profil gespeichert. USB ist getrennt. Fahre mit der separaten Prüfung vor Ort fort.",
   "surveyNext": "Ein neues Profil wird gespeichert, die Maschine bleibt getrennt. Das ursprüngliche Profil und die Firmware bleiben unverändert.",
   "surveyOnly": "Reine Leseabfragen",
   "surveyModelRef": "Herstellerangaben",

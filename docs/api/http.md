@@ -94,6 +94,8 @@ At most two multipart submissions and eight ordinary writes can be active at onc
 
 ## File collections
 
+`POST /api/files` rejects an occupied name by default. The web app requests `POST /api/files?collision=keep` for interactive uploads. This mode verifies existing bytes, reopens a matching upload or adds a numbered copy such as `outline (2).nc`. Matching is scoped to the destination folder and the requested name and its numbered variants. Records produced by Studio are always separate from plain uploads, even for byte-identical programs. Use the returned file ID and revision. The endpoint never enqueues a job.
+
 Use `GET /api/files` for metadata and counts. Pass `limit` (1–200, default 50), `offset` (0–5000), `sort` (`created`, `name`, `size`, `used`), optional `kind` (`design`, `gcode`), an optional exact `folder` (empty for root) and a literal `search` substring. Unicode case folding applies to the name filter. All sorts except name are descending. The result includes filtered `total`, `limit`, `offset`, `files`, available `folders` and overall storage accounting. Storage counts distinct file and job blobs, editable projects and unique archived designs. See [content quotas](../installation/recovery.md#content-storage) for accounting rules and System for free disk space. Paging reflects current records and is not a frozen export. Reload when `catalogRevision` or `instance` changes.
 
 - `GET /api/files/{id}` returns the metadata for a single record across all folders. It omits the original project snapshot.
@@ -132,6 +134,10 @@ The browser marks a stream stale after 4.5 seconds without a fresh frame, on net
 
 ### Temporary diagnostics
 
+An administrator can pass `{"ticket":"…","isolated":true,"statusOnly":true}` to `POST /api/machine/inspect` on a GRBL profile. This uses the same session-bound review as inspection and cannot be combined with `watch`. Success returns only `{"state":"Idle"}` or another parsed controller state after closing the port.
+
+Failed reads may include an optional `usb` summary alongside the existing error code, for example `{"stage":"status","kind":"partial","bytes":12,"lines":0,"baud":115200}`. Counts cover only the current startup window or latest query. The [stages and classifications](../../backend/openlaserpi/transport/readback.py) are diagnostic hints. They cannot authorize a controller operation. The browser exports a version 1 JSON document containing only these five values and the version number.
+
 A reviewed `POST /api/machine/inspect` may include an explicit boolean `watch` with `isolated` and the one-use `ticket`. See [the GRBL observation procedure](../hardware/controllers.md#observe-an-isolated-grbl-11-controller). The request remains pending during observation. The protected status and event streams publish a separate `machine.observation` with an ID, elapsed sample age in seconds, sample count, reporting units, stopping flag and a limited status object. A null status means no current value. The ordinary connection flag stays false. Administrators may send `DELETE /api/machine/observation/{id}` for that active observation. Wait for inspection to end before changing the profile. A cancelled request does not release a pending I/O task early.
 
 ## Control requests
@@ -141,6 +147,10 @@ Send `POST /api/machine/control` with an enumerated action. Include the current 
 ### Jog and feed units
 
 For a simulated jog, `axis` must be supported. Linear `delta` is in millimetres and `speed` in mm/min. The web control converts inch increments, in/min and mm/s at the UI boundary. Supplemental Z travel must be configured. In an XYA simulator, `delta` on A is in degrees and `angularSpeed` in degrees/min (1 to 3600, default 180). The simulation limits absolute A position to ±360° and each jog to 100 units. Mixed home and return moves split linear and angular travel. For a rotary segment `machine.angularFeed` replaces `machine.feed`, which is null. A and Z are manual simulator axes only. Compiled jobs remain planar.
+
+## Preparing a job after alpha.1
+
+**Prepare job** stores a reviewed program, queues it and requests a fresh check. `POST /api/jobs/{id}/preflight` accepts an optional JSON body with `instance` and `epoch` from the review. A stale pair fails with `409 changedState`. The browser checks that the returned bounds, starting position, offset, maximum power and block count still match. The approval is held in memory for the selected job and never placed in the URL. A failed check leaves the existing queue entry available for inspection and retry. Reloading requires another check. Preparation never starts motion, issues a local USB permit or confirms operator presence.
 
 ## Simulated job ownership
 

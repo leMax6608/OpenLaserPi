@@ -4,6 +4,7 @@ import {
   CheckCheck,
   Download,
   FilePlus2,
+  PenTool,
   Frame,
   Play,
   RefreshCw,
@@ -14,10 +15,11 @@ import {
 import { ProgramSource } from '../features/path/ProgramSource'
 import { ControllerIncident } from '../features/usb/ControllerIncident'
 import { readyForWork } from '../features/usb/review'
+import { inspectJob, type Checked } from '../features/preparation'
 import { JobProcesses } from '../features/JobProcesses'
 import { PinnedReview, ProgramInfo } from '../features/ProgramInfo'
 import type { Design } from '../features/studio/model'
-import type { Entry, Job, JobDetails, JobsList, Proof, Preview } from '../api/types'
+import type { Entry, Job, JobDetails, JobsList, Preview } from '../api/types'
 import { api, post, jsonFile, ApiError } from '../api/http'
 import { useApp } from '../components/context'
 import { Button, Header, KeyValue, Notice, Panel } from '../components/ui'
@@ -34,11 +36,14 @@ function JobView({ id }: { id: string }) {
     action,
     navigate,
     canOperate,
+    control,
+    prepared,
+    studio,
   } = useApp()
-  const { control } = useApp()
+  const initial = prepared?.id === id ? prepared : undefined
   const [item, show] = useState<JobDetails>()
-  const [error, setError] = useState<unknown>()
-  const [proof, approve] = useState<Proof & { epoch: number; instance: string }>()
+  const [error, setError] = useState<unknown>(initial?.error)
+  const [proof, approve] = useState<Checked | undefined>(initial?.proof)
   const [archived, render] = useState<Preview>()
   const [present, agree] = useState(false)
   const [busy, working] = useState(false)
@@ -49,6 +54,7 @@ function JobView({ id }: { id: string }) {
   const allowReview = readyForWork(m) && (m.simulation || !!m.usb?.owned)
   const valid =
     proof &&
+    (!initial || initial.hash === item?.hash) &&
     proof.epoch === m.epoch &&
     proof.instance === instance &&
     proof.expires > time &&
@@ -85,6 +91,7 @@ function JobView({ id }: { id: string }) {
     }
   }, [route, m.epoch, instance, catalogRevision])
   async function send(command: 'preflight' | 'frame' | 'start') {
+    if (busy) return
     working(true)
     setError(undefined)
     try {
@@ -92,8 +99,8 @@ function JobView({ id }: { id: string }) {
         agree(false)
         approve(undefined)
         render(undefined)
-        const result = await post<Proof>(route + '/preflight')
-        approve({ ...result, epoch: m.epoch, instance })
+        const result = await inspectJob(id, { epoch: m.epoch, instance })
+        approve(result)
         show((prev) => (prev ? { ...prev, total: result.preview.total, error: null } : prev))
       } else if (valid && present) {
         if (!m.simulation) {
@@ -118,6 +125,12 @@ function JobView({ id }: { id: string }) {
           <ArrowLeft />
           {t('jobs')}
         </Button>
+        {initial?.fromStudio && item?.hash === initial.hash && canOperate && (
+          <Button onClick={() => navigate(studio.path)}>
+            <PenTool />
+            {t('studioReturn')}
+          </Button>
+        )}
         {item && (
           <a className="btn" href={'/api' + route + '/download'} download>
             <Download />
@@ -259,7 +272,9 @@ function JobView({ id }: { id: string }) {
               {item.metadata.review && (
                 <PinnedReview review={item.metadata.review} profile={item.profile.data} />
               )}
-              {item.error && !valid && <Notice tone="error">{t('error.' + item.error)}</Notice>}
+              {item.error && !valid && !error && (
+                <Notice tone="error">{t('error.' + item.error)}</Notice>
+              )}
               {item.metadata.incident && <ControllerIncident info={item.metadata.incident} />}
               <div className="row">
                 <ProgramSource
@@ -366,6 +381,7 @@ function JobView({ id }: { id: string }) {
 export default function Jobs() {
   const { t, language } = useLang()
   const {
+    path,
     status: { machine: m, catalogRevision },
     online,
     navigate,
@@ -376,7 +392,7 @@ export default function Jobs() {
   const [page, show] = useState(0)
   const size = 50
   const [refresh, rerun] = useState(0)
-  const id = location.hash.split('/')[2]
+  const id = path.split('/')[1]
   useEffect(() => {
     if (id) return
     let current = true

@@ -6,6 +6,8 @@ Install in a trusted, isolated network. Keep the native loopback default and con
 
 Before the first account exists, only first-run information, health and static web assets are public. Use the local browser at the tunnel endpoint. Direct LAN or proxy setup requires the one-time pairing code from the server's private data directory. Read it on the Pi through your authenticated terminal. Choose a unique, long password or select **Without a password** on a private browser. Nonempty passwords have no composition or reuse rules. The 256-character input limit bounds resource use. Short passwords are easy to guess. Spaces are preserved when hashing. The server removes the pairing code after account creation.
 
+The development build combines language, appearance and administrator details on one page. No account is created until you finish the second page. **Simulation** uses the included virtual machine. **USB diagnostics** accepts the manufacturer and model or an imported profile. With no camera or MQTT setup requested, it takes you directly to **Machine** without opening a port. A rejected LAN setup code returns to the code field, keeps the selected profile and requires a fresh safety check.
+
 ## Trusted browsers
 
 Choose **Settings → Change password → Without a password**, confirm your current credential and save the generated account recovery key privately. The server shows it once. It is separate from the backup encryption key. Switching revokes prior sessions and API tokens. The browser making this change stays signed in. To return to a password, confirm with your recovery key and enter a new password. Never use a shared browser for this mode.

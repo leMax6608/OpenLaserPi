@@ -49,7 +49,7 @@
   "approveInfo": "I am present and have checked the material, workspace and safeguards.",
   "startSimulation": "Start simulation",
   "revalidate": "Recheck after framing, moving or changing the machine.",
-  "frameInfo": "The virtual machine traces the marked bounds at zero output. This consumes the approval.",
+  "frameInfo": "Trace the bounds with the laser off. This uses the current approval.",
   "estimated": "Estimated time",
   "duration": "Duration",
   "record": "Job record",

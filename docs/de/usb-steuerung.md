@@ -43,9 +43,17 @@ Für den **S30 mit 5 W** sind 380 × 385 mm eine [Herstellerangabe](https://www.
 
 Erst nach ausdrücklicher lokaler Freigabe und unabhängiger Trennung von Antrieben und Laserquelle darf eine Person vor Ort USB prüfen. USB kann den Controller mit Strom versorgen und beim Öffnen neu starten. Schließe andere Sender einschließlich LightBurn. Bei unklarer Trennung abbrechen.
 
-1. Öffne **Maschinenprofile → Laser hinzufügen**. Gib Name, Hersteller und Modell an. Nur der Simulator ist vorinstalliert. Speichere das GRBL-Profil und wähle es aus. Öffne **Maschine → USB-Profil auslesen**. Prüfe Anschluss und dokumentierte Baudrate. Mit **USB-Status testen (?)** kannst du zuerst eine einzelne Statusantwort prüfen. Der Anschluss schließt danach. Für die vollständige Abfrage den Anschluss erneut wählen, die Trennung erneut prüfen und **Controller auslesen** wählen.
-2. Vergleiche Firmware, Meldungen, Schalter, Referenzfahrt, Schrittweite, Leistungsskala und Arbeitsbereich mit der Anlage. Speichere eine eigene Profilkopie. Unklare oder abweichende Werte erfordern eine Prüfung am Gerät. Ändere keine Schutzparameter, um die Prüfung zu bestehen.
+1. Öffne **Maschine → Laser hinzufügen**. Gib Hersteller und Modell ein. Den vorgeschlagenen Namen kannst du ändern. Nur der Simulator ist vorinstalliert. Wähle **Speichern und weiter** und dann **USB-Profil auslesen**. Prüfe Anschluss und dokumentierte Baudrate. Mit **USB-Status testen (?)** kannst du zuerst eine einzelne Statusantwort prüfen. Der Anschluss schließt danach. Für die vollständige Abfrage den Anschluss und die Trennung erneut prüfen und **Controller auslesen** wählen. Ein eindeutiger gespeicherter USB-Gerätepfad kann bereits ausgewählt sein.
+2. Vergleiche Firmware, Meldungen, Schalter, Referenzfahrt, Schrittweite, Leistungsskala und Arbeitsbereich mit der Anlage. Mit **Dieses Profil ergänzen** übernimmst du die Werte in das leere Profil. Alternativ kannst du eine Kopie speichern. USB bleibt getrennt. Unklare oder abweichende Werte erfordern eine Prüfung am Gerät. Ändere keine Schutzparameter, um die Prüfung zu bestehen.
 3. Der Tastaturweg benötigt eine geprüfte XY-Referenzfahrt mit Schaltern. Ohne Referenzfahrt ist nur eine fachgerecht eingerichtete, separat rückgemeldete XY-Vorrichtung am Maschinennullpunkt vorgesehen. Das Programm nimmt keinen Startpunkt an.
+
+### Wenn die USB-Prüfung scheitert
+
+Im Entwicklungsstand kannst du bei einem GRBL-Profil auch unter **USB-Diagnose** den kurzen Statustest wählen. Bei eingerichteter USB-Steuerung findest du ihn unter **Weitere Diagnose und Statusbeobachtung**. Die App sendet einmal `?` und schließt anschließend den Anschluss. Für eine erneute Abfrage muss die Trennung von Antrieben und Laserquelle vor Ort erneut geprüft werden.
+
+Bei einem Fehler zeigt die App den Prüfschritt und die Baudrate. Unlesbare Zeichen können auf die falsche Baudrate hindeuten. Eine Antwort mit Kommas statt senkrechter Striche kann ein älteres Statusformat sein. Prüfe Gerät, Handbuch und Datenkabel. Bei fehlender Antwort ist der Maschinenzustand unbekannt.
+
+Mit **Details zur Diagnose → USB-Bericht speichern** erhältst du eine kleine JSON-Datei mit Prüfschritt, Antwortformat, Baudrate und Zählern. Sie enthält keine Seriennummer, Anschlussnamen oder Rohdaten und bleibt auf deinem Gerät. Du kannst sie vor einer Supportanfrage selbst prüfen.
 
 ## 3. Zuerst nur Bewegung prüfen
 

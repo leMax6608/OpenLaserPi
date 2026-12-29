@@ -49,6 +49,12 @@ Enabling the host option only makes read-only inspection available. Start with *
 
 An administrator session can request `GET /api/machine/ports?epoch=<selection epoch>`. Enumeration does not open a port. A matching, disconnected selection can yield a single-use ticket valid for at most 120 seconds. Check the controller identity, connected cable, firmware family and baud rate locally before confirming independent physical isolation. Treat missing and duplicated USB serial numbers as ambiguous. USB descriptor matching cannot establish a trusted safety boundary.
 
+For a GRBL profile, **Test USB status (?)** can request a single status without proceeding to identification. The port closes before returning the result. The browser refreshes the list of eligible devices after this check. It requires fresh consent before another read. A non-idle reply must be investigated locally.
+
+**Diagnostic details** describes the query that failed. A comma-separated status can indicate an earlier protocol. Unreadable bytes can occur at an incorrect baud rate. An incomplete frame may indicate a link or termination problem. Check the actual board, its documentation and the cable before retrying. Do not select a different controller profile to bypass a rejection. A missing reply cannot establish that the controller is stopped.
+
+**Save USB report** downloads a summary with the stage, reply classification, baud rate and byte and line counts. It omits untrusted device text, identifiers, positions, paths and credentials. Inspect the JSON before sharing it. No report is sent automatically.
+
 The review displays the exact fixed query sequence from the server. These sequences apply to this revision. A selected profile is a declaration by the operator. Always compare it to the controller manual before review.
 
 | Profile | Read-only query sequence | Interpretation |

@@ -9,6 +9,10 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ### Added
 
+- Set up a local account and choose a machine on two screens. Open USB setup directly when no additional connections are requested.
+- Open a design or G-code directly from the dashboard. Repeated uploads reuse identical originals or keep a separate, numbered copy.
+- Place designs on measured stock, save paired cutting and engraving presets from Studio and tune the selected layer without leaving the canvas. Switch pages or recover a separate draft from another tab.
+- Prepare the exact program from preview and review its preflight before authorizing a job. Switch profiles from the status bar and download a redacted USB diagnosis.
 - Prepare a [microSD image](docs/installation/card.md) on Windows, macOS or Linux. Download the matching Raspberry Pi OS or drop an existing file into Setup. Open the catalog in Raspberry Pi Imager and connect to the installed server over SSH.
 - Reuse the [cut or engraving settings from a finished job](docs/getting-started/studio.md#reuse-a-process-from-history) as a personal preset.
 - Review up to ten earlier versions of a [material preset](docs/getting-started/studio.md#compare-a-preset-with-earlier-settings) or [machine profile](docs/api/profiles.md). Compare changes and restore a revision without overwriting its history.

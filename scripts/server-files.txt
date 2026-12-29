@@ -110,6 +110,7 @@ backend/openlaserpi/transport/__init__.py
 backend/openlaserpi/transport/grbl_channel.py
 backend/openlaserpi/transport/local.py
 backend/openlaserpi/transport/observation.py
+backend/openlaserpi/transport/readback.py
 backend/openlaserpi/transport/serial.py
 backend/openlaserpi/transport/trace.py
 deployment/nginx/openlaserpi.conf
@@ -188,6 +189,8 @@ docs/screenshots/materials-de.png
 docs/screenshots/nodes.png
 docs/screenshots/overview.png
 docs/screenshots/path-steps.png
+docs/screenshots/placement-de.png
+docs/screenshots/prepare-de.png
 docs/screenshots/s30-simulation-de.png
 docs/screenshots/setup-card-de.png
 docs/screenshots/setup-card-en.png
@@ -196,6 +199,10 @@ docs/screenshots/setup-os-de.png
 docs/screenshots/setup-os-en.png
 docs/screenshots/setup.png
 docs/screenshots/source-browser.png
+docs/screenshots/studio-phone-de.png
+docs/screenshots/studio-phone-en.png
+docs/screenshots/studio-settings-de.png
+docs/screenshots/studio-settings-en.png
 docs/screenshots/studio.png
 docs/screenshots/target-copy-de.png
 docs/screenshots/travel-de.png

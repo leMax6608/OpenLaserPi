@@ -226,3 +226,18 @@ def test_compiled_upload_has_no_editable_processes_even_with_material_label(clie
     assert client.get(route + "/processes").status_code == 404
     assert client.get(route + "/design").status_code == 404
     assert client.get(route + "/download").content == b"G21 G90\nM5\nG0 X3 Y3\nM5\n"
+
+
+def test_uploaded_bytes_never_reuse_the_source_binding_of_generated_gcode(client):
+    original = generate(client, design())
+    payload = client.get("/api/files/" + original["id"] + "/download").content
+    copy = client.post(
+        "/api/files?collision=keep", files={"file": (original["name"], payload)}
+    ).json()
+    assert copy["hash"] == original["hash"] and copy["id"] != original["id"]
+    assert copy["name"].endswith(" (2).gcode")
+    jobs = [
+        client.post("/api/jobs", json={"file": record["id"]}).json() for record in [original, copy]
+    ]
+    assert client.get("/api/jobs/" + jobs[0]["id"]).json()["design_hash"]
+    assert client.get("/api/jobs/" + jobs[1]["id"]).json()["design_hash"] is None

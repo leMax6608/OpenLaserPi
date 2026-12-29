@@ -79,6 +79,10 @@ class Diagnostics:
                 )
             else:
                 work = asyncio.to_thread(enrollment.measure, profile, review.device)
+        elif status_only:
+            check(not watch and profile.protocol == "grbl", "capability")
+            self.observation = None
+            work = asyncio.to_thread(probe, profile, review.device, status_only=True)
         elif watch:
             check(profile.protocol == "grbl", "capability")
             self.observation = Observation()

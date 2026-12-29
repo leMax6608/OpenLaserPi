@@ -111,3 +111,39 @@ export function draftProfile(
   }
   return { profile, valid, error: measured ? error : null, needsLimits }
 }
+
+// In-place completion is offered only for a basic identification form. An
+// existing calibrated setup must never be silently replaced by survey output.
+export function unmeasured(p: Profile) {
+  return (
+    p.protocol === 'grbl' &&
+    p.axes === 'XY' &&
+    p.origin === 'unknown' &&
+    p.xDirection === 1 &&
+    p.yDirection === 1 &&
+    !p.firmware &&
+    !p.module &&
+    !p.variant &&
+    p.width == null &&
+    p.height == null &&
+    p.maxFeed == null &&
+    p.maxPower == null &&
+    p.zTravel == null &&
+    p.watts == null &&
+    !Object.values(p.capabilities).some(Boolean)
+  )
+}
+
+export function needsProfile(p: Profile) {
+  return (
+    !p.port ||
+    !p.width ||
+    !p.height ||
+    !p.firmware ||
+    !p.variant ||
+    !p.module ||
+    !p.maxFeed ||
+    !p.maxPower ||
+    p.origin === 'unknown'
+  )
+}
