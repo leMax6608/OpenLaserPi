@@ -4,30 +4,31 @@
 
 [![Quality](https://github.com/leMax6608/OpenLaserPi/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/leMax6608/OpenLaserPi/actions/workflows/quality.yml)
 
-**OpenLaserPi** is a self-hosted web app for laser cutting and engraving. Draw in your browser, save your own material presets and simulate a job on a Raspberry Pi or a computer. Projects stay on your machine and work offline.
+OpenLaserPi is a self-hosted web app for laser engraving and cutting. Run it on a Raspberry Pi, draw in your browser and check the toolpath before starting a job. Projects and material presets stay on your server. Once installed, the app works offline.
 
-[Download](docs/installation/downloads.md) · [Start here](#getting-started) · [Docs](docs/README.md) · [Deutsch](docs/de/schnellstart.md)
+[Download](docs/installation/downloads.md) · [First job](docs/getting-started/first-job.md) · [Documentation](docs/README.md) · [Deutsch](docs/de/schnellstart.md)
 
 > [!IMPORTANT]
-> **Alpha · Start with simulation.** The alpha.1 download supports simulation and inspection. The development server adds [experimental USB control](docs/hardware/usb-control.md) for selected GRBL controllers. It can move a machine and emit laser energy. No physical laser has been qualified. [Hardware checklist](docs/hardware/validation.md)
+> **Start in simulation.** Alpha 2 includes [experimental USB control](docs/hardware/usb-control.md) that can move a machine and emit laser energy. No physical laser has been qualified. Read the [hardware checklist](docs/hardware/validation.md) before connecting equipment. Alpha 1 supports simulation and inspection only.
 
 ![OpenLaserPi running a simulated compass engraving with a live toolpath, work coordinates and job progress](docs/screenshots/overview.png)
 
 ## Getting started
 
-Choose how you want to run OpenLaserPi.
+| Where to start | Guide |
+| --- | --- |
+| Pi already running Raspberry Pi OS | [Install or update over SSH](docs/installation/setup.md#existing-pi) with [OpenLaserPi Setup](docs/installation/downloads.md#server-and-setup) |
+| New microSD card | [Prepare an image in Setup](docs/installation/card.md) with a build that supports **Prepare image** (Alpha 2), then write it with Raspberry Pi Imager |
+| Linux server | [Install the systemd service](docs/installation/linux.md#install-the-public-alpha) or use [Docker Compose](docs/installation/linux.md#optional-docker) |
+| Try it on this computer | [Run the simulator from source](#run-from-source) |
 
-- **Raspberry Pi** — [Download OpenLaserPi Setup](docs/installation/downloads.md#server-and-setup) for Windows, macOS or Linux. [Connect to your Pi](docs/installation/setup.md) over SSH and open the web interface from Setup.
-- **Linux server** — [Install the systemd service](docs/installation/linux.md#install-the-public-alpha) or use [Docker Compose](docs/installation/linux.md#optional-docker).
-- **Local development** — [Run the simulator from source](#run-from-source). No Pi required.
-
-Create your local administrator account, select **Simulation** and choose **Create practice project** on Overview. Follow the [first job guide](docs/getting-started/first-job.md) to preview and run the compass above.
+With the laser disconnected, create a local administrator account and keep **Simulation** selected. Choose **Create practice project** on Overview to [run the compass](docs/getting-started/first-job.md) at zero power.
 
 ## Features
 
 - Draw shapes and text in [Studio](docs/getting-started/studio.md) or import a bitmap. [Split SVG colors and DXF layers](docs/getting-started/studio.md#assign-colors-or-layers) into engraving and cutting operations.
 - [Make name tags](docs/getting-started/studio.md#make-name-tags) from a column of names, add mounting holes or [engrave a QR code](docs/getting-started/studio.md#engrave-a-qr-code).
-- Keep separate **Cut** and **Engrave** settings for each [material and thickness](docs/getting-started/studio.md#material-workflow).
+- Save your own **Cut** and **Engrave** settings for each [material and thickness](docs/getting-started/studio.md#material-workflow), then reuse them on individual layers.
 - Preview G-code, including [compatible LightBurn exports](docs/integrations/lightburn.md), and check bounds before each job.
 - Inspect planned moves and original G-code, monitor a job and review its history.
 - Connect a [GRBL 1.1 XY controller](docs/hardware/usb-control.md) on an approved Linux installation with independent protection and local supervision.

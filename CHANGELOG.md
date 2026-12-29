@@ -2,119 +2,49 @@
 
 OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your data and recovery key](docs/installation/recovery.md#protect-your-data) before upgrading.
 
-## Unreleased
+## 0.1.0-alpha.2 · Preview
 
-- Check the active editor against its tab backup before signing out or reloading. Return directly to an unprotected drawing before a server restore.
+**Experimental USB control can move a physical machine and emit laser energy.** Start in simulation. No physical laser, protective device or material has been qualified. Existing accounts keep their sign-in method until explicitly changed. Read the [hardware checklist](docs/hardware/validation.md) and [operating limits](docs/hardware/usb-control.md) before considering hardware access.
 
-- Keep unsaved work reachable from the overview and Projects when tab storage or the recent list fails. Show long host uptime in days and distinguish high disk use from low free space.
+### Setup and accounts
 
-- Identify GRBL settings that conflict with a profile, show missing status fields and retain measurements when a device list refresh fails.
-- Recheck the USB inventory before saving a survey. Going back preserves an unambiguous stable adapter, never its read permission.
+- Start in English or German with one local administrator and the simulator. Add a personal laser during setup or from the overview. New installations include no physical profiles.
+- Choose [No password](docs/configuration/accounts.md#no-password) explicitly on an isolated network. Anyone who can reach the server and knows the username gets that account's permissions. Passwords and paired browsers remain available.
+- Manage names, credentials and roles in Settings. Reject stale actions when another tab switches accounts. Open the private server address on a second device with a locally generated QR code.
+- Install over SSH or [prepare a microSD image](docs/installation/card.md) from the matching Raspberry Pi OS download or local image. Raspberry Pi Imager handles customization and card writing.
 
-- Commit a power slider drag in one undo step. Keep direction and optimization under **Path options**.
-- Offer compatible image and vector operations, split incompatible artwork into a fresh layer and clear old success messages on navigation.
+### Studio and materials
 
-- Copy a selection across projects, including on phones. New layers start at zero power. Duplicate objects into free space without shrinking them.
+- Create [name tags](docs/getting-started/studio.md#make-name-tags), fit lettering to shapes and engrave [QR codes](docs/getting-started/studio.md#engrave-a-qr-code) offline. Use the canvas or a phone to draw paths with exact coordinates, relative offsets, live angles and point-by-point undo.
+- Drag, snap, rotate, mirror or align selections, edit nodes and separate contours. Copy artwork between projects at its original size. Pasted layers start at zero power. Copies avoid occupied space, including hidden artwork.
+- Place drawings on measured stock with insets, arrange copies and select which [openings to cut first](docs/getting-started/studio.md#cut-openings-before-the-outside-edge). Align against a stationary head with nine reference points. Keep the work origin consistent across canvas, previews, camera overlays and G-code.
+- Import up to twelve drawings together, paste images, choose a PDF page and map SVG colors or DXF layers. Confirm reductions explicitly. Fit small imports in view without shrinking the drawing. Keep hidden cuts disabled when adding artwork.
+- Save separate or paired [cut and engraving presets](docs/getting-started/studio.md#material-workflow) for a material and thickness. Start a new drawing from a preset, apply it to a selection or reuse settings from a finished job. Adjust a copy or review edits before updating the original.
+- Repair incompatible image and vector layers in one step. Undo a power adjustment in one action. Support both decimal separators and block generation while a number is invalid.
+- Restore unsaved drafts, unfinished paths and selections from the current tab. Save focused fields with Ctrl+S or ⌘S, download a local project file and keep editing a copy. Check tab backups before sign-out, manual reload or service interruption. Protect newer saved content with revision and digest checks.
 
-- Find a machine by model or USB port and retry a failed profile list in place. Distinguish a busy adapter, missing service permissions and device removal while opening USB.
+### Files and jobs
 
-- Suggest nameplate details on an exact match. Pick a single USB adapter in one step and review manually entered dimensions without typing them again.
+- Continue work from Overview or find a drawing by thumbnail. Open files directly, keep identical originals or number copies, follow multi-file progress, stop after the current upload and retry failed transfers. Search equivalent Unicode spellings.
+- Preview a drawing without queuing a job. Recalculate an invalidated preview with a fresh review after the connection or work origin changes. Existing files stay intact. Framing always uses zero output.
+- Review a job directly from Studio with Ctrl+Enter or ⌘+Enter. Reuse an exact queued program when available. Preflight checks run again before approval. Inspect the workpiece size, commanded PWM, estimated time, planned moves and corresponding source lines.
+- Search the queue and history by material, file, project, machine and outcome. Remove a queued entry without deleting its source. Repeat only with new checks and approval.
+- Compare [LightBurn exports](docs/integrations/lightburn.md) to a saved preset without rewriting the commands. Bind physical exports to their reviewed installation. Transferring a design to another profile requires reviewing its processes.
 
-- Identify the installed server and UI builds under System. Display a manual reload option when an open tab detects a newer interface.
+### Machine control
 
-- Match Unicode filenames, job labels and projects across browsers without renaming them.
+- Edit a laser directly from the machine picker. Find profiles by model, module or port. Use optional nameplate suggestions and a passive USB list. Preserve measurements across retries and avoid revisions for unchanged profiles.
+- Create a virtual bed for a measured area and copy selected presets for simulation. Compare and restore earlier [profiles](docs/api/profiles.md) and presets. Omit local port names from shared profiles and reset imported test claims.
+- Add supervised control for selected Linux GRBL 1.1 XY configurations and a [version-specific SCULPFUN adapter](docs/hardware/grbl-esp32.md). Require independent physical safeguards, local authorization and verified controller settings. No automatic firmware changes.
+- Show the intended USB reads, distinguish port contention from permission or removal errors and identify malformed responses, missing fields, settings conflicts and alarms. Recheck the device inventory before accepting results. Clear consent on device changes.
+- Review local controls, use one-tap jog distances and check coordinates before framing. Keep movement confirmation separate from editing. Report unexpected activity even when the controller claims to be idle.
+- Reject duplicate acknowledgments, short writes and unsafe feedback. Exercise the adapter with [emulated firmware](docs/development/firmware.md). Separate status and version parsing for grblHAL and FluidNC remains diagnostic.
 
-- Show file upload progress and final names. Stop after the current file, continue unsent files and retry only the failures.
+### Operations
 
-- Fit small imports in the Studio view, put independent image layers before cuts, keep hidden layers off and open compiled programs from the file picker.
-- Keep the drawing accessible when saved content changes, and download a local copy of an unsaved project. On small phones, look under **More** for secondary controls.
-
-- Search the queue and full job history by material, file, project, machine and outcome. Return to the same results, remove a queued program after review and reopen an archived design under a unique name.
-- Clear USB confirmations when a visible scan detects a device change. Retry failed setup requests in place and carry edits into controller review. Explain missing version, controller, build and buffer information without exporting raw device text.
-
-- Draw exact paths with coordinates, relative offsets, live angle and length, point undo and redo, tab recovery and touch controls.
-- Preserve custom settings when choosing a paired material. Review changes and update a personal preset directly in Studio. Number duplicate presets automatically.
-
-- Save focused Studio fields with Ctrl+S or ⌘S, keep editing after saving a copy and recover tab drafts when browser storage fails.
-- Refresh the USB device list while editing a laser. Complete a new GRBL profile even if the nameplate and wattage are already filled in. Prevent unchanged edits from creating profile revisions.
-- Keep the latest material list after concurrent changes and retry failed requests in place. Reject requests from a tab that still shows a different account after a login change.
-
-- Edit a laser directly from Overview or the machine switcher. Review detected ports and basic GRBL settings without changing the selected device. Find secondary profile tools under **More actions**.
-
-- Set up a local account and simulator on one page. Add or select a laser directly from Overview. Empty job and file panels stay hidden until the first item.
-- Optionally choose **No password** on a trusted local network. Anyone who can reach the server there and knows the username gets that account’s permissions. Existing accounts keep their sign-in method until explicitly changed. Browser pairing remains separate.
-
-- Drag closed shapes by their interiors and align matching centers or edges on the canvas. Hold Alt or Option to bypass snapping.
-
-- Open a saved project, pick a PDF page or arrange several designs directly from Overview. Project downloads stay compact for reimport.
-
-- Open saved artwork from Studio by thumbnail or name. Rename and number copies in Projects, and protect the latest draft when browser storage is full.
-
-- Jump to the first incomplete USB setup field, compare measured size limits, review the calculated machine range and refresh local keyboards without losing the measured corner.
-- Identify the rejected USB query by name and preserve strict numeric error or alarm codes without recording raw controller text.
-- Start with text, signs, a QR code or a library file directly on an empty bed. Create editable QR artwork offline and apply your own image engraving settings.
-- Open the private server address on another device with a locally generated QR code. Configure a trusted network on a native host with a local confirmation, a service check and recovery on startup failure.
-
-- Insert artwork from the file library without downloading it. Select across pages, paste images and find space for successive drawings.
-- Assign SVG colors and DXF layers to cutting or engraving at import, leave out guides and insert the result in one step.
-- Identify which query failed while connecting or rechecking a USB controller. Show operators the same redacted diagnostic report as the standalone inspection.
-
-- Use the existing manual controls alongside Studio, or align artwork to a stationary head with nine reference points. Preserve the material margin, reject stale placement and discard pending USB requests when the panel closes.
-
-- Turn a column of names into editable signs with optional mounting holes and one set of cut and engrave presets. Update one label without ungrouping the sign.
-
-- Replace a new drawing's generated name in one click and undo a whole rename at once.
-- Complete the switch to password-free sign-in without reloading the application. Clear previous import warnings when choosing a new group of files.
-
-- Arrange up to twelve design files together with a gap and an optional column count. Keep existing artwork in place, confirm any reduction and undo the insertion in one step.
-- Show device and baud selection directly after creating a custom GRBL profile when USB control is enabled. Discard stale approvals after a tab change, including a late device lookup during enrollment.
-- Start a separate Studio drawing from a compatible material preset. Keep older drafts, filter by thickness on phones and apply an image preset to the first image only.
-- Select common jog distances in one tap, see the active distance between the arrows and enter decimal speeds with a comma or point. Homing has a separate labeled control.
-- Save layer settings as personal presets and apply matching favorites in Studio. Adjust speed, power, passes and supported Air Assist next to the selection.
-- Create your own laser profile, test USB status separately and identify rejected status fields or the last completed read requests.
-- Rename accounts, reset user passwords and frame workpieces from Studio with zero output.
-
-### Added
-
-- Preview the actual lettering, fit it on a rotated rectangle or ellipse and isolate the process of selected artwork in one step.
-- Open job review directly from Studio with one button or Ctrl/⌘+Enter. Automatically reuse exact queued work during review and preserve the separate export and queue actions.
-- Display the checked workpiece and requested PWM at local USB confirmation. Ask about presence and material there once per action. Discard pending requests when leaving the tab or navigating away, including with Back.
-- Detect a matching on-device USB setup in the open review dialog. Reuse tested coordinates and inputs during a separate local review. Opening the port still requires an explicit action.
-- Recheck eligible toolpaths once after confirmed framing, show size, peak PWM and time next to the confirmation, and keep each start explicit.
-- Plan on the dimensions of a disconnected laser, fit oversized drawings proportionally and keep the active layer and selection across undo and redo.
-- Save a measured material outline and inset with the project. Studio shows the available area and checks it again before running a generated job.
-- Arrange several copies of a selection on a measured sheet and preview the count, clearance and placement before committing one Studio edit.
-- Continue drafts and saved projects, open recent designs and review queued programs on the overview. The file picker and active job come first on small screens.
-
-- Review queued jobs and prepare a fresh copy from job history. Repeat checks use the current machine position and require new approval.
-
-- Open a design or G-code directly from the dashboard. Repeated uploads reuse identical originals or keep a separate, numbered copy.
-- Place designs on measured stock, save paired cutting and engraving presets from Studio and tune the selected layer without leaving the canvas. Switch pages or recover a separate draft from another tab.
-- Prepare the exact program from preview and review its preflight before authorizing a job. Switch profiles from the status bar and download a redacted USB diagnosis.
-- Prepare a [microSD image](docs/installation/card.md) on Windows, macOS or Linux. Download the matching Raspberry Pi OS or drop an existing file into Setup. Open the catalog in Raspberry Pi Imager and connect to the installed server over SSH.
-- Reuse the [cut or engraving settings from a finished job](docs/getting-started/studio.md#reuse-a-process-from-history) as a personal preset.
-- Review up to ten earlier versions of a [material preset](docs/getting-started/studio.md#compare-a-preset-with-earlier-settings) or [machine profile](docs/api/profiles.md). Compare changes and restore a revision without overwriting its history.
-- Create a virtual bed from measured or documented dimensions. Copy selected presets to try them in simulation. Keep [equipment notes](docs/hardware/validation.md#using-the-local-log) and host measurements in a private log.
-- Compare [exported G-code](docs/integrations/lightburn.md) to a saved preset without changing the instructions. Check the starting position and controller power range again before simulation.
-- Add [supervised USB control](docs/hardware/usb-control.md) for selected GRBL 1.1 XY controllers, including a [version-specific SCULPFUN protocol](docs/hardware/grbl-esp32.md). Separate local hardware enrollment, motion qualification and job approvals are required. No physical laser has been tested.
-- Drag, scale, align and rotate selections, edit individual nodes, separate contours and optionally [cut openings first](docs/getting-started/studio.md#cut-openings-before-the-outside-edge).
-- Inspect planned moves, original code and fault lines. Bind physical exports to their reviewed installation and copy projects to a different profile with a fresh process review.
-- Check [camera alignment](docs/integrations/cameras.md#calibration) with independent reference marks and export the measured offsets.
-
-### Changed
-
-- Load a smaller compressed web interface and reuse unchanged modules while refreshing the application entry after upgrades.
-- Choose the USB port directly in diagnostics and keep a matching stable device path between checks. Warn about reported activity even when the controller also reports idle.
-
-- [Native rollback](docs/installation/recovery.md#native-rollback) restores encrypted checkpoints including files and captures. The installer keeps a recovery copy of newer work. Restoring resets access, pauses integrations and selects simulation.
-- Machine-specific presets refer to a reviewed profile revision. A profile change requires a fresh review. Imported test claims reset to untested. Profile exports omit local port names and notes by default.
-- USB inspection lists the intended reads. FluidNC version reports and grblHAL identification use separate parsers. Simulation remains the default. The native Linux control option requires a separate on-site review.
-
-### Fixed
-
-- Studio, rulers and camera overlays now use the same work zero as the toolpath preview. Center a selection on the bed with an undoable edit.
-- Decimal fields accept commas and points. Invalid edits block generation, and the displayed power command rounds exactly as the compiler does.
-- The serial adapter rejects duplicate acknowledgments, short writes and unsafe controller feedback. The [firmware test](docs/development/firmware.md) exercises the result without a physical controller.
+- Show the web interface and native build identifiers in System. Report host uptime in days and distinguish high disk usage from low free space. Reuse unchanged browser assets after an update.
+- [Native rollback](docs/installation/recovery.md#native-rollback) restores encrypted checkpoints including files and captures. The installer preserves a recovery copy of newer work. Restoring resets access, pauses integrations and selects simulation.
+- Check [camera alignment](docs/integrations/cameras.md#calibration) with independent reference marks, export offsets and keep a local [equipment log](docs/hardware/validation.md#using-the-local-log).
 
 ## [0.1.0-alpha.1](https://github.com/leMax6608/OpenLaserPi/releases/tag/v0.1.0-alpha.1) · 2026-12-28
 

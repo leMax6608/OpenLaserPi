@@ -41,5 +41,8 @@
   "sourceDesign": "Ursprünglicher Entwurf",
   "snapTip": "An Raster und Hilfslinien einrasten",
   "snapAlignment": "Kanten und Mitten beim Ziehen einrasten",
-  "snapAlignmentHint": "Bei aktivem Magneten zeigen Linien passende Kanten und Mitten. Halte Alt oder ⌥ zum freien Verschieben. Diese Wahl gilt für diesen Browser."
+  "snapAlignmentHint": "Bei aktivem Magneten zeigen Linien passende Kanten und Mitten. Halte Alt oder ⌥ zum freien Verschieben. Diese Wahl gilt für diesen Browser.",
+  "recheckPreview": "Erneut prüfen",
+  "keepEarlierProgram": "Das bisherige Programm bleibt unter „{name}“ in den Dateien.",
+  "editDrawing": "Zurück ins Studio"
 }

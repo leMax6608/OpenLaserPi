@@ -1,12 +1,12 @@
 import { frameBrightness } from '../../utils/preferences'
 import { useEffect, useState } from 'react'
 import { useReviewWindow } from '../useReviewWindow'
-import { ArrowRight, Scan, Download, FileCode2 } from 'lucide-react'
+import { ArrowRight, Scan, Download, FileCode2, RefreshCw } from 'lucide-react'
 import { prepareJob, traceFrame, workpieceBounds } from '../preparation'
 import { readyForWork } from '../usb/review'
 import { useProgramFormat } from '../ProgramInfo'
 import type { Asset } from '../../api/types'
-import { post } from '../../api/http'
+import { ApiError, post } from '../../api/http'
 import { PreviewSummary, Toolpath } from '../../components/Toolpath'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { useApp } from '../../components/context'
@@ -37,11 +37,21 @@ export function Review({
     online,
   } = useApp()
   const [present, agree] = useState(false)
-  const level = m.simulation ? frameBrightness() : 0
+  const snapshot = () => ({
+    epoch: m.epoch,
+    instance,
+    profile: m.profile,
+    revision: m.revision,
+    profileId: m.profileId,
+    simulation: m.simulation,
+    project,
+  })
+  const [origin, renew] = useState(snapshot)
+  const [invalidated, markStale] = useState(false)
+  const level = origin.simulation ? frameBrightness() : 0
   const [preview, set] = useState<StudioReport>()
   const [error, fail] = useState<unknown>()
   const [busy, wait] = useState(false)
-  const [origin] = useState({ epoch: m.epoch, instance, profile: m.profile, project })
   const [file, store] = useState<Asset>()
   const [cutIndex, choose] = useState(-1)
   const { box } = useProgramFormat()
@@ -50,15 +60,70 @@ export function Review({
   const [stock] = useState(() => projectStock(project))
   const [material, setMaterial] = useState(() => defaultMaterial(project, language))
   const beginReview = useReviewWindow(agree)
+  const sameTarget =
+    origin.project === project &&
+    origin.instance === instance &&
+    origin.profileId === m.profileId &&
+    origin.revision === m.revision &&
+    origin.simulation === m.simulation
+  const ready = online && readyForWork(m) && !m.job && !m.fault && (m.simulation || !!m.usb?.owned)
   const changed =
-    !online ||
-    !readyForWork(m) ||
-    (!m.simulation && !m.usb?.owned) ||
-    origin.project !== project ||
+    invalidated ||
+    !ready ||
+    !sameTarget ||
     origin.epoch !== m.epoch ||
-    origin.instance !== instance ||
     (preview !== undefined &&
       (preview.review.epoch !== m.epoch || preview.review.instance !== instance))
+  // Losing live state invalidates this review even when the connection comes
+  // back with the same epoch. Recalculation never queues a program or moves.
+  useEffect(() => {
+    if (changed) {
+      agree(false)
+      markStale(true)
+    }
+  }, [changed])
+  function recalculate() {
+    if (busy || !ready || !sameTarget || document.visibilityState !== 'visible') return
+    agree(false)
+    store(undefined)
+    choose(-1)
+    set(undefined)
+    fail(undefined)
+    markStale(false)
+    renew(snapshot())
+  }
+  const retryable =
+    !error ||
+    (error instanceof ApiError &&
+      (error.status === 0 || error.status === 409 || error.status === 429 || error.status >= 500))
+  const recovery = (
+    <Notice tone="error" alert>
+      <span>{error ? describe(error, t) : t('changedPreview')}</span>{' '}
+      {sameTarget &&
+        retryable &&
+        (ready ? (
+          <button type="button" className="link" disabled={busy} onClick={recalculate}>
+            <RefreshCw /> {t('recheckPreview')}
+          </button>
+        ) : (
+          <span>
+            {t(
+              !online
+                ? 'offline'
+                : !m.simulation && !m.usb?.owned
+                  ? 'error.usbOwner'
+                  : 'studioNeedsIdle',
+            )}
+          </span>
+        ))}
+      {file && <div>{t('keepEarlierProgram', { name: file.name })}</div>}
+      {(!sameTarget || !retryable) && (
+        <button type="button" className="link" disabled={busy} onClick={close}>
+          {t('editDrawing')}
+        </button>
+      )}
+    </Notice>
+  )
   useEffect(() => {
     const request = new AbortController()
     void inspectDesign(
@@ -130,12 +195,10 @@ export function Review({
       requireAction={busy}
     >
       {error ? (
-        <Notice tone="error" alert>
-          {describe(error, t)}
-        </Notice>
+        recovery
       ) : preview ? (
         <>
-          {changed && <Notice tone="error">{t('changedPreview')}</Notice>}
+          {changed && recovery}
           <div className="job-review">
             <div className="stack job-drawing">
               <Toolpath
@@ -182,7 +245,7 @@ export function Review({
                   </div>
                   <strong className="frame-power">{t('frameOff')}</strong>
                   <p>{t('framePathHelp')}</p>
-                  {m.simulation && (
+                  {origin.simulation && (
                     <small>
                       {t('frameAppearance')}
                       <b>
@@ -191,11 +254,11 @@ export function Review({
                     </small>
                   )}
                   <small>{t('frameSave')}</small>
-                  {m.simulation ? (
+                  {origin.simulation ? (
                     <label className="check">
                       <input
                         type="checkbox"
-                        checked={present}
+                        checked={!changed && present}
                         disabled={changed || busy}
                         onChange={(e) => agree(e.target.checked)}
                       />
@@ -206,11 +269,11 @@ export function Review({
                   )}
                   <Button
                     variant="primary"
-                    disabled={(m.simulation && !present) || changed || busy}
+                    disabled={(origin.simulation && !present) || changed || busy}
                     onClick={() => void perform('frame')}
                   >
                     <Scan />
-                    {t(busy ? 'loading' : m.simulation ? 'frameStudio' : 'reviewFrame')}
+                    {t(busy ? 'loading' : origin.simulation ? 'frameStudio' : 'reviewFrame')}
                   </Button>
                 </>
               ) : (
