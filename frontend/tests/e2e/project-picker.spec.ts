@@ -348,3 +348,44 @@ test('Bound the gallery, search with the keyboard, show unavailable art and reco
   await page.keyboard.press('Escape')
   await expect(button(page, 'Open project')).toBeFocused()
 })
+
+test('Copy an actual drawing to a new phone project at zero power, undo, save and clear', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const sampleData = await sample(page)
+  const original = await save(page, { ...sampleData, name: 'Windrose' })
+  await page.goto('/#/workspace/' + original.id)
+  const shapes = page.locator('[data-object]')
+  await expect(shapes).toHaveCount(original.data.objects.length)
+  await page.keyboard.press('Control+a')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await button(page, 'Auswahl kopieren').click()
+  await expect(button(page, 'Einfügen')).toBeInViewport()
+  await button(page, 'Projekt öffnen').click()
+  await button(page, 'Neues Projekt').click()
+  await expect(shapes).toHaveCount(0)
+  await expect(page.getByText('Neue Ebenen mit 0 % Leistung')).toBeVisible()
+  await shot(page, 'paste-project-de')
+  await button(page, 'Einfügen').click()
+  await expect(shapes).toHaveCount(original.data.objects.length)
+  await button(page, 'Rückgängig').click()
+  await expect(shapes).toHaveCount(0)
+  await button(page, 'Wiederholen').click()
+  await expect(shapes).toHaveCount(original.data.objects.length)
+  await button(page, 'Studio-Zwischenablage leeren').click()
+  await expect(button(page, 'Einfügen')).toHaveCount(0)
+  await page.getByLabel('Projektname', { exact: true }).fill('Deckel')
+  const created = page.waitForResponse(
+    (r) => r.url().endsWith('/api/projects') && r.request().method() === 'POST',
+  )
+  await button(page, 'Projekt speichern').click()
+  const { data } = await (await created).json()
+  expect(data.objects).toHaveLength(original.data.objects.length)
+  for (const layer of data.layers) {
+    expect(layer.cut.power).toBe(0)
+    expect(layer.engrave.power).toBe(0)
+  }
+  for (const o of data.objects) expect(o.override).toBeNull()
+  await scan(page)
+})

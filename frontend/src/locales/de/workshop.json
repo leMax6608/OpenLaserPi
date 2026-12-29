@@ -64,7 +64,6 @@
   "quickOff": "Leistung aus",
   "stockSaveUse": "Speichern und anwenden",
   "stockSavedOnly": "In den Materialien gespeichert. Die Maschine hat sich geändert. Die Ebene bleibt unverändert.",
-  "stockBothKinds": "Bilder und Pfade brauchen unterschiedliche Verfahren. Nutze eine eigene Ebene oder Objektwerte.",
   "stockImageOnly": "Für Bilder ist Rastergravur vorgesehen. Lege für einen Schnitt um das Bild eine Form auf einer eigenen Ebene an.",
   "stockKindNote": "Angezeigt werden Vorlagen für den Objekttyp dieser Ebene.",
   "stockApplyLayer": "Übernehmen für {name}",

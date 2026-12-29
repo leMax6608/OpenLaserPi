@@ -846,3 +846,33 @@ test('Switch just one process and confirm a personal preset update from Studio',
   await expect(power).toHaveValue('2,5')
   await expect(page.getByText(/Die gespeicherte Vorlage hat sich geändert/)).toHaveCount(0)
 })
+
+test('Dragging process power previews while held, commits once and supports keyboard changes', async ({
+  page,
+}) => {
+  await signed(page)
+  await page.goto('/#/workspace/new')
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await go('Rectangle')
+  await go('Layers')
+  const power = page.getByLabel('Power (%)', { exact: true })
+  const slider = page.getByRole('slider', { name: 'Commanded PWM' })
+  await expect(power).toHaveValue('0')
+  await slider.scrollIntoViewIfNeeded()
+  const box = (await slider.boundingBox())!
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + 11, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.68, y, { steps: 10 })
+  await expect.poll(async () => Number(await power.inputValue())).toBeGreaterThan(55)
+  await page.mouse.up()
+  const entered = await power.inputValue()
+  await go('Undo')
+  await expect(power).toHaveValue('0')
+  await go('Redo')
+  await expect(power).toHaveValue(entered)
+  await slider.press('ArrowLeft')
+  expect(Number(await power.inputValue())).toBeLessThan(Number(entered))
+  await go('Undo')
+  await expect(power).toHaveValue(entered)
+})

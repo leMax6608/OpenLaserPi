@@ -14,5 +14,21 @@
   "studioRatioHint": "Breite und Höhe ändern sich proportional. Der Drehpunkt liegt in der Mitte der Auswahl.",
   "studioGroupAngle": "Drehwinkel (°)",
   "studioSpacing": "Gleiche Abstände",
-  "studioOverlap": "Die Auswahl hat zu wenig Platz für gleiche Abstände ohne Überlappungen."
+  "studioOverlap": "Die Auswahl hat zu wenig Platz für gleiche Abstände ohne Überlappungen.",
+  "copyArtwork": "Auswahl kopieren",
+  "pasteArtwork": "Einfügen",
+  "clearArtwork": "Studio-Zwischenablage leeren",
+  "artworkCopied": "Auswahl ({count}) · {name}",
+  "artworkLocal": "Hier einfügen oder anderes Projekt öffnen.",
+  "artworkTransfer": "Neue Ebenen mit 0 % Leistung",
+  "artworkNewLayers": "In Originalgröße eingefügt. Wähle eine Vorlage für die neuen Ebenen.",
+  "artworkNoRoom": "Kein Platz in Originalgröße. Prüfe Werkstück, Rand und ausgeblendete Ebenen.",
+  "artworkOwnLayer": "Neue Ebene mit 0 % Leistung",
+  "separateArtwork": "Bilder und Pfade trennen",
+  "separateHint": "Nur die unpassenden Objekte wechseln auf eine neue Ebene mit 0 % Leistung.",
+  "repairRaster": "Rastergravur mit 0 % einstellen",
+  "repairVector": "Liniengravur mit 0 % einstellen",
+  "pathOptions": "Pfadoptionen",
+  "layerNeedsProcess": "Anderes Verfahren nötig",
+  "layerNeedsOverride": "Dieses Verfahren passt nicht zum Objekt."
 }

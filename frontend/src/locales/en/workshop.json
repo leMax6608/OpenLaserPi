@@ -64,7 +64,6 @@
   "quickOff": "Output off",
   "stockSaveUse": "Save and apply",
   "stockSavedOnly": "Saved in Materials. The machine changed, so the layer was left untouched.",
-  "stockBothKinds": "Images and paths need different operations. Use a separate layer or object settings.",
   "stockImageOnly": "Use raster engraving for images. To cut a border, add a shape on a separate layer.",
   "stockKindNote": "Showing presets for this layer’s object type.",
   "stockApplyLayer": "Apply to {name}",

@@ -137,8 +137,9 @@ function Shell({
   const [studioPath, rememberStudio] = useState('workspace')
   const entering = useRef<Intake | null>(null)
   const lastStudio = useRef<StudioMemory['last']['current']>(null)
+  const clipboard = useRef<StudioMemory['clipboard']['current']>(null)
   const studio = useMemo(
-    () => ({ path: studioPath, remember: rememberStudio, last: lastStudio, entering }),
+    () => ({ path: studioPath, remember: rememberStudio, last: lastStudio, entering, clipboard }),
     [studioPath],
   )
   useEffect(() => {
@@ -170,7 +171,18 @@ function Shell({
   }, [])
   const admin = user.role === 'admin',
     canOperate = user.role !== 'monitor'
-  const notify = useCallback((text: string, error = false) => setNotice({ text, error }), [])
+  // Keep the first save in this editor, but do not let an old view's
+  // delayed success cover the next page. Faults still reach the operator.
+  const currentView = useRef(view)
+  useLayoutEffect(() => {
+    currentView.current = view
+  }, [view])
+  const notify = useCallback(
+    (text: string, error = false) => {
+      if (error || currentView.current === view) setNotice({ text, error })
+    },
+    [view],
+  )
   const dismissSuccess = useCallback(
     () => setNotice((current) => (current?.error ? current : undefined)),
     [],
@@ -197,6 +209,7 @@ function Shell({
   useEffect(() => {
     const change = () => {
       const destination = route()
+      dismissSuccess()
       if (destination.split('/')[0] !== 'jobs') setJobFilters(undefined)
       if (entering.current?.path !== destination) entering.current = null
       stage((current) => (current && destination === 'jobs/' + current.id ? current : undefined))
@@ -206,7 +219,7 @@ function Shell({
     }
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
-  }, [])
+  }, [dismissSuccess])
   useLayoutEffect(() => {
     if (!view) return
     content.current?.focus({ preventScroll: true })
@@ -686,7 +699,7 @@ export default function App() {
           )}
         </main>
       ) : user ? (
-        <Shell user={user} setUser={setUser} logout={logout} />
+        <Shell key={user.id} user={user} setUser={setUser} logout={logout} />
       ) : (
         <Welcome setup={setup} signedIn={signedIn} />
       )}

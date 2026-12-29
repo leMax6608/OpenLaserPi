@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import type { Entry } from '../../api/types'
 import type { PendingDrawing } from './vectorLayers'
+import type { ArtworkClip } from './clipboard'
 import type { Intake } from './intake'
 import { id, type Design, type Point, withinProjectLimits } from './model'
 
@@ -41,6 +42,7 @@ export interface EditorInitial {
 
 // One editor per signed-in shell. Do not retain previews or machine approvals.
 export interface StudioMemory {
+  clipboard: RefObject<ArtworkClip | null>
   entering: RefObject<Intake | null>
   path: string
   remember: (path: string) => void

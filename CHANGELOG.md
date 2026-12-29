@@ -4,6 +4,11 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Commit a power slider drag in one undo step. Keep direction and optimization under **Path options**.
+- Offer compatible image and vector operations, split incompatible artwork into a fresh layer and clear old success messages on navigation.
+
+- Copy a selection across projects, including on phones. New layers start at zero power. Duplicate objects into free space without shrinking them.
+
 - Find a machine by model or USB port and retry a failed profile list in place. Distinguish a busy adapter, missing service permissions and device removal while opening USB.
 
 - Suggest nameplate details on an exact match. Pick a single USB adapter in one step and review manually entered dimensions without typing them again.

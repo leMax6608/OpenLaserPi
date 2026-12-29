@@ -14,5 +14,21 @@
   "studioRatioHint": "Width and height scale together. The angle rotates around the selection center.",
   "studioGroupAngle": "Angle change (°)",
   "studioSpacing": "Equal gaps",
-  "studioOverlap": "The selection has too little space for equal gaps without overlap."
+  "studioOverlap": "The selection has too little space for equal gaps without overlap.",
+  "copyArtwork": "Copy selection",
+  "pasteArtwork": "Paste",
+  "clearArtwork": "Clear Studio clipboard",
+  "artworkCopied": "Selection ({count}) · {name}",
+  "artworkLocal": "Paste here or open another project.",
+  "artworkTransfer": "New layers at 0% power",
+  "artworkNewLayers": "Pasted at original size. Choose a preset for the new layers.",
+  "artworkNoRoom": "No room for the original size. Check the sheet, margins and hidden layers.",
+  "artworkOwnLayer": "New layer at 0% power",
+  "separateArtwork": "Separate images and paths",
+  "separateHint": "Only the incompatible objects move to a new layer at 0% power.",
+  "repairRaster": "Set raster engraving at 0%",
+  "repairVector": "Set line engraving at 0%",
+  "pathOptions": "Path options",
+  "layerNeedsProcess": "Other operation required",
+  "layerNeedsOverride": "This operation does not match the object."
 }

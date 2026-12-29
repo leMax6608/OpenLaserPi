@@ -60,9 +60,15 @@ In **Files**, select the destination folder and choose up to 250 individual file
 
 ### Reuse artwork
 
+To copy part of a design, select the objects and choose **Copy selection**. Use **Open project** to switch drawings in this tab, then press **Paste**. Keyboard users can press Ctrl/⌘ C, Ctrl/⌘ O and Ctrl/⌘ V outside text fields. One undo removes the insertion.
+
+- The open editor keeps its own layers. **Duplicate** places a copy in free space. Paste uses a small grid offset when it fits. The first paste after cutting with Ctrl/⌘ X restores the original position when possible.
+- After opening a project, pasted geometry gets independent layers at 0% power, even if the source layer names match. Objects keep their physical dimensions, grouping and operation types. Choose settings for the destination material and machine. Hidden geometry and sheet margins count when finding space. If no opening is found, make space and paste again.
+- **Clear Studio clipboard** discards this selection. It also clears on sign-out or reload. Copying in Studio never writes to the operating system clipboard.
+
 Select the picture icon **Insert from Files** beside **Import**. Pick a thumbnail to insert one drawing, or tick several and arrange them together. The selection follows you across folders and pages. This reads the selected revision from the server. It does not duplicate the original file. If the file changed during selection, open the picker again.
 
-You can also paste an image file directly into the drawing. Click outside text fields first. If you have copied objects inside the current project, Ctrl/⌘ V still pastes those objects. Use Ctrl/⌘ Shift V to let the browser supply an image where supported. Pasting never imports a text snippet, a remote address or G-code. A pasted image goes through the same local server checks as an upload. Save the project to keep the image.
+You can also paste an image file directly into the drawing. Click outside text fields first. While the Studio clipboard is visible, Ctrl/⌘ V pastes its objects. Use Ctrl/⌘ Shift V to let the browser supply an image where supported. Pasting never imports a text snippet, a remote address or G-code. A pasted image goes through the same local server checks as an upload. Save the project to keep the image.
 
 A fresh unnamed project takes its first design file's name. Later imports keep the name and look for free space around existing objects. If no separate space fits, inspect the overlap warning and move, resize or undo the addition. A hidden layer stays hidden and the drawing goes on a new visible layer at zero power.
 
@@ -224,6 +230,10 @@ Review all layers before saving. The copy keeps the original geometry. A separat
 
 ## Objects and layers
 
+**Move to layer → New layer at 0% power** puts selected images or vectors on an independent engraving layer. This option is available for a single type of artwork without individual process overrides. The editor keeps positions and groups. Pick the appropriate material or switch the vector layer to Cut.
+
+For an older project with a mixed layer, choose **Separate images and paths**. Studio keeps the current operation on the original layer and moves only incompatible objects to a new layer with zero output. Objects with individual settings stay in place. Check layer order, effective values and preview before proceeding.
+
 Grab a rectangle, ellipse or polygon inside the shape, even when it has no fill. Visible outlines and images have priority. If shapes are nested, tap the smaller one or use the object list. To draw a selection box starting inside a blank, hold Shift or turn on **Select multiple objects** first.
 
 With the magnet on, drag until dashed lines mark matching edges or centers. The guide uses the visible geometry of a group and the measured sheet inset or the work area. The readout shows the change in X and Y in the current units. Release to place the design. **Undo** reverses the move. Check the clearance and the actual toolpath before making a job.
@@ -237,7 +247,7 @@ Hold **Alt** or **Option** to move freely. For grid and manual guides only, clea
 - Drag on empty space to enclose objects. Shift-click or enable **Select multiple objects** to add and remove items. Use the object list to select overlapping shapes. The hand tool and the middle mouse button pan. On touchscreens use two fingers to zoom and pan. **Fit selection** brings the handles back into view.
 - A group moves, scales, rotates and mirrors as one unit. Selecting any member selects the visible members. Hidden layers are excluded. For multiple objects X and Y refer to the lower left of the visible selection, the size changes proportionally and the angle is a relative rotation. Use alignment buttons or distribute at least three independent items with equal gaps. Ungroup for individual edits.
 - Layer and object arrows set manual order. Travel optimization may change order within a layer and within contours.
-- Use Ctrl or Command with S, D, G or Z for save, duplicate, group or undo. Shift-G ungroups and Shift-Z redoes with the same modifier. Arrow keys nudge by 1 mm and Shift uses the grid step. Delete removes selection. Use Ctrl or Command with C, X and V to copy, cut and paste in this project. Copies keep their source layers and get new group identifiers. Hold Alt to drag without snapping. Escape cancels a drawn path or active drag. Each completed drag is a single undo step. History stores up to 40 edits in memory.
+- Use Ctrl or Command with S, D, G or Z for save, duplicate, group or undo. Shift-G ungroups and Shift-Z redoes with the same modifier. Arrow keys nudge by 1 mm and Shift uses the grid step. Delete removes selection. Use Ctrl or Command with C, X and V to [copy, cut and paste](#reuse-artwork). Copies get new group identifiers. Hold Alt to drag without snapping. Escape cancels a drawn path or active drag. Each completed drag is a single undo step. History stores up to 40 edits in memory.
 - Set units, grid, snap guides and project notes in **View and grid**. Guides take priority near a snap position. Changing the display to inches preserves physical dimensions.
 - The work area uses work coordinates. The final validation adds the current work offset to test the machine envelope. The preview shows machine coordinates. Changing the origin invalidates approvals.
 
@@ -268,6 +278,8 @@ The Studio editor stores a design in work coordinates. The preview and backend v
 Changing work zero keeps the design coordinates. Review the placement again. **Objects → Center on bed** moves the selected design objects together, without motion commands. Undo reverses this edit. Oversized selections require a resize before centering. The placement aid computes the bounds of the transformed geometry and uses the full image rectangle for a bitmap. The compiler checks the actual transformed paths, including travel. A frame warning alone cannot determine whether a job will pass. Changing the origin after a successful review invalidates it.
 
 ## Material workflow
+
+Drag the layer power slider to preview a percentage and its requested PWM value. Release to apply, then use a single undo to return to the previous setting. Type in the percentage field for finer increments. Expand **Path options** for direction and travel optimization where supported.
 
 ### Start with a preset
 

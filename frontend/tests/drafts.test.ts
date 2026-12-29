@@ -69,6 +69,7 @@ describe('Starting from the material library', () => {
     remember: vi.fn(),
     last: { current: before },
     entering: { current: null },
+    clipboard: { current: null },
   })
   const next = { ...design, name: 'Birch 4 mm' }
 

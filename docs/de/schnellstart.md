@@ -74,6 +74,10 @@ Wenn der Browser keine Zwischenkopie sichern kann, speichere das Projekt auf dem
 
 ## Ein anderes Projekt öffnen
 
+**Ein Motiv übernehmen** geht direkt in Studio. Markiere es und tippe bei den Objekten auf **Auswahl kopieren**. Öffne über den Ordner ein anderes Projekt und wähle **Einfügen**. Am Mac geht das auch mit ⌘C, ⌘O und ⌘V. Das Motiv behält seine Größe. Die neuen Ebenen beginnen mit 0 % Leistung. Wähle eine passende Vorlage. Einmal **Rückgängig** entfernt die gesamte Auswahl wieder.
+
+Für eine zweite Ausführung in der aktuellen Zeichnung sucht **Duplizieren** freien Platz. Auch ausgeblendete Objekte und der eingestellte Rand zählen. Das X neben **Einfügen** leert die Studio-Zwischenablage. Sie gilt nur in diesem Tab bis zum Abmelden oder Neuladen.
+
 Klicke in Studio auf den Ordner neben dem Projektnamen oder drücke außerhalb eines Eingabefelds **⌘O** am Mac bzw. **Strg+O** unter Windows oder Linux. Wähle das Bild aus oder tippe einen Teil des Namens ein. Bei einem einzigen Treffer reicht Enter. Mit der Pfeiltaste nach unten gelangst du zum ersten verfügbaren Eintrag. Esc bringt dich zurück zur Zeichnung.
 
 ![Im Studio zwischen vier Projekten wechseln](../screenshots/open-project-de.png)
@@ -305,6 +309,10 @@ Unter **Rechteck** gibst du die untere linke Ecke, Breite und Höhe an. Der gest
 ![Rechteck mit versetztem Werkstücknullpunkt in der Simulation](../screenshots/travel-de.png)
 
 ## Eigene Vorlagen für Holz und andere Materialien
+
+Ziehe am Leistungsregler, um die Prozentzahl und den PWM-Sollwert zu sehen. Loslassen übernimmt die Änderung. Einmal **Rückgängig** stellt den vorherigen Wert wieder her. Richtung und Fahrwegoptimierung findest du unter **Pfadoptionen**.
+
+Mit **Auf Ebene verschieben → Neue Ebene mit 0 % Leistung** kannst du Bilder oder Vektoren ohne eigene Objektwerte getrennt bearbeiten. Liegen beide Arten auf einer Ebene, verschiebt **Bilder und Pfade trennen** nur die unpassenden Objekte. Prüfe danach die Reihenfolge und wähle die Vorlage für die neue Ebene.
 
 Schon eine passende Vorlage gespeichert? Wähle **Materialien → Neuer Entwurf** direkt neben deiner Vorlage. So startest du mit deinen Werten, und der vorherige Entwurf bleibt in diesem Tab erhalten. Eine Bildvorlage gilt nur für das erste Bild auf der leeren Ebene.
 

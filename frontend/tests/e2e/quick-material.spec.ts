@@ -161,3 +161,69 @@ test('Image imports offer only a raster preset in Studio and keep the interval a
   await button('Generate G-code').click()
   await expect(modal.getByRole('button', { name: 'Prepare job' })).toBeEnabled()
 })
+
+test('Repair a mixed layer in one edit and keep its existing vector settings and geometry', async ({
+  page,
+}) => {
+  await signed(page)
+  const data = await (await page.request.get('/api/studio/example')).json()
+  const layer = data.layers[0]
+  data.layers = [layer]
+  layer.process = 'engrave'
+  layer.engrave.power = 11
+  data.objects = [
+    {
+      id: 'path',
+      layer: layer.id,
+      name: 'Border',
+      kind: 'rect',
+      x: 10,
+      y: 15,
+      width: 12,
+      height: 10,
+    },
+    {
+      id: 'photo',
+      layer: layer.id,
+      name: 'Photo',
+      kind: 'image',
+      x: 11,
+      y: 16,
+      width: 10,
+      height: 8,
+      image: { cols: 2, rows: 2, pixels: 'AP8A/w==' },
+    },
+  ]
+  const created = await page.request.post('/api/projects', {
+    headers: { 'X-OpenLaserPi': '1' },
+    data,
+  })
+  expect(created.ok()).toBe(true)
+  const original = await created.json()
+  await page.goto('/#/workspace/' + original.id)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const repair = button('Separate images and paths')
+  await repair.click()
+  await expect(page.getByLabel('Power (%)', { exact: true })).toHaveValue('0')
+  await expect(button('Cut')).toBeDisabled()
+  await button('Undo').click()
+  await expect(repair).toBeVisible()
+  await button('Redo').click()
+  await expect(repair).toHaveCount(0)
+  const saved = page.waitForResponse(
+    (r) =>
+      r.request().method() === 'PUT' &&
+      new URL(r.url()).pathname === '/api/projects/' + original.id,
+  )
+  await button('Save project').click()
+  const project = (await (await saved).json()).data
+  expect(project.layers[0]).toEqual(original.data.layers[0])
+  expect(project.layers[1].engrave).toMatchObject({
+    operation: 'raster',
+    power: 0,
+    passes: 1,
+    air: false,
+  })
+  expect(project.objects[0]).toEqual(original.data.objects[0])
+  expect(project.objects[1]).toEqual({ ...original.data.objects[1], layer: project.layers[1].id })
+})
