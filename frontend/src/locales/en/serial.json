@@ -5,5 +5,8 @@
   "serialPending": "Read-only inspection in progress",
   "serialExpired": "Refresh the port list to review this device again.",
   "serialUnknown": "No matching device",
-  "serialReports": "Controller report"
+  "serialReports": "Controller report",
+  "error.serialInUse": "USB port in use. Check other machine software such as CNCjs or LightBurn. Release the port only after confirming the machine is safe.",
+  "error.serialDenied": "The server cannot access this USB port. Check serial permissions for the service account.",
+  "error.serialGone": "The USB adapter disappeared while opening the port. Check the cable and select the device again."
 }

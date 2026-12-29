@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newLaser, namedLaser } from '../src/features/newLaser'
 import { profileNumbers, validateProfile } from '../src/features/machine/profileDraft'
+import { applyLabel, nameplateFor } from '../src/features/machine/nameplate'
 import { translator } from '../src/locales'
 const t = translator('de')
 describe('Laser profile entry', () => {
@@ -53,4 +54,18 @@ describe('Laser profile entry', () => {
     ])
     expect(validateProfile(named, { ...text, zTravel: '50' }, t).profile.zTravel).toBeNull()
   })
+})
+
+it('matches only unique, explicit nameplates and keeps user and machine fields intact', () => {
+  const base = { ...newLaser(), name: '  Maker   M1 5W ', port: '/dev/ttyUSB0' }
+  const hint = { manufacturer: 'MAKER', model: 'M1', watts: 5 }
+  const labels = [hint, { ...hint, model: 'M1 Plus', watts: 10 }]
+  expect(nameplateFor(base, labels)).toBe(hint)
+  expect(nameplateFor({ ...base, name: 'Maker M1 Pl' }, labels)).toBeUndefined()
+  expect(nameplateFor({ ...base, name: 'Maker M1 10W' }, labels)).toBeUndefined()
+  expect(nameplateFor({ ...base, model: 'M1 Plus' }, labels)).toBeUndefined()
+  expect(nameplateFor({ ...base, manufacturer: 'Other' }, labels)).toBeUndefined()
+  expect(nameplateFor({ ...base, module: 'Custom' }, labels)).toBeUndefined()
+  expect(nameplateFor(base, [hint, hint])).toBeUndefined()
+  expect(applyLabel(base, hint)).toEqual({ ...base, ...hint, module: 'M1 5 W', variant: 'M1 5 W' })
 })

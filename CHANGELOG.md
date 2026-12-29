@@ -4,6 +4,22 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Check the active editor against its tab backup before signing out or reloading. Return directly to an unprotected drawing before a server restore.
+
+- Keep unsaved work reachable from the overview and Projects when tab storage or the recent list fails. Show long host uptime in days and distinguish high disk use from low free space.
+
+- Identify GRBL settings that conflict with a profile, show missing status fields and retain measurements when a device list refresh fails.
+- Recheck the USB inventory before saving a survey. Going back preserves an unambiguous stable adapter, never its read permission.
+
+- Commit a power slider drag in one undo step. Keep direction and optimization under **Path options**.
+- Offer compatible image and vector operations, split incompatible artwork into a fresh layer and clear old success messages on navigation.
+
+- Copy a selection across projects, including on phones. New layers start at zero power. Duplicate objects into free space without shrinking them.
+
+- Find a machine by model or USB port and retry a failed profile list in place. Distinguish a busy adapter, missing service permissions and device removal while opening USB.
+
+- Suggest nameplate details on an exact match. Pick a single USB adapter in one step and review manually entered dimensions without typing them again.
+
 - Identify the installed server and UI builds under System. Display a manual reload option when an open tab detects a newer interface.
 
 - Match Unicode filenames, job labels and projects across browsers without renaming them.

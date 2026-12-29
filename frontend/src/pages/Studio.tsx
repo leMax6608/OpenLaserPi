@@ -1,4 +1,9 @@
 import { preference, remember } from '../utils/preferences'
+import {
+  copyArtwork,
+  pasteArtwork as insertArtwork,
+  type ArtworkClip,
+} from '../features/studio/clipboard'
 import { isQrArtwork } from '../features/studio/qrArtwork'
 import { CodeDialog } from '../features/studio/CodeDialog'
 import { PenActions, PenInspector } from '../features/studio/PenInspector'
@@ -19,6 +24,7 @@ import { SignDialog } from '../features/studio/SignDialog'
 import { BatchImport } from '../features/studio/BatchImport'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import {
+  ClipboardPaste,
   CopyPlus,
   Circle,
   Scaling,
@@ -82,7 +88,6 @@ import { Review } from '../features/studio/Review'
 import { PlaceDialog } from '../features/studio/PlaceDialog'
 import {
   artworkName,
-  duplicate,
   insertProcessLayers,
   id,
   importShape,
@@ -191,6 +196,23 @@ export default function Studio() {
           row = await api<Entry<Design>>('/projects/' + key)
           project = row.data
         } catch (e) {
+          // Only a live, account-scoped editor with a server-issued base can
+          // resume after a transient read failure. Saving still requires both
+          // revision and digest on the server. Never suppress auth failures.
+          if (
+            e instanceof ApiError &&
+            [0, 502, 503, 504].includes(e.status) &&
+            cached?.dirty &&
+            cached.instance === instance &&
+            cached.row?.id === key &&
+            cached.row.contentHash
+          ) {
+            if (alive) {
+              notify(t('draftOffline'))
+              show(cached)
+            }
+            return
+          }
           if (!(e instanceof ApiError && e.status === 404 && (cached?.dirty || draft))) throw e
         }
       }
@@ -353,6 +375,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     notify,
     navigate,
     savedProject,
+    protectDrawing,
     online,
   } = useApp()
   const mounted = useRef(false)
@@ -386,9 +409,15 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [unprotected, warn] = useState(initial.volatile ?? false)
   const [past, before] = useState<EditStep[]>(initial.focus?.past ?? [])
   const [future, after] = useState<EditStep[]>(initial.focus?.future ?? [])
-  const clipboard = useRef<{ objects: Shape[]; machine: string; step: number } | undefined>(
-    undefined,
-  )
+  const [editor] = useState(id)
+  const [clip, setClip] = useState(() => studio.clipboard.current)
+  const clipboard = clip?.instance === instance ? clip : null
+  useEffect(() => {
+    if (clip && clip.instance !== instance) {
+      studio.clipboard.current = null
+      setClip(null)
+    }
+  }, [clip, instance, studio])
   const [locked, lock] = useState(initial.focus?.locked ?? false)
   const [selected, choose] = useState<string[]>(
     initial.focus?.selected ?? (initial.imported ? [initial.imported.id] : []),
@@ -572,10 +601,12 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         )
       else sessionStorage.removeItem(stored)
       warn(false)
+      protectDrawing(false)
     } catch {
       warn(dirty)
+      protectDrawing(dirty)
     }
-  }, [dirty, project, pen, stored, row, canOperate])
+  }, [dirty, project, pen, stored, row, canOperate, protectDrawing])
   function step(): EditStep {
     return { project, selected, active: layer.id, tab }
   }
@@ -682,27 +713,36 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     reveal('edit')
     show('objects')
   }
-  function clone(source: Shape[] = objects, step = 1) {
-    if (!source.length) return false
-    const copies = duplicate(source, project.grid * step)
-    if (!change({ ...project, objects: [...project.objects, ...copies] })) return false
-    choose(copies.map((o) => o.id))
-    reveal('edit')
-    setLayer(copies[copies.length - 1].layer)
-    show('objects')
-    return true
+  function rememberClip(value: ArtworkClip | null) {
+    studio.clipboard.current = value
+    setClip(value)
   }
-  function paste() {
-    const buffer = clipboard.current
+  function copySelection(cut = false, focusDrawing = false) {
+    if (busy || path || review || !canOperate || !objects.length) return
+    if (errors.invalid) return errors.focus()
+    const value = copyArtwork(project, objects, instance, editor, cut)
+    if (!value) return notify(t('studioPasteRemoved'), true)
+    rememberClip(value)
+    if (cut) remove()
+    if (focusDrawing && window.matchMedia('(max-width: 760px)').matches) jump('drawing')
+  }
+  function paste(separate = false) {
+    if (busy || path || review || !canOperate) return
+    if (errors.invalid) return errors.focus()
+    const buffer = separate ? copyArtwork(project, objects, instance, editor) : clipboard
     if (!buffer) return
-    if (
-      buffer.machine !== project.machineId ||
-      buffer.objects.some((o) => !project.layers.find((l) => l.id === o.layer)?.visible)
-    ) {
-      notify(t('studioPasteRemoved'), true)
-      return
-    }
-    if (clone(buffer.objects, buffer.step)) buffer.step++
+    if (layoutIssue) return notify(t(layoutIssue), true)
+    const result = insertArtwork(project, buffer, editor, layoutProps.area, t, separate)
+    if (typeof result === 'string') return notify(t(result), true)
+    if (!change(result.project)) return
+    nodes.exit()
+    choose(result.added.map((o) => o.id))
+    setLayer(result.added[result.added.length - 1].layer)
+    reveal(separate || editor !== buffer.editor ? 'import' : 'edit')
+    show('objects')
+    if (!separate && editor === buffer.editor) rememberClip({ ...buffer, step: buffer.step + 1 })
+    if (editor !== buffer.editor) notify(t('artworkNewLayers'))
+    if (separate && window.matchMedia('(max-width: 760px)').matches) jump('drawing')
   }
   function group(undo = false) {
     if (!objects.length || (!undo && objects.length < 2)) return
@@ -980,10 +1020,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         objects.length &&
         !window.getSelection()?.toString()
       ) {
-        clipboard.current = { objects, machine: project.machineId, step: key === 'x' ? 0 : 1 }
-        if (key === 'x') remove()
-      } else if (cmd && key === 'v' && clipboard.current && !e.shiftKey) paste()
-      else if (cmd && key === 'd') clone()
+        if (!e.repeat) copySelection(key === 'x')
+      } else if (cmd && key === 'v' && clipboard && !e.shiftKey) paste()
+      else if (cmd && key === 'd') paste(true)
       else if (cmd && key === 'g') group(e.shiftKey)
       else if (cmd && key === 'a') select(visibleShapes(project).map((o) => o.id))
       else if (key === 'delete' || key === 'backspace') remove()
@@ -1462,6 +1501,22 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           )}
         </Notice>
       )}
+      {clipboard && canOperate && !path && !headOpen && !review && (
+        <div className="studio-clipboard">
+          <div role="status">
+            <b title={clipboard.name}>
+              {t('artworkCopied', { count: clipboard.objects.length, name: clipboard.name })}
+            </b>
+            <small>{t(clipboard.editor === editor ? 'artworkLocal' : 'artworkTransfer')}</small>
+          </div>
+          <Button disabled={busy} onClick={() => paste()}>
+            <ClipboardPaste /> {t('pasteArtwork')}
+          </Button>
+          <IconButton label={t('clearArtwork')} onClick={() => rememberClip(null)}>
+            <X />
+          </IconButton>
+        </div>
+      )}
       <div
         className={'studio-grid' + (focusMode ? ' focus-canvas' : '')}
         inert={busy}
@@ -1600,7 +1655,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
               setLayer={setLayer}
               addLayer={addLayer}
               editArtwork={editArtwork}
-              duplicate={() => clone()}
+              copyArtwork={() => copySelection(false, true)}
+              duplicate={() => paste(true)}
               fitSelection={placeIssue || busy || path ? undefined : () => place('fit')}
               layoutCopies={placeIssue || busy || path ? undefined : () => place('series')}
               remove={remove}

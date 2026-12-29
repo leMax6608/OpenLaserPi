@@ -31,7 +31,7 @@
 .guide-search {
   position: relative;
 }
-.guide-search input {
+.guide-search input[type='search'] {
   padding-inline-start: 39px;
   width: 100%;
 }

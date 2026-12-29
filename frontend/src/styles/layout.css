@@ -1218,6 +1218,11 @@ dialog > .surface-status {
   max-width: 39%;
   text-align: end;
 }
+.design-return small.unsaved-draft,
+.unsaved-draft {
+  color: var(--warn);
+  font-weight: 600;
+}
 .design-return:hover span,
 .design-return:focus-visible span {
   color: var(--accent-strong);

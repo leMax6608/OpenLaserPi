@@ -1,7 +1,10 @@
 """Opt-in diagnostics. Discovery only enumerates devices, never opens them."""
 
+import errno
 import re
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +56,21 @@ SAFE_SETTINGS = {
     131,
     132,
 }
+
+
+@contextmanager
+def acquiring_port() -> Iterator[None]:
+    """Describe acquisition errors without disclosing OS messages or paths."""
+    try:
+        yield
+    except OSError as exc:
+        if exc.errno in (errno.EBUSY, errno.EAGAIN, errno.EWOULDBLOCK):
+            raise Problem("serialInUse", 409) from exc
+        if exc.errno in (errno.EACCES, errno.EPERM):
+            raise Problem("serialDenied", 503) from exc
+        if exc.errno in (errno.ENOENT, errno.ENODEV, errno.ENXIO):
+            raise Problem("serialGone", 409) from exc
+        raise
 
 
 def ports() -> list[dict[str, str]]:
@@ -245,7 +263,8 @@ def probe(
         link.rts = False
         link.port = profile.port
         check(not observe or not observe.stop.is_set(), "inspectionEnded", 409)
-        link.open()
+        with acquiring_port():
+            link.open()
         if profile.protocol == "grbl":
             from openlaserpi.transport.grbl_channel import Channel
 

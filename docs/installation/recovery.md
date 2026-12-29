@@ -14,6 +14,8 @@ There are eight ordinary slots and a ninth emergency slot. Creation, upload, ver
 
 ## Restore
 
+Before a restore, download a project file for every drawing you need to keep, including edits made since the backup. A restore replaces the server database. An editor that only exists in memory blocks restore, restart, stop and the in-app reload buttons in its own tab. Return to the drawing to protect it. The server cannot see unsaved work on another device or in a different tab.
+
 1. On a replacement host install the same release or a compatible later one. Start in simulation and complete the initial administrator setup. Keep it isolated from other devices.
 2. Before importing, stop the idle service. Preserve the target key and all data if it has been used. With the encrypted drive mounted, restore the original 32-byte key using `sudo install -o openlaserpi -g openlaserpi -m 0600 /media/SECURE/recovery.key /var/lib/openlaserpi/private/recovery.key`. Restart the service. This step is unnecessary on the original instance with its intact key.
 3. In **System → Import backup** select the archive. Invalid tags, paths, schema versions, missing references and mismatched hashes fail verification. Review the report and compare the checksum. Make sure you know the original administrator credentials.

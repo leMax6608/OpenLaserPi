@@ -50,5 +50,11 @@
   "usbListChanged": "Die USB-Geräte haben sich geändert. Prüfe den Anschluss und bestätige erneut.",
   "usbConfigFailed": "Die USB-Einstellungen konnten nicht geladen werden.",
   "usbUseDraft": "Übernimm deine Eingaben zur Prüfung. Speichere nach dem Abgleich mit dem Controller.",
-  "usbNameplateHint": "Vorschlag aus deinem Profil. Prüfe Modell und Leistung am Typenschild."
+  "usbNameplateHint": "Vorschlag aus deinem Profil. Prüfe Modell und Leistung am Typenschild.",
+  "surveyOwnMeasurements": "Prüfe deine eingetragenen Maße am Gerät und korrigiere sie bei Bedarf vor der Bestätigung.",
+  "surveyDuplicateDevices": "Mehrdeutige USB-Zuordnung bei {count} Geräten. Prüfe Adapter und Kabel und suche dann erneut.",
+  "surveyUnsupportedDevices": "Bei {count} USB-Geräten fehlt ein unterstützter Linux-Anschluss oder die Gerätekennung. Prüfe Adapter und USB-Verbindung zum Server.",
+  "surveyExcessDevices": "Zu viele Geräte für eine Abfrage. {count} Anschlüsse wurden ausgelassen.",
+  "surveyListStale": "Seit dem Auslesen haben sich die USB-Geräte geändert. Gehe zurück, prüfe den Anschluss und lies das Profil neu aus.",
+  "usbReviewSettings": "Prüfe diese GRBL-Werte. OpenLaserPi hat keine Einstellungen geschrieben."
 }

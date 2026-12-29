@@ -1,9 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
 import { Check, FlaskConical, Usb, Plus, Settings2, Pencil } from 'lucide-react'
-import { api } from '../../api/http'
+import {
+  useProfileList,
+  matchProfiles,
+  ProfileSearch,
+  ProfileReadError,
+  DeviceSummary,
+} from './profileList'
 import type { Entry, Profile } from '../../api/types'
 import { useApp } from '../../components/context'
-import { useLang, describe } from '../../locales'
+import { useLang } from '../../locales'
 import { Button, IconButton, Modal, Notice } from '../../components/ui'
 import { newLaser } from '../newLaser'
 import { canSelect } from './profileDraft'
@@ -12,15 +18,13 @@ import { EditProfile } from './EditProfile'
 
 export default function MachinePicker({ close, laser }: { close: () => void; laser: boolean }) {
   const {
-    status: { machine: m, profilesRevision, instance },
+    status: { machine: m, instance },
     action,
     online,
     navigate,
   } = useApp()
   const { t, decimal } = useLang()
   const [stamp] = useState({ epoch: m.epoch, instance })
-  const [items, set] = useState<Entry<Profile>[]>()
-  const [error, fail] = useState<unknown>()
   const [busy, wait] = useState(false)
   const [add, show] = useState(false)
   const [editor, edit] = useState<{ row: Entry<Profile>; selected: boolean }>()
@@ -36,26 +40,12 @@ export default function MachinePicker({ close, laser }: { close: () => void; las
       : !canSelect(m)
         ? 'profileSwitchBusy'
         : null
+  const { items, changing, error, refresh } = useProfileList(!direct && !editor && !add)
   useEffect(() => {
-    if (direct || editor) return
-    let current = true
-    void api<Entry<Profile>[]>('/profiles')
-      .then((list) => {
-        if (current) {
-          if (initial.current && !issue && !list.some((row) => row.data.protocol !== 'simulator'))
-            show(true)
-          initial.current = false
-          set(list)
-          fail(undefined)
-        }
-      })
-      .catch((e) => {
-        if (current) fail(e)
-      })
-    return () => {
-      current = false
-    }
-  }, [instance, profilesRevision, online, issue, direct, editor])
+    if (!items || changing || !initial.current) return
+    initial.current = false
+    if (!issue && items.every((row) => row.data.protocol === 'simulator')) show(true)
+  }, [items, issue, changing])
   async function pick(row: Entry<Profile>) {
     if (issue || busy || row.id === m.profileId) return
     wait(true)
@@ -83,31 +73,16 @@ export default function MachinePicker({ close, laser }: { close: () => void; las
       />
     )
   if (add) return <EditProfile mode="add" goToMachine draft={newLaser()} close={close} />
-  const matches = items?.filter(({ name, data }) =>
-    [name, data.model, data.manufacturer, data.variant]
-      .join(' ')
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
-  )
+  const matches = items && matchProfiles(items, search)
   return (
     <Modal title={t('profileChange')} close={close} requireAction={busy}>
       {issue ? <Notice>{t(issue)}</Notice> : <p>{t('profileChangeHelp')}</p>}
-      {items && items.length > 6 && (
-        <input
-          type="search"
-          aria-label={t('search')}
-          placeholder={t('search')}
-          value={search}
-          onChange={(e) => find(e.target.value)}
-        />
-      )}
+      {items && (items.length > 3 || !!search) && <ProfileSearch value={search} change={find} />}
       {error ? (
-        <Notice tone="error" alert>
-          {describe(error, t)}
-        </Notice>
+        <ProfileReadError error={error} retry={refresh} />
       ) : matches ? (
         <div className="machine-options">
-          {matches.length === 0 && <p>{t('empty')}</p>}
+          {matches.length === 0 && <p role="status">{t('profileNoResults')}</p>}
           {matches.map((row) => {
             const sim = row.data.protocol === 'simulator'
             const selected = m.profileId === row.id
@@ -120,7 +95,7 @@ export default function MachinePicker({ close, laser }: { close: () => void; las
                   className="machine-option"
                   aria-pressed={selected}
 
-                  disabled={busy || selected || !!issue}
+                  disabled={busy || changing || selected || !!issue}
                   onClick={() => void pick(row)}
                 >
                   <span className="visually-hidden">{t('select')} · </span>
@@ -133,13 +108,14 @@ export default function MachinePicker({ close, laser }: { close: () => void; las
                         ? ' · ' + decimal(width) + ' × ' + decimal(height) + ' mm'
                         : ''}
                     </small>
+                    <DeviceSummary profile={row.data} />
                   </span>
                   {selected && <Check />}
                 </button>
                 {!row.builtin && (!selected || !sim) && (
                   <IconButton
                     label={t('edit') + ' · ' + row.name}
-                    disabled={busy || !!issue || locked}
+                    disabled={busy || changing || !!issue || locked}
                     onClick={() => edit({ row, selected })}
                   >
                     <Pencil />

@@ -8,7 +8,7 @@ import { describe, useLang } from '../locales'
 import { stamp } from '../utils/format'
 import { libraryRoute } from './openFile'
 import { exampleDesign } from './studio/example'
-import { localDrafts } from './studio/drafts'
+import { draftShelf } from './studio/drafts'
 import type { Design, Summary } from './studio/model'
 import { useJobReview } from './useJobReview'
 
@@ -88,41 +88,40 @@ function PracticeShortcut() {
   )
 }
 
-export function ContinueWork({ data }: { data: Activity }) {
+export function ContinueWork({ data }: { data?: Activity }) {
   const { t, language } = useLang()
   const {
     user,
+    studio,
     navigate,
     status: { machine },
   } = useApp()
-  const [drafts] = useState(() => {
-    try {
-      return localDrafts(sessionStorage, user.id)
-    } catch {
-      return undefined
-    }
-  })
+  const [{ items: drafts, blocked }] = useState(() => draftShelf(user.id, studio.last.current))
   // A local edit of a saved project opens the same Studio route. List it
   // once and signal that the tab still holds an unsaved change.
-  const paths = new Set(drafts?.map((draft) => draft.path))
+  const paths = new Set(drafts.map((draft) => draft.path))
   const projects = [
-    ...(drafts ?? []).map(({ name, path, penPoints }) => ({
+    ...drafts.map(({ name, path, penPoints, volatile }) => ({
+      volatile,
       name,
       path,
       penPoints,
       updated: null,
     })),
-    ...data.projects
+    ...(data?.projects ?? [])
       .map(({ name, id, updated }) => ({
         name,
         path: 'workspace/' + id,
         penPoints: undefined,
+        volatile: false,
         updated,
       }))
       .filter(({ path }) => !paths.has(path)),
   ].slice(0, 3)
   if (!projects.length)
-    return machine.profileId === 'simulator' && machine.simulation ? <PracticeShortcut /> : null
+    return data && machine.profileId === 'simulator' && machine.simulation ? (
+      <PracticeShortcut />
+    ) : null
   return (
     <section className="continue-work" aria-label={t('continueDesign')}>
       <div className="row between">
@@ -131,17 +130,19 @@ export function ContinueWork({ data }: { data: Activity }) {
           {t('projects')} <ArrowUpRight />
         </button>
       </div>
-      {!drafts && <Notice>{t('tabDraftFail')}</Notice>}
-      {projects.map(({ name, path, penPoints, updated }) => (
+      {blocked && !drafts.some((item) => item.volatile) && <Notice>{t('tabDraftFail')}</Notice>}
+      {projects.map(({ name, path, penPoints, updated, volatile }) => (
         <button key={path} className="design-return" onClick={() => navigate(path)}>
           {updated == null ? <PenTool /> : <Shapes />}
           <span>{name || t('untitled')}</span>
-          <small>
-            {penPoints
-              ? t('penInProgress', { count: penPoints })
-              : updated == null
-                ? t('localWork')
-                : stamp(updated, language)}
+          <small className={volatile ? 'unsaved-draft' : undefined}>
+            {volatile
+              ? t('draftAtRisk')
+              : penPoints
+                ? t('penInProgress', { count: penPoints })
+                : updated == null
+                  ? t('localWork')
+                  : stamp(updated, language)}
           </small>
         </button>
       ))}

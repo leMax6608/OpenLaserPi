@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import type { Entry } from '../../api/types'
 import type { PendingDrawing } from './vectorLayers'
+import type { ArtworkClip } from './clipboard'
 import type { Intake } from './intake'
 import { id, type Design, type Point, withinProjectLimits } from './model'
 
@@ -41,6 +42,7 @@ export interface EditorInitial {
 
 // One editor per signed-in shell. Do not retain previews or machine approvals.
 export interface StudioMemory {
+  clipboard: RefObject<ArtworkClip | null>
   entering: RefObject<Intake | null>
   path: string
   remember: (path: string) => void
@@ -55,6 +57,7 @@ type Draft = {
   updated?: number
 }
 export type LocalInfo = {
+  volatile?: boolean
   name: string
   path: string
   stored: string
@@ -85,6 +88,19 @@ export function assertStored(storage: Storage, stored: string, project: Design, 
     JSON.stringify(saved.pen) !== JSON.stringify(pen)
   )
     throw new Error('Unsaved drawing')
+}
+
+// Verify the backup at the point of leaving. Another operation can clear
+// storage after the editor successfully wrote it.
+export function needsSave(last: StudioMemory['last']['current']) {
+  if (!last?.dirty) return false
+  if (last.volatile) return true
+  try {
+    assertStored(sessionStorage, last.stored, last.project, last.pen)
+    return false
+  } catch {
+    return true
+  }
 }
 
 // A library shortcut creates its own local drawing. Do not evict an older
@@ -195,4 +211,37 @@ export function localDrafts(storage: Storage, user: string): LocalInfo[] {
     }
   }
   return result.sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0))
+}
+
+// The open editor can be newer than the tab backup (quota, blocked storage,
+// or eviction). Keep it first and never offer the older copy as another draft.
+export function draftShelf(user: string, last: StudioMemory['last']['current']) {
+  let items: LocalInfo[] = []
+  let blocked = false
+  try {
+    items = localDrafts(sessionStorage, user)
+  } catch {
+    blocked = true
+  }
+  const start = prefix(user)
+  if (last?.dirty && last.stored.startsWith(start)) {
+    const path = draftPath(last.stored.slice(start.length))
+    if (path) {
+      const match = items.find((item) => item.stored === last.stored)
+      const volatile = !!last.volatile || !match
+      items = [
+        {
+          name: last.project.name,
+          path,
+          stored: last.stored,
+          count: last.project.objects.length,
+          penPoints: last.pen?.points.length,
+          updated: volatile ? undefined : match?.updated,
+          volatile,
+        },
+        ...items.filter((item) => item.stored !== last.stored),
+      ]
+    }
+  }
+  return { items, blocked }
 }

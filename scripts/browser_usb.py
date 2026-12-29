@@ -22,6 +22,7 @@ class Fixture:
         self.root = root
         self.record = None
         self.bad_query = False
+        self.conflicts = False
         self.lab = None
 
     def installed(self):
@@ -37,6 +38,8 @@ class Fixture:
                 esp32_peer(lab.peer)
             else:
                 assert profile == PROFILE
+            if self.conflicts:
+                lab.peer.settings.update({23: 9, 31: 1, 32: 0, 121: 0})
             channel = Channel(lab.link, lambda: None, lambda _: None)
             if status_only:
                 state, shape = channel.read_only_status(settle=0)
@@ -96,6 +99,8 @@ class Fixture:
             )
             candidate.verify()
             self.record = candidate.record
+        elif line == b"settings-conflict":
+            self.conflicts = True
         elif line == b"confirm":
             self.lab.keys.click()
         elif line == b"spindle":

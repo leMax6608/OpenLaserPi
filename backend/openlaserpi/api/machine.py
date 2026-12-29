@@ -69,6 +69,11 @@ class Inspection(Model):
     ticket: str = Field(default="", max_length=32, repr=False)
 
 
+@router.get("/machine/labels")
+async def nameplates(who: Administrator):
+    return simulations.label_hints()
+
+
 @router.get("/status")
 async def status(who: Reader, request: Request):
     return request.app.state.service.snapshot(who)

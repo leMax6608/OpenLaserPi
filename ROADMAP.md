@@ -11,6 +11,8 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Responsive control surface, original branding and CI
 
 ### B · Control
+- [x] Identify conflicting GRBL setting numbers and recheck the USB device list before saving measurements
+- [x] Opt-in nameplate suggestions, explicit single-device selection and actionable port acquisition errors
 - [x] Report upload progress, stop after the current file, continue unsent items and retry only failed transfers
 - [x] Filter jobs across history pages, keep the query during review and remove a reviewed queue entry without starting work.
 - [x] Show numeric errors for isolated queries and identify rejected ESP32 extension names without storing device text
@@ -32,6 +34,8 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Version-specific S30 Grbl_Esp32 queries and XY fixture tests with synthetic values
 
 ### C · Studio
+- [x] Repair mixed image and vector layers and undo one complete power adjustment at a time
+- [x] Copy part of a design to another project at its physical size and reset all output settings
 - [x] Keep hidden cuts disabled when drawing, import into independent raster layers and reveal small artwork without rescaling it
 - [x] Detect a changed project on save, including a different drawing with the same revision after a restore
 - [x] Download the open draft and use a compact touch menu for secondary actions on small screens
@@ -100,7 +104,8 @@ A check means there is an implementation and recorded software evidence. See the
 
 Hardware qualification is tracked in [issue #1](https://github.com/leMax6608/OpenLaserPi/issues/1).
 - [ ] Qualify Imager customization and first boot with an approved local Pi
-- [ ] Actual Pi installation and power-loss tests
+- [x] Install and upgrade the native service on a Raspberry Pi 5 host with isolated simulation
+- [ ] Verify Pi power-loss recovery and service state with an approved local procedure
 - [ ] Identify the installed S30 variant, firmware, physical safety chain and travel
 - [ ] Approved emission-disabled controller and motion qualification
 - [ ] Qualified review before any supervised emission test

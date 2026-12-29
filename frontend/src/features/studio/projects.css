@@ -34,7 +34,7 @@ dialog.wide:has(> .project-picker) {
   width: auto;
   max-width: 100%;
 }
-.project-find input {
+.project-find input[type='search'] {
   width: 100%;
   padding-left: 36px;
 }

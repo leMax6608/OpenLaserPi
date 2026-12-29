@@ -51,11 +51,28 @@ class Reference(Model):
 
 
 @lru_cache(maxsize=1)
+def catalog() -> tuple[Reference, ...]:
+    return tuple(
+        Reference.model_validate_json(path.read_bytes())
+        for path in sorted((PROFILES / "references").glob("*.json"))
+    )
+
+
+def label_hints() -> list[dict[str, str | float]]:
+    """Only printed identifiers. Frame travel and capabilities require separate review."""
+    return [
+        {"manufacturer": data.manufacturer, "model": frame.name, "watts": frame.watts}
+        for data in catalog()
+        for frame in data.standardFrames
+        if frame.name in data.models
+    ]
+
+
+@lru_cache(maxsize=1)
 def references() -> dict[tuple[str, str], list[Frame]]:
     result: dict[tuple[str, str], list[Frame]] = {}
     seen: set[str] = set()
-    for path in sorted((PROFILES / "references").glob("*.json")):
-        data = Reference.model_validate_json(path.read_bytes())
+    for data in catalog():
         for frame in data.standardFrames:
             if frame.id in seen:
                 raise ValueError("Duplicate reference ID")

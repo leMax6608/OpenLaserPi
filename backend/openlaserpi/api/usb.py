@@ -10,7 +10,7 @@ from openlaserpi.authentication.service import Administrator, Operator
 from openlaserpi.configuration.profiles import Baud
 from openlaserpi.configuration.simulations import source
 from openlaserpi.controllers import esp32
-from openlaserpi.controllers.qualification import REQUIRED, validate_limits
+from openlaserpi.controllers.qualification import REQUIRED, SettingProblem, validate_limits
 from openlaserpi.core import Model, Problem, check, uid
 from openlaserpi.database.store import now
 from openlaserpi.machine.travel import TravelTarget
@@ -427,12 +427,15 @@ async def inventory(instance: str, epoch: int, who: Administrator, request: Requ
     generation = m.diagnostics.inventory(devices)
     _, _, frames = source(svc.db, m.key)
     eligible = []
+    exclusions = {"duplicate": 0, "unsupported": 0, "overflow": max(0, len(devices) - 24)}
     for device in devices[:24]:
         try:
             commission.usb(device)
         except Problem:
+            exclusions["unsupported"] += 1
             continue
         if sum(d.get("usb") == device["usb"] or d["path"] == device["path"] for d in devices) != 1:
+            exclusions["duplicate"] += 1
             continue
         eligible.append(
             {
@@ -441,7 +444,13 @@ async def inventory(instance: str, epoch: int, who: Administrator, request: Requ
                 "ticket": m.diagnostics.review(who.key, m.epoch, device, survey=True),
             }
         )
-    return {"ports": eligible, "frames": frames, "named": esp32.CHANNELS, "generation": generation}
+    return {
+        "ports": eligible,
+        "exclusions": exclusions,
+        "frames": frames,
+        "named": esp32.CHANNELS,
+        "generation": generation,
+    }
 
 
 @router.post("/survey")
@@ -475,6 +484,7 @@ async def survey(data: Survey, who: Administrator, request: Request):
     settings = found["settings"]
     named = found.get("named", {})
     issue = None
+    setting_issues = None
     home = None
     try:
         validate_limits(settings)
@@ -486,7 +496,10 @@ async def survey(data: Survey, who: Administrator, request: Request):
             check(not named, "espReport", 409)
     except Problem as exc:
         issue = exc.code
+        if isinstance(exc, SettingProblem):
+            setting_issues = exc.failures
     return {
+        **({"settingIssues": setting_issues} if setting_issues else {}),
         "firmware": found["firmware"],
         "settings": settings,
         "named": named,

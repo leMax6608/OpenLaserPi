@@ -58,5 +58,8 @@
   "sysServerBuild": "Server-Build",
   "sysWebBuild": "Weboberfläche",
   "webReload": "Auf dem Server gibt es eine neue Oberfläche. Speichere deine Änderungen vor dem Neuladen.",
-  "reloadPage": "Seite neu laden"
+  "reloadPage": "Seite neu laden",
+  "webSaveFirst": "Neue Oberfläche verfügbar. Speichere vor dem Neuladen deine Zeichnung.",
+  "saveDrawingFirst": "Speichere zuerst die offene Zeichnung. Dem Browser fehlt eine aktuelle Sicherung.",
+  "restoreDrawingFirst": "Lade im Studio eine Kopie deiner Zeichnung herunter und speichere die Änderungen vor der Wiederherstellung. Im Backup kann die Zeichnung fehlen."
 }

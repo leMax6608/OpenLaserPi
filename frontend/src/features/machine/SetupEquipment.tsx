@@ -5,6 +5,7 @@ import type { Profile, Setup } from '../../api/types'
 import { Button, FileButton, Notice, Field } from '../../components/ui'
 import { describe, useLang } from '../../locales'
 import { newLaser, namedLaser } from '../newLaser'
+import { useLabelChoice } from './LabelChoice'
 import { ProfileIdentity } from './ProfileIdentity'
 import { profileIdentity } from './profileDraft'
 
@@ -44,6 +45,13 @@ export function SetupEquipment({
     change(value)
   }
 
+  const plate = useLabelChoice({
+    data: custom ?? laser,
+    enabled: !sim,
+    hints: setup.labelHints ?? [],
+    update: (next) => select({ profile, custom: next }),
+  })
+
   async function pick(file: File) {
     load(true)
     loading(true)
@@ -67,6 +75,7 @@ export function SetupEquipment({
         Object.keys(profileIdentity(namedLaser(candidate), t).errors).length
       )
         throw new ApiError('invalid')
+      plate.clearLabel()
       select({ profile: 'simulator', custom: candidate })
     } catch (e) {
       failed(e)
@@ -139,10 +148,11 @@ export function SetupEquipment({
             <p>{t('setupUSB')}</p>
             <ProfileIdentity
               data={custom}
-              update={(next) => select({ profile, custom: next })}
+              update={plate.changeIdentity}
               suggest
               errors={validate ? profileIdentity(namedLaser(custom), t).errors : {}}
             />
+            {plate.choice}
             {active?.name && (
               <div className="setup-profile">
                 <b>{active.name}</b>

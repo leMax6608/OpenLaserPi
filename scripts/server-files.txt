@@ -202,6 +202,7 @@ docs/screenshots/harbor-de.png
 docs/screenshots/hardware-log-de.png
 docs/screenshots/job-presets-de.png
 docs/screenshots/label-de.png
+docs/screenshots/label-hint-de.png
 docs/screenshots/material-grid-de.png
 docs/screenshots/material-versions-de.png
 docs/screenshots/materials-de.png
@@ -235,6 +236,7 @@ docs/screenshots/target-copy-de.png
 docs/screenshots/travel-de.png
 docs/screenshots/usb-fault-de.png
 docs/screenshots/usb-review.png
+docs/screenshots/usb-settings-de.png
 docs/screenshots/usb-survey-de.png
 docs/screenshots/welcome.png
 docs/troubleshooting/README.md

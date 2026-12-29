@@ -1,3 +1,4 @@
+import { applicableOperations, acceptsSelection, ownLayer, repairLayer } from './artworkLayers'
 import { isQrArtwork } from './qrArtwork'
 import { splitProcess } from './lettering'
 import { centered, selectionFrame, drawingArea } from './workArea'
@@ -17,6 +18,7 @@ import {
   ArrowDown,
   ArrowUp,
   Copy,
+  CopyPlus,
   Eye,
   EyeOff,
   FlipHorizontal2,
@@ -42,6 +44,7 @@ import {
   appliedLabel,
   applyPreset,
   copySettings,
+  newProcess,
   compatible,
   effective,
   operationName,
@@ -79,6 +82,7 @@ interface Props {
   setLayer: (key: string) => void
   addLayer: () => void
   editArtwork: (o: Shape) => void
+  copyArtwork: () => void
   duplicate: () => void
   layoutCopies?: () => void
   fitSelection?: () => void
@@ -101,6 +105,7 @@ export function Inspector({
   setLayer,
   addLayer,
   editArtwork,
+  copyArtwork,
   duplicate,
   layoutCopies,
   fitSelection,
@@ -136,6 +141,13 @@ export function Inspector({
   const settings = l[l.process]
   const layerObjects = p.objects.filter((o) => o.layer === l.id)
   const kind = artwork(layerObjects)
+  const selectionKind = artwork(active)
+  const objectKind = obj?.kind === 'image' ? 'image' : 'vector'
+  const assigning = obj?.override && tab === 'objects' ? objectKind : kind
+  const canCreate =
+    (selectionKind === 'image' || selectionKind === 'vector') &&
+    active.every((o) => !o.override) &&
+    p.layers.length < 64
   const modify = (patch: Partial<Layer>) =>
     change({
       ...p,
@@ -155,6 +167,13 @@ export function Inspector({
     else update({ [key]: value })
   }
   function moveLayer(dest: string) {
+    if (dest === ':new') {
+      const result = ownLayer(p, active, t)
+      if (result && change(result.project)) setLayer(result.layer.id)
+      return
+    }
+    const target = p.layers.find((row) => row.id === dest)
+    if (!target || !acceptsSelection(target, selectionKind)) return
     update({ layer: dest })
     if (!p.layers.find((layer) => layer.id === dest)?.visible) select([])
     setLayer(dest)
@@ -169,7 +188,7 @@ export function Inspector({
     else notify(t('studioOverlap'), true)
   }
   function choosePreset(row: Entry<Recipe>) {
-    if (!row) return
+    if (!row || !fitsArtwork(assigning, row.data.settings.operation)) return
     if (row.data.status === 'illustrative') notify(t('unverifiedPreset'))
     if (obj?.override && tab === 'objects') {
       update({ override: copySettings(row.data, row) })
@@ -205,12 +224,16 @@ export function Inspector({
             {recipes
               .filter(
                 (r) =>
-                  tab === 'objects' ||
-                  (r.data.settings.operation === 'cut') === (l.process === 'cut'),
+                  row?.id === r.id ||
+                  (fitsArtwork(assigning, r.data.settings.operation) &&
+                    (tab === 'objects' ||
+                      (r.data.settings.operation === 'cut') === (l.process === 'cut'))),
               )
               .map((row) => {
                 const match =
-                  matched && compatible(row.data.settings, target, m.profileId, m.revision)
+                  matched &&
+                  fitsArtwork(assigning, row.data.settings.operation) &&
+                  compatible(row.data.settings, target, m.profileId, m.revision)
                 return (
                   <option key={row.id} value={row.id} disabled={!match}>
                     {row.data.favorite ? '★ ' : ''}
@@ -239,11 +262,12 @@ export function Inspector({
         <UpdatePreset
           row={row}
           settings={proc}
-          disabled={!matched || invalid}
+          disabled={!matched || invalid || !fitsArtwork(assigning, proc.operation)}
           apply={choosePreset}
         />
         {row &&
           (changed || moved) &&
+          fitsArtwork(assigning, row.data.settings.operation) &&
           matched &&
           compatible(row.data.settings, target, m.profileId, m.revision) && (
             <button type="button" className="link" onClick={() => choosePreset(row)}>
@@ -271,14 +295,38 @@ export function Inspector({
       ))}
     </div>
   )
-  const stockWarning =
-    kind === 'mixed' ? (
-      <Notice>{t('stockBothKinds')}</Notice>
-    ) : !fitsArtwork(kind, settings.operation) ? (
-      <Notice tone="error">{t('error.imageOperation')}</Notice>
-    ) : kind === 'image' ? (
-      <small>{t('stockImageOnly')}</small>
-    ) : null
+  const stockWarning = !fitsArtwork(kind, settings.operation) ? (
+    <Notice tone="error">
+      <div className="stack small-gap">
+        {t(kind === 'mixed' ? 'separateHint' : 'error.imageOperation')}
+        {kind === 'mixed' && p.layers.length >= 64
+          ? t('error.limit')
+          : l.visible && (
+              <Button
+                disabled={invalid}
+                onClick={() => {
+                  const result = repairLayer(p, l, t)
+                  if (result && change(result.project)) {
+                    select([])
+                    setLayer(result.layer.id)
+                    show('layers')
+                  }
+                }}
+              >
+                {t(
+                  kind === 'mixed'
+                    ? 'separateArtwork'
+                    : kind === 'image'
+                      ? 'repairRaster'
+                      : 'repairVector',
+                )}
+              </Button>
+            )}
+      </div>
+    </Notice>
+  ) : kind === 'image' ? (
+    <small>{t('stockImageOnly')}</small>
+  ) : null
   const quick = active.length > 0 && active.every((o) => o.layer === l.id && !o.override)
   const canSplit =
     quick &&
@@ -443,7 +491,9 @@ export function Inspector({
             <ProcessEditor
               key={l.process}
               settings={settings}
-              operations={l.process === 'cut' ? ['cut'] : ['line', 'fill', 'raster']}
+              operations={
+                l.process === 'cut' ? ['cut'] : applicableOperations(kind, settings.operation, true)
+              }
               update={(s) => modify({ [l.process]: s })}
             />
             {canOperate && (
@@ -612,8 +662,11 @@ export function Inspector({
                     <ScanLine />
                   </IconButton>
                 )}
-                <IconButton label={t('duplicate')} onClick={duplicate}>
+                <IconButton label={t('copyArtwork')} disabled={invalid} onClick={copyArtwork}>
                   <Copy />
+                </IconButton>
+                <IconButton label={t('duplicate')} disabled={invalid} onClick={duplicate}>
+                  <CopyPlus />
                 </IconButton>
                 <IconButton
                   label={t('placeSeries')}
@@ -775,10 +828,27 @@ export function Inspector({
                         {t('removeOverride')}
                       </Button>
                       {preset(obj.override)}
-                      <ProcessEditor
-                        settings={obj.override}
-                        update={(override) => update({ override })}
-                      />
+                      {fitsArtwork(objectKind, obj.override.operation) ? (
+                        <ProcessEditor
+                          settings={obj.override}
+                          operations={applicableOperations(objectKind, obj.override.operation)}
+                          update={(override) => update({ override })}
+                        />
+                      ) : (
+                        <Notice tone="error">
+                          {t('layerNeedsOverride')}
+                          <Button
+                            disabled={invalid}
+                            onClick={() =>
+                              update({
+                                override: newProcess(objectKind === 'image' ? 'raster' : 'line'),
+                              })
+                            }
+                          >
+                            {t(objectKind === 'image' ? 'repairRaster' : 'repairVector')}
+                          </Button>
+                        </Notice>
+                      )}
                       <Button
                         disabled={invalid || !matched}
                         onClick={() => savePreset(obj.override!)}
@@ -805,11 +875,16 @@ export function Inspector({
                   <option value="" disabled>
                     —
                   </option>
-                  {p.layers.map((layer) => (
-                    <option key={layer.id} value={layer.id}>
-                      {layer.name}
-                    </option>
-                  ))}
+                  {canCreate && <option value=":new">{t('artworkOwnLayer')}</option>}
+                  {p.layers.map((layer) => {
+                    const fits = acceptsSelection(layer, selectionKind)
+                    return (
+                      <option key={layer.id} value={layer.id} disabled={!fits}>
+                        {layer.name}
+                        {fits ? '' : ' · ' + t('layerNeedsProcess')}
+                      </option>
+                    )
+                  })}
                 </select>
               </Field>
             </fieldset>

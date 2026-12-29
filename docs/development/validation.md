@@ -2,6 +2,34 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Preinstalled WebKit dependencies · 2026-12-29
+
+On macOS arm64, actionlint, the Playwright version pairing test and the referenced browser executable check passed. The published v1.66.1-noble OCI index and its Linux amd64 manifest matched their SHA-256 digests. The actual Playwright listing split into 99 and 94 unique WebKit cases. This listing is a coverage check, not execution evidence. A runner from [the previous workflow](https://github.com/leMax6608/OpenLaserPi/actions/runs/52605519882) spent over 20 minutes in the dependency installation step. The new image needs a Linux runner for execution. The local host has no Docker runtime.
+
+## Protect local work on reload and recovery · 2026-12-29
+
+On macOS arm64, 308 frontend tests, TypeScript, Vite, ESLint and five focused Chromium cases passed. Expanded the destructive restore scenario using an isolated simulator with an evicted tab backup. WebKit exercised the interrupted and normal restore, successful sign-in, failed reload precondition, direct return to the drawing and explicit reload after save. The locale checks and changed-file lint passed after the final wording changes. These checks did not restore or change a production account or device.
+
+## Dashboard health and access to drafts · 2026-12-29
+
+On macOS arm64, 307 frontend tests, TypeScript, Vite, ESLint and five Chromium scenarios passed. The browser exercised disabled storage, failed project and activity reads, local draft recovery, save as copy, a clean retry and monitor permissions. Reviewed the German overview on desktop and at 320 CSS pixels. Host usage in screenshots came from the development machine. Simulation only.
+
+## GRBL setting conflicts and USB inventory recheck · 2026-12-29
+
+On macOS arm64, 48 selected tests used virtual GRBL and ESP32 responders for setting conflicts, enrollment and the machine owner. A multi-issue failure stopped before motion. Metadata carried register IDs only, stayed private to operator sessions and cleared on recovery. 305 Vitest tests, ESLint, TypeScript, mypy (99 files), Ruff and the production build passed. Chromium and WebKit covered an existing S30 profile with a virtual USB fixture, the phone conflict list, a failed refresh, a retry retaining dimensions and changed inventory before save. Firefox covered the conflicting settings and incomplete status. Inspected the German 360 px dialog. No physical serial port was opened.
+
+## Studio clipboard, artwork layers and slider history · 2026-12-29
+
+On macOS arm64, 304 Vitest tests, ESLint, TypeScript, Prettier and the production build passed. Focused Chromium runs covered local selection and file paste, copying an eight-object drawing into a new 360 px project at zero power, undo, redo, save, a mixed layer repair, an image preset, overrides, power input, first run and the German phone dock. WebKit covered the cross-project phone flow, mixed layer repair and slider. Firefox covered grouped paste and slider. Mouse drag, single undo, redo and a keyboard increment passed in all three engines. Inspected phone screenshots. These checks used isolated simulators, not a physical machine.
+
+## Split hosted browser runs · 2026-12-29
+
+The [previous WebKit job](https://github.com/leMax6608/OpenLaserPi/actions/runs/52601429724/job/162768042284) reported 188 passes but hit its 18-minute step timeout before a successful exit. Its result was a failure. Compatibility and Chromium jobs now use [Playwright file-level sharding](https://playwright.dev/docs/test-sharding) with one worker per runner, separate reports and a 25-minute step limit for each half. No test timeout, assertion or retry policy changed. On macOS arm64, `python -I scripts/check_browser_shards.py ENGINE` found 94 + 94 = 188 disjoint cases for each of chromium, firefox and webkit on this revision. This checks discovery, not execution. Actionlint 1.7.12, Ruff and the package mirror regression passed locally.
+
+## Laser labels, profile recovery and USB acquisition · 2026-12-29
+
+On macOS arm64, 302 Vitest tests passed. Separate pytest runs passed 45 profile and simulation tests, 62 USB enrollment tests, and 117 serial and readback tests. A pseudo-terminal reproduced exclusive-lock contention without a serial write. Ruff, mypy (99 files), ESLint, TypeScript, formatting and the web build passed. Focused Chromium, Firefox and WebKit runs covered an optional nameplate in setup, reusing out-of-range dimensions without accepting them, explicit device choice, a lost adapter, catalog retry, profile changes and mobile layouts. An initial refresh collapsed the open profile menu. After keeping matching rows mounted, the history and restoration scenario passed in Firefox and Chromium. Search field text and a mobile USB notice were corrected after inspecting the rendered views. Fixture and simulation evidence only.
+
 ## Studio imports, file transfers and release identification · 2026-12-29
 
 On macOS arm64, 301 frontend tests passed along with TypeScript, lint, formatting, the web build, Ruff and mypy. Separate pytest selections passed for Studio and project APIs (33), Unicode file and job lookups (3), and host status and web delivery (23). Focused Chromium, Firefox and WebKit sessions exercised batch upload interruption and retry, design imports, project conflict and retry handling, small screens in both languages and stale interface detection. The WebKit download comparison initially disagreed on Unicode normalization. The updated check and normalization-aware search passed. A changed build was simulated through the status stream in all three engines. No live upgrade, physical machine or USB validation is implied.

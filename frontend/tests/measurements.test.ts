@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { measurements } from '../src/utils/format'
+import { formatUptime, measurements } from '../src/utils/format'
 
 describe('machine readouts', () => {
+  it('uses localized days for long host uptime, keeping precise hours for shorter times', () => {
+    expect(formatUptime(0, 'de')).toBe('00:00:00')
+    expect(formatUptime(86399, 'en')).toBe('23:59:59')
+    expect(formatUptime(86401, 'de')).toBe('1 Tag · 00:00:01')
+    expect(formatUptime(1134549, 'en')).toBe('13 days · 03:09:09')
+    expect(formatUptime(-1, 'de')).toBe('—')
+  })
   it.each([
     ['de', ','],
     ['en', '.'],

@@ -581,9 +581,18 @@ progress::-webkit-progress-bar {
   border: none;
   height: 7px;
 }
+meter.high {
+  --level: var(--warn);
+}
+meter.critical {
+  --level: var(--red);
+}
+meter::-moz-meter-bar {
+  background: var(--level, var(--accent));
+}
 meter::-webkit-meter-optimum-value,
 progress::-webkit-progress-value {
-  background: var(--accent);
+  background: var(--level, var(--accent));
   border-radius: 4px;
 }
 table {

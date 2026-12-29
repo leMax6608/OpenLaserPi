@@ -41,7 +41,7 @@ Wähle **Deutsch**, gib einen Benutzernamen ein und lege ein Passwort fest. Mit 
 Falls der Server einen einmaligen Einrichtungscode verlangt, lies ihn auf dem Pi mit `sudo cat /var/lib/openlaserpi/private/setup-code` aus. Er schützt die Ersteinrichtung eines neuen Servers im Netzwerk.
 
 - **Ausprobieren** – Lass **Simulation** ausgewählt, bestätige den Hinweis und wähle **Simulator starten**. In der Übersicht öffnet **Übungsprojekt anlegen** eine Kompassrose mit 0 % Leistung.
-- **Eigener Laser** – Gib Hersteller und Modell an. **Einrichtung abschließen** öffnet die Maschinenansicht. Der USB-Anschluss bleibt geschlossen, bis du vor Ort eine Prüfung anforderst. [Zur USB-Anleitung](usb-steuerung.md)
+- **Eigener Laser** – Gib den vollständigen Namen oder Hersteller und Modell an. Prüfe einen passenden Vorschlag am Typenschild und wähle **Angaben übernehmen**. **Einrichtung abschließen** öffnet die Maschinenansicht. Der USB-Anschluss bleibt geschlossen, bis du vor Ort eine Prüfung anforderst. [Zur USB-Anleitung](usb-steuerung.md)
 - **Weitere Optionen** – Hier findest du Darstellung, Kamera, MQTT und den Profilimport für den Simulator. Du kannst diese Punkte auch später bearbeiten.
 
 ![Einrichtung auf einem Smartphone](../screenshots/simple-setup-de.png)
@@ -50,17 +50,19 @@ Falls der Server einen einmaligen Einrichtungscode verlangt, lies ihn auf dem Pi
 
 **Neues Projekt** öffnet eine leere Zeichnung. Solange du im Simulator noch keine Projekte oder Entwürfe hast, kannst du auch **Übungsprojekt anlegen** wählen. Das öffnet eine Kompassrose mit 0 % Leistung.
 
+Steht an einer Zeichnung **Vor dem Neuladen speichern**, gibt es für die letzten Änderungen keine verlässliche Kopie im Browser. Öffne den Entwurf unter **Weiterarbeiten** oder **Projekte**. Speichere ihn im Studio oder lade eine Projektdatei herunter, bevor du den Tab schließt oder neu lädst.
+
 Unter **Weiterarbeiten** erscheinen Entwürfe in diesem Tab vor den zuletzt gespeicherten Projekten. Unter **Letzte Dateien** führt der Name direkt ins Studio oder zur Programmvorschau. Mit **Prüfen** öffnest du die Vorprüfung eines vorgemerkten Auftrags.
 
 ![Übersicht mit einem Projekt, zwei Dateien und einem vorgemerkten Auftrag im Simulator](../screenshots/recent-de.png)
 
 ## Einen Laser ändern
 
-Klicke oben auf den Maschinennamen und dann auf den Stift neben dem Laser. Die Auswahl bleibt dabei erhalten. Ist dein Laser bereits ausgewählt und USB getrennt, geht es auch direkt über **Übersicht → Laser bearbeiten**.
+Ab vier Profilen kannst du nach Name, Modell, Leistung und Anschluss suchen. Klicke oben auf den Maschinennamen und dann auf den Stift neben dem Laser. Die Auswahl bleibt dabei erhalten. Ist dein Laser bereits ausgewählt und USB getrennt, geht es auch direkt über **Übersicht → Laser bearbeiten**.
 
 Name, USB-Anschluss, Breite und Höhe stehen oben. Die Geräteliste aktualisiert sich automatisch, solange das Formular sichtbar ist. **Anschluss übernehmen** wählt den Vorschlag oder ersetzt einen vorläufigen USB-Pfad durch den passenden festen Gerätenamen. Wenn ein gespeicherter Anschluss fehlt, bleibt der Pfad erhalten. Über das Kreissymbol aktualisierst du die Liste. **Speichern** öffnet keine Verbindung.
 
-Bei einem neuen GRBL-Profil ohne Messdaten bietet die USB-Steuerung **USB-Profil auslesen** an. Name, Anschluss, Baudrate und Notizen kannst du noch vor dem Speichern zur [Prüfung vor Ort](usb-steuerung.md) mitnehmen. Modell und Leistung können einen Vorschlag für die Auswahl liefern. Gleiche die Angaben mit dem Typenschild ab. Bei einem erkannten Gerätewechsel musst du die Auswahl und die Trennung von Motoren und Laser erneut prüfen. Das Ergebnis enthält unter anderem die Firmware, den Verfahrweg und die PWM-Skala. Prüfe Modell, Lasermodul und nutzbare Fläche selbst. Unter **Maschinenprofile → Weitere Aktionen** findest du unter anderem den Profilverlauf und den Export.
+Bei einem neuen GRBL-Profil ohne Messdaten bietet die USB-Steuerung **USB-Profil auslesen** an. Name, Anschluss, Baudrate, vorhandene Maße, Modul und Notizen kannst du noch vor dem Speichern zur [Prüfung vor Ort](usb-steuerung.md) mitnehmen. Modell und Leistung können einen Vorschlag für die Auswahl liefern. Gleiche die Angaben mit dem Typenschild ab. Bei einem erkannten Gerätewechsel musst du die Auswahl und die Trennung von Motoren und Laser erneut prüfen. Das Ergebnis enthält unter anderem die Firmware, den Verfahrweg und die PWM-Skala. Prüfe Modell, Lasermodul und nutzbare Fläche selbst. Unter **Maschinenprofile → Weitere Aktionen** findest du unter anderem den Profilverlauf und den Export.
 
 ![Laser im Beispielprofil bearbeiten](../screenshots/edit-laser-de.png)
 
@@ -73,6 +75,10 @@ Wenn der Browser keine Zwischenkopie sichern kann, speichere das Projekt auf dem
 **Projekt öffnen → Projekt herunterladen** speichert einen ungesicherten Entwurf als `.openlaserpi.json` auf deinem Gerät. Schließe vorher einen offenen Pfad ab. Auf kleinen Handys findest du **Projekt herunterladen**, **Kopie speichern** und **Ansicht und Raster** unter **Mehr** (…). Die Kopie auf dem Pi ändert sich durch den Download nicht.
 
 ## Ein anderes Projekt öffnen
+
+**Ein Motiv übernehmen** geht direkt in Studio. Markiere es und tippe bei den Objekten auf **Auswahl kopieren**. Öffne über den Ordner ein anderes Projekt und wähle **Einfügen**. Am Mac geht das auch mit ⌘C, ⌘O und ⌘V. Das Motiv behält seine Größe. Die neuen Ebenen beginnen mit 0 % Leistung. Wähle eine passende Vorlage. Einmal **Rückgängig** entfernt die gesamte Auswahl wieder.
+
+Für eine zweite Ausführung in der aktuellen Zeichnung sucht **Duplizieren** freien Platz. Auch ausgeblendete Objekte und der eingestellte Rand zählen. Das X neben **Einfügen** leert die Studio-Zwischenablage. Sie gilt nur in diesem Tab bis zum Abmelden oder Neuladen.
 
 Klicke in Studio auf den Ordner neben dem Projektnamen oder drücke außerhalb eines Eingabefelds **⌘O** am Mac bzw. **Strg+O** unter Windows oder Linux. Wähle das Bild aus oder tippe einen Teil des Namens ein. Bei einem einzigen Treffer reicht Enter. Mit der Pfeiltaste nach unten gelangst du zum ersten verfügbaren Eintrag. Esc bringt dich zurück zur Zeichnung.
 
@@ -305,6 +311,10 @@ Unter **Rechteck** gibst du die untere linke Ecke, Breite und Höhe an. Der gest
 ![Rechteck mit versetztem Werkstücknullpunkt in der Simulation](../screenshots/travel-de.png)
 
 ## Eigene Vorlagen für Holz und andere Materialien
+
+Ziehe am Leistungsregler, um die Prozentzahl und den PWM-Sollwert zu sehen. Loslassen übernimmt die Änderung. Einmal **Rückgängig** stellt den vorherigen Wert wieder her. Richtung und Fahrwegoptimierung findest du unter **Pfadoptionen**.
+
+Mit **Auf Ebene verschieben → Neue Ebene mit 0 % Leistung** kannst du Bilder oder Vektoren ohne eigene Objektwerte getrennt bearbeiten. Liegen beide Arten auf einer Ebene, verschiebt **Bilder und Pfade trennen** nur die unpassenden Objekte. Prüfe danach die Reihenfolge und wähle die Vorlage für die neue Ebene.
 
 Schon eine passende Vorlage gespeichert? Wähle **Materialien → Neuer Entwurf** direkt neben deiner Vorlage. So startest du mit deinen Werten, und der vorherige Entwurf bleibt in diesem Tab erhalten. Eine Bildvorlage gilt nur für das erste Bild auf der leeren Ebene.
 

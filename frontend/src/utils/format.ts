@@ -4,6 +4,14 @@ export function duration(seconds?: number | null) {
     .map((n) => n.toString().padStart(2, '0'))
     .join(':')
 }
+export function formatUptime(seconds: number | null | undefined, language: string) {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return '—'
+  const days = Math.floor(seconds / 86400)
+  if (days < 1) return duration(seconds)
+  const unit = new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' })
+  return unit.format(days) + ' · ' + duration(seconds % 86400)
+}
+
 export const stamp = (n: number, language: string) =>
   new Date(n * 1000).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
 

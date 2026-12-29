@@ -416,7 +416,11 @@ def test_inventory_rejects_bad_or_ambiguous_devices_and_expired_selection(statio
     c, payload, calls, _ = station
     for devices in ([PORT, PORT], [dict(PORT, usb="?")], [dict(PORT, device="/dev/not-serial")]):
         monkeypatch.setattr("openlaserpi.api.usb.ports", lambda items=devices: items)
-        assert not catalog(c, payload)["ports"]
+        listing = catalog(c, payload)
+        assert not listing["ports"]
+        reason = "duplicate" if len(devices) == 2 else "unsupported"
+        assert listing["exclusions"][reason] == len(devices)
+        assert not any(d["path"] in str(listing) for d in devices)
     for change in ({"instance": "X" * 128}, {"epoch": -1}, {"epoch": 999}):
         resp = c.get(
             API + "inventory", params={k: payload[k] for k in ("instance", "epoch")} | change
@@ -460,6 +464,7 @@ def test_survey_separates_illustrative_dimensions_from_the_controller(
     ).json()
     assert data["settings"]["130"] == 400 and data["settings"]["131"] == 410
     assert data["home"] == ([0.0, 0.0] if changed == "ok" else None)
+    assert data.get("settingIssues") == ({"laser": [32]} if changed == "mode" else None)
     assert (
         data["issue"]
         == {"mode": "usbSettings", "radio": "espRadio", "scale": "espFullPower", "ok": None}[

@@ -70,6 +70,9 @@ def test_reference_inventory_is_local_and_non_authoritative(client, monkeypatch)
     monkeypatch.setattr("urllib.request.urlopen", forbidden)
     assert (PROFILES / "references/sculpfun-s30.json").is_file()
     assert references()
+    hints = client.get("/api/machine/labels").json()
+    assert {"manufacturer": "SCULPFUN", "model": "S30", "watts": 5} in hints
+    assert all(set(label) == {"manufacturer", "model", "watts"} for label in hints)
     result = client.get(SIM).json()
     assert result["revision"] == 1
     assert [(f["watts"], f["width"], f["height"]) for f in result["frames"]] == [
@@ -283,6 +286,7 @@ def test_require_admin_session(client, role):
     guest = {"name": "Test", "password": secrets.token_urlsafe(16)}
     client.post("/api/users", json={**guest, "role": role})
     sign_in(client, guest)
+    assert client.get("/api/machine/labels").status_code == 403
     assert client.get(SIM).status_code == 403
     assert client.post(SIM, json=draft()).status_code == 403
 

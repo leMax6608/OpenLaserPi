@@ -38,6 +38,14 @@ Die Diagnose zeigt vor der Bestätigung die serverseitig festgelegte Folge an. G
 
 ## Unerwartete Controller-Antwort
 
+Wenn der kurze Statustest Daten empfängt, achte auf Hinweise zu Position und Vorschub. Eine ESP32-Startmeldung kann zum [separaten Statusformat](../hardware/grbl-esp32.md#isolated-status-check) gehören. Sie beweist weder das genaue Modell noch die Eignung zur Steuerung.
+
+Meldet die Profilprüfung mehrere Abweichungen, zeigt sie die betroffenen GRBL-Nummern. Die Werte stammen aus dem letzten Lesevorgang. Vergleiche sie vor Ort mit dem richtigen Handbuch und dem Profil. Übertrage keine Werte aus dem Beispielbild in die Firmware.
+
+![Beispiel mit vier absichtlich widersprüchlichen Werten im virtuellen USB-Test](../screenshots/usb-settings-de.png)
+
+Nach einem Gerätewechsel prüfst du den Anschluss neu. Bei einem vorübergehenden Fehler der Geräteliste bleibt die Eingabe im Dialog erhalten. **Erneut versuchen** lädt nur die Geräteliste. Die Freigabe zum Auslesen gilt immer für einen einzigen Versuch.
+
 Lies zuerst die fett markierte Meldung in der USB-Diagnose und den Prüfschritt darunter. **Zuvor empfangen** zeigt die Antwortgruppen, die in diesem Versuch schon vorlagen. Wenn etwa der Status und die Firmware gelesen wurden, aber die Einstellungen fehlschlagen, musst du keinen zweiten Statustest starten.
 
 - Bei **Statusabfrage (?)** beachte den Hinweis zu Positionswerten, Achsen, Versatz oder Vorschub. Vergleiche das Protokoll mit dem Handbuch der eingebauten Platine.

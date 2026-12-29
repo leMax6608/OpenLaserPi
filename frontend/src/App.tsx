@@ -1,6 +1,6 @@
 import { preference, remember } from './utils/preferences'
-import { ViewBoundary } from './components/ViewBoundary'
-import type { StudioMemory } from './features/studio/drafts'
+import { ReloadAction, ViewBoundary } from './components/ViewBoundary'
+import { needsSave, type StudioMemory } from './features/studio/drafts'
 import type { Intake } from './features/studio/intake'
 import type { Preparation } from './features/preparation'
 import { hasFiles } from './features/openFile'
@@ -134,16 +134,18 @@ function Shell({
   const [jobFilters, setJobFilters] = useState<JobFilters>()
   // Never put preflight receipts in a URL, browser history or storage.
   const [prepared, stage] = useState<Preparation>()
+  const [unsafeDrawing, protectDrawing] = useState(false)
   const [studioPath, rememberStudio] = useState('workspace')
   const entering = useRef<Intake | null>(null)
   const lastStudio = useRef<StudioMemory['last']['current']>(null)
+  const clipboard = useRef<StudioMemory['clipboard']['current']>(null)
   const studio = useMemo(
-    () => ({ path: studioPath, remember: rememberStudio, last: lastStudio, entering }),
+    () => ({ path: studioPath, remember: rememberStudio, last: lastStudio, entering, clipboard }),
     [studioPath],
   )
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
-      if (!lastStudio.current?.volatile) return
+      if (!needsSave(lastStudio.current)) return
       event.preventDefault()
       event.returnValue = true
     }
@@ -170,7 +172,18 @@ function Shell({
   }, [])
   const admin = user.role === 'admin',
     canOperate = user.role !== 'monitor'
-  const notify = useCallback((text: string, error = false) => setNotice({ text, error }), [])
+  // Keep the first save in this editor, but do not let an old view's
+  // delayed success cover the next page. Faults still reach the operator.
+  const currentView = useRef(view)
+  useLayoutEffect(() => {
+    currentView.current = view
+  }, [view])
+  const notify = useCallback(
+    (text: string, error = false) => {
+      if (error || currentView.current === view) setNotice({ text, error })
+    },
+    [view],
+  )
   const dismissSuccess = useCallback(
     () => setNotice((current) => (current?.error ? current : undefined)),
     [],
@@ -197,6 +210,7 @@ function Shell({
   useEffect(() => {
     const change = () => {
       const destination = route()
+      dismissSuccess()
       if (destination.split('/')[0] !== 'jobs') setJobFilters(undefined)
       if (entering.current?.path !== destination) entering.current = null
       stage((current) => (current && destination === 'jobs/' + current.id ? current : undefined))
@@ -206,7 +220,7 @@ function Shell({
     }
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
-  }, [])
+  }, [dismissSuccess])
   useLayoutEffect(() => {
     if (!view) return
     content.current?.focus({ preventScroll: true })
@@ -333,7 +347,9 @@ function Shell({
   }
   const exit = () => {
     if (leaving) return
-    if ((m.usb?.active && m.usb.owned) || lastStudio.current?.volatile) {
+    const unsafe = needsSave(lastStudio.current)
+    protectDrawing(unsafe)
+    if ((m.usb?.active && m.usb.owned) || unsafe) {
       toggle(false)
       askToLeave(true)
     } else void signOut()
@@ -362,6 +378,8 @@ function Shell({
         jobFilters,
         setJobFilters,
         studio,
+        unsafeDrawing,
+        protectDrawing,
         savedProject,
         refresh,
         logout: exit,
@@ -527,10 +545,12 @@ function Shell({
             )}
             {online && loadedWeb && status.host.webBuild && status.host.webBuild !== loadedWeb && (
               <Notice tone="info">
-                {t('webReload')}
-                {!m.job && !m.usb?.active && !m.usb?.uncertain && (
-                  <Button onClick={() => location.reload()}>{t('reloadPage')}</Button>
-                )}
+                {t(unsafeDrawing ? 'webSaveFirst' : 'webReload')}
+                {!m.job &&
+                  !m.usb?.active &&
+                  !m.usb?.uncertain &&
+                  !m.fault &&
+                  ['idle', 'disconnected'].includes(m.state) && <ReloadAction />}
               </Notice>
             )}
           </div>
@@ -561,7 +581,7 @@ function Shell({
                   {t(moving ? 'usbSignOutLive' : 'usbSignOut')}
                 </Notice>
               )}
-              {lastStudio.current?.volatile && <Notice>{t('studioLeaveRisk')}</Notice>}
+              {unsafeDrawing && <Notice>{t('studioLeaveRisk')}</Notice>}
               <div className="row between">
                 <Button onClick={() => askToLeave(false)}>{t('cancel')}</Button>
                 <Button
@@ -686,7 +706,7 @@ export default function App() {
           )}
         </main>
       ) : user ? (
-        <Shell user={user} setUser={setUser} logout={logout} />
+        <Shell key={user.id} user={user} setUser={setUser} logout={logout} />
       ) : (
         <Welcome setup={setup} signedIn={signedIn} />
       )}

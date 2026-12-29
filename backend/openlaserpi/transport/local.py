@@ -14,7 +14,7 @@ from openlaserpi.safety.commission import Installation, installed
 from openlaserpi.safety.gate import Gate, LocalEnable
 from openlaserpi.safety.inputs import Lines
 from openlaserpi.safety.local_key import Keyboard, LocalKey
-from openlaserpi.transport.serial import ports
+from openlaserpi.transport.serial import acquiring_port, ports
 
 
 def local_enable(record: Installation) -> LocalEnable:
@@ -41,12 +41,13 @@ def attach(profile: Profile, expected: dict[str, str]) -> serial.Serial:
         409,
     )
     path = Path(expected["device"])
-    info = path.lstat()
-    check(
-        stat.S_ISCHR(info.st_mode) and Path(profile.port).resolve(strict=True) == path,
-        "serialReview",
-        409,
-    )
+    with acquiring_port():
+        info = path.lstat()
+        check(
+            stat.S_ISCHR(info.st_mode) and Path(profile.port).resolve(strict=True) == path,
+            "serialReview",
+            409,
+        )
     link = serial.Serial(
         port=None, baudrate=profile.baud, timeout=0.012, write_timeout=0.1, exclusive=True
     )
@@ -56,8 +57,9 @@ def attach(profile: Profile, expected: dict[str, str]) -> serial.Serial:
         link.dtr = False
         link.rts = False
         link.port = str(path)
-        link.open()
-        fcntl.ioctl(link.fileno(), termios.TIOCEXCL)
+        with acquiring_port():
+            link.open()
+            fcntl.ioctl(link.fileno(), termios.TIOCEXCL)
         opened = os.fstat(link.fileno())
         check(
             (info.st_dev, info.st_ino, info.st_rdev)

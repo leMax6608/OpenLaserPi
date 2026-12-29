@@ -10,7 +10,12 @@ export type Frame = {
   url: string
 }
 export type PortChoice = { path: string; description: string; ticket: string }
+export type SurveyProposal = Pick<
+  Profile,
+  'name' | 'notes' | 'variant' | 'module' | 'watts' | 'width' | 'height' | 'baud' | 'port'
+>
 export type Inventory = {
+  exclusions?: { duplicate: number; unsupported: number; overflow: number }
   generation: string
   ports: PortChoice[]
   frames: Frame[]
@@ -24,6 +29,7 @@ export type Survey = {
   position: number[]
   home: number[] | null
   issue: string | null
+  settingIssues?: unknown
 }
 export interface Label {
   name: string
@@ -145,9 +151,9 @@ export function draftProfile(
   return { profile, valid, notes, area, error: measured ? error : null, needsLimits }
 }
 
-// Nameplate data may already be present. Keep calibrated geometry, controller
-// settings and reviewed capabilities on the copy-only path.
-export function unmeasured(p: Profile) {
+// User-entered dimensions remain proposals until reviewed. A known origin,
+// controller configuration or enabled capability still requires a separate copy.
+export function canCompleteFromRead(p: Profile) {
   return (
     p.protocol === 'grbl' &&
     p.axes === 'XY' &&
@@ -155,8 +161,6 @@ export function unmeasured(p: Profile) {
     p.xDirection === 1 &&
     p.yDirection === 1 &&
     !p.firmware &&
-    p.width == null &&
-    p.height == null &&
     p.maxFeed == null &&
     p.maxPower == null &&
     p.zTravel == null &&

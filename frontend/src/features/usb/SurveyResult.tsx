@@ -1,3 +1,4 @@
+import { plainNumber } from '../../utils/numbers'
 import { useId, useState } from 'react'
 import { Check, ExternalLink } from 'lucide-react'
 import type { Profile } from '../../api/types'
@@ -6,13 +7,15 @@ import { useLang } from '../../locales'
 import { Button, Field, KeyValue, Notice } from '../../components/ui'
 import {
   draftProfile,
-  unmeasured,
+  canCompleteFromRead,
   labelFor,
   labelFields,
   type Inventory,
+  type SurveyProposal,
   type Survey,
   type Measurements,
 } from './survey'
+import { SettingIssues } from './SettingIssues'
 import { ReviewJump } from './ReviewJump'
 
 const blank: Measurements = {
@@ -84,7 +87,12 @@ function Findings({ report: r }: { report: Survey }) {
       </details>
       {r.issue ? (
         <Notice tone="error" alert>
-          {t('error.' + r.issue)}
+          {t(
+            r.settingIssues && (r.issue === 'usbSettings' || r.issue === 'reportIncomplete')
+              ? 'usbReviewSettings'
+              : 'error.' + r.issue,
+          )}
+          <SettingIssues issues={r.settingIssues} settings={s} />
         </Notice>
       ) : !s[22] ? (
         <Notice>{t('surveyNoHome')}</Notice>
@@ -102,23 +110,30 @@ export function SurveyResult({
   busy,
   back,
   save,
+  changed,
+  unavailable,
+  retry,
 }: {
-  proposal?: Pick<Profile, 'name' | 'notes'>
+  proposal?: SurveyProposal
   report: Survey
   inventory: Inventory
   port: string
   baud: number
   busy: boolean
   back: () => void
+  changed: boolean
+  unavailable: boolean
+  retry: () => void
   save: (profile: Profile, update: boolean) => void
 }) {
-  const { t, decimal } = useLang()
+  const { t, decimal, language } = useLang()
   const {
     status: {
-      machine: { profile, profileBuiltin },
+      machine: { profile: stored, profileBuiltin },
     },
   } = useApp()
-  const completable = profileBuiltin === false && unmeasured(profile)
+  const profile = { ...stored, ...proposal }
+  const completable = profileBuiltin === false && canCompleteFromRead(stored)
   const suggested = inventory.frames.filter(
     (frame) =>
       profile.watts === frame.watts &&
@@ -139,7 +154,23 @@ export function SurveyResult({
     return completable ? { ...initial, name: workingName } : initial
   }
   const [label, edit] = useState(() => defaults(id))
-  const [values, set] = useState(blank)
+  function measurements(model: string) {
+    const source = inventory.frames.find((f) => f.id === model)
+    if (
+      !completable ||
+      (source &&
+        (source.name.toLowerCase() !== profile.model.trim().toLowerCase() ||
+          (profile.watts != null && profile.watts !== source.watts)))
+    )
+      return blank
+    return {
+      ...blank,
+      width: profile.width == null ? '' : plainNumber(profile.width, language),
+      height: profile.height == null ? '' : plainNumber(profile.height, language),
+    }
+  }
+  const [values, set] = useState(() => measurements(id))
+  const initial = measurements(id)
   const frame = inventory.frames.find((f) => f.id === id)
   const draft = draftProfile(report, label, values, port, baud, frame)
 
@@ -162,7 +193,7 @@ export function SurveyResult({
     completable && label.name === workingName
       ? labelFor({ ...profile, name: workingName }, frame).name
       : label.name
-  const enabled = !!id && draft.valid && !busy
+  const enabled = !!id && draft.valid && !busy && !changed && !unavailable
   const invalid = (key: string) =>
     draft.notes.some((n) => n.field === key && n.reason === 'invalid')
 
@@ -178,7 +209,7 @@ export function SurveyResult({
 
   return (
     <div className="survey-result">
-      <div className="survey-content stack">
+      <div className="survey-content stack" inert={busy}>
         <section className="stack small-gap" aria-label={t('surveyStatus')}>
           <div className="row wrap survey-info">
             <h3>{t('surveyStatus')}</h3>
@@ -201,7 +232,7 @@ export function SurveyResult({
                       const value = e.target.value
                       select(value)
                       edit(defaults(value))
-                      set(blank)
+                      set(measurements(value))
                     }}
                   >
                     <option value="">{t('select')}</option>
@@ -235,6 +266,9 @@ export function SurveyResult({
               <>
                 <section className="stack small-gap">
                   <h3>{t('surveySize')}</h3>
+                  {(initial.width || initial.height) && (
+                    <small className="nameplate-match">{t('surveyOwnMeasurements')}</small>
+                  )}
                   <small>{t(frame ? 'surveyGuide' : 'surveyOwn')}</small>
                   <div className="survey-measures">
                     {(['width', 'height'] as const).map((k) => (
@@ -335,7 +369,18 @@ export function SurveyResult({
       <div className="survey-footer">
         {!report.issue && (
           <div role="status" id={hint}>
-            {missing ? (
+            {changed ? (
+              <Notice alert tone="error">
+                {t('surveyListStale')}
+              </Notice>
+            ) : unavailable ? (
+              <Notice alert>
+                {t('usbListFailed')}{' '}
+                <Button disabled={busy} onClick={retry}>
+                  {t('retry')}
+                </Button>
+              </Notice>
+            ) : missing ? (
               <ReviewJump field={missing} label={prompt} disabled={busy} />
             ) : (
               <div className="survey-ready">
@@ -353,7 +398,7 @@ export function SurveyResult({
           <Button disabled={busy} onClick={back}>
             {t('back')}
           </Button>
-          {!report.issue && !!id && (
+          {!report.issue && !changed && !!id && (
             <>
               <Button
                 variant={completable ? 'secondary' : 'primary'}

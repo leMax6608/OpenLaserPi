@@ -121,6 +121,7 @@ test.describe('A contradictory status frame', () => {
     const warning = page.getByRole('alert').filter({ hasText: 'Idle' })
     await expect(warning).toContainText('aktives Zubehör')
     await expect(warning).toContainText('Ein Eingang war aktiv')
+    await expect(page.locator('.usb-read-status')).toContainText('Maschinenposition (MPos)')
     await page.getByText('Empfangene Statusfelder').click()
     await expect(page.getByText('In dieser Abfrage nicht enthalten')).toBeVisible()
     await expect(page.getByText('WPos', { exact: true })).toBeVisible()
