@@ -56,6 +56,7 @@ class PreviewStamp(Model):
 
 
 class Queue(Model):
+    reuse: StrictBool = False
     preview: PreviewStamp | None = None
     review: ExportReview | None = None
     file: str = Field(max_length=64)
@@ -272,11 +273,15 @@ async def jobs(
 @router.post("/jobs")
 async def queue(request: Request, who: Operator, data: Queue):
     svc = request.app.state.service
-    check(data.review is None or data.preview is not None, "exportPreview", 409)
+    check(
+        (data.review is None and not data.reuse) or data.preview is not None, "exportPreview", 409
+    )
     if stamp := data.preview:
         check(stamp.instance == svc.instance and stamp.epoch == svc.machine.epoch, "expired", 409)
         check(stamp.revision == svc.library.file(data.file)["revision"], "conflict", 409)
-    return svc.jobs.queue(data.file, who.id, data.material, data.project, data.review)
+    return svc.jobs.queue(
+        data.file, who.id, data.material, data.project, data.review, reuse=data.reuse
+    )
 
 
 @router.get("/jobs/{key}")

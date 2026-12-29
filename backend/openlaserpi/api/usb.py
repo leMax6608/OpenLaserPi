@@ -120,9 +120,27 @@ async def plan(data: Plan, who: Operator, request: Request):
     svc: Service = request.app.state.service
     data.verify(svc)
     emitting = False
+    summary = None
     if data.action in ("start", "frame"):
         approval = svc.jobs.reviewed(data.job, data.approval, who)
         emitting = approval.emitting and data.action == "start"
+        # Show the exact checked program at local confirmation. A frame follows
+        # only the bounds, with the output disabled and its own travel timing.
+        program = approval.program
+        if not program:
+            raise Problem("integrity", 409)
+        row = svc.jobs.job(data.job)
+        program.require(approval.ctx, row["hash"], row["total"], approval.emitting)
+        summary = {
+            "id": data.job,
+            "name": row["name"],
+            "material": row["metadata"].get("material", ""),
+            "hash": program.checksum,
+            "frameBounds": program.frame,
+            "maxPower": program.peak_pwm if data.action == "start" else 0,
+            "ceiling": program.context.power,
+            "seconds": program.seconds if data.action == "start" else None,
+        }
     else:
         check(not data.job and not data.approval, "invalid")
     review = svc.machine.usb.plan(
@@ -136,6 +154,7 @@ async def plan(data: Plan, who: Operator, request: Request):
         "emitting": review.emitting,
         "action": review.action,
         "requestId": review.reference,
+        **({"jobSummary": summary} if summary is not None else {}),
     }
 
 

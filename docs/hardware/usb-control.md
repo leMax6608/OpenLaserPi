@@ -50,6 +50,10 @@ A completed isolated frame is only one prerequisite. Independently verify all pr
 
 Use [Studio](../getting-started/studio.md) or an [accepted exported program](../configuration/gcode.md). Verify material settings and clearance, then review the entire program. Each frame, start and authorized normal resume needs its own request and local authorization. A job never starts the next queued file. Remain physically present throughout.
 
+**Review start** and **Review frame** open a local confirmation. Compare the job name, material, size and peak PWM with the workpiece. For a frame, check the approach and the zero output target. Confirm presence, the work area and protections here, then use the independent local input and the final button. Leaving the tab or navigating to another view, including with Back, dismisses a pending request. Returning requires a fresh review. Navigation cannot stop a submitted operation.
+
+![Local start request using a virtual USB fixture](../screenshots/usb-review.png)
+
 **Treat a fault as an unknown physical state.** Use independent emergency protection and the approved local response procedure. Esc on the dedicated keyboard or a software abort only requests a stop. A disconnected machine can still move or emit. After independent isolation, inspect the cause, source line and USB log before acknowledging the fault. Recovery never unlocks the controller or resumes a job.
 
 ## Local access lifecycle

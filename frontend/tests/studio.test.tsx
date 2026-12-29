@@ -25,7 +25,7 @@ import {
   toggleGroup,
 } from '../src/features/studio/model'
 import type { Preview, Profile } from '../src/api/types'
-import { JobFacts } from '../src/components/Toolpath'
+import { JobFacts } from '../src/components/JobFacts'
 
 afterEach(cleanup)
 

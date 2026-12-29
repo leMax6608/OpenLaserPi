@@ -209,12 +209,19 @@
 }
 .quick-values {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 9px;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.92fr);
+  gap: 6px;
 }
 .quick-values .field {
   min-width: 0;
-  font-size: 0.82rem;
+  justify-content: flex-end;
+}
+.quick-values .field > span {
+  font-size: 0.83rem;
+  overflow-wrap: anywhere;
+}
+.quick-values .field input {
+  padding-inline: 7px;
 }
 .quick-values input {
   font-variant-numeric: tabular-nums;
@@ -245,4 +252,80 @@
   .stock-single .form-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.stock-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 6px;
+}
+.stock-toolbar .quick-stock,
+.stock-toolbar .remember-material {
+  padding-inline: 8px;
+  min-width: 0;
+  gap: 5px;
+  font-size: 0.9rem;
+}
+.stock-toolbar .remember-material {
+  color: var(--accent-strong);
+}
+.stock-toolbar .quick-stock span:first-of-type {
+  min-width: 0;
+}
+.quick-stock small {
+  font-size: 0.8rem;
+}
+.quick-stock:has(small) {
+  flex-wrap: wrap;
+}
+.quick-favorite .favorite-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 9px;
+}
+.stock-toolbar .quick-stock svg,
+.quick-favorite svg {
+  flex-shrink: 0;
+}
+.quick-layer .quick-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.quick-extras .check {
+  font-size: 0.87rem;
+  min-height: 28px;
+  align-items: center;
+}
+.quick-layer .quick-favorite {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 7px 9px;
+  background: var(--panel);
+  border-radius: 6px;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.quick-layer .quick-favorite:hover:enabled {
+  background: var(--hover);
+}
+.quick-favorite small {
+  display: block;
+  margin-top: 2px;
+}
+.quick-favorite svg {
+  color: var(--accent-strong);
+}
+
+.quick-favorite .favorite-action {
+  font-size: 0.83rem;
+  color: var(--accent-strong);
 }

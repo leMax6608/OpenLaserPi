@@ -11,7 +11,8 @@ import { useLang } from '../../locales'
 import type { Layer, Process, Recipe } from './model'
 import { compatible, newProcess, operationName, pwmTarget } from './model'
 import {
-  blankChoice,
+  processChoice,
+  fitsArtwork,
   convertSpeed,
   numeric,
   quickRecipe,
@@ -130,12 +131,14 @@ function Parameters({
 }
 
 export function MaterialSet({
+  fromLayer = false,
   rows,
   layer,
   kind,
   close,
   done,
 }: {
+  fromLayer?: boolean
   rows: Entry<Recipe>[]
   layer?: Layer
   kind?: Artwork
@@ -156,10 +159,13 @@ export function MaterialSet({
     instance,
   })
   const profile = target.profile
-  const [category, material] = useState(''),
-    [variant, grade] = useState(''),
-    [thickness, measure] = useState('')
-  const [supplier, company] = useState(''),
+  const currentStock = fromLayer && layer ? layer[layer.process].stock : undefined
+  const [category, material] = useState(currentStock?.category ?? ''),
+    [variant, grade] = useState(currentStock?.variant ?? ''),
+    [thickness, measure] = useState(
+      currentStock ? stockNumber(currentStock.thickness, language) : '',
+    )
+  const [supplier, company] = useState(currentStock?.supplier ?? ''),
     [notes, note] = useState('')
   const image = kind === 'image'
   const engraving = image
@@ -170,8 +176,20 @@ export function MaterialSet({
       ? undefined
       : layer?.engrave
   const [mode, activate] = useState<Family>(image ? 'engrave' : (layer?.process ?? 'cut'))
-  const [cut, cutSettings] = useState(() => blankChoice(mode === 'cut')),
-    [engrave, engraveSettings] = useState(() => blankChoice(mode === 'engrave'))
+  function source(family: Family) {
+    if (!fromLayer || !layer) return
+    const process = layer[family]
+    if (
+      !fitsArtwork(kind ?? 'empty', process.operation) ||
+      !compatible(process, profile, target.key, target.revision)
+    )
+      return
+    return process
+  }
+  const [cut, cutSettings] = useState(() => processChoice(source('cut'), mode === 'cut', language)),
+    [engrave, engraveSettings] = useState(() =>
+      processChoice(source('engrave'), mode === 'engrave', language),
+    )
   const [personal, visibility] = useState(true)
   const [favorite, star] = useState(false),
     [busy, working] = useState(false)
@@ -210,6 +228,7 @@ export function MaterialSet({
         t,
         target.revision,
         engraving,
+        source(key),
       ),
       personal,
     }))
@@ -244,7 +263,12 @@ export function MaterialSet({
     working(false)
   }
   return (
-    <Modal title={t('stockSetTitle')} close={close} wide requireAction={busy}>
+    <Modal
+      title={t(fromLayer ? 'stockRemember' : 'stockSetTitle')}
+      close={close}
+      wide
+      requireAction={busy}
+    >
       <form
         noValidate
         className="stack"
@@ -254,7 +278,7 @@ export function MaterialSet({
         }}
       >
         <div>
-          <p>{image ? t('stockImageOnly') : t('stockHelp')}</p>
+          <p>{fromLayer ? t('stockRememberHelp') : image ? t('stockImageOnly') : t('stockHelp')}</p>
           {layer && <b>{t('stockApplyLayer', { name: layer.name })} · </b>}
           <small>
             {t('profile')} · {profile.name}

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useReviewWindow } from './useReviewWindow'
+import { useRef, useState } from 'react'
 import { ApiError, post } from '../api/http'
 import type { Job } from '../api/types'
 import { useApp } from '../components/context'
@@ -21,13 +22,7 @@ export function useJobReview() {
   } = useApp()
   const [pending, setPending] = useState<string>()
   const lock = useRef(false)
-  const mounted = useRef(false)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
+  const beginReview = useReviewWindow()
   const ready =
     online && canOperate && readyForWork(machine) && (machine.simulation || !!machine.usb?.owned)
 
@@ -36,13 +31,15 @@ export function useJobReview() {
     const queued = original.state === 'queued'
     if (queued ? !check : !canRepeat(original)) return
     const origin = { instance, epoch: machine.epoch }
+    const current = beginReview()
+    if (!current()) return
     lock.current = true
     setPending(original.id)
     void action(async () => {
       const job = queued
         ? original
         : await post<Job>('/jobs/' + original.id + '/repeat', check ? origin : undefined)
-      if (!mounted.current) return
+      if (!current()) return
       const result: Preparation = { id: job.id, hash: original.hash }
       if (job.hash !== original.hash) throw new ApiError('conflict')
       if (check) {
@@ -52,10 +49,10 @@ export function useJobReview() {
           result.error = error
         }
       }
-      if (mounted.current) navigate('jobs/' + job.id, check ? result : undefined)
+      if (current()) navigate('jobs/' + job.id, check ? result : undefined)
     }).finally(() => {
       lock.current = false
-      if (mounted.current) setPending(undefined)
+      setPending(undefined)
     })
   }
   return { prepare, pending, ready }

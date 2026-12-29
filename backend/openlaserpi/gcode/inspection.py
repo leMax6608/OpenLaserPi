@@ -28,6 +28,7 @@ class CheckedProgram:
     bounds: Box
     marks: Box | None
     frame: Box
+    peak_pwm: float
 
     def __post_init__(self, issuer: object) -> None:
         # Keep construction confined to the completed parser pass. This is
@@ -69,5 +70,6 @@ def inspect_program(
         tuple(report["bounds"]),
         tuple(report["markBounds"]) if report["markBounds"] else None,
         tuple(report["frameBounds"]),
+        report["maxPower"],
     )
     return result, report

@@ -9,6 +9,7 @@ import {
   fitsArtwork,
   stockPatch,
   blankChoice,
+  processChoice,
   convertSpeed,
   changedSettings,
   matchesMaterial,
@@ -299,5 +300,73 @@ describe('Direct Studio material selection', () => {
       quickRecipe('cut', stock, choice, profile, 'simulator', false, '', 'de', t, 3, original)
         .settings.operation,
     ).toBe('cut')
+  })
+})
+
+describe('remembering the current layer in the material library', () => {
+  it.each(['cut', 'line', 'fill', 'raster'] as const)(
+    'copies %s values including the less common settings without relabeling the original',
+    (operation) => {
+      const data = {
+        ...newProcess(operation),
+        preset: 'Original',
+        stock: { ...stock, id: 'original', revision: 4 },
+        power: 9.75,
+        speed: 12.5,
+        unit: 'mm/s' as const,
+        air: true,
+        passes: 4,
+        direction: 'reverse' as const,
+        optimize: true,
+        interval: 0.14,
+        mode: 'threshold' as const,
+        threshold: 170,
+        invert: true,
+      }
+      const fields = processChoice(data, true, 'de')
+      expect(fields).toEqual({
+        active: true,
+        speed: '12,5',
+        unit: 'mm/s',
+        power: '9,75',
+        passes: '4',
+        air: true,
+      })
+      const saved = quickRecipe(
+        operation === 'cut' ? 'cut' : 'engrave',
+        stock,
+        fields,
+        profile,
+        'simulator',
+        true,
+        '',
+        'de',
+        t,
+        3,
+        data,
+        data,
+      )
+      expect(saved.settings).toEqual({
+        ...data,
+        protocol: profile.protocol,
+        module: profile.module,
+        profileId: 'simulator',
+        profileRevision: 3,
+        preset: '',
+        stock: null,
+      })
+      expect(saved.personal).toBe(true)
+      expect(saved.status).toBe('untested')
+      saved.settings.speed = 1
+      expect(data.speed).toBe(12.5)
+      expect(data.stock.id).toBe('original')
+    },
+  )
+  it('leaves unavailable processes blank and retains the opt-in state', () => {
+    expect(processChoice(undefined, true, 'de')).toEqual(blankChoice(true))
+    expect(processChoice(single.settings, false, 'en')).toMatchObject({
+      active: false,
+      power: '9.5',
+    })
   })
 })

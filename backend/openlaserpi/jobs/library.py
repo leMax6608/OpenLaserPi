@@ -169,6 +169,19 @@ class Library:
             self.verify(key)
         return Intake(key, size, kind, encoded, body, digest(body) if body else None)
 
+    def generated(self, owner: str, folder: str, program: str, design: str, metadata: str):
+        """Never fold unrelated uploads, moved files or another user's work into a Studio review."""
+        return self.db.one(
+            f"""SELECT {VISIBLE} FROM files WHERE owner=? AND folder=? AND revision=1
+            AND kind='gcode' AND hash=? AND design_hash=? AND source=?
+            ORDER BY created DESC, rowid DESC LIMIT 1""",
+            owner,
+            folder,
+            program,
+            design,
+            metadata,
+        )
+
     async def add(
         self,
         name: str,
@@ -179,8 +192,25 @@ class Library:
         validate: Callable[[], None] | None = None,
         *,
         keep: bool = False,
+        reviewed: tuple[str, str] | None = None,
     ) -> dict[str, Any]:
         self.target(name, folder)
+        if reviewed:
+            # Hashes are recomputed by the server's compiler for this exact
+            # request. Avoid staging another SD-card copy on a repeat review.
+            assert source and validate
+            program, design = reviewed
+            metadata = compact_json({k: v for k, v in source.items() if k != "design"})
+            match = (who.id, folder, program, design, metadata)
+            if existing := self.generated(*match):
+                body = self.db.get("SELECT body FROM designs WHERE hash=?", design)["body"]
+                await finish(asyncio.to_thread(self.verify, program))
+                check(await asyncio.to_thread(digest, body) == design, "integrity")
+                who.recheck(self.db)
+                who.allow("operate")
+                validate()
+                if existing == self.generated(*match):
+                    return existing
         tmp = self.root / (".incoming-" + uid())
         try:
             intake = await finish(asyncio.to_thread(self.stage, tmp, name, stream, source))
@@ -191,6 +221,14 @@ class Library:
             who.allow("operate")
             if validate:
                 validate()
+            # A second prepare may have finished while this copy was staged.
+            if reviewed:
+                check((intake.sha, intake.design_hash) == reviewed, "integrity")
+                assert intake.source and intake.design_hash
+                if found := self.generated(
+                    who.id, folder, intake.sha, intake.design_hash, intake.source
+                ):
+                    return found
             # Resolve names after the last await on the single owner loop.
             if reuse:
                 name, existing = self.upload_target(name, folder, intake)

@@ -1,13 +1,20 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { CheckCircle2, Keyboard, CircleDot, ShieldAlert } from 'lucide-react'
-import { api } from '../../api/http'
+import type { ReviewWindow } from '../useReviewWindow'
+import { JobFacts } from '../../components/JobFacts'
 import { useApp } from '../../components/context'
 import { Button, KeyValue, Modal, Notice } from '../../components/ui'
 import { useLang } from '../../locales'
-import { execute, type Review } from './review'
+import { execute, cancelPlan, type Review } from './review'
 import './usb.css'
 
-export default function Confirmation({ review: r, close }: { review: Review; close: () => void }) {
+export default function Confirmation({
+  review: r,
+  close,
+}: {
+  review: Review & { stillHere: ReviewWindow }
+  close: () => void
+}) {
   const { t, number } = useLang()
   const {
     status: { machine: m, instance },
@@ -32,10 +39,26 @@ export default function Confirmation({ review: r, close }: { review: Review; clo
   const cancel = () => {
     if (busy) return
     close()
-    void api('/machine/usb/plan?reference=' + r.requestId, 'DELETE').catch(() => undefined)
+    cancelPlan(r.requestId)
   }
+  useEffect(() => {
+    // Dismiss only the pending review. Operations already submitted are owned
+    // by the server, including when a browser is backgrounded.
+    if (busy) return
+    const leave = () => {
+      close()
+      cancelPlan(r.requestId)
+    }
+    const { stillHere } = r
+    if (!stillHere()) {
+      leave()
+      return
+    }
+    stillHere.signal.addEventListener('abort', leave, { once: true })
+    return () => stillHere.signal.removeEventListener('abort', leave)
+  }, [busy, close, r])
   async function submit() {
-    if (!present || !protectedSetup || !confirmed || busy) return
+    if (!r.stillHere() || !present || !protectedSetup || !confirmed || busy) return
     working(true)
     if (await action(() => execute(r))) close()
     else working(false)
@@ -55,6 +78,9 @@ export default function Confirmation({ review: r, close }: { review: Review; clo
             [t('profile'), m.profile.name],
             [t('mode'), t(r.emitting ? 'usbLaser' : 'usbMotion')],
             ...(hint ? [[label, hint] as [string, string]] : []),
+            ...(r.jobSummary?.material
+              ? [[t('material'), r.jobSummary.material] as [string, string]]
+              : []),
             ...(r.target
               ? ([
                   [
@@ -74,6 +100,7 @@ export default function Confirmation({ review: r, close }: { review: Review; clo
               : []),
           ]}
         />
+        {r.jobSummary && <JobFacts report={r.jobSummary} />}
         {stale ? (
           <Notice tone="error" alert>
             {t('error.usbReviewExpired')}
@@ -85,7 +112,7 @@ export default function Confirmation({ review: r, close }: { review: Review; clo
             </Notice>
             <label className="check">
               <input type="checkbox" checked={present} onChange={(e) => here(e.target.checked)} />
-              {t('usbPresent')}
+              {t(r.job ? 'usbJobPresent' : 'usbPresent')}
             </label>
             <label className="check">
               <input

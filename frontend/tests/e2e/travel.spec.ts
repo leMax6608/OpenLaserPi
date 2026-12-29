@@ -56,3 +56,81 @@ test('Manual XY positioning in German uses a shifted work origin and never moves
   expect(state.work[1]).toBeCloseTo(25.4)
   expect(state.pwm).toBe(0)
 })
+
+test('Jog distances are one tap, local decimals keep units and selecting a step never moves the machine', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  const go = (name: string) => page.getByRole('button', { name, exact: true })
+  const current = async () => (await (await page.request.get('/api/status')).json()).machine
+  const actions: { action: string; speed: number; delta: number }[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/machine/control'))
+      actions.push(request.postDataJSON())
+  })
+  await page.goto('/#/machine')
+  const shortcuts = page.getByRole('group', { name: 'Schnelle Schrittwahl' })
+  const size = page.getByLabel('Schrittweite (mm)')
+  const units = page.getByLabel('Einheiten zum Verfahren')
+  const x = go('X+')
+  await expect(shortcuts.getByRole('button')).toHaveCount(4)
+  await expect(go('1 mm')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.jog').getByRole('button')).toHaveCount(4)
+  await expect(go('Referenzfahrt')).toBeEnabled()
+  await go('10 mm').click()
+  await expect(x).toHaveAccessibleDescription('10 mm')
+  await size.selectOption({ label: '25' })
+  await expect(shortcuts.locator('[aria-pressed=true]')).toHaveCount(0)
+  await expect(x).toHaveAccessibleDescription('25 mm')
+  await go('0,1 mm').click()
+  await expect(size).toHaveValue('0.1')
+  await units.selectOption('mm/s')
+  const speed = page.getByLabel('Geschwindigkeit (mm/s)', { exact: true })
+  await expect(speed).toHaveValue('10')
+  for (const bad of ['', '0', '3,', '-3,5', '9e2', '100000']) {
+    await speed.fill(bad)
+    await expect(x).toBeDisabled()
+    await expect(go('Referenzfahrt')).toBeDisabled()
+    await expect(go('Zum Nullpunkt')).toBeDisabled()
+    await expect(go('Position und Rahmen')).toBeDisabled()
+  }
+  await speed.fill('3,5')
+  await expect(x).toBeEnabled()
+  await expect(go('X−')).toBeDisabled()
+  await expect(go('0,1 mm')).toHaveAttribute('aria-pressed', 'true')
+  await expect(x).toHaveAccessibleDescription('0,1 mm')
+  for (const width of [1440, 1120, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: width > 600 ? 940 : 810 })
+    await shot(page, 'manual-' + width + '-de')
+    for (const section of ['.coords', '.manual', '.jog-settings', '.jog-actions']) {
+      expect(
+        await page.locator(section).evaluate((el) => el.scrollWidth - el.clientWidth),
+        section,
+      ).toBeLessThanOrEqual(1)
+    }
+    const sizes = await shortcuts
+      .getByRole('button')
+      .evaluateAll((nodes) =>
+        nodes.map((el) => [el.clientWidth, el.getBoundingClientRect().height]),
+      )
+    expect(sizes.every(([w, h]) => w >= 42 && h >= 44)).toBe(true)
+  }
+  await scan(page)
+  expect(actions).toHaveLength(0)
+  await x.click()
+  await expect.poll(async () => (await current()).position[0]).toBe(0.1)
+  expect(actions).toHaveLength(1)
+  expect(actions[0]).toMatchObject({ action: 'jog', speed: 210, delta: 0.1 })
+  await units.selectOption('in/min')
+  await go('0,5 in').click()
+  await expect(x).toHaveAccessibleDescription('0,5 in')
+  await units.selectOption('mm/min')
+  await expect(page.getByLabel('Geschwindigkeit (mm/min)')).toHaveValue('210')
+  await expect(x).toHaveAccessibleDescription('12,7 mm')
+  await go('Trennen').click()
+  await expect(shortcuts.getByRole('button').first()).toBeDisabled()
+  await go('Verbinden').click()
+  await expect(x).toBeEnabled()
+  await expect(x).toHaveAccessibleDescription('1 mm')
+  expect(actions.map(({ action }) => action)).toEqual(['jog', 'disconnect', 'connect'])
+})

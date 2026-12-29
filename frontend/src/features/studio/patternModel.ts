@@ -1,6 +1,6 @@
 import type { Design, Shape } from './model'
 import { newRecipe } from './model'
-import type { StudioReport } from './Review'
+import type { StudioReport } from './job'
 import type { Translate } from '../../locales'
 
 export type PatternResult = { project: Design; preview: StudioReport }

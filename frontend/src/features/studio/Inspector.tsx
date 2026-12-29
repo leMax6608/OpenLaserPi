@@ -1,3 +1,4 @@
+import { splitProcess } from './lettering'
 import { centered, selectionFrame, drawingArea } from './workArea'
 import { sheetArea, sheetIssue } from './sheet'
 import { activeProfile, fitsMachine } from './target'
@@ -61,13 +62,14 @@ import {
   appliedEntry,
   changedSettings,
 } from './materials'
-import { ProcessEditor, ProcessValues } from './ProcessEditor'
+import { QuickMaterial } from './QuickMaterial'
+import { ProcessEditor } from './ProcessEditor'
 
 interface Props {
   invalid: boolean
   nodes: NodeTool
   project: Design
-  change: (p: Design) => void
+  change: (p: Design) => boolean
   selected: string[]
   select: (keys: string[]) => void
   layer: Layer
@@ -110,7 +112,7 @@ export function Inspector({
   show,
 }: Props) {
   const { t, language } = useLang()
-  const [picking, pick] = useState(false)
+  const [picking, pick] = useState<boolean | 'copy'>(false)
   const {
     canOperate,
     online,
@@ -269,12 +271,24 @@ export function Inspector({
       <small>{t('stockImageOnly')}</small>
     ) : null
   const quick = active.length > 0 && active.every((o) => o.layer === l.id && !o.override)
+  const canSplit =
+    quick &&
+    active.length < layerObjects.length &&
+    l.visible &&
+    active.every((o) => o.kind !== 'image')
+  function separate() {
+    const label = active.length === 1 ? active[0].name : t('layer') + ' ' + (p.layers.length + 1)
+    const result = splitProcess(p, l, selected, label)
+    if (!result) {
+      notify(t(p.layers.length >= 64 ? 'error.limit' : 'splitGroup'), true)
+      return
+    }
+    if (change(result.project)) {
+      setLayer(result.layer.id)
+      notify(t('splitDone', { layer: label }))
+    }
+  }
   const affected = layerObjects.filter((o) => !o.override).length
-  const activeRecipe = appliedEntry(recipes, settings)
-  const modified = activeRecipe && changedSettings(activeRecipe, settings)
-  const stockName = settings.stock
-    ? stockLabel(settings.stock, language)
-    : appliedLabel(settings, t)
   function layerOptions() {
     show('layers')
     requestAnimationFrame(() =>
@@ -455,28 +469,27 @@ export function Inspector({
                 </IconButton>
               </div>
               {modeSwitch}
-              <button
-                type="button"
-                className="btn quick-stock"
-                onClick={() => pick(true)}
-                disabled={!matched || invalid || kind === 'mixed'}
-                title={t('stockUse')}
-              >
-                <BookOpen size={16} /> <span>{stockName || t('stockUse')}</span>
-                {stockName && <span className="visually-hidden"> · {t('stockUse')}</span>}
-                {modified && <small>{t('quickLocal')}</small>}
-              </button>
-              <ProcessValues
-                compact
-                key={l.process}
-                settings={settings}
-                profile={target}
-                change={(patch) => modify({ [l.process]: { ...settings, ...patch } })}
+              {canSplit && (
+                <button
+                  type="button"
+                  className="link selection-process"
+                  title={t('splitHint')}
+                  disabled={invalid}
+                  onClick={separate}
+                >
+                  {t(l.process === 'cut' ? 'splitEngrave' : 'splitCut')}
+                </button>
+              )}
+              <QuickMaterial
+                layer={l}
+                matched={matched}
+                kind={kind}
+                recipes={recipes}
+                choosePreset={choosePreset}
+                pick={pick}
+                modify={modify}
+                invalid={invalid}
               />
-              <small className={settings.power === 0 ? 'caution' : ''}>
-                {t(operationName(settings.operation))} · {settings.passes}×{' '}
-                {settings.air && ' · ' + t('air')} {settings.power === 0 && ' · ' + t('quickOff')}
-              </small>
               {stockWarning}
               {(!matched || !compatible(settings, target, m.profileId, m.revision)) && (
                 <Notice tone="error">{t('incompatible')}</Notice>
@@ -780,6 +793,7 @@ export function Inspector({
       )}
       {picking && (
         <MaterialPicker
+          fromLayer={picking === 'copy'}
           rows={recipes}
           layer={l}
           kind={kind}

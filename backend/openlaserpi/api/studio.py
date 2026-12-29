@@ -51,6 +51,7 @@ class Review(Model):
 
 class Build(Model):
     project: Project
+    reuse: StrictBool = False
     review: Review | None = None
     material: str = Field(default="", max_length=100)
 
@@ -332,7 +333,7 @@ async def preview(request: Request, who: Operator, project: Project):
 @router.post("/studio/generate")
 async def generate(request: Request, who: Operator, data: Build):
     svc: Service = request.app.state.service
-    check(svc.machine.profile.simulated or data.review, "projectReview", 409)
+    check((svc.machine.profile.simulated and not data.reuse) or data.review, "projectReview", 409)
     attempt, design, payload, report = await prepare(svc, data.project, data.review)
     source = {
         "version": 1,
@@ -356,6 +357,9 @@ async def generate(request: Request, who: Operator, data: Build):
             who,
             source,
             lambda: attempt.current(svc),
+            reviewed=(data.review.program, data.review.design)
+            if data.reuse and data.review
+            else None,
         )
 
     return JSONResponse({"file": file, "preview": report})

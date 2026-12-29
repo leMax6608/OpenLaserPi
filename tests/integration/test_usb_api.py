@@ -276,6 +276,33 @@ def test_monitor_has_no_plan_stop_or_approval(station):
     assert not s.peer.events
 
 
+@pytest.mark.parametrize("operation", ["start", "frame"])
+def test_local_plan_describes_the_checked_job_without_transmitting_it(station, operation):
+    s = station
+    s.ready()
+    key = s.queue()
+    row = s.job(key)
+    proof = ok(s.client.post(f"/api/jobs/{key}/preflight"))
+    preview = proof["preview"]
+    args = dict(action=operation, job=key, approval=proof["approval"])
+    assert s.call("plan", **args, jobSummary={"maxPower": 0}).status_code == 422
+    reply = ok(s.call("plan", **args))
+    assert preview["maxPower"] > 0
+    assert reply["emitting"] is (operation == "start")
+    assert reply["jobSummary"] == {
+        "id": key,
+        "name": row["name"],
+        "material": row["metadata"]["material"],
+        "hash": row["hash"],
+        "frameBounds": preview["frameBounds"],
+        "maxPower": preview["maxPower"] if operation == "start" else 0,
+        "ceiling": row["profile"]["data"]["maxPower"],
+        "seconds": preview["seconds"] if operation == "start" else None,
+    }
+    assert s.job(key)["state"] == "queued" and s.state()["state"] == "idle"
+    assert "M4S0" not in s.peer.events
+
+
 def test_job_uses_two_distinct_single_use_permissions_and_verified_history(station):
     s = station
     s.ready()
