@@ -231,6 +231,17 @@ export interface ExportReview {
   sValueMax: number | null
   placement: { profile: string; revision: number; position: number[]; offset: number[] } | null
 }
+// Kept parallel to segments for compatibility with the v1 coordinate array.
+export type PathTrace = [
+  source: number,
+  seconds: number,
+  effectiveS: number,
+  spindle: number,
+  motion: number,
+  air: boolean,
+  part: number,
+  parts: number,
+]
 export interface Preview {
   program?: Program
   bounds: Bounds
@@ -242,6 +253,8 @@ export interface Preview {
   maxFeed: number
   maxPower: number
   segments: Segment[]
+  trace?: PathTrace[]
+  segmentCount?: number
   sampled: boolean
   layers: string[]
   offset: number[]

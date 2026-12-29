@@ -100,6 +100,12 @@ Use `GET /api/files` for metadata and counts. Pass `limit` (1–200, default 50)
 - `PUT /api/folders` accepts `previous` and `name`. It renames every member in one transaction. Duplicate targets fail and affected file revisions change. Folder removal requires an empty folder.
 - `GET /api/files/{id}/preview` requires an idle machine with a known work position and a valid compiled file. It returns the verified toolpath, `instance`, `epoch` and file `revision`. Send these three fields under `preview` in the queue request to reject outdated views. A queue entry created without preview also requires a fresh, mandatory server preflight before authorization.
 
+### Inspecting planned moves
+
+Preview responses keep the v1 `segments` array of bed X/Y endpoints, effective PWM percentage, feed in mm/min, one-based block ordinal and zero-based layer index. The parallel `trace` array stores `[sourceLine, elapsedSeconds, effectiveS, spindleMode, motionMode, airRequested, chord, chords]`. Blank lines and comments count toward the one-based source line. A display chord is one of the straight pieces used to draw an arc. Time is estimated from the program start through that chord. A rapid uses the configured feed limit as an estimate. A suppressed move has zero effective output even if a modal S value is present.
+
+`segmentCount` counts all display chords before sampling. The default budget of 12,000 includes the final motion endpoint. There are no synthetic moves joining omitted chords. Filtering and stepping through the display never change job progress. Full validation and exact arc extrema remain independent of sampling.
+
 ## WebSocket lifecycle
 
 Use `ws://127.0.0.1:8787/api/events` for a local loopback connection or `wss://` on an HTTPS origin. A browser supplies its same-origin cookie and Origin header. Native clients can supply their bearer header directly. The server verifies credentials on each iteration. Clients must not send application messages. Unsupported client messages, invalid origins, invalid credentials and excess clients cause closure. The service allows up to 24 clients, with a two-second send deadline.

@@ -237,6 +237,7 @@ function JobView({ id }: { id: string }) {
                   report={preview}
                   profile={item.profile.data}
                   live={active || queued}
+                  inspectable={!active}
                   completed={active ? m.job?.executed : item.executed}
                 />
               </Panel>

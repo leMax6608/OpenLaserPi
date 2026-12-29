@@ -35,6 +35,8 @@ class Block:
     dwell: float = 0
     layer: str = ""
     program_end: bool = False
+    motion: int | None = None
+    spindle: int = 5
 
     @property
     def length(self) -> float:

@@ -1,10 +1,12 @@
 import { Analysis } from './Extensions'
-import { useEffect, useRef, useState } from 'react'
-import { Focus, Maximize2, Minus, Plus } from 'lucide-react'
+import { PathSteps } from '../features/path/PathSteps'
+import { moveBounds, nearestSegment, shownSegments } from '../features/path/steps'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Focus, Maximize2, Minus, Plus, ListFilter } from 'lucide-react'
 import type { Preview, Bounds, Profile } from '../api/types'
 import { useLang } from '../locales'
 import { useApp } from './context'
-import { IconButton, KeyValue, Notice } from './ui'
+import { Button, IconButton, KeyValue, Notice } from './ui'
 import { duration } from '../utils/format'
 
 export function PreviewSummary({ report, profile }: { report: Preview; profile: Profile }) {
@@ -41,6 +43,7 @@ export function Toolpath({
   completed = 0,
   compact = false,
   live = true,
+  inspectable = true,
   highlight,
 }: {
   report: Preview
@@ -48,6 +51,7 @@ export function Toolpath({
   completed?: number
   compact?: boolean
   live?: boolean
+  inspectable?: boolean
   highlight?: { first: number; last: number }
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -67,6 +71,19 @@ export function Toolpath({
   const [arrows, direction] = useState(false)
   const [layer, selectLayer] = useState(-1)
   const [pointer, read] = useState<number[]>([])
+  const [selection, seek] = useState<{ report: Preview; id: number }>()
+  const available =
+    !compact &&
+    inspectable &&
+    !!report.trace?.length &&
+    report.trace.length === report.segments.length
+  const open = available && selection?.report === report
+  const visible = useMemo(
+    () => (compact ? [] : shownSegments(report.segments, travel, burn, layer, highlight)),
+    [compact, report, travel, burn, layer, highlight],
+  )
+  const cursor = open ? Math.max(0, visible.indexOf(selection.id)) : -1
+  const current = visible[cursor] ?? -1
   const drag = useRef<number[] | null>(null)
   const [size, resize] = useState([0, 0])
   useEffect(() => {
@@ -136,7 +153,9 @@ export function Toolpath({
       move = color('travel'),
       done = color('cut')
     let lastStyle = ''
+    let at = -1
     for (const [x1, y1, x2, y2, power, , index, l] of report.segments) {
+      at++
       if ((!travel && !power) || (!burn && power) || (layer !== -1 && layer !== l)) continue
       const styleKey = power ? 'work' : 'travel'
       if (styleKey !== lastStyle) {
@@ -151,6 +170,9 @@ export function Toolpath({
         ctx.strokeStyle = chosen ? color('accent-strong') : color('muted')
       }
       ctx.globalAlpha = highlight ? (chosen ? 1 : 0.32) : power ? 0.45 + (0.55 * power) / 100 : 0.82
+      if (open && current !== -1) {
+        ctx.globalAlpha *= at > current ? 0.15 : 0.68
+      }
       const ax = X(x1),
         ay = Y(y1),
         bx = X(x2),
@@ -171,7 +193,25 @@ export function Toolpath({
     ctx.strokeStyle = move
     line(X(wx) - 5, Y(wy), X(wx) + 5, Y(wy))
     line(X(wx), Y(wy) - 5, X(wx), Y(wy) + 5)
-    if (x != null && y != null) {
+    if (current !== -1) {
+      const [x0, y0, x1, y1] = report.segments[current]
+      const a = X(x0),
+        b = Y(y0),
+        c = X(x1),
+        d = Y(y1)
+      ctx.strokeStyle = color('surface')
+      ctx.lineWidth = 6
+      line(a, b, c, d)
+      ctx.strokeStyle = color('focus')
+      ctx.lineWidth = 3
+      line(a, b, c, d)
+      ctx.fillStyle = color('surface')
+      ctx.beginPath()
+      ctx.arc(c, d, 4.5, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = color('muted')
+    } else if (!open && x != null && y != null) {
       ctx.strokeStyle = done
       ctx.beginPath()
       ctx.arc(X(x), Y(y), 6, 0, Math.PI * 2)
@@ -204,30 +244,18 @@ export function Toolpath({
     arrows,
     completed,
     highlight,
+    open,
+    current,
     x,
     y,
     theme,
     decimal,
   ])
-  function inspect(px: number, py: number) {
-    let best = (7 / scale) ** 2
-    let fields: number[] = []
-    for (const [x1, y1, x2, y2, power, feed, index, l] of report.segments) {
-      if (highlight && (index < highlight.first || index > highlight.last)) continue
-      if ((!travel && !power) || (!burn && power) || (layer !== -1 && layer !== l)) continue
-      const dx = x2 - x1,
-        dy = y2 - y1
-      const at = Math.max(
-        0,
-        Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1)),
-      )
-      const delta = (px - x1 - at * dx) ** 2 + (py - y1 - at * dy) ** 2
-      if (delta < best) {
-        best = delta
-        fields = [feed, power]
-      }
-    }
-    read([px, py, ...fields])
+  function inspect(px: number, py: number, select = false) {
+    const id = nearestSegment(report.segments, visible, px, py, 8 / scale, current)
+    const s = report.segments[id]
+    read(s ? [px, py, s[5], s[4]] : [px, py])
+    if (select && s && open) seek({ report, id })
   }
   function fit(target: Bounds) {
     setView(target)
@@ -290,14 +318,32 @@ export function Toolpath({
         onPointerLeave={() => read([])}
         onPointerDown={(e) => {
           if (compact) return
-          drag.current = [e.clientX - pan[0], e.clientY - pan[1]]
+          if (drag.current) return
+          drag.current = [e.clientX - pan[0], e.clientY - pan[1], e.clientX, e.clientY, e.pointerId]
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
+        onPointerUp={(e) => {
+          if (drag.current?.[4] !== e.pointerId) return
+          const [, , startX, startY] = drag.current
+          drag.current = null
+          if (open && Math.hypot(startX - e.clientX, startY - e.clientY) <= 5) {
+            const r = e.currentTarget.getBoundingClientRect()
+            inspect((e.clientX - r.left - ox) / scale, (oy - e.clientY + r.top) / scale, true)
+          }
+        }}
+        onLostPointerCapture={(e) => {
+          if (drag.current?.[4] === e.pointerId) drag.current = null
+        }}
+        onPointerCancel={(e) => {
+          if (drag.current?.[4] === e.pointerId) drag.current = null
+        }}
         onPointerMove={(e) => {
           if (compact) return
-          if (drag.current) setPan([e.clientX - drag.current[0], e.clientY - drag.current[1]])
+          if (drag.current) {
+            if (drag.current[4] !== e.pointerId) return
+            if (!open || Math.hypot(e.clientX - drag.current[2], e.clientY - drag.current[3]) > 5)
+              setPan([e.clientX - drag.current[0], e.clientY - drag.current[1]])
+          }
           const r = e.currentTarget.getBoundingClientRect()
           inspect((e.clientX - r.left - ox) / scale, (oy - e.clientY + r.top) / scale)
         }}
@@ -315,15 +361,39 @@ export function Toolpath({
         }}
       />
       {!compact && (
-        <small className="mono" aria-label={t('positionReadout')}>
-          X {number(pointer[0], '', 2)} · Y {number(pointer[1], '', 2)} mm{' '}
-          {pointer.length > 2 && (
-            <>
-              {' '}
-              · {number(pointer[2], ' mm/min', 1)} · {t('pwm')} {decimal(pointer[3])}%
-            </>
+        <div className="path-readout">
+          <small className="mono" aria-label={t('positionReadout')}>
+            X {number(pointer[0], '', 2)} · Y {number(pointer[1], '', 2)} mm{' '}
+            {pointer.length > 2 && (
+              <>
+                {' '}
+                · {number(pointer[2], ' mm/min', 1)} · {t('pwm')} {decimal(pointer[3])}%
+              </>
+            )}
+          </small>
+          {available && (
+            <Button
+              variant="ghost"
+              aria-expanded={open}
+              onClick={() => seek(open ? undefined : { report, id: visible[0] ?? -1 })}
+            >
+              <ListFilter />
+              {t('pathOpen')}
+            </Button>
           )}
-        </small>
+        </div>
+      )}
+      {open && (
+        <PathSteps
+          report={report}
+          index={current}
+          cursor={cursor}
+          total={visible.length}
+          air={profile.capabilities.air}
+          choose={(i) => seek({ report, id: visible[i] })}
+          close={() => seek(undefined)}
+          center={() => fit(moveBounds(report.segments[current]))}
+        />
       )}
       {compact && (
         <div className="row legend">
@@ -341,7 +411,13 @@ export function Toolpath({
           </small>
         </div>
       )}
-      {report.sampled && <Notice tone="info">{t('sampled')}</Notice>}
+      {report.sampled && (
+        <Notice tone="info">
+          {!compact && report.segmentCount
+            ? t('pathSampled', { shown: report.segments.length, total: report.segmentCount })
+            : t('sampled')}
+        </Notice>
+      )}
     </div>
   )
 }

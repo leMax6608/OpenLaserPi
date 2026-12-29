@@ -1,0 +1,22 @@
+{
+  "pathOpen": "Inspect moves",
+  "pathClose": "Close move inspection",
+  "pathSeek": "Displayed path segment",
+  "pathNext": "Next segment",
+  "pathPrevious": "Previous segment",
+  "pathReduced": "Sample · {i}/{total}",
+  "pathSelected": "Preview · {i} of {total}",
+  "pathBlock": "Block {n}",
+  "pathArc": "Arc {i}/{n}",
+  "pathEnd": "Estimated time here",
+  "pathEndpoint": "Center selected move",
+  "pathWork": "Work coordinates (mm)",
+  "pathSpeed": "Programmed feed",
+  "pathRapid": "Assumed rapid speed",
+  "pathRead": "Tap a line or use the slider. Preview only.",
+  "pathEmpty": "No segment matches these filters.",
+  "pathSampled": "Showing {shown} of {total} segments. The slider skips omitted moves. All instructions are validated.",
+  "pathRequested": "Requested output",
+  "pathZero": "Output off",
+  "pathToggleSource": "Show line {n} in the file"
+}

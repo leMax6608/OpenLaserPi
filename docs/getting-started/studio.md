@@ -15,6 +15,14 @@ Use a simulator profile for this walkthrough. USB compilation in the development
 
 Studio keeps a temporary draft per user and project in this tab's session storage. Browser storage may be unavailable, limited or cleared. Use Save for durable server storage. Edits use revision checks. Save a copy if another editor saved first. Use a private browser profile on shared machines and close the tab after signing out.
 
+### Inspect individual moves
+
+Choose **Inspect moves** below the preview in Studio, a compiled file or a job review. Use the slider, arrow keys or a tap on a path. The blue circle marks the planned endpoint. Use **Center selected move** to inspect a small detail. Coordinates below the slider are relative to work zero. Axis rulers use bed coordinates. An arc may span several display segments on the same line.
+
+![Inspecting one planned move in a simulated program](../screenshots/path-steps.png)
+
+The slider follows only visible paths. It skips any moves omitted by sampling. It does not move the head or change job progress. Time, effective PWM and air requests are planned values. The controller may adjust output with speed. The inspector is hidden on an active job.
+
 ## Move a design to another profile
 
 Open the project after selecting the new machine. Choose **Adapt a copy**. Check the target area, module, controller scale and feed ceiling. Choose a layer and assign replacements for its cut, engraving and object-specific settings. For USB the list only offers compatible presets explicitly saved for this profile. If the list is empty, create a personal preset in Materials first, or keep the zero-output defaults.

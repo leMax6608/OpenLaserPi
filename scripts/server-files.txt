@@ -184,6 +184,7 @@ docs/screenshots/material-versions-de.png
 docs/screenshots/materials-de.png
 docs/screenshots/nodes.png
 docs/screenshots/overview.png
+docs/screenshots/path-steps.png
 docs/screenshots/s30-simulation-de.png
 docs/screenshots/setup-card-de.png
 docs/screenshots/setup-card-en.png

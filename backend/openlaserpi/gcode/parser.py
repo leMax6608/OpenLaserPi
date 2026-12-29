@@ -237,6 +237,8 @@ class Parser:
             dwell,
             self.layer,
             program_end=self.end,
+            motion=self.motion,
+            spindle=self.spindle,
         )
         for x, y in extremes(block):
             check(self.ctx.valid(x, y), "bounds")
