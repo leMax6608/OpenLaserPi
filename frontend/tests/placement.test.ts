@@ -183,3 +183,56 @@ describe('Opt-in shrink to fit', () => {
     expect(result.result?.objects[0].paths).toBe(p.objects[0].paths)
   })
 })
+
+describe('Place an existing design at a stationary work position', () => {
+  it.each(anchors)('aligns the rotated, mirrored group at %s with no resize', (anchor) => {
+    const p = drawing()
+    p.objects[0] = { ...p.objects[0], x: 20.501, y: 50, rotation: 33, group: 'both', mirrorX: true }
+    p.objects.push({
+      ...makeShape('ellipse', 'B', p.layers[0].id, 31, 20),
+      width: 15,
+      rotation: 56,
+      group: 'both',
+    })
+    const before = JSON.stringify(p)
+    const head = { x: 120.0123, y: 102.5321 }
+    const result = positionDesign(p, p.objects, area, { margin: 4.5, anchor, head })
+    if (result.issue) throw Error(result.issue)
+    const i = anchors.indexOf(anchor)
+    const { box, moved } = result
+    expect(box.minX + (box.width * (i % 3)) / 2).toBeCloseTo(head.x, 8)
+    expect(box.maxY - (box.height * Math.floor(i / 3)) / 2).toBeCloseTo(head.y, 8)
+    expect(moved[1].x - moved[0].x).toBeCloseTo(p.objects[1].x - p.objects[0].x, 8)
+    expect(result.factor).toBe(1)
+    expect(JSON.stringify(p)).toBe(before)
+    expect(result.result.layers).toBe(p.layers)
+  })
+  it('respects sheet margins, a shifted lower limit, and rejects unknown references', () => {
+    const p = drawing()
+    const options = { anchor: 'sw' as const, margin: 4.5, head: { x: -75.5, y: -45.5 } }
+    expect(positionDesign(p, p.objects, area, options).box).toMatchObject({
+      minX: -75.5,
+      minY: -45.5,
+    })
+    const sheet = { width: 100, height: 65 }
+    for (const head of [
+      { x: 4.499, y: 5 },
+      { x: 17, y: 5 },
+      { x: 5, y: -0.2 },
+    ]) {
+      expect(positionDesign(p, p.objects, area, { ...options, sheet, head }).issue).toBe(
+        'placeHeadOutside',
+      )
+    }
+    expect(
+      positionDesign(p, p.objects, area, { ...options, sheet, head: { x: 4.5, y: 4.5 } }).box,
+    ).toMatchObject({ minX: 4.5, minY: 4.5 })
+    expect(
+      positionDesign(p, p.objects, { ...area, known: false, planning: true }, options).issue,
+    ).toBe('placeUnknown')
+    expect(positionDesign(p, p.objects, area, { ...options, head: { x: NaN, y: 0 } }).issue).toBe(
+      'placeUnknown',
+    )
+    expect(positionDesign(p, p.objects, area, options, true).issue).toBe('placeUnknown')
+  })
+})

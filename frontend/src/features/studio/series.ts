@@ -55,6 +55,7 @@ export function arrange(
   options: Placement,
   series?: Series,
 ): Result {
+  if (options.head && series) return { issue: 'placeUnknown', capacity: 0 }
   const single = positionDesign(project, source, bed, options)
   if (single.issue || !series) return { ...single, capacity: 0 }
   const { count, gap, columns: requested, seed } = series

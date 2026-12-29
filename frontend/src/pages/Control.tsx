@@ -13,6 +13,7 @@ import { newLaser } from '../features/newLaser'
 import { canRevise } from '../features/machine/profileActions'
 import { canSelect } from '../features/machine/profileDraft'
 import { Inspection } from '../features/Inspection'
+import { manualAccess } from '../features/machine/manualAccess'
 import { Manual } from '../features/machine/Manual'
 
 export default function Control() {
@@ -32,9 +33,7 @@ export default function Control() {
   const [query, choose] = useState('?')
   const [log, display] = useState<{ time: number; command: string; reply: string }[]>([])
   const [failure, setFailure] = useState('alarm')
-  const free =
-    online && m.state === 'idle' && canOperate && m.connected && (m.simulation || !!m.usb?.owned)
-  const idle = free && (m.simulation || !m.air)
+  const { free, idle, reason } = manualAccess(m, online, canOperate)
   const refresh = async () => display(await api('/machine/log'))
   return (
     <>
@@ -95,19 +94,7 @@ export default function Control() {
                 )
               }
             >
-              {!idle && (
-                <p>
-                  {t(
-                    !canOperate
-                      ? 'readOnly'
-                      : m.usb?.active && !m.usb.owned
-                        ? 'error.usbOwner'
-                        : m.air
-                          ? 'error.airActive'
-                          : 'needIdle',
-                  )}
-                </p>
-              )}
+              {reason && <p role="status">{t(reason)}</p>}
               <Manual
                 key={[instance, m.profileId, m.revision, m.connected].join(':')}
                 free={free}

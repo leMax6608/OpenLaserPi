@@ -111,6 +111,17 @@ Use **Position** to move the selection or all visible objects as a single unit. 
 
 **Apply position** is a single undoable design edit. The preview uses the actual transformed contours, with the full image rectangle for a bitmap. It shows the lower-left work coordinates and object dimensions. Verify the generated toolpath before use. Placement does not move the head, account for clamps or compensate for kerf. A change to the work zero while the dialog is open requires a fresh preview.
 
+### Align to the current head position
+
+Try this in simulation. The crosshair marks the reported work position.
+
+1. Select the objects together or leave the selection empty for all visible objects. Choose **Head** next to the zoom buttons. Check the step and speed, then use an arrow for a simulated move. Dragging the canvas pans the view. **Center view on head** only changes what you see.
+2. Choose **Place design at head**. If the head is already in position, use **Position → Head** directly. Select a corner, an edge midpoint or the center of the selected bounds. The red crosshair shows where this point will sit. A saved material margin still applies.
+3. Choose **Apply position**. Only the design moves. Undo restores the previous geometry. Setting work zero is a separate machine action and cannot be undone by editing the drawing. A new position or changed work zero invalidates an open alignment preview.
+4. Check the generated bounds and the approach path before a [frame](#frame-the-workpiece).
+
+**Back to design** or Escape leaves the controls. Opening the panel, changing the step, panning and choosing an alignment send no machine commands. The experimental USB path requires the session that owns the connection, a known reference, the normal local safety checks and separate confirmation for motion. Never use a preview to infer the state of a real machine.
+
 ### Fit a large design
 
 Studio keeps the original size on import. Select an oversized drawing and choose **Shrink to fit material** or **Shrink to fit bed** under Objects. Check the original and new dimensions, preview and scale. Alternatively, open **Position**, enter the material size and margin and turn on **Shrink proportionally**. Apply with **Shrink and place**.

@@ -9,6 +9,7 @@ import {
   Focus,
   Grid2x2,
   Hand,
+  LocateFixed,
   Magnet,
   Maximize2,
   Ruler,
@@ -167,6 +168,8 @@ const ObjectView = memo(function ObjectView({
   )
 })
 interface Props {
+  headOpen: boolean
+  headToggle?: () => void
   project: Design
   editSheet?: () => void
   editText?: (object: Shape) => void
@@ -182,6 +185,8 @@ interface Props {
 }
 export function Bed({
   project: p,
+  headOpen,
+  headToggle,
   editSheet,
   editText,
   nodes,
@@ -215,7 +220,8 @@ export function Bed({
   const bed = { x: minX - margin, y: minY - margin, width: w + margin * 2, height: h + margin * 2 }
   const [view, setView] = useState<View>()
   const v = view ?? bed
-  const [pan, hand] = useState(false)
+  const [usingHand, hand] = useState(false)
+  const pan = headOpen || usingHand
   const [grid, toggleGrid] = useState(true)
   const [multiple, extend] = useState(false)
   const svg = useRef<SVGSVGElement>(null)
@@ -243,7 +249,7 @@ export function Bed({
     objects,
     pan,
     multiple,
-    editable: canOperate,
+    editable: canOperate && !headOpen,
     pixel,
     view: v,
     bedWidth: bed.width,
@@ -537,59 +543,80 @@ export function Bed({
   )
   return (
     <div className="drawing-area">
-      <div className="drawing-tools" role="group" aria-label={t('draw')}>
-        <IconButton
-          label={t('pointer')}
-          aria-pressed={!pan && !path && !multiple && !edited}
-          onClick={() => {
-            hand(false)
-            extend(false)
-            nodes.exit()
-            draw(null)
-          }}
-        >
-          <MousePointer2 />
-        </IconButton>
-        <IconButton
-          label={t('studioMultiple')}
-          title={t('studioSelectMore')}
-          aria-pressed={multiple && !pan && !path && !edited}
-          onClick={() => {
-            nodes.exit()
-            extend(!multiple || pan || !!path || !!edited)
-            hand(false)
-            draw(null)
-          }}
-        >
-          <SquareDashedMousePointer />
-        </IconButton>
-        <IconButton label={t('pan')} aria-pressed={pan} onClick={() => hand(!pan)}>
-          <Hand />
-        </IconButton>
-        {canOperate && (
-          <div
-            className="tool-set"
+      {headOpen ? (
+        <div className="drawing-tools" role="group" aria-label={t('studioHead')}>
+          <IconButton label={t('headExitView')} onClick={headToggle}>
+            <MousePointer2 />
+          </IconButton>
+          <IconButton
+            label={t('headCenter')}
+            disabled={!m.work}
             onClick={() => {
-              hand(false)
-              nodes.exit()
+              if (!m.work) return
+              setView({ ...v, x: m.work[0] - v.width / 2, y: m.work[1] - v.height / 2 })
             }}
           >
-            {children}
-          </div>
-        )}
-        <IconButton label={t('showGrid')} aria-pressed={grid} onClick={() => toggleGrid(!grid)}>
-          <Grid2x2 />
-        </IconButton>
-        {canOperate && (
-          <IconButton
-            label={t('snapTip')}
-            aria-pressed={p.snap}
-            onClick={() => change({ ...p, snap: !p.snap })}
-          >
-            <Magnet />
+            <LocateFixed />
           </IconButton>
-        )}
-      </div>
+          <IconButton label={t('showGrid')} aria-pressed={grid} onClick={() => toggleGrid(!grid)}>
+            <Grid2x2 />
+          </IconButton>
+        </div>
+      ) : (
+        <div className="drawing-tools" role="group" aria-label={t('draw')}>
+          <IconButton
+            label={t('pointer')}
+            aria-pressed={!pan && !path && !multiple && !edited}
+            onClick={() => {
+              hand(false)
+              extend(false)
+              nodes.exit()
+              draw(null)
+            }}
+          >
+            <MousePointer2 />
+          </IconButton>
+          <IconButton
+            label={t('studioMultiple')}
+            title={t('studioSelectMore')}
+            aria-pressed={multiple && !pan && !path && !edited}
+            onClick={() => {
+              nodes.exit()
+              extend(!multiple || pan || !!path || !!edited)
+              hand(false)
+              draw(null)
+            }}
+          >
+            <SquareDashedMousePointer />
+          </IconButton>
+          <IconButton label={t('pan')} aria-pressed={pan} onClick={() => hand(!pan)}>
+            <Hand />
+          </IconButton>
+          {canOperate && (
+            <div
+              className="tool-set"
+              onClick={() => {
+                hand(false)
+                nodes.exit()
+              }}
+            >
+              {children}
+            </div>
+          )}
+          <IconButton label={t('showGrid')} aria-pressed={grid} onClick={() => toggleGrid(!grid)}>
+            <Grid2x2 />
+          </IconButton>
+          {canOperate && (
+            <IconButton
+              label={t('snapTip')}
+              aria-pressed={p.snap}
+              onClick={() => change({ ...p, snap: !p.snap })}
+            >
+              <Magnet />
+            </IconButton>
+          )}
+        </div>
+      )}
       <div className="drawing-center">
         {cameras.length > 0 && known && (
           <div className="camera-overlay row">
@@ -633,7 +660,7 @@ export function Bed({
               {number(transform.to.angle, '', 1)}°
             </output>
           )}
-          {!objects.length && !path && !view && (
+          {!headOpen && !objects.length && !path && !view && (
             <span className="canvas-message">{t('studioHint')}</span>
           )}
         </div>
@@ -730,6 +757,17 @@ export function Bed({
               ? decimal(round(w / units)) + ' × ' + decimal(round(h / units)) + ' ' + p.unit
               : t('studioNominal')}
         </small>
+        {headToggle && (
+          <Button
+            className="head-toggle"
+            aria-label={t('studioHead')}
+            title={t('studioHead')}
+            aria-expanded={headOpen}
+            onClick={headToggle}
+          >
+            <LocateFixed /> <span>{t('headEntry')}</span>
+          </Button>
+        )}
         <IconButton label={t('zoomOut')} onClick={() => zoom(1.25)}>
           <Minus />
         </IconButton>

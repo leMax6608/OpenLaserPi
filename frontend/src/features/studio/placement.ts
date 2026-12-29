@@ -10,6 +10,7 @@ export interface Placement {
   anchor: Anchor
   margin: number
   sheet?: Sheet
+  head?: { x: number; y: number }
 }
 
 const epsilon = 1e-8
@@ -69,10 +70,11 @@ export function positionDesign(
   options: Placement,
   resize = false,
 ) {
-  const { margin, sheet, anchor } = options
+  const { margin, sheet, anchor, head } = options
   const index = anchors.indexOf(anchor)
   if (
     !canPlace(bed) ||
+    (head && (!bed.known || !Number.isFinite(head.x + head.y) || resize)) ||
     !Number.isFinite(bed.minX + bed.minY + bed.maxX + bed.maxY) ||
     bed.maxX <= bed.minX ||
     bed.maxY <= bed.minY
@@ -98,8 +100,16 @@ export function positionDesign(
   const original = bounds(objects)
   const resized = resize ? fitSource(objects, original, inside) : undefined
   const input = resized ? bounds(resized.objects) : original
-  const dx = shift(inside.minX - input.minX, inside.maxX - input.maxX, index % 3)
-  const dy = shift(inside.minY - input.minY, inside.maxY - input.maxY, 2 - Math.floor(index / 3))
+  const column = index % 3
+  const row = 2 - Math.floor(index / 3)
+  // Head alignment is an exact translation, never a request to move. A
+  // point near the limit must not silently slide the design back onto the bed.
+  const dx = head
+    ? head.x - (input.minX + (input.width * column) / 2)
+    : shift(inside.minX - input.minX, inside.maxX - input.maxX, column)
+  const dy = head
+    ? head.y - (input.minY + (input.height * row) / 2)
+    : shift(inside.minY - input.minY, inside.maxY - input.maxY, row)
   if (!Number.isFinite(dx + dy)) return { issue: 'placeTooLarge' } as const
   const updates = new Map(
     (resized?.objects ?? objects).map((o) => [
@@ -117,6 +127,7 @@ export function positionDesign(
   }
   const moved = result.objects.filter((o) => ids.has(o.id))
   const box = bounds(moved)
+  if (head && !contains(inside, box)) return { issue: 'placeHeadOutside' } as const
   if (!contains(inside, box) || !withinProjectLimits(result))
     return { issue: 'placeTooLarge' } as const
   return {

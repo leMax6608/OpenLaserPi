@@ -24,5 +24,13 @@
   "travelBounds": "Available work range",
   "travelZero": "Work zero",
   "travelSpeed": "Speed for positioning",
-  "travelUnits": "Work coordinates in {unit}"
+  "travelUnits": "Work coordinates in {unit}",
+  "manualFault": "Resolve the machine fault before moving the head.",
+  "manualPaused": "A job is paused. Manual movement is locked until the job ends.",
+  "studioHead": "Move head",
+  "headDone": "Back to design",
+  "headTip": "Drag to pan. Use the buttons to move the head.",
+  "headEntry": "Head",
+  "headExitView": "Resume editing",
+  "headCenter": "Center view on head"
 }

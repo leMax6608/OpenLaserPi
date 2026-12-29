@@ -185,7 +185,17 @@ Prüfe den Abstand zur nächsten Kontur, Schnittbreite, Klemmen und andere sicht
 
 ## Den Kopf im Simulator bewegen
 
-Unter **Maschine** steht zwischen den Pfeilen, wie weit sich der Kopf pro Tipp bewegt. Wähle **0,1**, **1**, **5** oder **10 mm**. Weitere Strecken findest du unter **Schrittweite**. Erst ein Richtungspfeil fordert die Bewegung an. **Referenzfahrt** hat eine eigene Taste. Für den Vorschub kannst du Komma oder Punkt verwenden. Beim Einheitenwechsel werden Strecke und Geschwindigkeit umgerechnet. Nach einem Profilwechsel oder erneutem Verbinden steht die Schrittweite wieder auf 1 mm.
+Öffne **Studio → Laserkopf** neben den Zoomtasten. Im Bedienfeld und unter **Maschine** steht zwischen den Pfeilen, wie weit sich der Kopf pro Tipp bewegt. Wähle **0,1**, **1**, **5** oder **10 mm**. Weitere Strecken findest du unter **Schrittweite**. Erst ein Richtungspfeil fordert die Bewegung an. **Referenzfahrt** hat eine eigene Taste. Für den Vorschub kannst du Komma oder Punkt verwenden. Beim Einheitenwechsel werden Strecke und Geschwindigkeit umgerechnet. Nach einem Profilwechsel oder erneutem Verbinden steht die Schrittweite wieder auf 1 mm.
+
+### Das Motiv am Kopf ausrichten
+
+1. Wähle die zusammengehörigen Objekte aus. Ohne Auswahl übernimmt Studio alle sichtbaren Objekte. Öffne **Platzieren → Laserkopf** oder im Bedienfeld **Motiv am Kopf ausrichten**.
+2. Wähle die Mitte, eine Ecke oder eine Kantenmitte am Motiv. Das rote Fadenkreuz zeigt die aktuelle Kopfposition. Der gespeicherte Materialrand gilt weiter.
+3. Prüfe die Vorschau und wähle **Position übernehmen**. Nur die Zeichnung verschiebt sich. Mit **Rückgängig** holst du sie zurück. Ändert sich die Kopfposition oder der Nullpunkt zwischenzeitlich, öffne die Vorschau erneut.
+
+![Im Simulator liegt die Mitte des Rechtecks auf der gemeldeten Kopfposition. Der gestrichelte Rahmen markiert den Materialrand.](../screenshots/align-at-head-de.png)
+
+Im Bedienfeld verschiebst du durch Ziehen nur die Ansicht. **Zurück zum Entwurf** oder die Esc-Taste beendet die Bedienung. **Nullpunkt setzen** ist eine Maschinenaktion, die du im Editor nicht rückgängig machen kannst. Für eine USB-Fahrt gelten dieselben Voraussetzungen und lokalen Freigaben wie unter **Maschine**.
 
 ## Werkstück ausrichten
 

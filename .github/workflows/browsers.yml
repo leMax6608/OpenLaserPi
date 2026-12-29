@@ -14,7 +14,8 @@ jobs:
       matrix:
         engine: [firefox, webkit]
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    # Installing WebKit system libraries can dominate a slow mirror run.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,12 +31,16 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           make setup build
-      - name: Run the complete browser suite against isolated simulators
+      - name: Install browser and Ubuntu dependencies
+        timeout-minutes: 30
         env:
           ENGINE: ${{ matrix.engine }}
-        run: |
-          pnpm --dir frontend exec playwright install --with-deps "$ENGINE"
-          uv run --locked pnpm --dir frontend exec playwright test --browser="$ENGINE"
+        run: pnpm --dir frontend exec playwright install --with-deps "$ENGINE"
+      - name: Run the complete browser suite against isolated simulators
+        timeout-minutes: 18
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: uv run --locked pnpm --dir frontend exec playwright test --browser="$ENGINE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

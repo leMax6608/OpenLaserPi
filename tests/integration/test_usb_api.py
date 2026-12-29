@@ -1002,3 +1002,80 @@ def test_nested_cut_review_matches_every_command_on_private_serial_link(station)
         moves = commands[step["first"] - 1 : step["last"]]
         assert [x for x in moves if x.startswith("G0")] == [target, target]
         assert len([x for x in moves if x.startswith("G1") and x.endswith("F400S70")]) == 8
+
+
+@pytest.mark.parametrize(
+    ("command", "payload", "stage", "kind", "answered"),
+    [
+        ("?", "<Idle,MPos:1,2,3>", "status", "comma", []),
+        ("?", "<Idle|MPos:1,2|FS:0,0>", "status", "status", []),
+        ("$I", "USER-PRIVATE-IDENTITY", "identity", "text", ["status"]),
+        ("$N", "$N0=USER-PRIVATE-BLOCK", "startup", "setting", ["status", "identity"]),
+        (
+            "$$",
+            "$30=USER-PRIVATE-SETTING",
+            "settings",
+            "setting",
+            ["status", "identity", "startup"],
+        ),
+    ],
+)
+def test_open_readback_marks_only_the_interrupted_query(
+    station, command, payload, stage, kind, answered
+):
+    s = station
+    s.peer.overrides[command] = [payload, "ok"] if command == "$N" else [payload]
+    ok(s.call("open", present=True, isolated=True))
+    wait(lambda: s.state()["fault"])
+    state = s.state()
+    assert state["usb"]["uncertain"] and not state["connected"] and state["position"] is None
+    summary = state["usb"]["readback"]
+    assert summary["stage"] == stage and summary["kind"] == kind
+    assert (
+        summary["baud"] == PROFILE.baud
+        and summary["lines"] >= 1
+        and summary["bytes"] >= len(payload)
+    )
+    assert summary.get("answered", []) == answered
+    assert set(summary) <= {"stage", "kind", "bytes", "lines", "baud", "field", "answered"}
+    assert "USER-PRIVATE" not in s.client.get("/api/status").text
+    assert command == s.peer.events[-1] and set(s.peer.events) <= {"?", "$I", "$N", "$$"}
+    assert s.call("open", present=True, isolated=True).status_code == 409
+    ok(s.call("recover", present=True, isolated=True))
+    assert s.state()["usb"]["readback"] is None and not s.state()["connected"]
+
+
+def test_open_readback_is_private_to_operator_sessions(station):
+    s = station
+    secret = ok(s.client.post("/api/tokens", json={"name": "Test", "scope": "operate"}))["token"]
+    s.peer.overrides["?"] = ["<Idle,MPos:1,2,3>"]
+    ok(s.call("open", present=True, isolated=True))
+    wait(lambda: s.state()["fault"])
+    assert s.state()["usb"]["readback"]["kind"] == "comma"
+    result = ok(s.client.get("/api/status", headers={"authorization": "Bearer " + secret}))
+    assert result["machine"]["usb"]["readback"] is None
+    app = s.client.app.state.service
+    assert s.client.portal.call(app.snapshot)["machine"]["usb"]["readback"] is None
+    accounts = {
+        role: dict(name=role + "View", password=secrets.token_urlsafe(15))
+        for role in ["operator", "monitor"]
+    }
+    for role, account in accounts.items():
+        ok(s.client.post("/api/users", json={**account, "role": role}))
+    for role, account in accounts.items():
+        ok(s.client.post("/api/login", json=account))
+        assert bool(s.state()["usb"]["readback"]) is (role == "operator")
+
+
+def test_second_identification_failure_precedes_motion_and_preserves_stop_order(station):
+    s = station
+    s.ready()
+    assert s.state()["usb"]["readback"] is None
+    s.peer.overrides["$I"] = ["PRIVATE-MESSAGE"]
+    ok(s.execute(s.confirm("jog", axis="X", delta=3)))
+    wait(lambda: s.state()["fault"])
+    summary = s.state()["usb"]["readback"]
+    assert summary["stage"] == "identity" and summary["answered"] == ["status"]
+    assert summary["kind"] == "text" and summary["bytes"] == len("PRIVATE-MESSAGE\r\n")
+    assert s.peer.events[-3:] == ["$I", "!", "\x18"]
+    assert "PRIVATE-MESSAGE" not in s.client.get("/api/status").text

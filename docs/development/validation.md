@@ -2,6 +2,20 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Query details on a failed connection · 2026-12-29
+
+On macOS arm64, 279 USB tests, 230 frontend tests, formatting, lint, type checks and production build passed. Fourteen targeted journeys passed in each of Chromium, Firefox and WebKit. A malformed status at connect showed the expected query and field without controller data in the download. The fault survived reload. Physical isolation acknowledgement on the virtual device left the link closed and removed the temporary report. Additional pseudo-terminal tests covered invalid startup, identity and settings responses, operator and monitor sessions, token exclusion and the stop sequence after a failed second identity check. No real serial device was used. The packaged signs build also passed all five isolated Linux guest interruption checks (abort, local stop, reset, controller alarm and USB loss).
+
+## Full connection and positioning regression · 2026-12-29
+
+On macOS arm64, 1,590 Python tests passed with one Linux-header skip. All 230 frontend tests, 10 GRBL AVR emulator tests, configured dependency audits, lint, formatting, type checks and production build passed. Each of Chromium, Firefox and WebKit passed the full 136 scenarios against isolated simulators. A Debian ARM64 guest booted the built server, ran the virtual USB fixture, verified offline setup, image processing, a simulator job and encrypted backup. Five additional boots exercised disconnect, local stop, alarm, reset and abort. The queued job stayed pending throughout. No physical hardware was tested.
+
+On the first [name-tag PR run](https://github.com/leMax6608/OpenLaserPi/actions/runs/52498261258/attempts/1), WebKit timed out during Ubuntu package downloads before a test could start. The next workflow revision gives browser installation its own time budget and keeps the complete suite and an 18-minute test limit. Checked the workflow files locally with actionlint 1.7.12.
+
+## Move the head and align the design within Studio · 2026-12-29
+
+On macOS arm64, frontend lint, type checking, production build and 230 frontend tests passed. Twelve targeted journeys passed in each of Chromium, Firefox and WebKit. The simulator covered head movement, work zero changes, separate undo, all nine anchors on transformed groups, expired placement, margins and frame coordinates. Reviewed rendered controls from 320 to 1440 px, including 844 × 390 landscape. Checked keyboard shortcuts, held Enter and accessibility in the browser. A private USB pseudo-terminal required separate local approval, rejected a second session and discarded a delayed plan when the panel closed and reopened. No physical port opened. The signs build also passed 132 browser journeys in each engine, 1,583 Python tests (one Linux-only skip) and ten AVR emulator checks. Its packaged server started in regular and offline ARM64 Debian guests using a virtual controller.
+
 ## Create and correct a set of signs · 2026-12-29
 
 On macOS arm64, all 24 focused journeys passed in each of Chromium, Firefox and WebKit. All 218 frontend tests and 23 focused Studio API and compiler tests passed. Checked type safety, lint, formatting, and the production build. Reviewed English dark mode and German layouts from 320 to 1,440 CSS pixels including landscape, keyboard controls and axe. A first pass found an oversized zoom icon on the phone. The corrected test checks the actual dialog and the scrollable area for overflow.

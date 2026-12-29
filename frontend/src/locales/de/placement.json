@@ -70,5 +70,9 @@
   "fitStock": "Auf Material verkleinern",
   "shrinkBed": "Auf Arbeitsfläche verkleinern",
   "fitStockNotice": "Die Auswahl ist größer als das nutzbare Material. Verkleinere sie oder prüfe die Maße.",
-  "stockOutside": "Die Auswahl ragt über das Material oder den Mindestrand hinaus."
+  "stockOutside": "Die Auswahl ragt über das Material oder den Mindestrand hinaus.",
+  "placeHead": "Motiv am Kopf ausrichten",
+  "placeHeadAnchor": "Bezugspunkt am Motiv",
+  "placeHeadHint": "Wähle die Stelle am Motiv, die unter dem Laserkopf liegen soll. Nur das Motiv verschiebt sich. Gespeicherte Materialränder bleiben erhalten.",
+  "placeHeadOutside": "So würde das Motiv über die Fläche oder den Materialrand hinausragen. Wähle einen anderen Bezugspunkt."
 }

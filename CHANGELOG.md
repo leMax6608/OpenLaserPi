@@ -4,6 +4,10 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ## Unreleased
 
+- Identify which query failed while connecting or rechecking a USB controller. Show operators the same redacted diagnostic report as the standalone inspection.
+
+- Use the existing manual controls alongside Studio, or align artwork to a stationary head with nine reference points. Preserve the material margin, reject stale placement and discard pending USB requests when the panel closes.
+
 - Turn a column of names into editable signs with optional mounting holes and one set of cut and engrave presets. Update one label without ungrouping the sign.
 
 - Replace a new drawing's generated name in one click and undo a whole rename at once.

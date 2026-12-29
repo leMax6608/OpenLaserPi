@@ -19,6 +19,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Experimental supervised Linux GRBL XY streaming, home, jog, position, origin, frame, air, pause, abort, local authorization and recovery with virtual devices
 - [x] Recognize the exact local review, preserve tested motion inputs and verify a changed setup before USB open
 - [x] Inline, passive device selection for incomplete GRBL profiles with expiry and cancellation on tab change
+- [x] Redacted failed-query information during connection and pre-motion identification, restricted to operator sessions
 - [x] USB survey, reviewed firmware and controller settings, alarm codes, source lines and bounded timing trace
 - [x] Version-specific S30 Grbl_Esp32 queries and XY fixture tests with synthetic values
 
@@ -29,6 +30,7 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Persist a measured sheet, show its margin on the canvas and recheck it at the current work zero
 - [x] Place repeated parts on measured stock with a preview, margins, clearance and one-step undo
 - [x] Separate tab drafts, return from job review and recover conflicts as new projects
+- [x] Move the simulated head from Studio and place a selection at the reported position with a fresh preview and one undo
 - [x] Nine-point placement on the bed or measured material with inset, transformed bounds and undo
 - [x] Drag handles, numeric group transforms, direct node editing and separation of imported contours
 - [x] Explicit transfer between profiles, position-aware previews and USB-specific exports

@@ -140,6 +140,10 @@ test('Supervised USB via a private PTY, two enrollment stages and a confirmed jo
   await expect(phone.getByText(/Another session controls/)).toBeVisible()
   await expect(phone.getByRole('button', { name: 'X+', exact: true })).toBeDisabled()
   await expect(phone.getByRole('button', { name: 'Disconnect', exact: true })).toBeEnabled()
+  await phone.goto('/#/workspace/new')
+  await expect(phone.locator('.design-bed')).toBeVisible()
+  await expect(phone.getByRole('button', { name: 'Move head' })).toHaveCount(0)
+  await phone.goto('/#/machine')
   // A browser history change must discard even a locally confirmed request.
   const before = (await machine()).position
   await page.goto('/#/jobs')
@@ -186,10 +190,36 @@ test('Supervised USB via a private PTY, two enrollment stages and a confirmed jo
   await expect.poll(async () => (await machine()).usb.requestId).toBeFalsy()
   await expect(modal).toHaveCount(0)
   expect((await machine()).position).toEqual(before)
+  // Closing a panel within Studio does not navigate. Even reopening the
+  // same panel on the same connection must discard the first request.
+  await page.goto('/#/workspace/new')
+  await button('Move head').click()
+  let releasePanel!: () => void
+  const deferred = new Promise<void>((resolve) => {
+    releasePanel = resolve
+  })
+  await page.route(
+    '**/api/machine/usb/plan',
+    async (route) => {
+      const response = await route.fetch()
+      await deferred
+      await route.fulfill({ response })
+    },
+    { times: 1 },
+  )
+  await button('X+').click()
+  await expect.poll(async () => (await machine()).usb.requestId).toBeTruthy()
+  await button('Back to design').click()
+  await button('Move head').click()
+  releasePanel()
+  await expect.poll(async () => (await machine()).usb.requestId).toBeFalsy()
+  await expect(modal).toHaveCount(0)
+  expect((await machine()).position).toEqual(before)
   await button('X+').click()
   await expect(modal.getByLabel(/I am at the machine/)).not.toBeChecked()
   await confirm('Move axis')
   await expect.poll(async () => (await machine()).position).toEqual([2, 1, 0])
+  await page.goto('/#/machine')
   await button('Position & frame').click()
   await button('Rectangle').click()
   await modal.getByLabel('Lower left corner X (mm)').fill('4')
@@ -859,4 +889,67 @@ test('Leaving during the USB ticket lookup cancels the later controller read', a
   await expect(prepare).toBeDisabled()
   await expect(modal.getByLabel('Local setup command')).toHaveCount(0)
   expect((await machine()).connected).toBe(false)
+})
+
+test('An unexpected reply while connecting identifies the failed query and clears only on explicit isolation', async ({
+  page,
+  rig,
+}) => {
+  const machine = await station(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const modal = page.getByRole('dialog')
+  await button('Set up USB control').click()
+  await modal.getByLabel('Lower left X (mm)').fill('-100')
+  await modal.getByLabel('Lower left Y (mm)').fill('-100')
+  await modal.getByRole('combobox', { name: /^Dedicated USB keyboard/ }).selectOption({ index: 1 })
+  for (const box of await modal.getByRole('checkbox').all()) await box.check()
+  await button('Read and prepare local review').click()
+  await expect(modal.getByLabel('Local setup command')).toBeVisible()
+  rig.signal('approve-bad-query')
+  await expect(modal.getByText(/The Pi confirmed this setup/)).toBeVisible({ timeout: 15000 })
+  await modal.getByRole('checkbox').check()
+  await button('Connect and read controller').click()
+  await expect.poll(async () => (await machine()).fault).toBe('badFrame')
+  const offline = await machine()
+  expect(offline.connected).toBe(false)
+  expect(offline.usb.uncertain).toBe(true)
+  expect(offline.usb.readback).toMatchObject({
+    stage: 'status',
+    kind: 'status',
+    field: 'axes',
+    baud: 115200,
+  })
+  await expect(page.getByText('USB connection failed', { exact: true })).toBeVisible()
+  await expect(page.getByText(/job stays interrupted/)).toHaveCount(0)
+  const notice = page.locator('.usb-read-error')
+  await expect(notice).toContainText('Status (?) · 115200 baud')
+  await expect(notice).toContainText('The number of position values')
+  await expect(button('Move axis')).toHaveCount(0)
+  await expect(button('Home axes')).toHaveCount(0)
+  await notice.getByText('Diagnostic details').click()
+  const file = page.waitForEvent('download')
+  await button('Save USB report').click()
+  const exported = JSON.parse(await readFile(await (await file).path(), 'utf8'))
+  expect(exported).toEqual({
+    version: 1,
+    stage: 'status',
+    kind: 'status',
+    field: 'axes',
+    baud: 115200,
+    bytes: '<Idle|MPos:12,45|FS:0,0>\r\n'.length,
+    lines: 1,
+  })
+  await shot(page, 'usb-connection-report')
+  await scan(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.reload()
+  await expect(notice).toContainText('The number of position values')
+  await shot(page, 'usb-connection-report-mobile')
+  await button('Review USB fault').click()
+  await expect(button('Acknowledge isolation')).toBeDisabled()
+  await modal.getByRole('checkbox').check()
+  await button('Acknowledge isolation').click()
+  await expect(notice).toHaveCount(0)
+  await expect.poll(async () => (await machine()).state).toBe('disconnected')
+  expect((await machine()).usb.readback).toBeNull()
 })

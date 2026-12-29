@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type KeyboardEvent } from 'react'
 import {
   ArrowDown,
   ArrowLeft,
@@ -12,6 +12,7 @@ import { Button, Field } from '../../components/ui'
 import { useApp } from '../../components/context'
 import { useLang } from '../../locales'
 import { plainNumber, readNumber } from '../../utils/numbers'
+import { useReviewWindow } from '../useReviewWindow'
 import { jogIssue } from './travel'
 import { TravelPicker } from './TravelPicker'
 import './jog.css'
@@ -23,13 +24,28 @@ interface Props {
   setUnit: (unit: string) => void
 }
 
+// A focused motion button must not interpret a Studio shortcut or an
+// auto-repeated Enter key as another separate movement request.
+function guardActivation(e: KeyboardEvent) {
+  if (
+    e.target instanceof HTMLButtonElement &&
+    (e.key === 'Enter' || e.key === ' ') &&
+    (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey)
+  )
+    e.preventDefault()
+}
+
 export function Manual({ free, idle, unit, setUnit }: Props) {
   const { t, number, decimal, language } = useLang()
   const {
     status: { machine: m },
     online,
-    control,
+    control: send,
   } = useApp()
+  const begin = useReviewWindow()
+  const control = (action: string, extra?: Record<string, unknown>) => {
+    send(action, extra, m.simulation ? undefined : begin())
+  }
   const description = useId()
   const [delta, increment] = useState(1)
   const maximum = m.usb?.feedLimit ?? m.profile.maxFeed ?? 0
@@ -80,7 +96,7 @@ export function Manual({ free, idle, unit, setUnit }: Props) {
           })}
         </div>
       </div>
-      <fieldset className="manual" disabled={!idle}>
+      <fieldset className="manual" disabled={!idle} onKeyDownCapture={guardActivation}>
         <div className="jog">
           {(
             [
@@ -211,8 +227,14 @@ export function Manual({ free, idle, unit, setUnit }: Props) {
       </fieldset>
       {rotary && <small>{t('rotaryLimit')}</small>}
       {smallStep && idle && <small role="status">{t('jogShort')}</small>}
-      <div className="jog-actions">
-        <TravelPicker enabled={idle && validLinear} speed={speed} unit={unit} step={delta} />
+      <div className="jog-actions" onKeyDownCapture={guardActivation}>
+        <TravelPicker
+          control={control}
+          enabled={idle && validLinear}
+          speed={speed}
+          unit={unit}
+          step={delta}
+        />
         <Button
           title={t(m.profile.capabilities.homing ? 'home' : 'unsupportedHome')}
           disabled={!idle || !m.profile.capabilities.homing || !ready}

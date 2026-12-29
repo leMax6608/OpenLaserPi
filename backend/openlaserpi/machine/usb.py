@@ -5,7 +5,7 @@ import queue
 import threading
 import time
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.controllers import esp32
@@ -25,6 +25,7 @@ from openlaserpi.safety.gate import LocalEnable, Mode
 from openlaserpi.safety.inputs import Levels
 from openlaserpi.transport.grbl_channel import INTERVAL, STALE, Channel, SerialLink, Transfer
 from openlaserpi.transport.local import Hardware
+from openlaserpi.transport.readback import Readback
 from openlaserpi.transport.trace import Trace
 
 logger = logging.getLogger(__name__)
@@ -105,6 +106,7 @@ class Mailbox:
         self.report: ConnectionReport | None = None
         self.failure: str | None = None
         self.incident: Incident | None = None
+        self.readback: dict[str, Any] | None = None
         self.trace: Trace | None = None
 
 
@@ -116,6 +118,7 @@ class Controller:
         self.gate = rig.enable
         self.wire = Channel(rig.link, self.pulse, self.observe)
         self.wire.before_line = self.before_line
+        self.failed_query: Readback | None = None
         self.box.trace = self.wire.trace
         self.phase = "opening"
         self.last: Report | None = None
@@ -333,8 +336,20 @@ class Controller:
             self.resolution,
         )
 
+    def identify(self, settle: float, *, air: bool = False) -> Evidence:
+        # Count only the bounded read transaction. No motion responses or
+        # subsequent stop signals belong to the failing identity query.
+        report = self.wire.readback = Readback(self.profile.baud)
+        try:
+            return self.wire.identify(settle=settle, air=air)
+        except (Problem, OSError, ValueError):
+            self.failed_query = report
+            raise
+        finally:
+            self.wire.readback = None
+
     def open(self, settle: float) -> None:
-        snapshot = self.wire.identify(settle=settle)
+        snapshot = self.identify(settle)
         self.resolution = snapshot.resolution(self.record, self.profile)
         self.origin = snapshot.origin
         self.reference = stationary(snapshot.report, alarm=self.wire.lock_notice)
@@ -346,7 +361,7 @@ class Controller:
 
     def verify_idle(self) -> None:
         self.rig.unchanged(force=True)
-        snapshot = self.wire.identify(settle=0, air=self.air)
+        snapshot = self.identify(settle=0, air=self.air)
         check(
             snapshot.resolution(self.record, self.profile) == self.resolution
             and snapshot.origin == self.origin,
@@ -509,9 +524,13 @@ def serve(
     except Problem as exc:
         box.failure = exc.code
         controller.wire.stop()
+        if controller.failed_query:
+            box.readback = controller.failed_query.summary(exc)
     except (OSError, ValueError):
         box.failure = "linkLost"
         controller.wire.stop()
+        if controller.failed_query:
+            box.readback = controller.failed_query.summary(Problem("linkLost"))
     except Exception:
         box.failure = "uncertain"
         controller.wire.stop()

@@ -95,5 +95,7 @@
   "usbAwaitLocal": "Waiting for confirmation on the Pi. This page updates automatically.",
   "usbLocalConfirmed": "The Pi confirmed this setup. USB is still disconnected.",
   "usbSelectionHint": "Command selected. Use Copy, Ctrl+C or ⌘C.",
-  "usbReadList": "Which queries are sent?"
+  "usbReadList": "Which queries are sent?",
+  "usbOpenFailed": "USB connection failed",
+  "usbOpenRecovery": "Physically isolate the machine and check the cause locally. Acknowledging this fault keeps the connection closed. Repeat the motion review and isolated frame check before requesting laser output."
 }

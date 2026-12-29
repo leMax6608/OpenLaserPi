@@ -24,5 +24,13 @@
   "travelBounds": "Verfügbarer Arbeitsbereich",
   "travelZero": "Werkstücknullpunkt",
   "travelSpeed": "Fahrgeschwindigkeit",
-  "travelUnits": "Werkstückkoordinaten in {unit}"
+  "travelUnits": "Werkstückkoordinaten in {unit}",
+  "manualFault": "Behebe die Störung an der Maschine, bevor du den Kopf bewegst.",
+  "manualPaused": "Ein Auftrag ist pausiert. Manuelle Fahrten sind erst nach Auftragsende möglich.",
+  "studioHead": "Laserkopf bewegen",
+  "headDone": "Zurück zum Entwurf",
+  "headTip": "Ziehen verschiebt die Ansicht. Mit den Tasten bewegst du den Kopf.",
+  "headEntry": "Laserkopf",
+  "headExitView": "Weiterzeichnen",
+  "headCenter": "Ansicht auf Laserkopf zentrieren"
 }

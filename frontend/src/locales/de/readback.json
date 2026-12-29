@@ -65,5 +65,6 @@
   "usbField.machine": "Für diesen Schritt fehlt die Maschinenposition (MPos). Die gemeldete Werkstückposition (WPos) allein reicht dafür nicht.",
   "usbField.output": "Für diesen Schritt müssen Vorschub und Spindelwert zusammen gemeldet werden (FS). Prüfe, welche Statusfelder der Controller unterstützt.",
   "usbField.extension": "Der Controller meldet ein zusätzliches Statusfeld, das die Steuerung nicht unterstützt. Prüfe die genaue Firmwarevariante.",
-  "usbSettingFormat": "Eine gemeldete Einstellung ist nicht eindeutig lesbar. Prüfe Controllertyp und Firmware. Lass die Einstellungen unverändert."
+  "usbSettingFormat": "Eine gemeldete Einstellung ist nicht eindeutig lesbar. Prüfe Controllertyp und Firmware. Lass die Einstellungen unverändert.",
+  "usbQueryAtFault": "Letzte Controller-Abfrage"
 }

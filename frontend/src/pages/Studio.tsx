@@ -44,6 +44,7 @@ import { centered, initialPosition, drawingArea } from '../features/studio/workA
 import { visibleShapes } from '../features/studio/selection'
 import { TargetCopy } from '../features/studio/TargetCopy'
 import { fitsMachine, selectedBinding } from '../features/studio/target'
+import { HeadPanel } from '../features/studio/HeadPanel'
 import { Bed } from '../features/studio/Bed'
 import { useNodes } from '../features/studio/useNodes'
 import { DecimalScope, useDecimalErrors } from '../components/decimalScope'
@@ -264,8 +265,9 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const errors = useDecimalErrors()
   const [transfer, adapt] = useState(false)
   const [review, preview] = useState<'program' | 'frame' | null>(null)
+  const [headSession, openHead] = useState<string>()
   const [focusMode, focusCanvas] = useState(false)
-  const [placing, place] = useState<'single' | 'series' | 'all' | 'sheet' | 'fit'>()
+  const [placing, place] = useState<'single' | 'series' | 'all' | 'sheet' | 'fit' | 'head'>()
   const [busy, wait] = useState(false)
   const [dxf, units] = useState<File>()
   const [pdf, documentFile] = useState<File>()
@@ -273,6 +275,36 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [importProblem, reportImport] = useState<string>()
   const layer = project.layers.find((l) => l.id === active) ?? project.layers[0]
   const objects = project.objects.filter((o) => selected.includes(o.id))
+  const mismatch = !fitsMachine(project, m)
+  const session = [instance, m.profileId, m.revision, m.simulation].join(':')
+  const headAvailable =
+    canOperate &&
+    online &&
+    !mismatch &&
+    m.connected &&
+    !m.fault &&
+    !!m.work &&
+    !!m.offset &&
+    !!m.position &&
+    (m.simulation ||
+      !!(m.usb?.active && m.usb.owned && !m.usb.uncertain && m.state !== 'unreferenced'))
+  const headOpen = headAvailable && headSession === session
+  useEffect(() => {
+    if (headSession && !headOpen) openHead(undefined)
+  }, [headOpen, headSession])
+  function closeHead() {
+    flushSync(() => openHead(undefined))
+    document.querySelector<HTMLElement>('.head-toggle')?.focus({ preventScroll: true })
+    if (window.matchMedia('(max-width: 760px)').matches) window.scrollTo(0, 0)
+  }
+  function toggleHead() {
+    if (headOpen) return closeHead()
+    if (!headAvailable || busy || path || review) return
+    if (errors.invalid) return errors.focus()
+    nodes.exit()
+    focusCanvas(false)
+    openHead(session)
+  }
   const [outdated, detach] = useState(!!initial.outdated)
   useEffect(() => {
     if (!canOperate) return
@@ -327,6 +359,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
       notify(t('studioChangeLimit'), true)
       return false
     }
+    openHead(undefined)
     before(snapshot(past, step()))
     set(p)
     after([])
@@ -336,6 +369,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   function history(redo: boolean) {
     const source = redo ? future : past
     if (!source.length || !canOperate) return
+    openHead(undefined)
     if (redo) {
       after(future.slice(0, -1))
       before(snapshot(past, step()))
@@ -566,6 +600,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
+      if (headOpen && !document.querySelector('dialog[open]')) {
+        if (e.key === 'Escape' && !(e.target as Element).closest('input,textarea,select')) {
+          e.preventDefault()
+          closeHead()
+          return
+        }
+        if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 's') return
+      }
       if (
         !canOperate ||
         busy ||
@@ -626,6 +668,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     return () => window.removeEventListener('keydown', shortcut)
   })
   function jump(to: 'drawing' | 'process' | 'size') {
+    openHead(undefined)
     if (to === 'drawing') {
       document.querySelector<HTMLElement>('.studio-actions')?.focus({ preventScroll: true })
       window.scrollTo(0, 0)
@@ -656,7 +699,6 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const available = project.objects.some(
     (o) => project.layers.find((l) => l.id === o.layer)?.visible,
   )
-  const mismatch = !fitsMachine(project, m)
   const bed = drawingArea(m, online)
   const { minX, minY, maxX, maxY, w, h, known, planning } = bed
   const sheetAlert = useMemo(
@@ -924,7 +966,10 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         <IconButton
           label={t(focusMode ? 'showInspector' : 'focusCanvas')}
           aria-pressed={focusMode}
-          onClick={() => focusCanvas(!focusMode)}
+          onClick={() => {
+            openHead(undefined)
+            focusCanvas(!focusMode)
+          }}
         >
           {focusMode ? <PanelRightOpen /> : <PanelRightClose />}
         </IconButton>
@@ -1000,6 +1045,8 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </div>
         )}
         <Bed
+          headOpen={headOpen}
+          headToggle={headAvailable && !path ? toggleHead : undefined}
           editText={
             canOperate && !busy && !errors.invalid ? (object) => write({ object }) : undefined
           }
@@ -1053,29 +1100,36 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
           </IconButton>
         </Bed>
         <DecimalScope.Provider value={errors.report}>
-          <Inspector
-            nodes={nodes}
-            locked={locked}
-            lock={lock}
-            invalid={errors.invalid}
-            project={project}
-            change={change}
-            selected={selected}
-            select={select}
-            layer={layer}
-            setLayer={setLayer}
-            addLayer={addLayer}
-            editText={(object) => write({ object })}
-            duplicate={() => clone()}
-            fitSelection={placeIssue || busy || path ? undefined : () => place('fit')}
-            layoutCopies={placeIssue || busy || path ? undefined : () => place('series')}
-            remove={remove}
-            group={group}
-            recipes={recipes ?? []}
-            savePreset={(p) => savePreset(newRecipe(p, m.profileId, m.revision))}
-            tab={tab}
-            show={show}
-          />
+          {headOpen ? (
+            <HeadPanel
+              close={closeHead}
+              place={available && !placeIssue ? () => place('head') : undefined}
+            />
+          ) : (
+            <Inspector
+              nodes={nodes}
+              locked={locked}
+              lock={lock}
+              invalid={errors.invalid}
+              project={project}
+              change={change}
+              selected={selected}
+              select={select}
+              layer={layer}
+              setLayer={setLayer}
+              addLayer={addLayer}
+              editText={(object) => write({ object })}
+              duplicate={() => clone()}
+              fitSelection={placeIssue || busy || path ? undefined : () => place('fit')}
+              layoutCopies={placeIssue || busy || path ? undefined : () => place('series')}
+              remove={remove}
+              group={group}
+              recipes={recipes ?? []}
+              savePreset={(p) => savePreset(newRecipe(p, m.profileId, m.revision))}
+              tab={tab}
+              show={show}
+            />
+          )}
         </DecimalScope.Provider>
       </div>
       {transfer && (
@@ -1094,6 +1148,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             project={project}
             selected={placing === 'all' ? [] : selected}
             change={change}
+            initialHead={placing === 'head'}
             initialSeries={placing === 'series'}
             initialFit={placing === 'fit'}
             select={select}

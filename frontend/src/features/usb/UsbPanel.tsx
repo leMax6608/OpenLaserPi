@@ -5,6 +5,7 @@ import { useApp } from '../../components/context'
 import { Button, IconButton, KeyValue, Modal, Notice, Panel } from '../../components/ui'
 import { useLang } from '../../locales'
 import { Enrollment, utility, type SetupInfo } from './Enrollment'
+import { FailedRequest } from './ReadIssue'
 import { ControllerIncident } from './ControllerIncident'
 import { UsbTrace } from './UsbTrace'
 import { ConnectionReport } from './ConnectionReport'
@@ -12,6 +13,10 @@ import { needsProfile } from './survey'
 import { useReviewWindow } from '../useReviewWindow'
 import { ProfileSurvey } from './ProfileSurvey'
 import './usb.css'
+
+function recoveryText(phase?: string) {
+  return phase === 'opening' ? 'usbOpenRecovery' : 'usbRecoverHint'
+}
 
 function Begin({
   recover,
@@ -77,7 +82,7 @@ function Begin({
         {config?.stage && (
           <strong>{t(config.stage === 'motion' ? 'usbMotion' : 'usbLaser')}</strong>
         )}
-        <Notice>{t(recover ? 'usbRecoverHint' : 'usbOpenHint')}</Notice>
+        <Notice>{t(recover ? recoveryText(m.usb?.incident?.phase) : 'usbOpenHint')}</Notice>
         {!fresh && (
           <Notice tone="error" alert>
             {t('error.changedState')}
@@ -256,13 +261,14 @@ export function UsbPanel() {
   if (m.fault)
     return (
       <Panel
-        title={t('usbRecover')}
+        title={t(usb?.incident?.phase === 'opening' ? 'usbOpenFailed' : 'usbRecover')}
         className="usb-setup"
         action={canOperate && usb?.incident && <UsbTrace />}
       >
         {!online && <Notice tone="error">{t('usbUncertain')}</Notice>}
+        {canOperate && <FailedRequest value={usb?.readback} />}
         {usb?.incident && <ControllerIncident info={usb.incident} />}
-        <p>{t('usbRecoverHint')}</p>
+        <p>{t(recoveryText(usb?.incident?.phase))}</p>
         {admin ? (
           <Button onClick={() => open('recover')} disabled={!online}>
             <PowerOff />
