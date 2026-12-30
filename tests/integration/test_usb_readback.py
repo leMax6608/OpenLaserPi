@@ -645,3 +645,39 @@ def test_named_settings_preserve_fault_type(reply, reason):
     with pytest.raises(Problem, match=reason):
         Channel(link, lambda: None, lambda _: None)._named("Air")
     assert link.sent == [b"[Air]\n"]
+
+
+@pytest.mark.parametrize(
+    "mode,command,reply,error",
+    [
+        ("survey", "[Air]", "error:3", None),
+        ("skip", "[Air]", "error:3", None),
+        ("required", "[Air]", "error:3", "controllerError"),
+        ("survey", "[Air]", "error:5", "controllerError"),
+        ("survey", "[Air]", "ALARM:3", "alarm"),
+        ("survey", "[Laser/FullPower]", "error:3", "controllerError"),
+    ],
+)
+def test_air_query_is_optional_only_for_survey(mode, command, reply, error):
+    from openlaserpi.controllers import esp32
+    from usb_lab import Lab, esp32_peer
+
+    lab = Lab()
+    try:
+        esp32_peer(lab.peer)
+        lab.peer.overrides[command] = [reply]
+        wire = Channel(lab.link, lambda: None, lambda _: None)
+        if error:
+            with pytest.raises(Problem, match=error):
+                wire.identify(settle=0, air_setting=mode)
+            assert lab.peer.events[-1] == command
+        else:
+            result = wire.identify(settle=0, air_setting=mode)
+            assert ("[Air]" in lab.peer.events) == (mode == "survey")
+            assert "Air" not in result.named
+            esp32.validate(result.named, result.settings, air=False)
+            with pytest.raises(Problem, match="espAir"):
+                esp32.validate(result.named, result.settings, air=True)
+            assert lab.peer.events[-3:] == ["$G", "$#", "?"]
+    finally:
+        lab.dispose()

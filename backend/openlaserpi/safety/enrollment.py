@@ -75,7 +75,7 @@ def available_keys() -> list[dict[str, str]]:
 
 
 def measure(
-    profile: Profile, expected: dict[str, str], *, status_only: bool = False
+    profile: Profile, expected: dict[str, str], *, status_only: bool = False, survey: bool = False
 ) -> dict[str, Any]:
     """Strictly bounded identifying queries. Never enable the command channel."""
     try:
@@ -90,7 +90,13 @@ def measure(
                     if status_only:
                         status, shape = wire.read_only_status()
                     else:
-                        found = wire.identify()
+                        found = wire.identify(
+                            air_setting="survey"
+                            if survey
+                            else "required"
+                            if profile.capabilities.air
+                            else "skip"
+                        )
                 except Problem as exc:
                     issue = report.issue(exc, wire.phase)
                     if issue is exc:

@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Optional ESP32 pump setting · 2026-12-30
+
+On macOS arm64, 268 USB readback, enrollment and worker cases and 21 frontend survey cases passed, plus TypeScript, Vite, ESLint and Ruff. A private pseudo-terminal returned error 3 for the Air query. Survey completed modes, offsets and final status without pump evidence. Other rejections, alarms, and failures with the pump required remained blocking. The native ARM64 update on a Raspberry Pi 5 passed manifest, service, checkpoint and served entry script checks. No physical laser communication was tested by the installer.
+
 ## USB monitoring and identification · 2026-12-30
 
 On macOS arm64, 275 serial, readback, observation and worker cases passed with test doubles and private pseudo-terminals. All 38 observation cases passed again after refining cancellation to retain incoming alarms. Regression coverage includes split lines, stopping during a read, late acknowledgments, controller restart and door feedback during ESP32 queries. All 418 server package entries matched the manifest. No physical port was opened.

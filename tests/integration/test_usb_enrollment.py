@@ -201,7 +201,7 @@ def station(monkeypatch, tmp_path, setup_data):
     def no_device():
         raise Problem("physicalLocked", 403)
 
-    def fake(profile, expected):
+    def fake(profile, expected, *, survey=False):
         assert profile == PROFILE and expected == PORT
         records.append(profile)
         return dict(
@@ -445,7 +445,8 @@ def test_survey_separates_illustrative_dimensions_from_the_controller(
     frame = next(f for f in listing["frames"] if f["id"] == "s30-5")
     assert (frame["watts"], frame["width"], frame["height"]) == (5, 380, 385)
 
-    def read(profile, expected):
+    def read(profile, expected, *, survey=False):
+        assert survey
         assert profile.port == PORT["path"] and profile.baud == 115200 and expected == PORT
         assert profile.width is None and profile.firmware == ""
         calls.append(profile)

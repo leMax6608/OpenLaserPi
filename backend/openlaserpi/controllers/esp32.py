@@ -58,8 +58,9 @@ def parse_field(name: str, data: bytes) -> str:
 
 
 def validate(fields: dict[str, str], settings: dict[int, float], *, air: bool) -> None:
-    check(set(fields) == set(CHANNELS), "espReport", 409)
-    for name in CHANNELS:
+    check(set(fields) - {"Air"} == set(CHANNELS) - {"Air"}, "espReport", 409)
+    check(not air or "Air" in fields, "espAir", 409)
+    for name in fields:
         value = fields[name]
         check(value.isascii() and len(value) <= 16, "espReport", 409)
         check(parse_field(name, f"${name}={value}".encode("ascii")) == value, "espReport", 409)

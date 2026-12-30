@@ -31,6 +31,12 @@ export type Survey = {
   issue: string | null
   settingIssues?: unknown
 }
+export function airAvailable(report: Survey) {
+  if (report.firmware !== '1.1h.20220925') return true
+  const duty = Number(report.named.Air)
+  return Number.isInteger(duty) && duty > 0 && duty <= 500
+}
+
 export interface Label {
   name: string
   model: string
@@ -139,7 +145,7 @@ export function draftProfile(
     zTravel: null,
     notes: '',
     capabilities: {
-      air: checked.air,
+      air: checked.air && airAvailable(report),
       homing,
       limits: checked.limits,
       rotary: false,

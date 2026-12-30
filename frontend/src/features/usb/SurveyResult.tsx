@@ -7,6 +7,7 @@ import { useLang } from '../../locales'
 import { Button, Field, KeyValue, Notice } from '../../components/ui'
 import {
   draftProfile,
+  airAvailable,
   canCompleteFromRead,
   labelFor,
   labelFields,
@@ -339,6 +340,12 @@ export function SurveyResult({
                       ['feedback', 'surveyFeedback'],
                     ] as const
                   ).map(([field, text]) => {
+                    if (field === 'air' && !airAvailable(report))
+                      return (
+                        <Notice key={field}>
+                          {t(report.named.Air === undefined ? 'surveyAirMissing' : 'error.espAir')}
+                        </Notice>
+                      )
                     const required = field === 'axes' || (field === 'limits' && draft.needsLimits)
                     return (
                       <label className="check" key={field}>

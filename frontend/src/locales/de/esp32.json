@@ -6,5 +6,6 @@
   "error.espRadio": "Der Controller meldet einen weiteren Steuerweg. Der USB-Treiber benötigt exklusiven Zugriff. Prüfe vor Ort weitere Programme und aktive Funkverbindungen.",
   "error.espScale": "Lasermodus oder PWM-Konfiguration dieser Firmware weichen vom unterstützten Stand ab. Lass Modul und Firmware vor Ort prüfen.",
   "error.espHoming": "Referenzablauf oder Endposition passen nicht zur geprüften XY-Fläche. Prüfe Referenz, Freifahrweg und Schalter.",
-  "error.espAir": "Die gemeldete Pumpeneinstellung wird nicht unterstützt. Prüfe die Pumpe unabhängig, bevor du die Luftzufuhr verwendest."
+  "error.espAir": "Die gemeldete Pumpeneinstellung wird nicht unterstützt. Prüfe die Pumpe unabhängig, bevor du die Luftzufuhr verwendest.",
+  "surveyAirMissing": "Der Controller hat [Air] abgelehnt (error:3). Du kannst das Profil ohne automatische Luftzufuhr speichern. Die Pumpe wurde nicht geprüft."
 }

@@ -89,6 +89,8 @@ class Diagnostics:
                 work = asyncio.to_thread(
                     enrollment.measure, profile, review.device, status_only=True
                 )
+            elif survey_baud is not None:
+                work = asyncio.to_thread(enrollment.measure, profile, review.device, survey=True)
             else:
                 work = asyncio.to_thread(enrollment.measure, profile, review.device)
         elif status_only:

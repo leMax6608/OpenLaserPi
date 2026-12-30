@@ -343,7 +343,11 @@ class Controller:
         # subsequent stop signals belong to the failing identity query.
         report = self.wire.readback = Readback(self.profile.baud)
         try:
-            return self.wire.identify(settle=settle, air=air)
+            return self.wire.identify(
+                settle=settle,
+                air=air,
+                air_setting="required" if self.profile.capabilities.air else "skip",
+            )
         except (Problem, OSError, ValueError):
             self.failed_query = report
             raise

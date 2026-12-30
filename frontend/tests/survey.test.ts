@@ -163,3 +163,18 @@ describe('guided profile review', () => {
     expect(result.valid).toBe(false)
   })
 })
+
+it('cannot carry an air selection into an ESP32 profile without pump evidence', () => {
+  const withAir = (report: Survey) =>
+    draftProfile(
+      report,
+      labelFor(original, frame),
+      { ...point, air: true },
+      '/dev/test',
+      115200,
+      frame,
+    ).profile.capabilities.air
+  expect(withAir(reading)).toBe(false)
+  expect(withAir({ ...reading, named: { Air: '250' } })).toBe(true)
+  expect(withAir({ ...reading, named: { Air: '0' } })).toBe(false)
+})

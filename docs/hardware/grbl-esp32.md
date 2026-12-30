@@ -30,6 +30,12 @@ The ESP32 ROM can emit a segment alignment line between two load records during 
 
 A greeting error report can include the last recognized ROM phase and the complete failing line length. Byte counts include any following bytes already buffered. Reports omit serial text. Counts alone cannot identify a controller, board or firmware revision.
 
+### Optional pump setting
+
+The [Air setting](https://github.com/Sculpfun-design/S30-Series-Software-Firmware/blob/3275a7a939b59818e2109ca3b9a32032b5d30a85/Grbl_Esp32/src/SettingsDefinitions.cpp) is present in the published source. Installed variants can reject this query. Only during profile discovery, an exact [invalid statement response](https://github.com/Sculpfun-design/S30-Series-Software-Firmware/blob/3275a7a939b59818e2109ca3b9a32032b5d30a85/Grbl_Esp32/src/Error.h) (error 3) before any value for this specific query permits continuing without pump support. No default duty is inferred. Other queries remain mandatory. A pump may still be physically present.
+
+Profiles without automatic air assist omit this query during local enrollment and subsequent verification. Older local records including the pump value may require fresh review because the settings digest changes. Profiles using automatic air assist still require a valid pump reading. Never run a process that requires airflow without independently verifying the equipment.
+
 ### Reading a failed identification
 
 A failed `$I` check can now report the specific incompatibility. Check for a single version entry, a consistent controller family, and readable build options with suitable buffer sizes. In the [upstream GRBL reporter](https://github.com/gnea/grbl/blob/master/grbl/report.c), `V` denotes variable spindle output. The [manufacturer reporter](https://github.com/Sculpfun-design/S30-Series-Software-Firmware/blob/3275a7a939b59818e2109ca3b9a32032b5d30a85/Grbl_Esp32/src/Report.cpp#L524-L581) also has a branch that can add machine and network information. A different ESP32 build reply stops identification before settings queries. The diagnostic export can carry an allow-listed `identityIssue` code, but no build string or board identifiers.

@@ -8,7 +8,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from openlaserpi.controllers import esp32
 from openlaserpi.controllers.grbl import (
@@ -228,7 +228,7 @@ class Channel:
             results.append(event)
         raise Problem("badFrame")
 
-    def _named(self, key: str) -> str:
+    def _named(self, key: str, *, survey: bool = False) -> str | None:
         # This build's bracket form requests a named setting with no payload.
         # Neither the key nor the value is taken from an HTTP request.
         check(key in esp32.CHANNELS, "query")
@@ -245,6 +245,12 @@ class Channel:
                 check(self._event(raw).kind == "ack", "espReport", 409)
                 self.trace.finish("ok")
                 return value
+            # A survey can discover that the optional pump setting is absent.
+            # Only a single, complete rejection before any value qualifies.
+            if survey and key == "Air" and raw in (b"error:3\n", b"error:3\r\n"):
+                self.trace.incident("error", 3)
+                self._boundary()
+                return None
             if raw.startswith((b"error:", b"ALARM:", b"Grbl ", b"grblHAL ", b"FluidNC ", b"[MSG:")):
                 self._event(raw)
             value = esp32.parse_field(key, raw)
@@ -352,7 +358,13 @@ class Channel:
             return report.state, StatusShape.from_report(report, greeting, self.lock_notice)
         raise Problem("timeout", 503)
 
-    def identify(self, *, settle: float = 2.0, air: bool = False) -> Evidence:
+    def identify(
+        self,
+        *,
+        settle: float = 2.0,
+        air: bool = False,
+        air_setting: Literal["required", "survey", "skip"] = "required",
+    ) -> Evidence:
         """Read-only transaction while external protection is active."""
         self._boot(settle)
         self.phase = "usbFirstStatus"
@@ -381,6 +393,8 @@ class Channel:
             self.readback.answered_query()
         named: dict[str, str] = {}
         for key in extra:
+            if key == "Air" and air_setting == "skip":
+                continue
             if time.monotonic() - self.last_poll >= INTERVAL:
                 middle = self.status()
                 check(
@@ -389,7 +403,9 @@ class Channel:
                     "positionChange",
                     409,
                 )
-            named[key] = self._named(key)
+            value = self._named(key, survey=air_setting == "survey")
+            if value is not None:
+                named[key] = value
         self.phase = "usbCoordinateReply"
         self.modes(air, ready=True)
         if self.readback:
