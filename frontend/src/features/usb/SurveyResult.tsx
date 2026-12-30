@@ -9,6 +9,7 @@ import {
   draftProfile,
   airAvailable,
   canCompleteFromRead,
+  connectionOnly,
   labelFor,
   labelFields,
   type Inventory,
@@ -57,6 +58,9 @@ function Findings({ report: r }: { report: Survey }) {
         : radio === 'AP'
           ? t('radioAccessPoint')
           : null
+  const conflicts = (['espScale', 'espFullPower', 'espHoming'] as const).filter(
+    (key) => r.controlIssues?.[key]?.length,
+  )
   const pair = (a: number, b: number, separator = ' × ') =>
     [a, b].map((n) => (Number.isFinite(s[n]) ? decimal(s[n]) : '—')).join(separator)
   return (
@@ -95,7 +99,26 @@ function Findings({ report: r }: { report: Survey }) {
             .join('\n')}
         </pre>
       </details>
-      {mode && <Notice>{t('surveyRadioMode', { mode })}</Notice>}
+      {(mode || conflicts.length > 0) && (
+        <Notice>
+          <strong>{t('surveyReadOnly')}</strong>
+          {mode && <div>{t('surveyRadioMode', { mode })}</div>}
+          {conflicts.map((key) => (
+            <div key={key}>
+              {t(key === 'espScale' ? 'surveyScaleMismatch' : 'error.' + key)}
+              <div>
+                {r.controlIssues?.[key]?.map((field) => (
+                  <div key={field}>
+                    <code>
+                      {field} = {r.named[field] || '—'}
+                    </code>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </Notice>
+      )}
       {r.issue ? (
         <Notice tone="error" alert>
           {t(
@@ -145,6 +168,7 @@ export function SurveyResult({
   } = useApp()
   const profile = { ...stored, ...proposal }
   const completable = profileBuiltin === false && canCompleteFromRead(stored)
+  const connection = completable ? connectionOnly(profile, report, port, baud) : undefined
   const suggested = inventory.frames.filter(
     (frame) =>
       profile.watts === frame.watts &&
@@ -228,6 +252,18 @@ export function SurveyResult({
               {inventory.ports.find((dev) => dev.path === port)?.description} · {port} · {baud}
             </small>
           </div>
+          {connection && (
+            <div className="stack small-gap">
+              <Button
+                variant="primary"
+                disabled={busy || changed || unavailable}
+                onClick={() => save(connection, true)}
+              >
+                <Check /> {t('surveySaveLink')}
+              </Button>
+              <small>{t('surveyLinkHelp')}</small>
+            </div>
+          )}
           <Findings report={report} />
         </section>
         {!report.issue && (

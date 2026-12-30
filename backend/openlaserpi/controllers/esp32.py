@@ -59,42 +59,51 @@ def parse_field(name: str, data: bytes) -> str:
 
 def validate(fields: dict[str, str], settings: dict[int, float], *, air: bool) -> None:
     """Enrollment and control require exclusive ownership on every verification."""
-    validate_profile(fields, settings, air=air)
+    problems = profile_checks(fields, settings)
     check(fields["Radio/Mode"] == "NONE", "espRadio", 409)
+    for problem in problems:
+        check(False, problem, 409)
+    if air:
+        check("Air" in fields, "espAir", 409)
+        duty = float(fields["Air"])
+        check(duty.is_integer() and 0 < duty <= 500, "espAir", 409)
 
 
-def validate_profile(fields: dict[str, str], settings: dict[int, float], *, air: bool) -> None:
-    """Check survey values without granting permission to operate a controller."""
+def profile_checks(fields: dict[str, str], settings: dict[int, float]) -> dict[str, list[str]]:
+    """Distinguish malformed replies from control restrictions on a readable device."""
     check(set(fields) - {"Air"} == set(CHANNELS) - {"Air"}, "espReport", 409)
-    check(not air or "Air" in fields, "espAir", 409)
     for name in fields:
         value = fields[name]
         check(value.isascii() and len(value) <= 16, "espReport", 409)
         check(parse_field(name, f"${name}={value}".encode("ascii")) == value, "espReport", 409)
-    # This firmware's laser driver clamps to Laser/FullPower independently of $30.
-    check(0 < int(fields["Laser/FullPower"]) == settings[30] <= 10000, "espFullPower", 409)
-    check(
-        fields["Spindle/Type"] == "LASER"
-        and fields["Spindle/PWM/Invert"] == "Off"
-        and tuple(float(fields[k]) for k in PWM) == (0, 0, 100)
-        and float(fields["Spindle/PWM/Frequency"]) == 1000,
-        "espScale",
-        409,
-    )
+    problems: dict[str, list[str]] = {}
+    if not 0 < int(fields["Laser/FullPower"]) == settings[30] <= 10000:
+        problems["espFullPower"] = ["Laser/FullPower"]
+    expected = {
+        "Spindle/Type": "LASER",
+        "Spindle/PWM/Invert": "Off",
+        "Spindle/PWM/Off": 0,
+        "Spindle/PWM/Min": 0,
+        "Spindle/PWM/Max": 100,
+        "Spindle/PWM/Frequency": 1000,
+    }
+    mismatches = [
+        key
+        for key, target in expected.items()
+        if (fields[key] if isinstance(target, str) else float(fields[key])) != target
+    ]
+    if mismatches:
+        problems["espScale"] = mismatches
     if settings[22]:
-        # Permit one XY cycle or separate X and Y cycles. Nothing on other axes.
         sequence = [fields[name] for name in CYCLES]
-        check(
+        if not (
             not fields["Homing/Squared"]
             and (sequence[:2] in (["XY", ""], ["X", "Y"], ["Y", "X"]))
             and not any(sequence[2:])
-            and 0 < settings[27] <= min(settings[130], settings[131]),
-            "espHoming",
-            409,
-        )
-    if air:
-        duty = float(fields["Air"])
-        check(duty.is_integer() and 0 < duty <= 500, "espAir", 409)
+            and 0 < settings[27] <= min(settings[130], settings[131])
+        ):
+            problems["espHoming"] = ["Homing/Squared", *CYCLES]
+    return problems
 
 
 def travel(

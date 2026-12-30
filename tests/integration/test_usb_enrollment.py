@@ -429,7 +429,7 @@ def test_inventory_rejects_bad_or_ambiguous_devices_and_expired_selection(statio
     assert not calls
 
 
-@pytest.mark.parametrize("changed", ["radio", "mode", "scale", "ok"])
+@pytest.mark.parametrize("changed", ["radio", "mode", "scale", "combined", "ok"])
 def test_survey_separates_illustrative_dimensions_from_the_controller(
     station, monkeypatch, changed
 ):
@@ -455,7 +455,18 @@ def test_survey_separates_illustrative_dimensions_from_the_controller(
             position=(0, 0, 0),
             origin=(0, 0, 0),
             state="Idle",
-            named=ESP_NAMED | ({"Radio/Mode": "BT"} if changed == "radio" else {}),
+            named=ESP_NAMED
+            | ({"Radio/Mode": "BT"} if changed == "radio" else {})
+            | (
+                {
+                    "Radio/Mode": "BT",
+                    "Spindle/PWM/Frequency": "5000",
+                    "Spindle/Type": "PWM",
+                    "Homing/Cycle0": "XYZ",
+                }
+                if changed == "combined"
+                else {}
+            ),
             settings=ESP_SETTINGS | {"mode": {32: 0}, "scale": {30: 255}}.get(changed, {}),
         )
 
@@ -466,12 +477,16 @@ def test_survey_separates_illustrative_dimensions_from_the_controller(
     if changed == "radio":
         assert data["named"]["Radio/Mode"] == "BT"
     assert data["settings"]["130"] == 400 and data["settings"]["131"] == 410
-    assert data["home"] == ([0.0, 0.0] if changed in ("ok", "radio") else None)
+    assert data["home"] == ([0.0, 0.0] if changed in ("ok", "radio", "scale") else None)
     assert data.get("settingIssues") == ({"laser": [32]} if changed == "mode" else None)
-    assert (
-        data["issue"]
-        == {"mode": "usbSettings", "radio": None, "scale": "espFullPower", "ok": None}[changed]
-    )
+    assert data["issue"] == ("usbSettings" if changed == "mode" else None)
+    if changed == "combined":
+        assert data["controlIssues"]["espScale"] == ["Spindle/Type", "Spindle/PWM/Frequency"]
+        assert "espHoming" in data["controlIssues"]
+    elif changed == "scale":
+        assert data["controlIssues"] == {"espFullPower": ["Laser/FullPower"]}
+    else:
+        assert not data["controlIssues"]
     assert len(calls) == 1 and c.get("/api/status").json()["machine"]["profile"]["width"] is None
 
 

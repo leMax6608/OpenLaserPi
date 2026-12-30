@@ -10,5 +10,9 @@
   "surveyAirMissing": "The controller rejected [Air] (error:3). You can save the profile without automatic air assist. The pump was not verified.",
   "radioStation": "Wi-Fi client (STA)",
   "radioAccessPoint": "Wi-Fi access point (AP)",
-  "surveyRadioMode": "Laser radio mode: {mode}. This setting does not indicate a live connection. You can save the profile. USB control requires the controller to report Radio/Mode = NONE. The Pi can stay on Wi-Fi."
+  "surveyRadioMode": "Radio mode: {mode}. The laser controller must report Radio/Mode = NONE for control.",
+  "surveySaveLink": "Save USB connection",
+  "surveyLinkHelp": "Save the port, baud rate and firmware in this profile. You can review dimensions and switches later. The laser stays disconnected.",
+  "surveyReadOnly": "Read-only access · Machine control unavailable",
+  "surveyScaleMismatch": "The USB driver does not yet support these reported values:"
 }

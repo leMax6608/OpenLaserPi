@@ -2,6 +2,12 @@
 
 **Experimental USB support.** The protocol tests use a private virtual serial port. No S30, physical switch, optical output or firmware image has been tested. Check the installed board, module and firmware as part of the [physical validation record](validation.md). Do not flash a controller or change its settings to match this page.
 
+## Save a connection first
+
+After a successful survey, an incomplete custom profile can store the USB path, baud rate and firmware using **Save USB connection**. This option appears when those values would change. Existing measurements stay intact. The survey can report multiple control restrictions in `controlIssues` alongside the configured radio mode. Record the displayed field names and values when reporting a compatibility problem. A configured radio mode alone does not establish an active session.
+
+Saving does not write controller settings, enable motion or establish a live connection. Enrollment and control still require exclusive access, supported power and homing settings and independent local qualification.
+
 ## Three different measurements
 
 1. SCULPFUN gives a working area of approximately **380 × 385 mm** for the [standard S30 5 W](https://www.sculpfun.com/products/sculpfun-s30-laser-engraver-machine-5w).

@@ -10,5 +10,9 @@
   "surveyAirMissing": "Der Controller hat [Air] abgelehnt (error:3). Du kannst das Profil ohne automatische Luftzufuhr speichern. Die Pumpe wurde nicht geprüft.",
   "radioStation": "WLAN-Client (STA)",
   "radioAccessPoint": "WLAN-Zugangspunkt (AP)",
-  "surveyRadioMode": "Funkmodus am Laser: {mode}. Das ist eine Einstellung, kein Nachweis einer aktiven Verbindung. Du kannst das Profil speichern. Für die USB-Steuerung muss der Controller Radio/Mode = NONE melden. Das WLAN des Pi kann eingeschaltet bleiben."
+  "surveyRadioMode": "Funkmodus: {mode}. Für die Steuerung muss der Lasercontroller Radio/Mode = NONE melden.",
+  "surveySaveLink": "USB-Verbindung speichern",
+  "surveyLinkHelp": "Speichert Anschluss, Baudrate und Firmware im aktuellen Profil. Maße und Schalter kannst du später prüfen. Der Laser bleibt getrennt.",
+  "surveyReadOnly": "Auslesen möglich · Maschinensteuerung gesperrt",
+  "surveyScaleMismatch": "Der USB-Treiber unterstützt diese gemeldeten Werte noch nicht:"
 }

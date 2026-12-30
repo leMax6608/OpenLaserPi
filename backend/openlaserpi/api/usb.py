@@ -486,11 +486,12 @@ async def survey(data: Survey, who: Administrator, request: Request):
     issue = None
     setting_issues = None
     home = None
+    control_issues: dict[str, list[str]] = {}
     try:
         validate_limits(settings)
         if found["firmware"] == esp32.BUILD:
-            esp32.validate_profile(named, settings, air=False)
-            if settings[22]:
+            control_issues = esp32.profile_checks(named, settings)
+            if settings[22] and "espHoming" not in control_issues:
                 home = [esp32.travel(settings, named, i)[2] for i in range(2)]
         else:
             check(not named, "espReport", 409)
@@ -507,5 +508,6 @@ async def survey(data: Survey, who: Administrator, request: Request):
         "position": found["position"],
         "origin": found["origin"],
         "issue": issue,
+        "controlIssues": control_issues,
         "home": home,
     }

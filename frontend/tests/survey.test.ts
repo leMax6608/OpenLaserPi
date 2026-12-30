@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import type { Profile } from '../src/api/types'
-import { labelFor, draftProfile, type Survey, type Measurements } from '../src/features/usb/survey'
+import {
+  connectionOnly,
+  canCompleteFromRead,
+  labelFor,
+  draftProfile,
+  type Survey,
+  type Measurements,
+} from '../src/features/usb/survey'
 
 const reading: Survey = {
   settings: { 22: 1, 21: 0, 30: 255, 110: 4000, 111: 5000, 130: 400, 131: 410 },
@@ -177,4 +184,30 @@ it('cannot carry an air selection into an ESP32 profile without pump evidence', 
   expect(withAir(reading)).toBe(false)
   expect(withAir({ ...reading, named: { Air: '250' } })).toBe(true)
   expect(withAir({ ...reading, named: { Air: '0' } })).toBe(false)
+})
+
+it('saves only the USB link when the device is readable but control is blocked', () => {
+  const profile = {
+    ...original,
+    protocol: 'grbl',
+    axes: 'XY',
+    origin: 'unknown',
+    xDirection: 1,
+    yDirection: 1,
+    capabilities: { air: false },
+    width: null,
+    height: null,
+  } as Profile
+  const report: Survey = {
+    ...reading,
+    controlIssues: { espScale: ['Spindle/Type'] },
+    named: { 'Radio/Mode': 'BT', 'Spindle/Type': 'PWM' },
+  }
+  const saved = connectionOnly(profile, report, '/dev/test', 115200)!
+  expect(saved).toEqual({ ...profile, port: '/dev/test', baud: 115200, firmware: reading.firmware })
+  expect(canCompleteFromRead(saved)).toBe(true)
+  expect(connectionOnly(saved, report, '/dev/test', 115200)).toBeUndefined()
+  expect(
+    connectionOnly(profile, { ...report, issue: 'usbSettings' }, '/dev/test', 115200),
+  ).toBeUndefined()
 })

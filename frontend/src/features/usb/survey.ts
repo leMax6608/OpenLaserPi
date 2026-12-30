@@ -29,6 +29,7 @@ export type Survey = {
   position: number[]
   home: number[] | null
   issue: string | null
+  controlIssues?: Partial<Record<'espScale' | 'espFullPower' | 'espHoming', string[]>>
   settingIssues?: unknown
 }
 export function airAvailable(report: Survey) {
@@ -166,7 +167,7 @@ export function canCompleteFromRead(p: Profile) {
     p.origin === 'unknown' &&
     p.xDirection === 1 &&
     p.yDirection === 1 &&
-    !p.firmware &&
+    (!p.firmware || !!p.port) &&
     p.maxFeed == null &&
     p.maxPower == null &&
     p.zTravel == null &&
@@ -186,4 +187,12 @@ export function needsProfile(p: Profile) {
     !p.maxPower ||
     p.origin === 'unknown'
   )
+}
+
+// Keep all user measurements and capabilities unchanged. A successful read
+// can provide a connection without inferring the bed size or verifying axes.
+export function connectionOnly(profile: Profile, report: Survey, port: string, baud: number) {
+  if (!canCompleteFromRead(profile) || report.issue || !port || !report.firmware) return
+  if (profile.port === port && profile.baud === baud && profile.firmware === report.firmware) return
+  return { ...profile, port, baud, firmware: report.firmware }
 }

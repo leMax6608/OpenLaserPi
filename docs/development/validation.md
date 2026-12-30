@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## USB connection and control checks · 2026-12-30
+
+On macOS, 269 tests passed across the USB worker, enrollment and readback suites using simulated devices. The survey suite passed 22 frontend tests. The production TypeScript/Vite build succeeded. Coverage includes simultaneous Bluetooth, PWM and homing restrictions and preserving user measurements when saving a connection. The native arm64 service reported active after upgrade to build `97ff3d1bc32f355d`. The installed manifest and HTTP entry bundle matched the local build and the health endpoint responded. No physical serial, motion or emission tests were run.
+
 ## Separate radio configuration from USB authorization · 2026-12-30
 
 On macOS arm64, 42 focused ESP32 and survey tests passed, including profile data and homing calculations with a configured Bluetooth mode. Worker tests still reject BT, AP and STA before operation. The frontend build, ESLint, Ruff and all 418 package checksums passed. No firmware setting was changed. No physical control test was performed.
