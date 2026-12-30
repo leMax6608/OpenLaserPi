@@ -14,5 +14,9 @@
   "watchClosing": "Closing the USB connection…",
   "watchState": "Reported state",
   "watchEnd": "Observation ended on request.",
-  "watchShort": "Reading status"
+  "watchShort": "Reading status",
+  "quickConfirm": "By clicking Connect, I confirm that the laser and motors are physically isolated from power throughout the check. USB can reset the controller.",
+  "usbQuickScope": "Status only · up to 30 seconds",
+  "quickEnded": "Status check complete. USB disconnected.",
+  "quickMissing": "Saved port unavailable. Check the USB cable and profile port."
 }

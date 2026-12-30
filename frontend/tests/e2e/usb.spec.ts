@@ -1280,3 +1280,25 @@ test('Recheck the device list before a survey save, keeping measurements on a tr
   expect(actions).toEqual(['/api/machine/usb/survey'])
   expect((await (await page.request.get('/api/status')).json()).machine.profileId).toBe(example)
 })
+
+test('One click opens a status session without enrollment or motion', async ({ page }) => {
+  const machine = await station(page, 'de')
+  const requests: string[] = []
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().includes('/machine/'))
+      requests.push(new URL(req.url()).pathname)
+  })
+  const connect = page.getByRole('button', { name: 'Verbinden', exact: true })
+  await expect(connect).toBeEnabled()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(requests).toEqual([])
+  await expect(page.getByText('Nur Status · bis zu 30 Sekunden')).toBeVisible()
+  await connect.click()
+  await expect(page.getByText('40 · 15 · 0')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Beobachtung beenden' })).toBeVisible()
+  expect((await machine()).connected).toBe(false)
+  expect(requests).toEqual(['/api/machine/inspect'])
+  await page.getByRole('button', { name: 'Beobachtung beenden' }).click()
+  await expect(page.getByText('Statusabfrage beendet. USB getrennt.')).toBeVisible()
+  await expect(connect).toBeEnabled()
+})

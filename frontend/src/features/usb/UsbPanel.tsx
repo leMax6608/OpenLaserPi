@@ -1,3 +1,4 @@
+import { QuickConnect } from '../Inspection'
 import { useState, useEffect, useCallback } from 'react'
 import { Cable, Check, Home, PowerOff, RefreshCw, SlidersHorizontal, Unplug } from 'lucide-react'
 import { api, ApiError, post } from '../../api/http'
@@ -317,10 +318,12 @@ export function UsbPanel() {
       </Panel>
     )
   if (!enabled) return null
-  const inline = admin && check && step === 0 && config?.custom && m.state === 'disconnected'
+  const quick = admin && config?.custom && !config.stage && !!m.profile.port
+  const inline =
+    !quick && admin && check && step === 0 && config?.custom && m.state === 'disconnected'
   const surveyButton = admin && config && !config.stage && (
     <Button
-      variant={step === 0 ? 'primary' : 'secondary'}
+      variant={!quick && step === 0 ? 'primary' : 'secondary'}
       disabled={!check || m.inspection || loading}
       onClick={() => open('survey')}
     >
@@ -356,14 +359,18 @@ export function UsbPanel() {
           <p>{t('readOnly')}</p>
         ) : config ? (
           <>
-            <ol className="usb-progress" aria-live="polite" aria-label={t('usbCheckSteps')}>
-              {['usbStepRead', 'usbStepReview', 'usbStepConnect'].map((key, i) => (
-                <li key={key} aria-current={i === step ? 'step' : undefined}>
-                  <span>{i + 1}</span>
-                  {t(key)}
-                </li>
-              ))}
-            </ol>
+            {quick ? (
+              <QuickConnect key={[instance, m.profileId, m.epoch].join(':')} />
+            ) : (
+              <ol className="usb-progress" aria-live="polite" aria-label={t('usbCheckSteps')}>
+                {['usbStepRead', 'usbStepReview', 'usbStepConnect'].map((key, i) => (
+                  <li key={key} aria-current={i === step ? 'step' : undefined}>
+                    <span>{i + 1}</span>
+                    {t(key)}
+                  </li>
+                ))}
+              </ol>
+            )}
             {inline ? (
               <ProfileSurvey
                 key={[instance, m.epoch, m.profileId, m.revision].join(':')}
@@ -372,20 +379,22 @@ export function UsbPanel() {
               />
             ) : (
               <>
-                <div className="usb-overview">
-                  <KeyValue
-                    items={[
-                      [t('profile'), m.profile.name],
-                      [
-                        t('mode'),
-                        config.stage
-                          ? t(config.stage === 'laser' ? 'usbLaser' : 'usbMotion')
-                          : t('usbNotSet'),
-                      ],
-                      [t('port'), m.profile.port || '—'],
-                    ]}
-                  />
-                </div>
+                {!quick && (
+                  <div className="usb-overview">
+                    <KeyValue
+                      items={[
+                        [t('profile'), m.profile.name],
+                        [
+                          t('mode'),
+                          config.stage
+                            ? t(config.stage === 'laser' ? 'usbLaser' : 'usbMotion')
+                            : t('usbNotSet'),
+                        ],
+                        [t('port'), m.profile.port || '—'],
+                      ]}
+                    />
+                  </div>
+                )}
                 {config.stage ? (
                   <Notice tone="info">
                     {t(
@@ -397,17 +406,19 @@ export function UsbPanel() {
                     )}
                   </Notice>
                 ) : (
-                  <p>
-                    {t(
-                      !config.custom
-                        ? 'usbNeedCopy'
-                        : config.issue && config.issue !== 'physicalLocked'
-                          ? 'error.' + config.issue
-                          : incomplete
-                            ? 'usbReadFirst'
-                            : 'usbPrepareNext',
-                    )}
-                  </p>
+                  !quick && (
+                    <p>
+                      {t(
+                        !config.custom
+                          ? 'usbNeedCopy'
+                          : config.issue && config.issue !== 'physicalLocked'
+                            ? 'error.' + config.issue
+                            : incomplete
+                              ? 'usbReadFirst'
+                              : 'usbPrepareNext',
+                      )}
+                    </p>
+                  )
                 )}
                 <div className="row">
                   {config.stage && (
@@ -424,7 +435,7 @@ export function UsbPanel() {
                   {admin &&
                     (config.custom ? (
                       <Button
-                        variant={step === 1 ? 'primary' : 'secondary'}
+                        variant={!quick && step === 1 ? 'primary' : 'secondary'}
                         title={incomplete ? t('usbReadFirst') : t('usbSetupHelp')}
                         disabled={!check || m.inspection || loading || incomplete}
                         onClick={() => open('setup')}

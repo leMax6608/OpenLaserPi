@@ -14,5 +14,9 @@
   "watchClosing": "USB-Verbindung wird geschlossen…",
   "watchState": "Gemeldeter Zustand",
   "watchEnd": "Beobachtung auf Anforderung beendet.",
-  "watchShort": "Statusabfrage"
+  "watchShort": "Statusabfrage",
+  "quickConfirm": "Mit „Verbinden“ bestätige ich, dass Laser und Motoren für die Abfrage physisch von der Stromversorgung getrennt sind. USB kann den Controller neu starten.",
+  "usbQuickScope": "Nur Status · bis zu 30 Sekunden",
+  "quickEnded": "Statusabfrage beendet. USB getrennt.",
+  "quickMissing": "Gespeicherter Anschluss nicht verfügbar. Prüfe das USB-Kabel und den Anschluss im Profil."
 }

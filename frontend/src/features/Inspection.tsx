@@ -2,7 +2,7 @@ import { usePortWatch } from './usb/usePortWatch'
 import { useReviewWindow } from './useReviewWindow'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { RefreshCw, PlugZap } from 'lucide-react'
-import { api } from '../api/http'
+import { api, ApiError } from '../api/http'
 import { PortSetup } from './usb/PortSetup'
 import { onTicketExpiry } from './usb/serialOptions'
 import { canRevise } from './machine/profileActions'
@@ -127,6 +127,95 @@ function Snapshot({ result }: { result: Report }) {
   )
 }
 
+// A single explicit click confirms isolation for one diagnostic session.
+// No stored consent, automatic reconnect or fallback to another serial device.
+export function QuickConnect() {
+  const { t } = useLang()
+  const {
+    status: { machine: m },
+    online,
+    action,
+  } = useApp()
+  const begin = useReviewWindow()
+  const [pending, setPending] = useState(false)
+  const [failure, fail] = useState<unknown>()
+  const [finished, finish] = useState(false)
+  const lock = useRef(false)
+  const disabled = pending || m.inspection || !online || m.state !== 'disconnected'
+  function connect(isolated: boolean) {
+    if (!isolated || disabled || lock.current) return
+    const visit = begin()
+    if (!visit()) return
+    lock.current = true
+    setPending(true)
+    fail(undefined)
+    finish(false)
+    void action(async () => {
+      try {
+        const signal = AbortSignal.any([visit.signal, AbortSignal.timeout(45000)])
+        const review = await api<Discovery>(
+          '/machine/ports?epoch=' + m.epoch,
+          'GET',
+          undefined,
+          signal,
+        )
+        if (!visit()) return
+        const matches = review.ports.filter(
+          (p) => p.path === m.profile.port || p.device === m.profile.port,
+        )
+        if (!review.enabled || !review.ticket || !review.queries?.length || matches.length !== 1) {
+          fail('missing')
+          return
+        }
+        await api<Report>(
+          '/machine/inspect',
+          'POST',
+          { ticket: review.ticket, watch: true, isolated },
+          signal,
+        )
+        if (visit()) finish(true)
+      } catch (error) {
+        if (visit()) {
+          if (error instanceof ApiError && error.code === 'inspectionEnded') finish(true)
+          else fail(error)
+        }
+      } finally {
+        lock.current = false
+        setPending(false)
+      }
+    })
+  }
+  if (m.observation) return null
+  return (
+    <div className="stack small-gap">
+      <strong>
+        {m.profile.name} · {m.profile.baud} Baud
+      </strong>
+      <small style={{ overflowWrap: 'anywhere' }}>{m.profile.port}</small>
+      <p id="quick-confirm">{t('quickConfirm')}</p>
+      <div className="row">
+        <Button
+          variant="primary"
+          aria-describedby="quick-confirm"
+          disabled={disabled}
+          value="confirm-isolated"
+          onClick={(e) => connect(e.currentTarget.value === 'confirm-isolated')}
+        >
+          <PlugZap />
+          {t(pending ? 'connecting' : 'connect')}
+        </Button>
+        <small>{t('usbQuickScope')}</small>
+      </div>
+      {finished && <small role="status">{t('quickEnded')}</small>}
+      {failure === 'missing' ? (
+        <Notice alert>{t('quickMissing')}</Notice>
+      ) : (
+        failure != null && <ReadIssue error={failure} />
+      )}
+    </div>
+  )
+}
+
 export function Inspection() {
   const { t } = useLang()
   const {
@@ -135,6 +224,7 @@ export function Inspection() {
   const identity = [instance, m.profileId, m.epoch].join('.')
   const [open, toggle] = useState(false)
   if (m.profile.protocol !== 'grbl' || !m.usb?.enabled) return <Reader key={identity} />
+  if (!open && m.observation) return <StatusSample data={m.observation} />
   return (
     <details
       className="usb-extra"

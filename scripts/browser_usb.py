@@ -5,9 +5,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
+from browser_serial import peer
 from openlaserpi.core import Problem
 from openlaserpi.machine import usb
 from openlaserpi.safety import commission, enrollment
+from openlaserpi.transport import serial
 from openlaserpi.transport.grbl_channel import Channel
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
@@ -129,10 +131,19 @@ class Fixture:
             server.should_exit = True
 
 
+def observe(profile, expected, observation):
+    assert profile == PROFILE and expected == DEVICES[0]
+    with peer():
+        (port,) = serial.ports()
+        virtual = profile.model_copy(update={"port": port["path"]})
+        return serial.probe(virtual, port, observation)
+
+
 @contextmanager
 def laboratory(root):
     fixture = Fixture(root)
     with (
+        patch("openlaserpi.machine.diagnostics.probe", observe),
         patch("openlaserpi.api.machine.ports", return_value=DEVICES),
         patch("openlaserpi.api.usb.ports", return_value=DEVICES),
         patch("openlaserpi.transport.serial.ports", return_value=[]),
