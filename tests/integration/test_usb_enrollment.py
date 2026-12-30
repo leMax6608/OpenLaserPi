@@ -463,14 +463,14 @@ def test_survey_separates_illustrative_dimensions_from_the_controller(
     data = c.post(
         API + "survey", json=inspect_data(payload) | {"ticket": listing["ports"][0]["ticket"]}
     ).json()
+    if changed == "radio":
+        assert data["named"]["Radio/Mode"] == "BT"
     assert data["settings"]["130"] == 400 and data["settings"]["131"] == 410
-    assert data["home"] == ([0.0, 0.0] if changed == "ok" else None)
+    assert data["home"] == ([0.0, 0.0] if changed in ("ok", "radio") else None)
     assert data.get("settingIssues") == ({"laser": [32]} if changed == "mode" else None)
     assert (
         data["issue"]
-        == {"mode": "usbSettings", "radio": "espRadio", "scale": "espFullPower", "ok": None}[
-            changed
-        ]
+        == {"mode": "usbSettings", "radio": None, "scale": "espFullPower", "ok": None}[changed]
     )
     assert len(calls) == 1 and c.get("/api/status").json()["machine"]["profile"]["width"] is None
 

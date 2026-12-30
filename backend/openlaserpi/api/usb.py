@@ -489,7 +489,7 @@ async def survey(data: Survey, who: Administrator, request: Request):
     try:
         validate_limits(settings)
         if found["firmware"] == esp32.BUILD:
-            esp32.validate(named, settings, air=False)
+            esp32.validate_profile(named, settings, air=False)
             if settings[22]:
                 home = [esp32.travel(settings, named, i)[2] for i in range(2)]
         else:

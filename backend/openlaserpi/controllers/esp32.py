@@ -58,13 +58,19 @@ def parse_field(name: str, data: bytes) -> str:
 
 
 def validate(fields: dict[str, str], settings: dict[int, float], *, air: bool) -> None:
+    """Enrollment and control require exclusive ownership on every verification."""
+    validate_profile(fields, settings, air=air)
+    check(fields["Radio/Mode"] == "NONE", "espRadio", 409)
+
+
+def validate_profile(fields: dict[str, str], settings: dict[int, float], *, air: bool) -> None:
+    """Check survey values without granting permission to operate a controller."""
     check(set(fields) - {"Air"} == set(CHANNELS) - {"Air"}, "espReport", 409)
     check(not air or "Air" in fields, "espAir", 409)
     for name in fields:
         value = fields[name]
         check(value.isascii() and len(value) <= 16, "espReport", 409)
         check(parse_field(name, f"${name}={value}".encode("ascii")) == value, "espReport", 409)
-    check(fields["Radio/Mode"] == "NONE", "espRadio", 409)
     # This firmware's laser driver clamps to Laser/FullPower independently of $30.
     check(0 < int(fields["Laser/FullPower"]) == settings[30] <= 10000, "espFullPower", 409)
     check(

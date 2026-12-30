@@ -48,6 +48,15 @@ function SurveyInput({
 function Findings({ report: r }: { report: Survey }) {
   const { t, number, decimal } = useLang()
   const s = r.settings
+  const radio = r.named['Radio/Mode']
+  const mode =
+    radio === 'BT'
+      ? 'Bluetooth'
+      : radio === 'STA'
+        ? t('radioStation')
+        : radio === 'AP'
+          ? t('radioAccessPoint')
+          : null
   const pair = (a: number, b: number, separator = ' × ') =>
     [a, b].map((n) => (Number.isFinite(s[n]) ? decimal(s[n]) : '—')).join(separator)
   return (
@@ -86,6 +95,7 @@ function Findings({ report: r }: { report: Survey }) {
             .join('\n')}
         </pre>
       </details>
+      {mode && <Notice>{t('surveyRadioMode', { mode })}</Notice>}
       {r.issue ? (
         <Notice tone="error" alert>
           {t(
