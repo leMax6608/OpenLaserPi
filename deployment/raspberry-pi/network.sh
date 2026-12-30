@@ -69,9 +69,9 @@ unchanged() {
 unchanged
 chown --reference="$env_file" "$work/original" "$work/proposed"
 chmod --reference="$env_file" "$work/original" "$work/proposed"
-say "Checking for an idle simulator…" "Prüfe, ob der Simulator stillsteht …"
+say "Checking maintenance readiness…" "Prüfe die Wartungsbereitschaft …"
 if [[ $locale == --de ]]; then
-    busy_message="Dienst belegt oder Maschinenzustand unbekannt. Prüfe den lokalen Aufbau und wechsle erst danach in den ruhenden Simulator."
+    busy_message="Dienst belegt oder Maschinenzustand unbekannt. Prüfe den lokalen Aufbau und trenne die Laserverbindung."
 fi
 enter_maintenance
 restart_original=1

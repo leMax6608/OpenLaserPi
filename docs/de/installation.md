@@ -33,7 +33,7 @@ Diese Anleitung installiert den Server direkt auf einem Linux-System. Lass die M
 5. Öffne auf deinem Rechner ein separates Terminal und starte `ssh -N -L 8787:127.0.0.1:8787 BENUTZER@openlaserpi.local`. Öffne im Browser [die lokale Adresse](http://127.0.0.1:8787). Der Pi braucht weder Node noch eine grafische Oberfläche. Ein Browserfenster ist für einen gestarteten Simulationsauftrag nicht erforderlich.
 6. Nur in einem geschützten Netz kannst du bei der ersten Installation `--lan` ergänzen. Damit bindet der Dienst an alle IPv4-Schnittstellen. Nutze HTTPS oder den SSH-Tunnel für Anmeldedaten. Für die Ersteinrichtung über das LAN lies am Pi den einmaligen Code mit `sudo cat /var/lib/openlaserpi/private/setup-code`. Keine Portfreigabe ins Internet anlegen.
 
-Der Dienst läuft unter openlaserpi. Prüfe ihn mit `systemctl status openlaserpi`. Vor Updates den Simulator in Bereitschaft bringen und die Daten unter /var/lib/openlaserpi sowie die Konfiguration unter /etc/openlaserpi bei gestopptem Dienst sichern. Erneutes Installieren erhält die Einstellungen. Mit `sudo bash uninstall.sh` entfernst du den Dienst unter Erhalt der Daten. Die [englische Anleitung](../installation/linux.md) erklärt Wiederherstellung und Docker.
+Der Dienst läuft unter openlaserpi. Prüfe ihn mit `systemctl status openlaserpi`. Vor Updates die Laserverbindung trennen, die Maschine physisch sichern und die Daten unter /var/lib/openlaserpi sowie die Konfiguration unter /etc/openlaserpi bei gestopptem Dienst sichern. Erneutes Installieren erhält die Einstellungen. Mit `sudo bash uninstall.sh` entfernst du den Dienst unter Erhalt der Daten. Die [englische Anleitung](../installation/linux.md) erklärt Wiederherstellung und Docker.
 
 Eine erfolgreiche Installation auf einem Linux-Runner belegt keine Prüfung auf einem Raspberry Pi oder SCULPFUN S30. Für ARMv7 mit 32-Bit-Benutzerland gibt es einen experimentellen Weg über die Offline-Pakete. Die zugehörigen Tests nutzen emuliertes Debian.
 
@@ -51,7 +51,7 @@ Der Code enthält nur die Adresse. Für ein Konto ohne Passwort wählst du nach 
 
 In einem abgeschotteten Heimnetz kannst du den Zugriff auch direkt auf dem Pi einrichten. HTTP überträgt Anmeldedaten und Sitzungs-Cookies unverschlüsselt. Alle Geräte im gewählten Netz erreichen die Anmeldung. Verwende keine Portweiterleitung.
 
-1. Wähle den Simulator, warte auf den Leerlauf und speichere offene Entwürfe.
+1. Speichere offene Entwürfe und trenne die Laserverbindung. Bei laufendem Dienst kann das Laserprofil ausgewählt bleiben. Ältere Versionen benötigen für das erste Update noch den Simulator im Leerlauf. Bei bereits gestopptem Dienst bleibt diese Voraussetzung bestehen.
 2. Führe diesen Befehl in deiner SSH-Sitzung am Pi aus.
 
     ```sh

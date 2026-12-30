@@ -263,3 +263,28 @@ def test_build_identity_requires_the_exact_installed_tree(tmp_path, monkeypatch)
     (migrations / "002-library.sql").unlink()
     with pytest.raises(Problem):
         checkpoint.identity(candidate)
+
+
+def test_disconnected_laser_allows_maintenance_and_checkpoint(tmp_path, setup_data):
+    from openlaserpi.configuration.profiles import builtin_profiles
+
+    guard = tmp_path / "maintenance"
+    cfg = Config(tmp_path / "data", tmp_path / "web", maintenance=guard)
+    with session(cfg) as client:
+        assert client.post("/api/setup", json=setup_data).is_success
+        db = client.app.state.service.db
+        model = builtin_profiles()["grbl"]
+        client.portal.call(db.save, "profiles", "grbl", model.name, model.model_dump(), "fixture")
+        assert client.post("/api/profiles/grbl/select").is_success
+        guard.touch()
+        assert client.get("/api/health").json()["safe"]
+        client.portal.call(db.set, "usbActive", {"profile": "grbl"})
+        assert not client.get("/api/health").json()["safe"]
+        client.portal.call(db.set, "usbActive", None)
+    guard.unlink()
+    path = tmp_path / "before.olpb"
+    save(cfg, path)
+    restore(cfg, path)
+    with session(cfg) as client:
+        login(client, setup_data)
+        assert client.get("/api/status").json()["machine"]["simulation"]

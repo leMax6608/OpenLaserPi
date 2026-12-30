@@ -135,9 +135,9 @@ def prepare(folder: Path, lan: bool, de: bool) -> None:
         )
     word = "LAN" if lan else "LOCAL"
     print(
-        "Der Dienst startet im ruhenden Simulator neu."
+        "Der Dienst startet nach der Wartungsprüfung neu."
         if de
-        else "The idle simulator service will restart."
+        else "The service will restart after the maintenance check."
     )
     if input(f"Mit {word} bestätigen > " if de else f"Type {word} to confirm > ").strip() != word:
         print("Abgebrochen." if de else "Cancelled.")

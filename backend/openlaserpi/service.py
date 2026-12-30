@@ -88,7 +88,11 @@ class Service:
             and not self.cameras.pending
             and not self.cameras.recorders
             and not self.cameras.rendering
-            and self.machine.profile.simulated
+            and self.machine.run is None
+            and (
+                self.machine.profile.simulated
+                or (self.machine.state == "disconnected" and self.machine.wire is None)
+            )
             and self.db.setting("usbActive") is None
             and self.machine.state in ("idle", "disconnected")
             and self.machine.fault is None

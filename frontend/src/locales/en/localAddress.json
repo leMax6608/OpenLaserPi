@@ -20,5 +20,5 @@
   "accessUnknown": "No suitable private IPv4 address found. Check the server’s Wi-Fi or network cable, then refresh.",
   "accessHostStep": "In an SSH session on the Pi, use the command below. Check the displayed network and confirm with LAN only if you trust every device on it. HTTP is unencrypted.",
   "accessHostCommand": "Network setup command",
-  "accessRestart": "This restarts the server and requires an idle simulator. To disable LAN access, use --local in place of --lan."
+  "accessRestart": "Disconnect the laser and finish active work before restarting the server. To disable LAN access, use --local in place of --lan."
 }

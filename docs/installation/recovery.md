@@ -1,6 +1,6 @@
 # Backup, update and disaster recovery
 
-Use a local administrator session. Resolve alarms and interrupted work, isolate physical equipment and select an idle simulator before maintenance. Check available disk space. Keep a second, offline copy of every important archive. Never attach backups, credentials, recovery keys or camera files to issues.
+Use a local administrator session. Resolve alarms and interrupted work, isolate physical equipment and disconnect the laser before maintenance. The running service accepts a disconnected laser profile or an idle simulator. Check available disk space. Keep a second, offline copy of every important archive. Never attach backups, credentials, recovery keys or camera files to issues.
 
 ## Protect your data
 

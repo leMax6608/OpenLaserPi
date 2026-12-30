@@ -110,7 +110,10 @@ export default function System() {
   const { runtime, storage, managed } = diagnostics
   const allowed =
     online &&
-    machine.simulation &&
+    !machine.inspection &&
+    !machine.usb?.active &&
+    !machine.usb?.uncertain &&
+    (machine.simulation || (machine.state === 'disconnected' && !machine.connected)) &&
     !machine.job &&
     !machine.fault &&
     ['idle', 'disconnected'].includes(machine.state)

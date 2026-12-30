@@ -51,7 +51,12 @@ def stopped(db: sqlite3.Connection, schema: int) -> None:
     record = db.execute(
         "SELECT data FROM records WHERE kind='profiles' AND id=?", (key,)
     ).fetchone()
-    check(record and json.loads(record[0])["protocol"] == "simulator", "busy")
+    # The live service checks disconnection before stopping. Keep the saved
+    # profile for updates. Restores independently return to the simulator.
+    check(
+        record and json.loads(record[0])["protocol"] in ("simulator", "grbl", "grblhal", "fluidnc"),
+        "busy",
+    )
 
 
 @contextmanager
@@ -165,5 +170,5 @@ if __name__ == "__main__":
             main()
     except Problem as error:
         raise SystemExit(
-            f"Cannot process the native checkpoint ({error.code}). Check disk space, the recovery key, data integrity and the idle simulator."
+            f"Cannot process the native checkpoint ({error.code}). Check disk space, the recovery key, data integrity and pending machine activity."
         ) from None

@@ -20,5 +20,5 @@
   "accessUnknown": "Keine passende private IPv4-Adresse gefunden. Prüfe WLAN oder Netzwerkkabel am Server und aktualisiere die Ansicht.",
   "accessHostStep": "Führe den Befehl per SSH auf dem Pi aus. Prüfe das angezeigte Netz. Bestätige mit LAN nur, wenn du allen Geräten darin vertraust. HTTP ist unverschlüsselt.",
   "accessHostCommand": "Befehl für den Netzwerkzugriff",
-  "accessRestart": "Der Server startet neu. Dafür muss der Simulator im Leerlauf sein. Mit --local anstelle von --lan schaltest du den Netzwerkzugriff wieder aus."
+  "accessRestart": "Der Server startet neu. Trenne vorher die Laserverbindung und beende laufende Vorgänge. Mit --local anstelle von --lan schaltest du den Netzwerkzugriff wieder aus."
 }

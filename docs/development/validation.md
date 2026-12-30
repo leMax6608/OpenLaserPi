@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Maintenance with a disconnected profile · 2026-12-30
+
+On macOS arm64, 26 system and native checkpoint integration cases passed, including a disconnected GRBL profile, refusal with persistent USB state, and restore into simulation. The web build, targeted ESLint, Prettier, Ruff and runtime inventory checks passed. No device was opened. Older running versions and already stopped installations still require simulator selection before native maintenance.
+
 ## Protect local work at session expiry · 2026-12-29
 
 On macOS arm64, 308 frontend tests, TypeScript, Vite, targeted ESLint, three Chromium cases and two WebKit cases passed. With tab storage denied and an expired session, the original operator could sign back in and save the drawing. A different operator received an empty editor. Only isolated simulators were used.

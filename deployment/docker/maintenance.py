@@ -19,8 +19,8 @@ MESSAGES = {
         "Dienst nicht überprüfbar. Nicht anhalten oder ersetzen.",
     ),
     "busy": (
-        "Maintenance refused. Check the idle simulator, diagnostics, recordings and ongoing writes.",
-        "Wartung abgelehnt. Prüfe den Ruhezustand des Simulators, Diagnose, Aufnahmen und laufende Schreibvorgänge.",
+        "Maintenance refused. Check the laser connection, diagnostics, recordings and ongoing writes.",
+        "Wartung abgelehnt. Prüfe Laserverbindung, Diagnose, Aufnahmen und laufende Schreibvorgänge.",
     ),
     "ready": (
         "Maintenance active. The idle service is ready for an immediate shutdown.",

@@ -14,7 +14,7 @@
   "sysNew": "Create backup",
   "sysCreated": "Backup created",
   "sysWorking": "Operation in progress. Keep this window open.",
-  "sysBusy": "Finish active work, resolve faults and select an idle simulator before maintenance.",
+  "sysBusy": "Finish active work, resolve faults and disconnect the laser. You can keep its profile selected.",
   "sysKey": "Keep a separate secure copy of private/recovery.key from the data directory. Restoring to another host requires this key.",
   "sysNone": "No backups yet. Make a copy before upgrading.",
   "sysInspect": "Verify & review",

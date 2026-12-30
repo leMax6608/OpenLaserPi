@@ -14,7 +14,7 @@
   "sysNew": "Sicherung erstellen",
   "sysCreated": "Sicherung erstellt",
   "sysWorking": "Vorgang läuft. Bitte dieses Fenster geöffnet lassen.",
-  "sysBusy": "Beende laufende Vorgänge, kläre Störungen und wähle vor der Wartung den inaktiven Simulator aus.",
+  "sysBusy": "Beende laufende Vorgänge, kläre Störungen und trenne die Laserverbindung. Das Profil kann ausgewählt bleiben.",
   "sysKey": "Bewahre eine Kopie von private/recovery.key aus dem Datenverzeichnis separat und sicher auf. Du benötigst den Schlüssel für die Wiederherstellung auf einem anderen Gerät.",
   "sysNone": "Noch keine Sicherung vorhanden. Erstelle vor einem Update eine Kopie.",
   "sysInspect": "Prüfen und ansehen",
