@@ -126,7 +126,7 @@ if [[ ! -f $dest/ready ]]; then
     touch "$dest/ready"
 fi
 current=$(readlink -f "$base/current" || true)
-if [[ $current == "$dest" && $config_changed == 0 ]] && systemctl is-active --quiet openlaserpi && health >/dev/null; then
+if [[ $current == "$dest" && $config_changed == 0 ]] && systemctl is-active --quiet openlaserpi && server_ready; then
     echo "Already installed and healthy."
     exit 0
 fi
@@ -144,7 +144,7 @@ systemctl enable openlaserpi
 systemctl restart openlaserpi
 if ! wait_healthy; then
     systemctl stop openlaserpi
-    fail "Health verification failed. Check journalctl -u openlaserpi and use --rollback for an existing installation."
+    fail "Health verification failed (API or web application). Check journalctl -u openlaserpi and use --rollback for an existing installation."
 fi
 echo "OpenLaserPi is healthy. Use port 8787 or your configured port."
 if [[ -e $data/private/setup-code ]]; then

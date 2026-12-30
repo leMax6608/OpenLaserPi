@@ -43,14 +43,29 @@ require_system() {
     fi
 }
 
-health() {
+service_get() {
     local port=8787
     if [[ -f $config/server.env ]]; then
         port=$(sed -n 's/^OLP_PORT=\([0-9]*\)$/\1/p' "$config/server.env")
         port=${port:-8787}
     fi
     [[ "$port" =~ ^[0-9]+$ ]] || return 1
-    curl -fsS --noproxy '*' --max-time 3 "http://127.0.0.1:$port/api/health"
+    curl -fsS --noproxy '*' --max-time 3 "http://127.0.0.1:$port$1"
+}
+
+health() {
+    service_get /api/health
+}
+
+# Keep the maintenance gate independent of static files. A broken web
+# installation must still be repairable when the machine is safely idle.
+server_ready() {
+    local web="$base/current/frontend/dist" entry
+    health | grep -q '"ok":true' || return 1
+    service_get / | cmp -s - "$web/index.html" || return 1
+    entry=$(sed -nE 's@.*<script [^>]*src="(/assets/index-[a-zA-Z0-9_-]{8}\.js)".*@\1@p' "$web/index.html") || return 1
+    [[ "$entry" =~ ^/assets/index-[a-zA-Z0-9_-]{8}\.js$ ]] || return 1
+    service_get "$entry" | cmp -s - "$web$entry"
 }
 
 guard_maintenance() {
@@ -87,7 +102,7 @@ enter_maintenance() {
 wait_healthy() {
     # Allow for cold startup on a small board or in an emulated guest.
     for attempt in $(seq 1 90); do
-        if health 2>/dev/null | grep -q '"ok":true'; then return 0; fi
+        if server_ready 2>/dev/null; then return 0; fi
         sleep 1
     done
     return 1

@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Native web readiness · 2026-12-30
+
+On macOS arm64, 23 deployment and web delivery tests passed. A temporary loopback simulator served the production build and passed the native readiness function. Controlled responses rejected a missing application page and a stale entry script even with a healthy API. No physical service was restarted.
+
 ## ESP32 ROM segment alignment · 2026-12-30
 
 On macOS arm64, a synthetic 115200 baud boot sequence reproduced a greeting error at line nine with 288 bytes buffered in the previous reader. Matching counts do not identify the original device text. The new reader accepted fragmented input and a single burst, and a private pseudo-terminal completed identification, including named ESP32 settings, modes and offsets. The fixture recorded only read queries. Unexpected text, invalid order, alarms and duplicate banners still blocked the connection. 90 readback tests and 171 serial, USB worker, web delivery and packaging tests passed, plus seven frontend report tests, TypeScript, Vite, ESLint and Ruff. No physical device was opened.

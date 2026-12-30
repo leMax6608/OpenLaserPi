@@ -74,3 +74,34 @@ def test_declared_dependencies_hashed():
         "node_modules"
         not in json.loads((ROOT / "frontend/package.json").read_text())["dependencies"]
     )
+
+
+def test_native_readiness_rejects_broken_web_even_when_api_is_up(tmp_path):
+    web = tmp_path / "current/frontend/dist"
+    (web / "assets").mkdir(parents=True)
+    (web / "index.html").write_text(
+        '<script type="module" src="/assets/index-ab_12-34.js"></script>'
+    )
+    (web / "assets/index-ab_12-34.js").write_text("app")
+    script = """
+    source deployment/raspberry-pi/maintenance.sh
+    base=$1
+    service_get() {
+        case "$1" in
+            /api/health) echo '{"ok":true}' ;;
+            /) cat "$base/current/frontend/dist/index.html" ;;
+            /assets/index-ab_12-34.js) printf app ;;
+            *) return 1 ;;
+        esac
+    }
+    server_ready
+    service_get() { echo '{"ok":true}'; }
+    if server_ready; then exit 1; fi
+    service_get() {
+        if [[ $1 == /api/health ]]; then echo '{"ok":true}'
+        elif [[ $1 == / ]]; then cat "$base/current/frontend/dist/index.html"
+        else printf stale; fi
+    }
+    if server_ready; then exit 1; fi
+    """
+    subprocess.run(["bash", "-c", script, "test", str(tmp_path)], cwd=ROOT, check=True)
