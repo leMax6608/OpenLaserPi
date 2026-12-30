@@ -263,7 +263,13 @@ class Channel:
         rom = False
         previous_load = awaiting_load = False
         info = 0
-        while time.monotonic() < deadline:
+        # A USB read started inside the opening window can return only the
+        # first bytes of a greeting. Finish buffered frames before polling,
+        # without extending the deadline on each fragment.
+        finish_by = deadline + 0.35
+        while time.monotonic() < deadline or self.buffer:
+            if b"\n" not in self.buffer:
+                check(time.monotonic() < finish_by, "timeout", 503)
             self.pulse()
             raw = self._frame()
             if raw is None:

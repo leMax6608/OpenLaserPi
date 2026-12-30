@@ -569,3 +569,51 @@ def test_s30_boot_to_full_read_only_identification_on_pty():
         }
     finally:
         lab.dispose()
+
+
+@pytest.mark.parametrize(
+    "suffix, failure", [(b"", None), (b"ALARM:2\r\n", "alarm"), (BANNER, "reset")]
+)
+def test_split_greeting_at_deadline_finishes_before_status(monkeypatch, suffix, failure):
+    from types import SimpleNamespace
+
+    clock = SimpleNamespace(now=0.0, monotonic_ns=lambda: 2010000000)
+    clock.monotonic = lambda: clock.now
+    monkeypatch.setattr("openlaserpi.transport.grbl_channel.time", clock)
+
+    class LateWire(Wire):
+        def read(self, n):
+            clock.now = 2.01
+            return super().read(n)
+
+    link = LateWire(BANNER + suffix)
+    wire = Channel(link, lambda: None, lambda _: None)
+    if failure:
+        with pytest.raises(Problem, match=failure):
+            wire.read_only_status()
+        assert not link.sent
+    else:
+        assert wire.read_only_status()[1].greeting == "grbl"
+        assert link.sent == [b"?"]
+
+
+def test_unfinished_greeting_times_out_without_polling(monkeypatch):
+    from types import SimpleNamespace
+
+    clock = SimpleNamespace(now=0.0)
+    clock.monotonic = lambda: clock.now
+    monkeypatch.setattr("openlaserpi.transport.grbl_channel.time", clock)
+
+    class Truncated(Wire):
+        def read(self, n):
+            clock.now += 0.25
+            return super().read(n)
+
+    link = Truncated(b"Grbl 1.")
+    wire = Channel(link, lambda: None, lambda _: None)
+    wire.readback = Readback(115200)
+    with pytest.raises(Problem, match="timeout") as failure:
+        wire.read_only_status()
+    assert wire.readback.summary(failure.value)["kind"] == "partial"
+    assert clock.now <= 2.6
+    assert not link.sent

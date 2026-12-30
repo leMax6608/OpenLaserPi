@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Fragmented USB greeting · 2026-12-30
+
+On macOS arm64, 131 serial and readback cases passed. A deterministic split greeting crossing the opening deadline failed on the previous reader. The revised reader finishes buffered startup data with a fixed grace period, sends one status poll for a valid greeting and sends none for alarms, repeated resets or truncated input. All 418 packaged entries matched their checksums. No physical port was opened.
+
 ## Native web readiness · 2026-12-30
 
 On macOS arm64, 23 deployment and web delivery tests passed. A temporary loopback simulator served the production build and passed the native readiness function. Controlled responses rejected a missing application page and a stale entry script even with a healthy API. No physical service was restarted.
