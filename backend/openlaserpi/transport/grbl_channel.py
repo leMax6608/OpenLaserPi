@@ -206,6 +206,7 @@ class Channel:
             self.pulse()
             check(time.monotonic() < deadline, "timeout", 503)
             raw = self._frame()
+            check(time.monotonic() < deadline, "timeout", 503)
             if raw is None:
                 continue
             if command == "$N" and raw.startswith(b"$N"):
@@ -244,7 +245,7 @@ class Channel:
                 check(self._event(raw).kind == "ack", "espReport", 409)
                 self.trace.finish("ok")
                 return value
-            if raw.startswith((b"error:", b"ALARM:")):
+            if raw.startswith((b"error:", b"ALARM:", b"Grbl ", b"grblHAL ", b"FluidNC ", b"[MSG:")):
                 self._event(raw)
             value = esp32.parse_field(key, raw)
 

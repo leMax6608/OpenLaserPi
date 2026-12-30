@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## USB monitoring and identification · 2026-12-30
+
+On macOS arm64, 275 serial, readback, observation and worker cases passed with test doubles and private pseudo-terminals. All 38 observation cases passed again after refining cancellation to retain incoming alarms. Regression coverage includes split lines, stopping during a read, late acknowledgments, controller restart and door feedback during ESP32 queries. All 418 server package entries matched the manifest. No physical port was opened.
+
 ## Fragmented USB greeting · 2026-12-30
 
 On macOS arm64, 131 serial and readback cases passed. A deterministic split greeting crossing the opening deadline failed on the previous reader. The revised reader finishes buffered startup data with a fixed grace period, sends one status poll for a valid greeting and sends none for alarms, repeated resets or truncated input. All 418 packaged entries matched their checksums. No physical port was opened.

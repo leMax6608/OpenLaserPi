@@ -125,19 +125,26 @@ class Observation:
             if readback:
                 readback.begin(STATUS)
             check(port.write(STATUS) == len(STATUS), "linkLost")
+            partial = bytearray()
             for _ in range(16):
                 if self.stop.is_set():
                     break
                 check(time.monotonic() < now + RESPONSE_TIMEOUT, "timeout")
-                raw = port.readline(MAX_FRAME + 1)
+                chunk = port.readline(MAX_FRAME + 1)
                 if readback:
-                    readback.received(raw)
-                    if raw.endswith(b"\n"):
-                        readback.complete(raw)
+                    readback.received(chunk)
                 check(time.monotonic() < now + RESPONSE_TIMEOUT, "timeout")
-                if not raw or raw in (b"\r\n", b"\n"):
+                partial.extend(chunk)
+                check(len(partial) <= MAX_FRAME, "badFrame")
+                if not partial.endswith(b"\n"):
                     continue
-                check(raw.endswith(b"\n"), "badFrame")
+                raw = bytes(partial)
+                partial.clear()
+                if readback:
+                    readback.complete(raw)
+                if raw in (b"\r\n", b"\n"):
+                    continue
+                check(b"\r" not in raw.removesuffix(b"\r\n"), "badFrame")
                 event = adapter.parse(raw)
                 event.check_feedback()
                 if event.kind != "status":
@@ -146,9 +153,14 @@ class Observation:
                             event.kind, "badFrame"
                         )
                     )
+                # Preserve alarms arriving during cancellation, but never
+                # publish a late status as a new sample after stopping.
+                if self.stop.is_set():
+                    break
                 self.sample(event.value, units)
                 report.update(status=public_status(event.value), captured=int(time.time()))
                 break
             else:
+                check(not partial, "badFrame")
                 raise Problem("timeout")
         report.update(samples=self.snapshot()["samples"], stopped=self.stop.is_set())

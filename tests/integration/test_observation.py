@@ -231,3 +231,39 @@ def test_opt_in_pty_owns_and_closes_port(tmp_path, setup_data, monkeypatch, end)
         if not lost.is_set():
             os.close(master)
         os.close(slave)
+
+
+def test_follow_assembles_partial_status_and_split_alarm(monkeypatch):
+    from openlaserpi.transport.readback import Readback
+
+    monkeypatch.setattr(observation, "INTERVAL", 0.001)
+    port = Script(*HANDSHAKE)
+    port.data.extend([STATUS[:6], b"", STATUS[6:-1], b"\n", b"ALA", b"RM:5\r\n"])
+    obs = Observation()
+    report = Readback(115200)
+    with pytest.raises(Problem, match="alarm"):
+        inspect(port, Grbl(), observe=obs, readback=report)
+    assert port.tx == REQUESTS + [b"?", b"?"]
+    assert obs.snapshot()["samples"] == 2
+    assert report.reply == ("alarm", 5)
+    assert report.pending == 0
+
+
+def test_stop_during_read_does_not_publish_another_sample(monkeypatch):
+    monkeypatch.setattr(observation, "INTERVAL", 0.001)
+    obs = Observation()
+
+    class Cancel(Script):
+        def readline(self, size):
+            if len(self.tx) > len(REQUESTS):
+                obs.stop.set()
+            return super().readline(size)
+
+    port = Cancel(*HANDSHAKE, STATUS)
+    result = inspect(port, Grbl(), observe=obs)
+    assert result["stopped"] and result["samples"] == 1
+    assert obs.snapshot()["status"] is None
+
+    obs = Observation()
+    with pytest.raises(Problem, match="alarm"):
+        inspect(Cancel(*HANDSHAKE, b"ALARM:5\n"), Grbl(), observe=obs)

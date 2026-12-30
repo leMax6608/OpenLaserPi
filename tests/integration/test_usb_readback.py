@@ -617,3 +617,31 @@ def test_unfinished_greeting_times_out_without_polling(monkeypatch):
     assert wire.readback.summary(failure.value)["kind"] == "partial"
     assert clock.now <= 2.6
     assert not link.sent
+
+
+def test_late_query_ack_does_not_complete_identification(monkeypatch):
+    from types import SimpleNamespace
+
+    clock = SimpleNamespace(now=0.0)
+    clock.monotonic = lambda: clock.now
+    monkeypatch.setattr("openlaserpi.transport.grbl_channel.time", clock)
+
+    class Delayed(Wire):
+        def read(self, n):
+            clock.now += 2.6
+            return super().read(n)
+
+    link = Delayed()
+    link.responses[b"$I\n"] = b"ok\r\n"
+    with pytest.raises(Problem, match="timeout"):
+        Channel(link, lambda: None, lambda _: None)._query("$I")
+    assert link.sent == [b"$I\n"]
+
+
+@pytest.mark.parametrize("reply, reason", [(BANNER, "reset"), (b"[MSG:Check Door]\n", "door")])
+def test_named_settings_preserve_fault_type(reply, reason):
+    link = Wire()
+    link.responses[b"[Air]\n"] = reply
+    with pytest.raises(Problem, match=reason):
+        Channel(link, lambda: None, lambda _: None)._named("Air")
+    assert link.sent == [b"[Air]\n"]
