@@ -99,5 +99,11 @@
   "usbProfileConflict": "Check the measured area and profile before a new local review.",
   "usbStatusConditions": "This status was readable. These fields do not meet the requirements for the full connection check.",
   "usbStatusMode": "This startup format is supported only by the isolated status test. It does not confirm the expected firmware variant.",
-  "usbAdditionalIssue": "Show one more issue"
+  "usbAdditionalIssue": "Show one more issue",
+  "usbRomText": "ESP32 startup detected. The next line was unexpected. Check for repeated board resets. The USB report shows the last recognized step.",
+  "usbRom.boot": "ESP32 · Boot detected",
+  "usbRom.load": "ESP32 · Segment loaded",
+  "usbRom.alignment": "ESP32 · Segment alignment detected",
+  "usbRom.entry": "ESP32 · Firmware started",
+  "usbRom.banner": "ESP32 · GRBL greeting detected"
 }

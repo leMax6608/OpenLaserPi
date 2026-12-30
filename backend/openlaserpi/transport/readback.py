@@ -118,6 +118,8 @@ class Readback:
     size: int = 0
     lines: int = 0
     pending: int = 0
+    rom: str | None = None
+    frame_bytes: int = 0
     answered: list[str] = field(default_factory=list)
     channel: str | None = None
     reply: tuple[str, int] | None = None
@@ -140,6 +142,7 @@ class Readback:
 
     def complete(self, line: bytes) -> None:
         self.lines += 1
+        self.frame_bytes = len(line)
         self.pending = max(0, self.pending - len(line))
         self.kind = classify(line)
         self.reply = None
@@ -162,6 +165,10 @@ class Readback:
             "lines": self.lines,
             "baud": self.baud,
         }
+        if self.stage == "greeting" and self.rom:
+            summary["rom"] = self.rom
+            if self.frame_bytes:
+                summary["frameBytes"] = self.frame_bytes
         if self.stage == "named" and self.channel in CHANNELS:
             summary["channel"] = self.channel
         if kind == "response" and self.reply:

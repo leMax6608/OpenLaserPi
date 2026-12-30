@@ -95,3 +95,11 @@ it('shows only allow-listed setting problems with the relevant GRBL setting numb
   ])
   expect(settingIssues(null)).toEqual([])
 })
+
+it('exports the last known ESP32 stage without exporting untrusted startup text', () => {
+  const values = { stage: 'greeting', kind: 'text', lines: 9, bytes: 288, baud: 115200 }
+  const known = { ...values, rom: 'load', frameBytes: 21 }
+  expect(readback({ ...known, line: 'private' })).toEqual(known)
+  expect(readback({ ...known, rom: 'private' })).toEqual(values)
+  expect(readback({ ...known, frameBytes: 999 })).toEqual({ ...values, rom: 'load' })
+})

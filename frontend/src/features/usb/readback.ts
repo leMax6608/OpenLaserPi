@@ -1,4 +1,5 @@
 import { baudRates } from './serialOptions'
+const romStages = ['boot', 'load', 'alignment', 'entry', 'banner'] as const
 const stages = [
   'greeting',
   'status',
@@ -72,6 +73,8 @@ type DiagnosticSummary = {
   lines: number
   bytes: number
   baud: number
+  rom?: (typeof romStages)[number]
+  frameBytes?: number
   channel?: string
   reply?: { kind: 'alarm' | 'error'; number: number }
   identityIssue?: (typeof identityIssues)[number]
@@ -83,8 +86,20 @@ type DiagnosticSummary = {
 // unexpected fields from an API or upstream proxy in a shared diagnostic.
 export function readback(value: unknown): DiagnosticSummary | undefined {
   if (!value || typeof value !== 'object') return
-  const { stage, kind, lines, bytes, baud, field, identityIssue, answered, channel, reply } =
-    value as DiagnosticSummary
+  const {
+    stage,
+    kind,
+    lines,
+    bytes,
+    baud,
+    field,
+    identityIssue,
+    answered,
+    channel,
+    reply,
+    rom,
+    frameBytes,
+  } = value as DiagnosticSummary
   if (
     !stages.includes(stage) ||
     !kinds.includes(kind) ||
@@ -98,6 +113,16 @@ export function readback(value: unknown): DiagnosticSummary | undefined {
   )
     return
   const result: DiagnosticSummary = { stage, kind, lines, bytes, baud }
+  if (stage === 'greeting' && rom && romStages.includes(rom) && lines > 0) {
+    result.rom = rom
+    if (
+      typeof frameBytes === 'number' &&
+      Number.isSafeInteger(frameBytes) &&
+      frameBytes > 0 &&
+      frameBytes <= bytes
+    )
+      result.frameBytes = frameBytes
+  }
   if (stage === 'named' && typeof channel === 'string' && channels.has(channel))
     result.channel = channel
   if (

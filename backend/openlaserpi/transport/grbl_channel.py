@@ -47,6 +47,9 @@ ROM_LINE = re.compile(
     rb"configsip: [0-9]+, SPIWP:0x[0-9a-fA-F]+|clk_drv:0x[0-9a-fA-F]+(?:,[a-z0-9_]+:0x[0-9a-fA-F]+){1,6}|"
     rb"mode:[A-Z]+, clock div:[0-9]+|load:0x[0-9a-fA-F]+,len:[0-9]+|entry 0x[0-9a-fA-F]+)"
 )
+# ESP32 ROM can describe alignment between two loaded segments. This is
+# never a GRBL reply. Require both surrounding loads in the opening window.
+ROM_ALIGNMENT = re.compile(rb"ho 0 tail (?:12 room 4|8 room 8|4 room 12)")
 # The public S30 source emits this ordered prefix in a non-compatibility
 # build. Only an isolated one-shot status test may recognize the prefix.
 ESP_INFO = (
@@ -258,6 +261,7 @@ class Channel:
         deadline = time.monotonic() + settle
         count = 0
         rom = False
+        previous_load = awaiting_load = False
         info = 0
         while time.monotonic() < deadline:
             self.pulse()
@@ -270,7 +274,27 @@ class Channel:
                 continue
             line = raw.removesuffix(b"\n").removesuffix(b"\r")
             if not self.received_banner:
+                if previous_load and ROM_ALIGNMENT.fullmatch(line):
+                    previous_load = False
+                    if self.readback:
+                        self.readback.rom = "alignment"
+                    awaiting_load = True
+                    continue
+                previous_load = False
+                if awaiting_load and not line.startswith(b"load:"):
+                    self._event(raw)
+                    raise Problem("badFrame")
                 if not info and ROM_LINE.fullmatch(line):
+                    previous_load = line.startswith(b"load:")
+                    awaiting_load = False
+                    if self.readback:
+                        self.readback.rom = (
+                            "load"
+                            if previous_load
+                            else "entry"
+                            if line.startswith(b"entry ")
+                            else "boot"
+                        )
                     rom = True
                     continue
                 if status_test and info < len(ESP_INFO) and ESP_INFO[info].fullmatch(line):
@@ -284,6 +308,8 @@ class Channel:
                         info >= 2 and line == b"Grbl 1.1h ['$' for help]",
                         "badFrame",
                     )
+                if self.readback and self.readback.rom:
+                    self.readback.rom = "banner"
                 self.received_banner = True
             elif (
                 event.kind == "message"

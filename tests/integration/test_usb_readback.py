@@ -480,3 +480,92 @@ def test_incompatible_build_shares_only_a_reason_and_stops_before_settings(
     assert safe["stage"] == "identity" and safe["identityIssue"] == reason
     assert "private" not in json.dumps(safe)
     assert link.sent == [b"?", b"$I\n"] and link.closed
+
+
+# Synthetic ROM transcript. The ninth line precedes another segment and the
+# last serial read may already include part of the tenth line.
+ROM_LOADS = (
+    b"ets Jul 29 2019 12:21:46\r\n\r\n"
+    b"rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)\r\n"
+    b"configsip: 0, SPIWP:0xee\r\n"
+    b"clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00\r\n"
+    b"mode:DIO, clock div:2\r\n"
+    b"load:0x3fff0030,len:1184\r\nload:0x40078000,len:13260\r\n"
+)
+ALIGNMENT = b"ho 0 tail 12 room 4\r\n"
+ROM_END = b"load:0x40080400,len:3028\r\nentry 0x400805e4\r\n"
+
+
+@pytest.mark.parametrize("diagnostic", [False, True])
+def test_esp32_segment_alignment_is_not_a_controller_response(diagnostic):
+    class Burst(Wire):
+        @property
+        def in_waiting(self):
+            return min(288, len(self.data))
+
+    link = Burst(ROM_LOADS + ALIGNMENT + ROM_END + BANNER)
+    wire = Channel(link, lambda: None, lambda _: None)
+    wire.readback = Readback(115200)
+    if diagnostic:
+        assert wire.read_only_status(0.04)[0] == "Idle"
+        assert link.sent == [b"?"]
+    else:
+        assert wire._boot(0.04) == "grbl"
+        assert link.sent == []
+    with pytest.raises(Problem, match="badFrame"):
+        wire._event(ALIGNMENT)
+
+
+@pytest.mark.parametrize(
+    "prefix,reason",
+    [
+        (ALIGNMENT + BANNER, "badFrame"),
+        (ROM_LOADS + ALIGNMENT + BANNER, "reset"),
+        (ROM_LOADS + ALIGNMENT + ALIGNMENT + ROM_END + BANNER, "badFrame"),
+        (ROM_LOADS + b"ho 0 tail 12 room 5\n" + ROM_END + BANNER, "badFrame"),
+        (ROM_LOADS + ALIGNMENT + b"ALARM:1\n" + ROM_END + BANNER, "alarm"),
+        (ROM_LOADS + ALIGNMENT + ROM_END + BANNER + BANNER, "reset"),
+    ],
+)
+def test_alignment_never_masks_protocol_failures(prefix, reason):
+    link = Wire(prefix)
+    with pytest.raises(Problem, match=reason):
+        Channel(link, lambda: None, lambda _: None).read_only_status(0.04)
+    assert not link.sent
+
+
+def test_unknown_boot_text_keeps_only_validated_progress():
+    link = Wire(ROM_LOADS + b"private\n")
+    wire = Channel(link, lambda: None, lambda _: None)
+    wire.readback = Readback(115200)
+    with pytest.raises(Problem) as failure:
+        wire.read_only_status(0.04)
+    report = wire.readback.summary(failure.value)
+    assert report["rom"] == "load" and report["frameBytes"] == 8
+    assert report["lines"] == 9 and "private" not in repr(report)
+    assert not link.sent
+
+
+def test_s30_boot_to_full_read_only_identification_on_pty():
+    from usb_lab import ESP_NAMED, Lab, esp32_peer
+
+    lab = Lab()
+    try:
+        esp32_peer(lab.peer)
+        lab.peer.send(*(ROM_LOADS + ALIGNMENT + ROM_END + BANNER).decode("ascii").splitlines())
+        wire = Channel(lab.link, lambda: None, lambda _: None)
+        wire.readback = Readback(115200)
+        result = wire.identify(settle=0.15)
+        assert result.firmware == "1.1h.20220925"
+        assert result.named == ESP_NAMED
+        assert set(lab.peer.events) == {
+            "?",
+            "$I",
+            "$N",
+            "$$",
+            "$G",
+            "$#",
+            *(f"[{k}]" for k in ESP_NAMED),
+        }
+    finally:
+        lab.dispose()

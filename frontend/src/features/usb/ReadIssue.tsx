@@ -82,7 +82,9 @@ function Report({
                     ? 'usbField.' + summary.field
                     : summary.stage === 'settings' && summary.kind === 'setting'
                       ? 'usbSettingFormat'
-                      : 'usbHint.' + summary.kind,
+                      : summary.rom && summary.kind === 'text'
+                        ? 'usbRomText'
+                        : 'usbHint.' + summary.kind,
               )}
             </div>
           </>
@@ -97,6 +99,7 @@ function Report({
         <details>
           <summary>{t('usbReportDetails')}</summary>
           <div className="row between">
+            {summary.rom && <small>{t('usbRom.' + summary.rom)}</small>}
             <small>{t('usbReportCounts', { bytes: summary.bytes, lines: summary.lines })}</small>
             <Button onClick={() => jsonFile({ version: 1, ...summary }, 'openlaserpi-usb')}>
               <Download /> {t('usbSaveReport')}

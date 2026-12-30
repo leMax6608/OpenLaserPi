@@ -99,5 +99,11 @@
   "usbProfileConflict": "Vergleiche den gemessenen Arbeitsbereich und das Profil vor einer neuen lokalen Prüfung.",
   "usbStatusConditions": "Der Status war lesbar. Für die vollständige Verbindungsprüfung reichen diese Angaben nicht aus.",
   "usbStatusMode": "Dieses Startformat wird nur beim getrennten Statustest unterstützt. Es bestätigt nicht die erwartete Firmwarevariante.",
-  "usbAdditionalIssue": "Einen weiteren Hinweis anzeigen"
+  "usbAdditionalIssue": "Einen weiteren Hinweis anzeigen",
+  "usbRomText": "ESP32-Start erkannt. Die nächste Textzeile passt nicht zur erwarteten Startfolge. Prüfe, ob die Platine wiederholt neu startet. Der USB-Bericht zeigt den letzten erkannten Schritt.",
+  "usbRom.boot": "ESP32 · Start erkannt",
+  "usbRom.load": "ESP32 · Speichersegment geladen",
+  "usbRom.alignment": "ESP32 · Speicherausrichtung erkannt",
+  "usbRom.entry": "ESP32 · Firmware gestartet",
+  "usbRom.banner": "ESP32 · GRBL-Startmeldung erkannt"
 }
