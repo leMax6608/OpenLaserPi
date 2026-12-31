@@ -139,7 +139,7 @@ test('Custom 4 mm wood presets remain independent in the German library and Stud
   ]) {
     await expect(process).toContainText(value)
   }
-  await expect(history.getByText('Laufzeit · 8× Simulation')).toBeVisible()
+  await expect(history.getByText('Bisher gelaufen · 8× Simulation')).toBeVisible()
   await expect(history.getByText('80,0 × 50,0 mm')).toBeVisible()
   await expect(history.getByText('4,0 %')).toBeVisible()
   await shot(history, 'holz-history')

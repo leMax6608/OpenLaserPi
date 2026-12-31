@@ -14,6 +14,7 @@ import { ProfileIdentity } from './ProfileIdentity'
 import { canSelect, type Dimension, profileNumbers, validateProfile } from './profileDraft'
 import { canCompleteFromRead } from '../usb/survey'
 import { ProfileSurvey } from '../usb/ProfileSurvey'
+import { ProfileImpact } from './ProfileImpact'
 import { ProfilePort } from './ProfilePort'
 
 export function EditProfile({
@@ -23,7 +24,11 @@ export function EditProfile({
   close,
   goToMachine = false,
   selected,
+  original = selected,
+  revised,
 }: {
+  original?: { id: string; revision: number }
+  revised?: (id: string) => void
   draft: Profile
   mode: 'add' | 'copy' | 'manage' | 'duplicate'
   selected?: { id: string; revision: number }
@@ -119,6 +124,7 @@ export function EditProfile({
         ? await action(() => post('/profiles/select-new', { ...stamp, profile }))
         : await save?.(profile)
     if (ok) {
+      if (original) revised?.(original.id)
       close()
       if (!selected && select && goToMachine) navigate('machine')
     } else setBusy(false)
@@ -304,7 +310,16 @@ export function EditProfile({
     </div>
   )
   if (survey)
-    return <ProfileSurvey proposal={proposal} close={() => showSurvey(false)} saved={close} />
+    return (
+      <ProfileSurvey
+        proposal={proposal}
+        close={() => showSurvey(false)}
+        saved={() => {
+          if (original) revised?.(original.id)
+          close()
+        }}
+      />
+    )
   return (
     <Modal
       title={t(
@@ -358,6 +373,9 @@ export function EditProfile({
             {area}
             {sections}
           </>
+        )}
+        {original && mode === 'manage' && (
+          <ProfileImpact id={original.id} revision={original.revision} />
         )}
         {issue && switching && <Notice tone="warning">{t(issue)}</Notice>}
         <div className="row wrap profile-actions">

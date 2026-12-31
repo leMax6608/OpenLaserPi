@@ -16,6 +16,10 @@ def test_setup_login_and_headers(api, setup_data):
         api.post("/api/setup", json={**setup_data, "password": ""}).json()["code"] == "chooseSignIn"
     )
     response = api.post("/api/setup", json=setup_data)
+    timings = response.headers["Server-Timing"].split(", ")
+    assert len(timings) == 2
+    for value, step in zip(timings, ("setup-account", "setup-save"), strict=True):
+        assert value.startswith(step + ";dur=") and float(value.split("=")[-1]) >= 0
     assert "httponly" in response.headers["set-cookie"].lower()
     assert "samesite=strict" in response.headers["set-cookie"].lower()
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]

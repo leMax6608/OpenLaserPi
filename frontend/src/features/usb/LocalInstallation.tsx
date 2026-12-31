@@ -4,6 +4,7 @@ import { RefreshCw } from 'lucide-react'
 import { api, ApiError } from '../../api/http'
 import { Button, KeyValue, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
+import { PanelHint } from './ControlMethod'
 import type { SetupInfo } from './useUsbSetup'
 
 export const utility = 'sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py'
@@ -165,7 +166,9 @@ export function ReviewedInputs({ config }: { config: SetupInfo }) {
         ]}
       />
       {config.method === 'panel' ? (
-        <Notice>{t('usbPanelHint')}</Notice>
+        <Notice>
+          <PanelHint stage="motion" />
+        </Notice>
       ) : motion.pins ? (
         <details>
           <summary>{t('usbInputsTitle')}</summary>

@@ -27,6 +27,7 @@ from openlaserpi.core import Config, Problem, check, digest, uid
 from openlaserpi.database.revisions import HISTORY_LIMIT, validated
 from openlaserpi.database.store import Store, now
 from openlaserpi.integrations.mqtt import Broker
+from openlaserpi.materials.observations import verify_workshop
 from openlaserpi.materials.schema import Recipe
 
 MAGIC = b"OLP-BACKUP\x01"
@@ -86,6 +87,8 @@ def assets(db: sqlite3.Connection, *, previous_schema: bool = False) -> dict[str
                 except ValueError as exc:
                     raise Problem("integrity") from exc
                 check(stored.personal == current_preset.personal, "integrity")
+    if version >= 10:
+        verify_workshop(db)
     if not previous_schema or version >= 9:
         verify_backup(db)
     for key, body, size in db.execute("SELECT hash,body,size FROM designs"):
@@ -283,6 +286,10 @@ def extract(
     hashes.pop("metadata.json")
     meta = json.loads((dest / "metadata.json").read_bytes())
     check(meta["version"] == 1 and meta["database"] == hashes.pop("state.sqlite"), "integrity")
+    check(
+        type(meta.get("created")) is int and 0 < meta["created"] < 253402300800,
+        "integrity",
+    )
     with closing(sqlite3.connect(dest / "state.sqlite")) as db:
         db.execute("PRAGMA trusted_schema=OFF")
         check(db.execute("PRAGMA integrity_check").fetchone() == ("ok",), "integrity")
@@ -416,15 +423,66 @@ class Vault:
         check(file.is_file() and not file.is_symlink(), "notFound", 404)
         return file
 
+    def _identity(self, file: Path, sha: str) -> dict[str, Any]:
+        # A local receipt is a display hint, never a substitute for opening
+        # and verifying the complete archive again before a restore.
+        def identity(path: Path) -> list[int]:
+            info = path.stat(follow_symlinks=False)
+            return [info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+
+        return {"sha256": sha, "archive": identity(file), "key": identity(self.key)}
+
+    def _history(self, file: Path, sha: str) -> dict[str, int]:
+        receipt = file.with_suffix(".verification.json")
+        try:
+            if not receipt.is_file() or receipt.is_symlink() or receipt.stat().st_size > 2048:
+                return {}
+            details = json.loads(receipt.read_bytes())
+            if not isinstance(details, dict) or details.get("identity") != self._identity(
+                file, sha
+            ):
+                return {}
+            history = {
+                name: details[name]
+                for name in ("archiveCreated", "verifiedAt", "restoredAt")
+                if type(details.get(name)) is int and 0 < details[name] < 253402300800
+            }
+            return history if "verifiedAt" in history and "archiveCreated" in history else {}
+        except (OSError, ValueError, RecursionError):
+            return {}
+
+    def record_check(self, key: str, sha: str, created: int, restored: bool = False) -> None:
+        try:
+            file = self.resolve(key)
+            history = self._history(file, sha)
+            history.update(archiveCreated=created, verifiedAt=now())
+            if restored:
+                history["restoredAt"] = history["verifiedAt"]
+            data = {"identity": self._identity(file, sha), **history}
+            with tempfile.TemporaryDirectory(dir=self.path, prefix=".stage-") as tmp:
+                receipt = Path(tmp) / "receipt"
+                receipt.write_text(json.dumps(data))
+                receipt.chmod(0o600)
+                os.replace(receipt, file.with_suffix(".verification.json"))
+        except (OSError, Problem):
+            # An optional receipt cannot undo an already completed restore.
+            pass
+
     def describe(self, key: str) -> dict[str, Any]:
         file = self.resolve(key)
         stat = file.stat()
         side = file.with_suffix(".sha256")
+        sha = (
+            side.read_text().strip()
+            if side.is_file() and not side.is_symlink() and side.stat().st_size <= 128
+            else checksum(file)
+        )
         return {
             "id": key,
             "size": stat.st_size,
             "created": int(stat.st_mtime),
-            "sha256": side.read_text().strip() if side.is_file() else checksum(file),
+            "sha256": sha,
+            **self._history(file, sha),
         }
 
     def list(self) -> list[dict[str, Any]]:
@@ -463,13 +521,17 @@ class Vault:
 
     def import_archive(self, src: Path) -> dict[str, Any]:
         check(len(self.list()) < 8, "backupCount", 409)
-        with self.open(src):
-            return self.commit(src, "i")
+        with self.open(src) as (_, report):
+            entry = self.commit(src, "i")
+            self.record_check(entry["id"], entry["sha256"], report["created"])
+            return self.describe(entry["id"])
 
     def inspect(self, key: str) -> dict[str, Any]:
         src = self.resolve(key)
         with self.open(src) as (_, report):
-            return {**report, "sha256": checksum(src)}
+            sha = checksum(src)
+            self.record_check(key, sha, report["created"])
+            return {**report, "sha256": sha}
 
     def restore(self, key: str, sha: str, device: str) -> dict[str, Any]:
         file = self.resolve(key)
@@ -492,6 +554,7 @@ class Vault:
         file = self.resolve(key)
         file.unlink()
         file.with_suffix(".sha256").unlink(missing_ok=True)
+        file.with_suffix(".verification.json").unlink(missing_ok=True)
 
 
 @contextmanager

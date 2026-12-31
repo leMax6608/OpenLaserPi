@@ -1,8 +1,10 @@
+import { ErrorHelp } from '../components/ErrorHelp'
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowRight, Radio } from 'lucide-react'
 import { api } from '../api/http'
 import { useApp } from '../components/context'
-import { Button, Field, Header, KeyValue, Notice, Panel } from '../components/ui'
+import { CopyValue } from '../components/CopyValue'
+import { Button, Field, Header, Notice, Panel } from '../components/ui'
 import { useLang } from '../locales'
 
 interface Broker {
@@ -25,6 +27,45 @@ interface BrokerStatus {
   passwordSet: boolean
   error?: string
 }
+type Diagnosis = Record<
+  'network' | 'tls' | 'login',
+  'pending' | 'off' | 'ok' | 'failed' | 'rejected' | 'unconfirmed'
+>
+
+function Topics({ saved, id }: { saved: Broker; id: string }) {
+  const { t } = useLang()
+  const topic = saved.prefix + '/' + id
+  const list = [
+    ['mqttDevice', id],
+    ['mqttState', topic + '/state'],
+    ['mqttEvents', topic + '/events/job'],
+    ['mqttAvailability', topic + '/availability'],
+    ...(saved.discovery
+      ? [['mqttConfig', saved.discoveryPrefix + '/device/' + id + '/config']]
+      : []),
+  ]
+  return (
+    <section className="broker-topics" aria-label={t('topics')}>
+      <strong>{t('savedTopics')}</strong>
+      {list.map(([name, value]) => (
+        <div key={name + value} className="broker-topic">
+          <small>{t(name)}</small>
+          <code dir="ltr">{value}</code>
+          <CopyValue
+            compact
+            fallbackOnly
+            label={t(name)}
+            value={value}
+            copyLabel={t('topicCopy', { label: t(name) })}
+            copiedLabel={t('topicCopied', { label: t(name) })}
+            hint={t('accessSelection')}
+          />
+        </div>
+      ))}
+    </section>
+  )
+}
+
 export function Mqtt() {
   const { t, language } = useLang()
   const { action, online } = useApp()
@@ -51,9 +92,39 @@ export function Mqtt() {
     return () => clearInterval(timer)
   }, [load, online, busy, status?.config.enabled])
   const saved = status?.config
-  const topic = saved?.prefix + '/' + status?.id
+  const [diagnosis, display] = useState<Diagnosis>()
+  const [testing, check] = useState(false)
+  const mayCheck =
+    online &&
+    !busy &&
+    !clearPassword &&
+    !!draft?.host.trim() &&
+    !!draft.username.trim() &&
+    draft.port > 0 &&
+    draft.port <= 65535 &&
+    (draft.tls || allowPlaintext) &&
+    !!(password || status?.passwordSet)
+  async function diagnose() {
+    if (!mayCheck) return
+    wait(true)
+    check(true)
+    display(undefined)
+    await action(async () => {
+      display(
+        await api<Diagnosis>('/integrations/mqtt/check', 'POST', {
+          config: draft,
+          password,
+          clearPassword,
+          allowPlaintext,
+        }),
+      )
+    })
+    check(false)
+    wait(false)
+  }
   const pending = async () => {
     if (!draft || busy) return
+    display(undefined)
     wait(true)
     await action(async () => {
       const next = await api<BrokerStatus>('/integrations/mqtt', 'PUT', {
@@ -97,10 +168,16 @@ export function Mqtt() {
       }
     >
       <p>{t('mqttHint')}</p>
-      {status?.error && <Notice tone="error">{t('error.' + status.error)}</Notice>}
+      {status?.error && (
+        <Notice tone="error">
+          {t('error.' + status.error)}
+          <ErrorHelp fallback="guideMqtt" />
+        </Notice>
+      )}
       {draft && status && saved ? (
         <form
           className="stack"
+          onChangeCapture={() => display(undefined)}
           onSubmit={(e) => {
             e.preventDefault()
             void pending()
@@ -155,12 +232,12 @@ export function Mqtt() {
                 />
                 {t('mqttTLS')}
               </label>
-              {!draft.tls && draft.enabled && (
+              {!draft.tls && (
                 <Notice>
                   <label className="check">
                     <input
                       type="checkbox"
-                      required
+                      required={draft.enabled}
                       checked={allowPlaintext}
                       onChange={(e) => accept(e.target.checked)}
                     />
@@ -261,28 +338,37 @@ export function Mqtt() {
                 {t('mqttShare')}
               </label>
               <small>{t('mqttPrivacy')}</small>
-              <KeyValue
-                items={[
-                  [t('mqttDevice'), <code>{status.id}</code>],
-                  [t('mqttState'), <code>{topic}/state</code>],
-                  [t('mqttEvents'), <code>{topic}/events/job</code>],
-                  ...(saved.discovery
-                    ? [
-                        [
-                          t('mqttConfig'),
-                          <code>
-                            {saved.discoveryPrefix}/device/{status.id}/config
-                          </code>,
-                        ] as [string, React.ReactNode],
-                      ]
-                    : []),
-                ]}
-              />
             </fieldset>
           </div>
+          <div className="broker-test">
+            <Button disabled={!mayCheck} onClick={() => void diagnose()}>
+              {t(testing ? 'brokerChecking' : 'brokerCheck')}
+            </Button>
+            <small>{t('brokerTestHelp')}</small>
+          </div>
+          {diagnosis && (
+            <div role="status" className="broker-results">
+              {(['network', 'tls', 'login'] as const).map((field) => (
+                <div key={field}>
+                  <small>{t('brokerStage.' + field)}</small>
+                  <b
+                    className={
+                      ['failed', 'rejected', 'unconfirmed'].includes(diagnosis[field])
+                        ? 'caution'
+                        : ''
+                    }
+                  >
+                    {t('brokerResult.' + diagnosis[field])}
+                  </b>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="row end">
             <Button
+              disabled={busy}
               onClick={() => {
+                display(undefined)
                 set(saved)
                 forget(false)
                 secret('')
@@ -296,13 +382,14 @@ export function Mqtt() {
               type="submit"
               variant="primary"
             >
-              {t(busy ? 'loading' : 'save')}
+              {t(busy && !testing ? 'loading' : 'save')}
             </Button>
           </div>
         </form>
       ) : (
         <Button onClick={() => void action(load)}>{t('retry')}</Button>
       )}
+      {saved && status && <Topics id={status.id} saved={saved} />}
       <Notice>{t('mqttIntent')}</Notice>
     </Panel>
   )

@@ -38,11 +38,11 @@ test('Supervised USB via a private PTY, two enrollment stages and a confirmed jo
       await expect(modal.getByText('From the completed motion test')).toBeVisible()
       await expect(modal.getByLabel('Lower left X (mm)')).toHaveCount(0)
       await expect(modal.getByText('-100.000 · -100.000 mm')).toBeVisible()
-      await expect(modal.getByRole('combobox', { name: /^Local confirmation/ })).toHaveCount(0)
+      await expect(modal.getByRole('combobox', { name: /^Control method/ })).toHaveCount(0)
     } else {
       await modal.getByLabel('Lower left X (mm)').fill('-100')
       await modal.getByLabel('Lower left Y (mm)').fill('-100')
-      await modal.getByRole('combobox', { name: /^Local confirmation/ }).selectOption({ index: 1 })
+      await modal.getByRole('combobox', { name: /^Control method/ }).selectOption({ index: 1 })
     }
     await expect(submit('Check setup')).toBeDisabled()
     for (const box of await modal.getByRole('checkbox').all()) await box.check()
@@ -497,7 +497,7 @@ test('S30 5 W survey, personal wood presets and Studio through the ESP32 protoco
     } else {
       await modal.getByLabel('Links unten X (mm)').fill('0')
       await modal.getByLabel('Links unten Y (mm)').fill('0')
-      await modal.getByRole('combobox', { name: /^Lokale Bestätigung/ }).selectOption({ index: 1 })
+      await modal.getByRole('combobox', { name: /^Steuerungsart/ }).selectOption({ index: 1 })
     }
     await expect(submit('Einrichtung prüfen')).toBeDisabled()
     for (const box of await modal.getByRole('checkbox').all()) await box.check()
@@ -794,7 +794,9 @@ test('A user-created S30 5 W profile can be completed in place without opening a
   await go('Speichern und weiter')
   const panel = modal
   const setup = page.getByRole('button', { name: 'USB-Steuerung einrichten', exact: true })
-  await expect(page.getByRole('button', { name: 'Verbinden', exact: true })).toBeEnabled()
+  await expect(
+    page.getByRole('button', { name: 'Nur lesend verbinden', exact: true }),
+  ).toBeEnabled()
   await expect(setup).toHaveCount(0)
   await expect(page.getByText('Weitere Diagnose und Statusbeobachtung')).toBeHidden()
   await expect(page.getByRole('button', { name: 'USB-Schnittstellen suchen' })).toHaveCount(0)
@@ -929,12 +931,10 @@ test('GPIO entries validate line conflicts and changing an input cancels previou
   await expect(modal.getByText(/Enter coordinates from/)).toBeVisible()
   await modal.getByLabel('Lower left X (mm)').fill('-100')
   await modal.getByLabel('Lower left Y (mm)').fill('-100')
-  await modal.getByRole('combobox', { name: /Local confirmation/ }).selectOption({ index: 1 })
+  await modal.getByRole('combobox', { name: /Control method/ }).selectOption({ index: 1 })
   for (const check of await modal.getByRole('checkbox').all()) await check.check()
   await expect(button).toBeEnabled()
-  await modal
-    .getByRole('combobox', { name: 'Local confirmation', exact: true })
-    .selectOption('gpio')
+  await modal.getByRole('combobox', { name: 'Control method', exact: true }).selectOption('gpio')
   await expect(modal.getByRole('checkbox').first()).not.toBeChecked()
   await expect(button).toBeDisabled()
   await expect(modal.getByText(/Check the local emergency stop/)).toBeVisible()
@@ -961,7 +961,7 @@ test('Leaving during the USB ticket lookup cancels the later controller read', a
   await page.getByRole('button', { name: 'Set up USB control' }).click()
   await modal.getByLabel('Lower left X (mm)').fill('-100')
   await modal.getByLabel('Lower left Y (mm)').fill('-100')
-  const device = modal.getByRole('combobox', { name: /^Local confirmation/ })
+  const device = modal.getByRole('combobox', { name: /^Control method/ })
   await device.selectOption({ index: 1 })
   const checkboxes = modal.getByRole('checkbox')
   for (const box of await checkboxes.all()) await box.check()
@@ -1001,7 +1001,7 @@ test('An unexpected reply while connecting identifies the failed query and clear
   await button('Set up USB control').click()
   await modal.getByLabel('Lower left X (mm)').fill('-100')
   await modal.getByLabel('Lower left Y (mm)').fill('-100')
-  await modal.getByRole('combobox', { name: /^Local confirmation/ }).selectOption({ index: 1 })
+  await modal.getByRole('combobox', { name: /^Control method/ }).selectOption({ index: 1 })
   for (const box of await modal.getByRole('checkbox').all()) await box.check()
   await button('Check setup').click()
   await expect(modal.getByLabel('Local setup command')).toBeVisible()
@@ -1126,7 +1126,7 @@ test('Discover a dedicated keyboard in place, keep coordinates and always review
   const machine = await station(page, 'de')
   const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
   const modal = page.getByRole('dialog')
-  const device = modal.getByRole('combobox', { name: 'Lokale Bestätigung', exact: true })
+  const device = modal.getByRole('combobox', { name: 'Steuerungsart', exact: true })
   const checks = modal.getByRole('checkbox')
   const read = modal.getByRole('button', { name: 'Einrichtung prüfen' })
   const refresh = modal.getByRole('button', { name: 'USB-Tastaturen neu suchen', exact: true })
@@ -1199,7 +1199,7 @@ test('Discover a dedicated keyboard in place, keep coordinates and always review
   }
   await scan(page)
   await go('Angeschlossene Tastaturen suchen')
-  await expect(device.locator('option')).toHaveCount(3)
+  await expect(device.getByRole('option', { name: /^F8 ·/ })).toHaveCount(1)
   await expect(device).toHaveValue('')
   await expect(
     modal.getByText('Liste aktualisiert. Prüfe die Tastatur und wähle sie neu aus.'),
@@ -1319,7 +1319,9 @@ test('One-time status diagnostics are separate from an ongoing connection', asyn
     if (req.method() === 'POST' && req.url().includes('/machine/'))
       requests.push(new URL(req.url()).pathname)
   })
-  await expect(page.getByRole('button', { name: 'Verbinden', exact: true })).toBeEnabled()
+  await expect(
+    page.getByRole('button', { name: 'Nur lesend verbinden', exact: true }),
+  ).toBeEnabled()
   await page.getByText('USB-Diagnose', { exact: true }).click()
   const connect = page.getByRole('button', { name: 'Status prüfen', exact: true })
   await expect(connect).toBeEnabled()
@@ -1403,7 +1405,7 @@ test('A missing saved port can be replaced without editing the laser or opening 
   await expect(page.getByText('USB-Adapter erkannt')).toBeVisible()
   await expect(selector).toHaveCount(0)
   await expect(
-    page.getByRole('button', { name: 'Verbinden', exact: true }),
+    page.getByRole('button', { name: 'Nur lesend verbinden', exact: true }),
   ).toHaveAccessibleDescription(/Nur lesen/)
   const after = await machine()
   expect(after.profile).toEqual({ ...before.profile, port: chosen })
@@ -1433,14 +1435,15 @@ test('A newly attached local keyboard is listed but never selected or approved',
   await expect(modal.getByText('Nur ein Ein-/Ausschalter?')).toBeVisible()
   await expect(modal.getByRole('checkbox')).toHaveCount(0)
   await modal.getByRole('button', { name: 'Weitere Eingänge' }).click()
-  const device = modal.getByRole('combobox', { name: 'Lokale Bestätigung', exact: true })
-  await expect(device.locator('option')).toHaveCount(2)
+  const device = modal.getByRole('combobox', { name: 'Steuerungsart', exact: true })
+  await expect(device.getByRole('option', { name: /^F8 ·/ })).toHaveCount(0)
+  await expect(device.locator('option[value="panel"]')).toHaveCount(1)
   await expect(device.locator('option[value="gpio"]')).toHaveCount(1)
   await expect(modal.getByText(/Liste aktualisiert sich automatisch/)).toBeVisible()
   const x = modal.getByLabel('Links unten X (mm)')
   await x.fill('-90')
   await modal.getByRole('checkbox').first().check()
-  await expect(device.locator('option')).toHaveCount(3, { timeout: 11000 })
+  await expect(device.getByRole('option', { name: /^F8 ·/ })).toHaveCount(1, { timeout: 11000 })
   await expect(x).toHaveValue('-90')
   await expect(device).toHaveValue('')
   await expect(modal.getByRole('checkbox').first()).not.toBeChecked()
@@ -1482,7 +1485,7 @@ test('One blocked S30 review reports Bluetooth and both power conflicts without 
   await page.getByRole('button', { name: 'USB-Steuerung einrichten' }).click()
   await modal.getByLabel('Links unten X (mm)').fill('0')
   await modal.getByLabel('Links unten Y (mm)').fill('0')
-  await modal.getByRole('combobox', { name: /^Lokale Bestätigung/ }).selectOption({ index: 1 })
+  await modal.getByRole('combobox', { name: /^Steuerungsart/ }).selectOption({ index: 1 })
   for (const box of await modal.getByRole('checkbox').all()) await box.check()
   await modal.getByRole('button', { name: 'Einrichtung prüfen' }).click()
   const check = modal.locator('.controller-findings')
@@ -1580,7 +1583,7 @@ test('A commissioned S30 reports a changed radio and PWM on opening, then clears
   await go('USB-Steuerung einrichten')
   await modal.getByLabel('Links unten X (mm)').fill('0')
   await modal.getByLabel('Links unten Y (mm)').fill('0')
-  await modal.getByRole('combobox', { name: /^Lokale Bestätigung/ }).selectOption({ index: 1 })
+  await modal.getByRole('combobox', { name: /^Steuerungsart/ }).selectOption({ index: 1 })
   for (const box of await modal.getByRole('checkbox').all()) await box.check()
   await go('Einrichtung prüfen')
   await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toBeVisible()
@@ -1617,7 +1620,7 @@ test('A saved USB link stays open across pages and reload beyond the short diagn
     if (route.startsWith('/api/machine/') && req.method() !== 'GET')
       writes.push(req.method() + ' ' + route)
   })
-  const connect = page.getByRole('button', { name: 'Verbinden', exact: true })
+  const connect = page.getByRole('button', { name: 'Nur lesend verbinden', exact: true })
   const close = page.getByRole('button', { name: 'Trennen', exact: true })
   await expect(connect).toHaveAccessibleDescription(/Nur lesen.*stromlos/)
   await expect(page.getByRole('checkbox')).toHaveCount(0)
@@ -1679,7 +1682,7 @@ test('A read-only S30 reports Bluetooth and PWM at connect and drops stale value
     if (req.url().includes('/api/machine/') && req.method() !== 'GET')
       writes.push(new URL(req.url()).pathname)
   })
-  const connect = page.getByRole('button', { name: 'Verbinden', exact: true })
+  const connect = page.getByRole('button', { name: 'Nur lesend verbinden', exact: true })
   await connect.click()
   await expect(page.locator('.top .state')).toHaveText('Verbunden · Nur lesen', { timeout: 10000 })
   await expect(page.locator('.usb-checks')).toContainText('Bluetooth / PWM')
@@ -1719,7 +1722,7 @@ test('One connection completes a minimal profile without a second controller pro
     const path = new URL(req.url()).pathname
     if (path.startsWith('/api/machine/') && req.method() !== 'GET') writes.push(path)
   })
-  await go('Verbinden')
+  await go('Nur lesend verbinden')
   await expect(page.locator('.top .state')).toHaveText('Verbunden · Nur lesen', { timeout: 10000 })
   const link = (await machine()).monitor
   await page.goto('/#/dashboard')
@@ -1756,7 +1759,7 @@ test('A pre-existing GRBL alarm stays prominent across views and does not unlock
 }) => {
   const machine = await station(page)
   rig.signal('locked-controller')
-  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await page.getByRole('button', { name: 'Connect read-only', exact: true }).click()
   const badge = page.locator('.top .state')
   await expect(badge).toHaveText('Alarm · Read only', { timeout: 10000 })
   const active = await machine()
@@ -1772,7 +1775,7 @@ test('A pre-existing GRBL alarm stays prominent across views and does not unlock
   await shot(page, 'usb-monitor-alarm')
   await scan(page)
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Connect read-only', exact: true })).toBeEnabled()
   expect((await machine()).connected).toBe(false)
 })
 
@@ -1789,7 +1792,7 @@ test('S30 setup starts with one connection, then needs a verified installation a
     const path = new URL(request.url()).pathname
     if (path.startsWith('/api/machine/') && request.method() === 'POST') paths.push(path)
   })
-  await go('Verbinden')
+  await go('Nur lesend verbinden')
   await expect(page.locator('.top .state')).toHaveText('Verbunden · Nur lesen', { timeout: 10000 })
   const link = (await machine()).monitor
   await page.setViewportSize({ width: 1330, height: 840 })
@@ -1805,7 +1808,7 @@ test('S30 setup starts with one connection, then needs a verified installation a
   await expect(modal.getByText(/Die gemessene Ecke passt/)).toBeVisible()
   await minX.fill('0')
   await expect(minX).toHaveAttribute('aria-invalid', 'false')
-  await modal.getByRole('combobox', { name: /^Lokale Bestätigung/ }).selectOption({ index: 1 })
+  await modal.getByRole('combobox', { name: /^Steuerungsart/ }).selectOption({ index: 1 })
   const submit = modal.getByRole('button', { name: 'Prüfung am Pi vorbereiten' })
   await expect(submit).toBeDisabled()
   await page.setViewportSize({ width: 375, height: 790 })
@@ -1854,7 +1857,7 @@ test('A commissioned keyboard recovers after a restart without another enrollmen
   await go('USB-Steuerung einrichten')
   await modal.getByLabel('Links unten X (mm)').fill('-100')
   await modal.getByLabel('Links unten Y (mm)').fill('-100')
-  await modal.getByRole('combobox', { name: /^Lokale Bestätigung/ }).selectOption({ index: 1 })
+  await modal.getByRole('combobox', { name: /^Steuerungsart/ }).selectOption({ index: 1 })
   for (const box of await modal.getByRole('checkbox').all()) await box.check()
   await go('Einrichtung prüfen')
   await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toBeVisible()
@@ -1917,12 +1920,13 @@ test('A missing local input leaves the controller readable while waiting for the
   const choice = page.getByRole('dialog')
   await expect(choice.getByText('Nur ein Ein-/Ausschalter?')).toBeVisible()
   await shot(page, 'usb-switch-de')
-  await choice.getByRole('button', { name: 'Verbinden', exact: true }).click()
+  await choice.getByRole('button', { name: 'Nur lesend verbinden', exact: true }).click()
   await expect(choice).toHaveCount(0)
   await page.goto('/#/dashboard')
   await expect(page.locator('.top .state')).toHaveText('Verbunden · Nur lesen', { timeout: 10000 })
   const link = (await machine()).monitor
   const setup = go('Steuerung einrichten')
+  await expect(go('Direkt im Browser steuern')).toBeEnabled()
   await setup.click()
   await expect(page.getByText(/Ein Ein-.*Ausschalter meldet/)).toBeVisible()
   await expect(go('Direkt im Browser steuern')).toBeEnabled()
@@ -1936,7 +1940,7 @@ test('A missing local input leaves the controller readable while waiting for the
   expect((await machine()).usb.active).toBe(false)
   await setup.click()
   const modal = page.getByRole('dialog')
-  await expect(modal.getByRole('combobox', { name: /^Lokale Bestätigung/ })).toHaveValue('')
+  await expect(modal.getByRole('combobox', { name: /^Steuerungsart/ })).toHaveValue('')
   await expect(modal.getByRole('checkbox').first()).not.toBeChecked()
   await go('Abbrechen').click()
   expect((await machine()).state).toBe('disconnected')
@@ -1951,7 +1955,7 @@ test('Independent feedback permits supervised PTY motion and browser stop withou
   const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
   const modal = page.getByRole('dialog')
   await go('USB-Steuerung einrichten')
-  await expect(modal.getByRole('combobox', { name: /^Lokale Bestätigung/ })).toHaveValue('gpio')
+  await expect(modal.getByRole('combobox', { name: /^Steuerungsart/ })).toHaveValue('gpio')
   await modal.getByLabel('Links unten X (mm)').fill('-100')
   await modal.getByLabel('Links unten Y (mm)').fill('-100')
   for (const [field, value] of Object.entries({
@@ -1976,6 +1980,8 @@ test('Independent feedback permits supervised PTY motion and browser stop withou
   await expect.poll(async () => (await machine()).state).toBe('unreferenced')
   rig.signal('gpio-enable')
   await expect.poll(async () => (await machine()).usb.levels?.enable).toBe(true)
+  // The live frame and its state revision must reach the operator's screen as well.
+  await expect(page.locator('.usb-signal').filter({ hasText: 'Freigabe · Ein' })).toBeVisible()
   await go('Referenzfahrt')
   await modal.getByRole('checkbox').check()
   await expect(modal.getByText('Lokalen Taster drücken und loslassen')).toBeVisible()
@@ -2031,7 +2037,7 @@ test('Different operators control USB from fresh browsers without pairing or har
       await modal.getByLabel('Links unten X (mm)').fill('-100')
       await modal.getByLabel('Links unten Y (mm)').fill('-100')
     }
-    await expect(modal.getByText(/Alle angemeldeten Bediener und Administratoren/)).toBeVisible()
+    await expect(modal.getByText(/Angemeldete Bediener und Administratoren/)).toBeVisible()
     for (const box of await modal.getByRole('checkbox').all()) await box.check()
     await go('Einrichtung prüfen')
     await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toBeVisible()
@@ -2046,6 +2052,8 @@ test('Different operators control USB from fresh browsers without pairing or har
     await expect.poll(async () => (await machine()).state).toBe('idle')
   }
   await enroll(false)
+  await expect(page.getByText(/Laserleistung gesperrt/)).toBeVisible()
+  await expect(page.getByText(/Diese Sitzung steuert Bewegungen und Laseraufträge/)).toHaveCount(0)
   const nextOperator = { name: 'ShiftTwo', password }
   const created = await page.request.post('/api/users', {
     headers,
@@ -2094,6 +2102,7 @@ test('Different operators control USB from fresh browsers without pairing or har
   await go('Trennen')
   await expect.poll(async () => (await machine()).state).toBe('disconnected')
   await enroll(true)
+  await expect(page.getByText(/Diese Sitzung steuert Bewegungen und Laseraufträge/)).toBeVisible()
   await go('Trennen')
   await expect.poll(async () => (await machine()).state).toBe('disconnected')
   const replacement = await browser.newContext({

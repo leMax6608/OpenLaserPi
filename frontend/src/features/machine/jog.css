@@ -123,19 +123,46 @@
   padding-inline: 8px;
   text-wrap: balance;
 }
-.jog-actions:has(> .btn:nth-child(5)) > .btn:first-child {
-  grid-column: span 2;
+.jog-actions > .jog-explain,
+.jog-actions > .btn:last-child {
+  grid-column: 1 / -1;
 }
-@container controls (min-width:465px) {
-  .jog-actions:has(> .btn:nth-child(5)) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .jog-actions:has(> .btn:nth-child(5)) > .btn {
-    grid-column: span 2;
-  }
-  .jog-actions:has(> .btn:nth-child(5)) > .btn:nth-child(-n + 2) {
-    grid-column: span 3;
-  }
+.jog-actions > .jog-explain {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.jog-pad {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.jog-summary,
+.jog-targets {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.jog-targets {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.jog-targets > small {
+  grid-column: 1 / -1;
+}
+.jog-targets > div {
+  padding: 6px 8px;
+  background: var(--surface);
+  border-radius: 6px;
+}
+.jog-targets small {
+  display: block;
+}
+.jog-blocked small {
+  color: var(--red);
 }
 @container controls (min-width:412px) and (max-width:469px) {
   .manual {

@@ -122,6 +122,31 @@ class Release:
         }
 
 
+def impact(notes: str, current: str) -> dict[str, Any]:
+    """Read optional, explicit release notes. Do not infer changes from prose."""
+
+    def field(name: str) -> str:
+        prefix = name + ":"
+        values = [
+            line[len(prefix) :].strip() for line in notes.splitlines() if line.startswith(prefix)
+        ]
+        return values[0] if len(values) == 1 else ""
+
+    minimum = field("Minimum OpenLaserPi")
+    usb = field("USB setup")
+    names = [name.strip() for name in field("Affected protocols").split(",")]
+    known = {"simulator", "grbl", "grblhal", "fluidnc"}
+    valid = re.fullmatch(VERSION, minimum, re.ASCII) is not None
+    return {
+        "minimum": minimum if valid else None,
+        "meetsMinimum": version_key(current) >= version_key(minimum) if valid else None,
+        "usb": usb if usb in ("review", "unchanged", "repeat") else None,
+        "protocols": (
+            [] if names == ["none"] else sorted(set(names)) if set(names) <= known else None
+        ),
+    }
+
+
 def parse_release(row: dict[str, Any]) -> Release:
     version = row["tag_name"].removeprefix("v")
     require(row["tag_name"] == "v" + version)

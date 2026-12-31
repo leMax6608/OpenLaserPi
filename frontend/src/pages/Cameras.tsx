@@ -30,7 +30,8 @@ export default function Cameras() {
   } = useApp()
   const [items, set] = useState<Camera[]>([])
   const [pictures, show] = useState<Capture[]>([])
-  const [edit, form] = useState<{ camera?: Camera }>()
+  const [test, previewChart] = useState(false)
+  const [edit, form] = useState<{ camera?: Camera; sample?: boolean }>()
   const [review, align] = useState<Selection>()
   const pending = useRef(0)
   const [view, open] = useState<Capture>()
@@ -84,6 +85,7 @@ export default function Cameras() {
             <CameraIcon />
             {t('empty')}
             <p>{t('cameraSmall')}</p>
+            <Button onClick={() => previewChart(true)}>{t('chartTry')}</Button>
           </div>
         </Panel>
       ) : (
@@ -279,7 +281,34 @@ export default function Cameras() {
           )}
         </Panel>
       )}
-      {edit && <Configure cam={edit.camera} close={() => form(undefined)} done={done} />}
+      {test && (
+        <Modal title={t('cameraChart')} close={() => previewChart(false)}>
+          <img className="capture" src="/api/cameras/example" alt={t('chartPreview')} />
+          <small>{t('chartHint')}</small>
+          <div className="row end">
+            <Button onClick={() => previewChart(false)}>{t('close')}</Button>
+            {admin && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  previewChart(false)
+                  form({ sample: true })
+                }}
+              >
+                {t('chartSetUp')}
+              </Button>
+            )}
+          </div>
+        </Modal>
+      )}
+      {edit && (
+        <Configure
+          sample={edit.sample}
+          cam={edit.camera}
+          close={() => form(undefined)}
+          done={done}
+        />
+      )}
       {review && (
         <Review
           {...review}

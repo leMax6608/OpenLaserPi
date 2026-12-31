@@ -248,6 +248,14 @@ async def installation(instance: str, epoch: int, who: Administrator, request: R
     return {"installation": receipt}
 
 
+def panel_issue(local_session: bool, homing: bool, limits: bool) -> str | None:
+    if not local_session:
+        return "usbPanelLocal"
+    if not homing or not limits:
+        return "usbPanelHoming"
+    return None
+
+
 @router.get("/configuration")
 async def configuration(who: Operator, request: Request):
     svc: Service = request.app.state.service
@@ -306,6 +314,10 @@ async def configuration(who: Operator, request: Request):
             issue = "linkLost"
     who.recheck(svc.db)
     check(selected == (m.epoch, m.key, m.revision), "changedState", 409)
+    caps = m.profile.capabilities
+    reason = panel_issue(who.local_session, caps.homing, caps.limits)
+    if issue == "legacyPanel":
+        reason = issue
     return {
         "stage": stage,
         "portState": port_state,
@@ -316,10 +328,8 @@ async def configuration(who: Operator, request: Request):
         "issue": issue,
         "tested": tested,
         "method": method,
-        "panelAvailable": admin
-        and who.local_session
-        and m.profile.capabilities.homing
-        and m.profile.capabilities.limits,
+        "panelAvailable": admin and reason is None,
+        "panelIssue": reason if admin else None,
         "custom": m.key not in svc.builtins,
         "keys": keys,
         "profileId": m.key,
@@ -352,7 +362,10 @@ async def enroll(data: Enrollment | Promotion, who: Administrator, request: Requ
     svc.auth.limits.charge("serial:" + who.id, 6)
     review_id = uid()
     if isinstance(data, Enrollment) and data.panel:
-        check(who.local_session, "usbPanelLocal", 403)
+        caps = m.profile.capabilities
+        reason = panel_issue(who.local_session, caps.homing, caps.limits)
+        if reason:
+            raise Problem(reason, 403)
         check(not data.pins and not data.localKey and data.stage == "motion", "invalid")
     if data.stage == "laser":
         active = commission.installed()
@@ -617,7 +630,7 @@ async def prepare_monitor(key: str, data: PrepareMonitor, who: Administrator, re
         raise Problem(info["issue"], 409)
     caps = m.profile.capabilities
     if data.panel:
-        check(info["panelAvailable"], "usbPanelLocal", 403)
+        check(info["panelAvailable"], info["panelIssue"] or "usbPanelLocal", 403)
     elif not (caps.door and caps.emergencyStop and caps.localEnable):
         check(caps.homing and caps.limits, "commissionProfile", 409)
         check(info["keys"], "usbLocalInput", 409)

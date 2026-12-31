@@ -67,6 +67,7 @@ export default function MachinePicker({ close, laser }: { close: () => void; las
       <EditProfile
         mode="manage"
         selected={editor.selected ? editor.row : undefined}
+        original={editor.row}
         draft={editor.row.data}
         close={close}
         save={(profile) => action(() => updateProfile(editor.row, profile), t('saved'))}

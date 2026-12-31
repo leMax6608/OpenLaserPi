@@ -1,3 +1,4 @@
+import { ErrorHelp } from '../../components/ErrorHelp'
 import { useLang } from '../../locales'
 import { KeyValue, Notice } from '../../components/ui'
 import { ControllerFindings } from './ControllerFindings'
@@ -54,6 +55,7 @@ export function Findings({ report: r }: { report: Survey }) {
               ? 'usbReviewSettings'
               : 'error.' + r.issue,
           )}
+          <ErrorHelp fallback="guideUsb" />
           <SettingIssues issues={r.settingIssues} settings={s} />
         </Notice>
       ) : !s[22] ? (

@@ -18,6 +18,7 @@ backend/migrations/006-material-favorites.sql
 backend/migrations/007-profile-history.sql
 backend/migrations/008-material-history.sql
 backend/migrations/009-hardware-log.sql
+backend/migrations/010-workshop.sql
 backend/openlaserpi/__init__.py
 backend/openlaserpi/api/__init__.py
 backend/openlaserpi/api/accounts.py
@@ -43,6 +44,7 @@ backend/openlaserpi/cameras/schema.py
 backend/openlaserpi/configuration/__init__.py
 backend/openlaserpi/configuration/evidence.py
 backend/openlaserpi/configuration/history.py
+backend/openlaserpi/configuration/impact.py
 backend/openlaserpi/configuration/profiles.py
 backend/openlaserpi/configuration/simulations.py
 backend/openlaserpi/controllers/__init__.py
@@ -68,6 +70,7 @@ backend/openlaserpi/integrations/mqtt.py
 backend/openlaserpi/jobs/__init__.py
 backend/openlaserpi/jobs/catalog.py
 backend/openlaserpi/jobs/library.py
+backend/openlaserpi/jobs/moves.py
 backend/openlaserpi/jobs/processes.py
 backend/openlaserpi/jobs/review.py
 backend/openlaserpi/jobs/scheduler.py
@@ -84,6 +87,7 @@ backend/openlaserpi/machine/usb.py
 backend/openlaserpi/main.py
 backend/openlaserpi/materials/__init__.py
 backend/openlaserpi/materials/library.py
+backend/openlaserpi/materials/observations.py
 backend/openlaserpi/materials/schema.py
 backend/openlaserpi/plugins/catalog.py
 backend/openlaserpi/projects/__init__.py
@@ -170,6 +174,7 @@ docs/development/release.md
 docs/development/validation.md
 docs/getting-started/first-job.md
 docs/getting-started/studio.md
+docs/getting-started/workshop.md
 docs/hardware/controllers.md
 docs/hardware/grbl-esp32.md
 docs/hardware/usb-control.md

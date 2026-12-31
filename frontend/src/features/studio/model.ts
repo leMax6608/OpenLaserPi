@@ -108,6 +108,9 @@ export interface Design {
   notes: string
 }
 export interface Summary {
+  pinned?: boolean
+  tags?: string[]
+  labelVersion?: number
   machineRevision?: number | null
   profileDigest?: string | null
   id: string

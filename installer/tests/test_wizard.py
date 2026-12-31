@@ -103,6 +103,10 @@ def test_flow_failed_login_and_recovery(wizard, app, peer, package, monkeypatch)
     advance(app, wizard)
     assert wizard.step == 2 and not wizard.next_btn.isEnabled()
     assert not peer.checked
+    assert "".join(wizard.fingerprint.view.text().split()) == wizard.identity.fingerprint
+    wizard.fingerprint.copy_button.click()
+    assert app.clipboard().text() == wizard.identity.fingerprint
+    assert not wizard.confirm.isChecked()
     wizard.confirm.click()
     shot(app, wizard, "host")
     advance(app, wizard)
@@ -147,7 +151,7 @@ def test_local_source_requires_digest_and_consent(wizard, app, peer, package):
     wizard.language = "de"
     wizard.authorized(session)
     wizard.source.setCurrentIndex(3)
-    wizard.archive.setText(str(package.file))
+    wizard.archive.choose(package.file)
     wizard.sha.setText("0" * 64)
     wizard.verify_button.click()
     wait(app, wizard)
@@ -178,7 +182,7 @@ def test_matching_offline_pack_with_retry_and_change_of_consent(
     assert not wizard.trust.isChecked() and not wizard.next_btn.isEnabled()
     assert wizard.zip_pick.isVisible()
     assert wizard.offline_name.toPlainText() == wheels.name
-    wizard.zip_path.setText(str(wheels.file))
+    wizard.zip_path.choose(wheels.file)
     wizard.zip_sha.setText("0" * 64)
     wizard.zip_verify.click()
     wait(app, wizard)
@@ -189,7 +193,11 @@ def test_matching_offline_pack_with_retry_and_change_of_consent(
     wizard.zip_verify.click()
     wait(app, wizard)
     assert not wizard.trust.isChecked() and wizard.pack == wheels
-    assert wheels.digest in wizard.pack_info.toPlainText()
+    assert wizard.pack_info.value == wheels.digest
+    wizard.pack_info.copy_button.click()
+    assert app.clipboard().text() == wheels.digest
+    assert "".join(wizard.pack_info.view.text().split()) == wheels.digest
+    assert not wizard.trust.isChecked()
     shot(app, wizard, "offline-review")
     wizard.trust.click()
     assert wizard.next_btn.isEnabled()
@@ -284,10 +292,11 @@ def test_prepare_card_and_open_only_the_verified_manifest(wizard, app, prepared_
     shot(app, wizard, "card-start-" + language)
     advance(app, wizard)
     assert wizard.card.method.currentIndex() == 0 and wizard.next_btn.isEnabled()
+    assert wizard.card.steps.text() == catalog(language)["cardProgressCreate"]
     wizard.card.method.setCurrentIndex(1)
     assert not wizard.next_btn.isEnabled()
     wizard.card.choose.click()
-    assert wizard.card.file.text() == file.name and wizard.next_btn.isEnabled()
+    assert wizard.card.file.path == file and wizard.next_btn.isEnabled()
     wizard.page.findChild(type(wizard.next_btn), "chooseFolder").click()
     shot(app, wizard, "card-file-" + language)
     wizard.resize(740, 550)
@@ -295,12 +304,15 @@ def test_prepare_card_and_open_only_the_verified_manifest(wizard, app, prepared_
     advance(app, wizard)
     assert wizard.output and not opened
     repo = wizard.output[0]
+    assert wizard.card.steps.text() == catalog(language)["cardProgressReady"]
+    assert not wizard.destination_hint.isVisible()
     assert lzma.decompress((repo.parent / IMAGE_NAME).read_bytes()) == raw
     assert not wizard.error.isVisible()
     shot(app, wizard, "card-finished-compact-" + language)
     wizard.resize(900, 724)
     shot(app, wizard, "card-finished-" + language)
     wizard.card.launch()
+    assert wizard.card.steps.text() == catalog(language)["cardProgressSent"]
     assert [Path(uri.toLocalFile()) for uri in opened] == [repo]
     wizard.card.folder_link()
     assert Path(opened[-1].toLocalFile()) == repo.parent
@@ -395,6 +407,8 @@ def test_first_boot_then_existing_tunnel_without_install_or_sudo(wizard, app, pr
     advance(app, wizard)
     assert wizard.installed.version == VERSION and wizard.step == 5
     assert len(opened) == 1 and opened[0].toString() == wizard.tunnel.url
+    assert wizard.tunnel.url in wizard.tunnel_address.text()
+    assert wizard.access_result.text() == catalog("en")["existingResult"]
     assert len(peer.commands) == 2
     assert all(
         c.startswith(b"/usr/bin/python3 -I -c") and c.endswith(b" probe") for c in peer.commands
@@ -463,7 +477,7 @@ def test_accept_one_os_without_moving_or_starting(wizard, app, prepared_card, la
     assert card.source == file and card.method.currentIndex() == 1
     assert not opened and not wizard.output and wizard.task is None
     assert set(file.parent.iterdir()) == before and file.read_bytes() == original
-    assert card.file.text() == file.name and wizard.next_btn.isEnabled()
+    assert card.file.path == file and wizard.next_btn.isEnabled()
     advance(app, wizard)
     assert wizard.output and not opened
     assert file.read_bytes() == original
@@ -660,3 +674,92 @@ def test_old_server_packages_keep_usb_disabled(wizard, app, peer, package, monke
     wizard.trust.click()
     assert wizard.next_btn.isEnabled()
     assert peer.commands[-1].endswith(b" probe")
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_summary_for_every_package_combination(wizard, app, peer, package, monkeypatch, language):
+    monkeypatch.setattr(deploy.Package, "bundled", lambda: package)
+    wizard.language = language
+    wizard.resize(740, 550)
+    wizard.authorized(deploy.Session.sign_in(peer.fingerprint(), peer.login, True))
+    assert wizard.modes == ["packOnPi", "packRelease", "packLocal"]
+    assert not wizard.lan.isChecked()
+    assert wizard.access_help.text() == catalog(language)["lanHelp"]
+    wizard.lan.click()
+    assert wizard.access_help.text() == catalog(language)["lanOpen"]
+    wizard.lan.click()
+    assert not wizard.lan.isChecked()
+    for source, origin in enumerate(["Bundle", "GitHub", "GitHub", "Local"]):
+        wizard.source.setCurrentIndex(source)
+        if source:
+            wizard.selected(package)
+        assert "".join(wizard.build_info.view.text().split()) == package.release.sha256
+        wizard.build_info.copy_button.click()
+        assert app.clipboard().text() == package.release.sha256
+        for index, mode in enumerate(wizard.modes):
+            wizard.dependencies.setCurrentIndex(index)
+            assert wizard.downloads.text() == catalog(language)[f"downloads{origin}.{mode}"]
+            assert not wizard.trust.isChecked() and not wizard.next_btn.isEnabled()
+            if mode == "packOnPi":
+                wizard.usb.click()
+                assert wizard.downloads.text().endswith(catalog(language)["downloadsAcl"])
+            else:
+                assert catalog(language)["downloadsAcl"] not in wizard.downloads.text()
+    wizard.viewport_area.ensureWidgetVisible(wizard.downloads)
+    shot(app, wizard, "download-summary-" + language)
+    assert not peer.upload.exists()
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_path_summary_and_copy_keep_complete_destination(
+    wizard, app, prepared_card, tmp_path, monkeypatch, language
+):
+    from PySide6.QtWidgets import QFileDialog
+
+    folder = tmp_path / ("workshop-" * 8) / "parts-09"
+    folder.mkdir(parents=True)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(folder))
+    wizard.resize(740, 550)
+    wizard.language = language
+    wizard.page.findChild(QRadioButton, "fresh").click()
+    advance(app, wizard)
+    card = wizard.card
+    card.folder()
+    card.choose.click()
+    app.processEvents()
+    assert card.destination.path == folder
+    assert card.destination.entry.text() == folder.name
+    assert folder.name in wizard.destination_hint.text()
+    assert str(folder) == wizard.destination_hint.toolTip()
+    card.destination.entry.setFocus()
+    app.processEvents()
+    assert card.destination.entry.text() == str(folder)
+    card.destination.copy_button.click()
+    assert app.clipboard().text() == str(folder)
+    card.file.copy_button.click()
+    assert app.clipboard().text() == str(prepared_card[0])
+    wizard.viewport_area.ensureWidgetVisible(card.destination)
+    shot(app, wizard, "path-" + language)
+    wizard.prev.click()
+    assert not wizard.destination_hint.isVisible()
+
+
+def test_finish_shows_only_confirmed_addresses(wizard, app, peer):
+    from dataclasses import replace
+
+    session = deploy.Session.sign_in(peer.fingerprint(), peer.login, True)
+    wizard.session = session
+    for ip, lan, port, expected in (
+        ("127.0.0.1", False, 8866, "localResult"),
+        ("127.0.0.1", True, 8867, "lanUnknown"),
+        ("192.168.10.101", True, 8868, "lanResult"),
+    ):
+        session.identity = replace(session.identity, ip=ip)
+        wizard.goto(5)
+        wizard.success(deploy.Installed("1.0.0", lan, port))
+        assert wizard.access_result.text() == wizard.t(
+            expected, port=port, url=f"http://{ip}:{port}"
+        )
+        if expected != "lanResult":
+            assert "http://" not in wizard.access_result.text()
+    shot(app, wizard, "lan-result")

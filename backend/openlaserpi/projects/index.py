@@ -1,6 +1,7 @@
 """Small, read-only project listings kept separate from machine scheduling."""
 
 import asyncio
+import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -14,8 +15,10 @@ SELECT id,name,revision,updated,owner,
     json_extract(data,'$.machineBinding.revision') machineRevision,
     json_extract(data,'$.machineBinding.profileDigest') profileDigest,
     json_array_length(data,'$.objects') objects,
-    json_array_length(data,'$.layers') layers
-FROM records WHERE kind='projects' ORDER BY updated DESC,rowid DESC
+    json_array_length(data,'$.layers') layers,
+    coalesce(l.version,0) labelVersion,coalesce(l.pinned,0) pinned,coalesce(l.tags,'[]') tags
+FROM records r LEFT JOIN project_labels l ON l.project_id=r.id
+WHERE kind='projects' ORDER BY updated DESC,r.rowid DESC
 """
 
 
@@ -25,7 +28,12 @@ def _snapshot(path: Path) -> bytes:
     with closing(sqlite3.connect(path.absolute().as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
         db.row_factory = sqlite3.Row
-        return compact_json([dict(row) for row in db.execute(_SUMMARY)]).encode()
+        return compact_json(
+            [
+                {**dict(row), "tags": json.loads(row["tags"]), "pinned": bool(row["pinned"])}
+                for row in db.execute(_SUMMARY)
+            ]
+        ).encode()
 
 
 class ProjectIndex:

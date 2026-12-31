@@ -902,7 +902,7 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
     padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
     gap: 2px;
   }
-  .studio-actions .studio-dock > .btn {
+  .studio-actions .studio-dock .btn {
     display: flex;
     min-height: 52px;
     flex-direction: column;
@@ -927,6 +927,13 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
 /* Use usable width after padding and any non-overlay scrollbar. Leave
    space for the longer German label when an empty sheet becomes a drawing. */
 @media (max-width: 760px) {
+  /* A saved project has a fifth, labelled command. Keep those labels
+     together when optional icons would push the last command to a new row. */
+  @container studio-bar (max-width: 660px) {
+    .studio-actions:has(.save-project-copy) > .btn:not(.icon) .lucide {
+      display: none;
+    }
+  }
   @container studio-bar (max-width: 510px) {
     .studio-actions > .btn:not(.icon) .lucide {
       display: none;
@@ -1113,7 +1120,7 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
   .studio-actions {
     container: studio-bar / inline-size;
   }
-  @container studio-bar (max-width: 1350px) {
+  @container studio-bar (max-width: 1520px) {
     .studio-actions > .btn .wide-action {
       display: none;
     }
@@ -1126,20 +1133,20 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
       font-size: 0.9rem;
     }
   }
-  @container studio-bar (max-width: 1160px) {
+  @container studio-bar (max-width: 1290px) {
     .studio-actions h1 {
       display: none;
     }
     .studio-actions .project-id {
       flex-basis: 0;
-      min-width: 120px;
+      min-width: 170px;
     }
     .studio-actions .btn:not(.icon) {
       font-size: 0.88rem;
       padding-inline: 7px;
     }
   }
-  @container studio-bar (max-width: 1040px) {
+  @container studio-bar (max-width: 1250px) {
     .studio-actions > .btn:not(.icon) .lucide,
     .studio-dock > .btn:not(.primary) .lucide {
       display: none;
@@ -1148,13 +1155,52 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
       padding-inline: 6px;
     }
   }
-  @container studio-bar (max-width: 900px) {
+  @container studio-bar (max-width: 1110px) {
+    /* Place the project and utility icons above all file and review
+       commands together when one full row no longer fits. */
     .studio-actions:has(.studio-dock) .project-id {
-      flex-basis: calc(100% - 225px);
+      flex: 1 0 calc(100% - 270px);
+      max-width: none;
+      order: -2;
     }
-    .studio-actions .btn:not(.icon):not(.ghost) {
+    .studio-actions:has(.studio-dock) > .icon {
+      flex: 0 0 34px;
+      width: 34px;
+      order: -1;
+    }
+    .studio-actions:has(.studio-dock) .btn:not(.icon):not(.ghost) {
       flex-grow: 1;
     }
+  }
+  /* A new design has no separate save-copy action. Use that space to
+     keep the project controls on the same line at desktop widths. */
+  @container studio-bar (min-width: 895px) and (max-width: 1110px) {
+    .studio-actions:has(.studio-dock):not(:has(.save-project-copy)) .project-id {
+      flex: 1 1 0;
+      min-width: 154px;
+      max-width: 380px;
+    }
+    .studio-actions:not(:has(.save-project-copy)) > .icon {
+      order: 0;
+    }
+    .studio-actions:not(:has(.save-project-copy)) .btn:not(.icon):not(.ghost) {
+      flex-grow: 0;
+    }
+  }
+  @container studio-bar (min-width: 895px) and (max-width: 990px) {
+    .studio-actions:not(:has(.save-project-copy)) .btn:not(.icon) {
+      padding-inline: 4px;
+      font-size: 0.865rem;
+    }
+    .studio-actions:not(:has(.save-project-copy)) .sheet-action-narrow {
+      display: inline;
+    }
+    .studio-actions:not(:has(.save-project-copy)) .sheet-action-long {
+      display: none;
+    }
+  }
+  .studio-actions .project-id input:not([type]) {
+    max-width: none;
   }
 }
 
@@ -1296,5 +1342,102 @@ body:has(.workspace-shell) > .toast:not(.failure) button {
   }
   .studio-clipboard .btn:not(.icon) svg {
     display: none;
+  }
+}
+
+.studio-actions .project-id {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 2px;
+  max-width: 380px;
+}
+.project-id .dirty {
+  grid-row: 1;
+  grid-column: 2;
+}
+.project-location {
+  grid-column: 1 / 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.project-location small {
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.project-export svg {
+  width: 15px;
+  height: 15px;
+}
+.project-export {
+  grid-column: 3;
+  grid-row: 1/3;
+  align-self: center;
+  display: flex;
+  flex: none;
+}
+.studio-dry {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+}
+.studio-dry > small {
+  color: var(--warn);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.12;
+}
+@media (max-width: 760px) {
+  .studio-actions .studio-dry .btn {
+    min-height: 32px;
+  }
+  .studio-actions .studio-dry .btn .lucide {
+    display: none;
+  }
+}
+.selection-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.selection-tools > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.selection-tools .row {
+  gap: 2px;
+}
+.selection-tools .icon {
+  padding: 4px;
+  width: 32px;
+}
+.selection-scope {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--active);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 761px) {
+  .studio-dry {
+    display: grid;
+    grid-template-rows: 16px auto 16px;
+  }
+  .studio-dry .btn {
+    grid-row: 2;
+  }
+  .studio-dry small {
+    grid-row: 3;
+    white-space: nowrap;
   }
 }

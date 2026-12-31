@@ -1,6 +1,6 @@
 {
   "usbSetup": "Prepare the Pi for supervised USB control",
-  "usbHelp": "Optional and experimental. Grants serial access to the service. Keep the machine disconnected. The hardware needs separate local approval later.",
+  "usbHelp": "Optional and experimental. Grants serial access to the service. Keep the machine disconnected. Later, choose browser, keyboard or GPIO control during USB setup.",
   "usbReady": "USB setup is available. Start with simulation. Before using a machine, review the protection requirements and the USB profile in Machine.",
   "error.usbRelease": "USB setup needs server 0.1.0-alpha.2 or newer. The selected version cannot enable it.",
   "error.usbAcl": "Offline USB setup requires the acl package on the Pi. Install it first and reconnect, or use online dependencies if available."

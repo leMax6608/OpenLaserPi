@@ -590,3 +590,27 @@
   cursor: pointer;
   padding-block: 4px;
 }
+
+.usb-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 0;
+  list-style: none;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.usb-progress li[aria-current] {
+  font-weight: 650;
+  color: var(--accent-strong);
+}
+.usb-progress .done span {
+  color: var(--accent-strong);
+}
+.usb-progress li:not(:last-child)::after {
+  content: ' →';
+  padding-left: 6px;
+  color: var(--muted);
+}

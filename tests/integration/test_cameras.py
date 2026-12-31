@@ -175,3 +175,18 @@ async def test_frames_are_coalesced_and_stale_fail_closed(tmp_path: Path, monkey
     finally:
         await hub.close()
         db.close()
+
+
+def test_chart_sample_needs_no_device_and_persists_nothing(client, monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail("A sample cannot contact a camera")
+
+    monkeypatch.setattr(imaging, "network_frame", forbidden)
+    monkeypatch.setattr(imaging, "device_frame", forbidden)
+    response = client.get("/api/cameras/example")
+    assert response.is_success and response.headers["x-openlaserpi-provider"] == "chart"
+    assert Image.open(io.BytesIO(response.content)).size == (640, 480)
+    for endpoint in ["/api/cameras", "/api/captures"]:
+        assert client.get(endpoint).json() == []
+    client.post("/api/logout")
+    assert client.get("/api/cameras/example").status_code == 401

@@ -1,10 +1,21 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Camera as CameraIcon } from 'lucide-react'
 import { useLang } from '../../locales'
 import { useApp } from '../../components/context'
 import { Button, Notice, Panel } from '../../components/ui'
 import { useFrame, useCameras } from './model'
 import type { Camera } from './model'
+
+function FrameAge({ capturedAt }: { capturedAt: number }) {
+  const { t } = useLang()
+  const [now, tick] = useState(() => performance.now())
+  useEffect(() => {
+    const timer = setInterval(() => tick(performance.now()), 500)
+    return () => clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.floor((now - capturedAt) / 1000))
+  return <>{seconds ? t('chartAge', { seconds }) : t('chartNow')}</>
+}
 
 export function Preview({ cam, aligned = false }: { cam: Camera; aligned?: boolean }) {
   const { t, language } = useLang()
@@ -26,7 +37,9 @@ export function Preview({ cam, aligned = false }: { cam: Camera; aligned?: boole
         <small>{cam.provider === 'chart' ? t('cameraChart') : t('provider.' + cam.provider)}</small>
         {picture && online && (
           <small>
-            {t('cameraLive')} · {new Date(picture.time * 1000).toLocaleTimeString(language)}
+            {t(cam.provider === 'chart' ? 'chartBadge' : 'cameraLive')} ·{' '}
+            {new Date(picture.time * 1000).toLocaleTimeString(language)} ·{' '}
+            <FrameAge capturedAt={picture.capturedAt} />
           </small>
         )}
       </div>

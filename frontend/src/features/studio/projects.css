@@ -376,3 +376,25 @@ dialog.wide:has(> .project-picker) {
     height: 94px;
   }
 }
+
+.project-cover {
+  position: relative;
+}
+.project-art-loading {
+  position: absolute;
+  inset: 0;
+  background: #f8fbfa;
+}
+.project-tags {
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.project-filters select {
+  max-width: min(100%, 22rem);
+}
+.project-actions .btn:first-child {
+  margin-right: auto;
+}
+.project-actions .btn.icon {
+  min-width: 30px;
+}

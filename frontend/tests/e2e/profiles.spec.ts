@@ -46,6 +46,8 @@ test('USB setup uses enumeration only, and snapshots stay separate from live sta
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/#/connections/profile')
   const setup = page.getByRole('group', { name: 'Connect a USB device to this profile' })
+  await expect(setup).toHaveCount(1)
+  await expect(button('Save USB settings')).toHaveCount(1)
   await expect(setup.getByLabel('Detected devices')).toHaveValue(device.path)
   await expect(button('Save USB settings')).toBeEnabled()
   await expect(button('Inspect controller')).toHaveCount(0)

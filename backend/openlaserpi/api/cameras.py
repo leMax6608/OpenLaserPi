@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from functools import lru_cache
 
 from fastapi import APIRouter, Request
 from fastapi.responses import Response
@@ -17,7 +18,7 @@ from openlaserpi.cameras.alignment import (
     SetCorners,
     discrepancy,
 )
-from openlaserpi.cameras.imaging import Frame, homography
+from openlaserpi.cameras.imaging import Frame, capture, homography
 from openlaserpi.cameras.schema import Calibration, Camera
 from openlaserpi.core import Problem, check, digest
 from openlaserpi.service import Service
@@ -29,6 +30,21 @@ router = APIRouter(prefix="/api", tags=["cameras"])
 async def cameras(request: Request, who: Reader):
     hub = request.app.state.service.cameras
     return [hub.info(key, who.role == "admin" and who.scope == "session") for key in hub.sources]
+
+
+@lru_cache(maxsize=1)
+def example_frame() -> bytes:
+    return capture(Camera(name="Chart", provider="chart", enabled=True)).jpeg
+
+
+@router.get("/cameras/example")
+async def example(request: Request, who: Reader):
+    # This fixed chart does not read or create a camera configuration.
+    image = await asyncio.to_thread(example_frame)
+    who.recheck(request.app.state.service.db)
+    return Response(
+        content=image, media_type="image/jpeg", headers={"X-OpenLaserPi-Provider": "chart"}
+    )
 
 
 @router.post("/cameras")

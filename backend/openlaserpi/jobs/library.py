@@ -19,6 +19,7 @@ from openlaserpi.core import Config, Problem, check, compact_json, digest, uid
 from openlaserpi.database.store import Store, now
 from openlaserpi.gcode.parser import MAX_BLOCKS, PAREN
 
+UPLOAD_RESERVE = 32 * 1024**2
 GCODE = {".gc", ".nc", ".gcode"}
 DESIGN = {".svg", ".dxf", ".bmp", ".jpg", ".jpeg", ".png"}
 VISIBLE = "id,name,folder,kind,hash,size,created,used,owner,revision"
@@ -144,7 +145,7 @@ class Library:
         body = compact_json(design) if design is not None else None
         encoded = compact_json(details) if source else None
         check(len(body or "") + len(encoded or "") <= 4_000_000, "tooLarge")
-        available = shutil.disk_usage(self.root).free - 32 * 1024**2
+        available = shutil.disk_usage(self.root).free - UPLOAD_RESERVE
         size = 0
         hasher = hashlib.sha256()
         with tmp.open("xb") as target:

@@ -5,17 +5,13 @@ import socket
 import ssl
 import threading
 import time
-from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from ipaddress import ip_address
 
 import pytest
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
 from openlaserpi.cameras import imaging, network
 from openlaserpi.core import Problem
 from PIL import Image
+from tls_peer import tls_peer
 
 HOST = "192.168.120.16"
 MISMATCH = "192.168.120.17"
@@ -62,40 +58,6 @@ def test_embedded_thumbnail_and_split_markers(progressive, split):
 def test_invalid_or_unbounded_markers_rejected(data):
     with pytest.raises(Problem, match="cameraFailed"):
         network.JpegBoundary().complete(bytearray(data))
-
-
-def tls(tmp_path):
-    key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Camera test")])
-    now = datetime.now(UTC)
-    cert = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(minutes=2))
-        .not_valid_after(now + timedelta(minutes=10))
-        .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
-        .add_extension(
-            x509.SubjectAlternativeName([x509.IPAddress(ip_address(HOST))]), critical=False
-        )
-        .sign(key, hashes.SHA256())
-    )
-    private = tmp_path / "peer.key"
-    private.touch(mode=0o600)
-    private.write_bytes(
-        key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
-    )
-    known = tmp_path / "peer.pem"
-    known.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(known, private)
-    return context, known
 
 
 @pytest.fixture
@@ -157,7 +119,7 @@ def peer(tmp_path, monkeypatch, request):
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), CameraPeer)
     if https:
-        ctx, ca = tls(tmp_path)
+        ctx, ca = tls_peer(tmp_path, HOST)
         server.socket = ctx.wrap_socket(server.socket, server_side=True)
         monkeypatch.setenv("SSL_CERT_FILE", str(ca))
     original = socket.create_connection

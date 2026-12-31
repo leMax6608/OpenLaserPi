@@ -18,10 +18,10 @@ import {
 } from './model'
 import type { Region } from './placement'
 
-const source = 'OpenLaserPi QR v1'
+export const qrSource = 'OpenLaserPi QR v1'
 
 export function isQrArtwork(shape: Shape) {
-  return shape.kind === 'image' && shape.source === source && !!shape.text && !!shape.image
+  return shape.kind === 'image' && shape.source === qrSource && !!shape.text && !!shape.image
 }
 
 export function codeFor(value: string) {
@@ -165,7 +165,7 @@ export function placeCode(
   const shape: Shape = {
     ...(editing ?? makeShape('image', t('qrTitle'), layer.id, 0, 0)),
     ...box,
-    source,
+    source: qrSource,
     text: code.text,
     image: qrPixels(code.matrix, samples),
     mirrorX: false,

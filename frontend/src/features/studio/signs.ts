@@ -1,3 +1,5 @@
+import { qrPixels, qrSource, sampleCount } from './qrArtwork'
+import type { DataRow } from './signTable'
 import type { Translate } from '../../locales'
 import { arrangeFiles, maxBatch, type Placed, type Layout } from './arrangeFiles'
 import type { Outline } from './lettering'
@@ -23,14 +25,20 @@ export type SignSpec = {
   columns: number
   holes: 0 | 1 | 2
   diameter: number
+  qrSize?: number
 }
-export type Letter = Outline & { value: string }
+export type Letter = Outline & { value: string; code?: DataRow['code'] }
 export type SignPlan = {
   kind: SignSpec['kind']
   layout: Layout
-  signs: { frame: Placed; label: Placed & Letter; holes: Placed[] }[]
+  signs: {
+    frame: Placed
+    label: Placed & Letter
+    holes: Placed[]
+    qr?: Placed & NonNullable<DataRow['code']>
+  }[]
 }
-export type SignSettings = { cut: Process; engrave: Process }
+export type SignSettings = { cut: Process; engrave: Process; raster?: Process }
 
 export function readNames(text: string) {
   if (text.length > 1024) return
@@ -87,7 +95,15 @@ export function signPlan(
   const reserve = holes ? diameter + inset : 0
   if (holes && !(diameter >= 0.1 && diameter <= usableHeight && reserve * holes < usableWidth))
     return 'signHolesFit'
-  const nameWidth = usableWidth - reserve * holes
+  const codes = letters.some((l) => l.code)
+  const size = spec.qrSize ?? 0
+  const nameWidth = usableWidth - reserve * holes - (codes ? size + inset : 0)
+  if (
+    codes &&
+    (!letters.every((l) => l.code) || !(size >= 1 && size <= usableHeight && nameWidth > 0))
+  )
+    return 'csvQrFit'
+
   const tallest = Math.min(usableHeight, nameWidth / Math.max(...letters.map((l) => l.ratio)))
   if (tallest < 0.1 || letters.some((l) => l.ratio * tallest < 0.1)) return 'signTextFit'
   const layout = arrangeFiles(
@@ -117,7 +133,16 @@ export function signPlan(
       width: diameter,
       height: diameter,
     }))
-    return { frame, label, holes: circles }
+    const qr = line.code
+      ? {
+          ...line.code,
+          x: left + (holes ? reserve : 0) + nameWidth + inset,
+          y: cy - size / 2,
+          width: size,
+          height: size,
+        }
+      : undefined
+    return { frame, label, holes: circles, qr }
   })
   return { kind, layout, signs }
 }
@@ -140,9 +165,18 @@ export function insertSigns(project: Design, plan: SignPlan, settings: SignSetti
     insideFirst: true,
     cut: { ...settings.cut },
   }
-  const layers = insertProcessLayers(project, [engraving, contours], t)
+  const raster = settings.raster
+  const qrLayer =
+    raster && plan.signs.some((s) => s.qr)
+      ? { ...newLayer(t('qrTitle')), engrave: raster }
+      : undefined
+  const layers = insertProcessLayers(
+    project,
+    qrLayer ? [engraving, qrLayer, contours] : [engraving, contours],
+    t,
+  )
   const parts: Shape[] = []
-  for (const [i, { frame, label, holes: circles }] of plan.signs.entries()) {
+  for (const [i, { frame, label, holes: circles, qr }] of plan.signs.entries()) {
     const group = id()
     function shape(kind: Shape['kind'], layer: Layer, box: Placed) {
       return {
@@ -153,6 +187,17 @@ export function insertSigns(project: Design, plan: SignPlan, settings: SignSetti
       }
     }
     parts.push({ ...shape('text', engraving, label), paths: label.paths, text: label.value })
+    if (qr) {
+      if (!qrLayer || !raster) return
+      const samples = sampleCount(qr.width, qr.matrix.length, raster)
+      if (typeof samples === 'string') return
+      parts.push({
+        ...shape('image', qrLayer, qr),
+        source: qrSource,
+        text: qr.text,
+        image: qrPixels(qr.matrix, samples),
+      })
+    }
     for (const [n, circle] of circles.entries())
       parts.push({
         ...shape('ellipse', contours, circle),

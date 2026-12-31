@@ -1,9 +1,12 @@
+import { ErrorHelp } from '../components/ErrorHelp'
 import { useReviewWindow } from '../features/useReviewWindow'
 import { useEffect, useState, useRef } from 'react'
 import { ArrowRight, Copy, Download, FolderPlus, PenLine, Trash2, Upload, X } from 'lucide-react'
 import type { Asset, Job, Preview } from '../api/types'
 import { api, post, ApiError } from '../api/http'
-import { Thumbnail, useFilePage } from '../features/fileLibrary'
+import { Thumbnail, UploadSpace, useFilePage } from '../features/fileLibrary'
+import { useFileSelection } from '../features/FileSelection'
+import { FileUses } from '../features/LibraryLinks'
 import { useFileTransfers } from '../features/fileTransfers'
 import { libraryTypes, libraryRoute, useFileDrop } from '../features/openFile'
 import { prepareJob } from '../features/preparation'
@@ -100,14 +103,17 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
     if (!success || !current()) queueing(false)
   }
   const metadata = (
-    <KeyValue
-      items={[
-        [t('created'), stamp(file.created, language)],
-        [t('size'), bytes(file.size)],
-        [t('lastUse'), file.used ? stamp(file.used, language) : '—'],
-        ['SHA-256', <code>{file.hash}</code>],
-      ]}
-    />
+    <>
+      <KeyValue
+        items={[
+          [t('created'), stamp(file.created, language)],
+          [t('size'), bytes(file.size)],
+          [t('lastUse'), file.used ? stamp(file.used, language) : '—'],
+          ['SHA-256', <code>{file.hash}</code>],
+        ]}
+      />{' '}
+      <FileUses id={file.id} />
+    </>
   )
   return (
     <Modal title={file.name} close={close} requireAction={busy} wide>
@@ -153,6 +159,7 @@ function FilePreview({ file, close }: { file: Asset; close: () => void }) {
         ) : error ? (
           <Notice tone="error" alert>
             {describe(error, t)}
+            <ErrorHelp error={error} fallback="guideOrigins" />
             {error instanceof ApiError &&
               (error.status === 0 ||
                 error.status >= 500 ||
@@ -305,16 +312,21 @@ export default function Files() {
     })
     return () => request.abort()
   }, [selectedId, catalogRevision, instance, attempt, online])
-  const { upload, feedback } = useFileTransfers(folder, uploading, (program) => {
-    show(0)
-    reload()
-    if (program) {
-      open(program.id)
-      failed(undefined)
-      select(program)
-    }
-  })
-  const drop = useFileDrop(canOperate && online && !busy, upload)
+  const selection = useFileSelection(list ?? [], library?.folders ?? [], busy, reload)
+  const { upload, feedback, shortcuts, importing } = useFileTransfers(
+    folder,
+    uploading,
+    (program) => {
+      show(0)
+      reload()
+      if (program) {
+        open(program.id)
+        failed(undefined)
+        select(program)
+      }
+    },
+  )
+  const drop = useFileDrop(canOperate && online && !busy && !importing, upload)
   async function save() {
     if (!draft) return
     if (draft.file)
@@ -345,7 +357,7 @@ export default function Files() {
               {t('newFolder')}
             </Button>
             <FileButton
-              disabled={busy || !online}
+              disabled={busy || importing || !online}
               label={
                 <>
                   <Upload />
@@ -391,26 +403,28 @@ export default function Files() {
           <div className={'drop' + (drop.over ? ' over' : '')} {...drop.handlers}>
             <Upload />
             <b>{t('drop')}</b>
-            <small>
-              {t('supportedFiles')} · {bytes(library?.maxFile)}
-            </small>
+            <small>{t('supportedFiles')}</small>
           </div>
         )}
+        {canOperate && library && !libraryError && <UploadSpace library={library} />}
+        {shortcuts}
         <div className="row file-filters" ref={panel} tabIndex={-1}>
-          <select
-            value={folder}
-            aria-label={t('folder')}
-            onChange={(e) => {
-              setFolder(e.target.value)
-              show(0)
-            }}
-          >
-            <option value="*">{t('allFolders')}</option>
-            <option value="">{t('rootFolder')}</option>
-            {library?.folders.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
+          <Field label={t('folder')}>
+            <select
+              value={folder}
+              aria-label={t('folder')}
+              onChange={(e) => {
+                setFolder(e.target.value)
+                show(0)
+              }}
+            >
+              <option value="*">{t('allFolders')}</option>
+              <option value="">{t('rootFolder')}</option>
+              {library?.folders.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </Field>
           {canOperate && folder && folder !== '*' && (
             <div className="row small-gap">
               <IconButton
@@ -446,33 +460,38 @@ export default function Files() {
               show(0)
             }}
           />
-          <select
-            aria-label={t('fileType')}
-            value={kind}
-            onChange={(e) => {
-              filter(e.target.value)
-              show(0)
-            }}
-          >
-            <option value="">{t('fileTypes')}</option>
-            <option value="design">{t('design')}</option>
-            <option value="gcode">{t('gcode')}</option>
-          </select>
-          <select
-            aria-label={t('sort')}
-            value={sort}
-            onChange={(e) => {
-              order(e.target.value)
-              show(0)
-            }}
-          >
-            {['created', 'name', 'size', 'used'].map((v) => (
-              <option key={v} value={v}>
-                {t(v === 'used' ? 'lastUse' : v)}
-              </option>
-            ))}
-          </select>
+          <Field label={t('fileType')}>
+            <select
+              aria-label={t('fileType')}
+              value={kind}
+              onChange={(e) => {
+                filter(e.target.value)
+                show(0)
+              }}
+            >
+              <option value="">{t('fileTypes')}</option>
+              <option value="design">{t('design')}</option>
+              <option value="gcode">{t('gcode')}</option>
+            </select>
+          </Field>
+          <Field label={t('sort')}>
+            <select
+              aria-label={t('sort')}
+              value={sort}
+              onChange={(e) => {
+                order(e.target.value)
+                show(0)
+              }}
+            >
+              {['created', 'name', 'size', 'used'].map((v) => (
+                <option key={v} value={v}>
+                  {t(v === 'used' ? 'lastUse' : v)}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
+        {selection.actions}
         {list && library && (
           <div className="row between">
             <small role="status">{t('fileCount', { total: library.total })}</small>
@@ -501,6 +520,7 @@ export default function Files() {
         )}
         {list?.map((item) => (
           <div key={item.id} className="list-item wrap">
+            {selection.selector(item)}
             <Thumbnail item={item} />
             <div className="grow">
               <button className="link" onClick={() => inspect(item.id)}>
@@ -574,12 +594,13 @@ export default function Files() {
             </Button>
           </div>
         )}
-        {!!library && (
+        {!!library && !canOperate && (
           <small>
             {t('contentQuota')} · {bytes(library.usage)} / {bytes(library.quota)}
           </small>
         )}
       </Panel>
+      {selection.modal}
       {file && (
         <FilePreview
           key={file.id}

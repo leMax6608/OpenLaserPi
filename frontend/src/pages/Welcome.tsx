@@ -4,17 +4,51 @@ import type { FormEvent } from 'react'
 import { ArrowRight, LockKeyhole } from 'lucide-react'
 import { Brand, Button, Field, LanguageSelect, ThemeSelect, Notice } from '../components/ui'
 import { useLang, describe } from '../locales'
-import { post, ApiError } from '../api/http'
+import { api, post, ApiError } from '../api/http'
 import type { Setup, User } from '../api/types'
 import { SetupEquipment, type SetupChoice } from '../features/machine/SetupEquipment'
 import { namedLaser } from '../features/newLaser'
 import { profileIdentity } from '../features/machine/profileDraft'
 
+function measureSetup(step: 'roundtrip' | 'status', start: number) {
+  // Timing is diagnostic only. Restricted browser APIs must not prevent
+  // a session from opening or a form from being unlocked.
+  try {
+    const name = 'openlaserpi.setup.' + step
+    performance.clearMeasures(name)
+    performance.measure(name, { start })
+  } catch {
+    // Older engines may not support a numeric start mark.
+  }
+}
+
+function confirmedAccount(user: User) {
+  if (!user?.id || !user.name || !['admin', 'operator', 'monitor'].includes(user.role))
+    throw new ApiError('offline', 0)
+  return user
+}
+
+async function setupAccount(data: unknown) {
+  const started = performance.now()
+  try {
+    return confirmedAccount(await post<User>('/setup', data))
+  } catch (error) {
+    // A truncated 2xx response can follow a committed setup. Read the
+    // current state before allowing another explicit submission.
+    if (!(error instanceof ApiError)) throw new ApiError('offline', 0)
+    throw error
+  } finally {
+    measureSetup('roundtrip', started)
+  }
+}
+
 export function Welcome({
   setup,
   signedIn,
   pendingDrawing,
+  configured,
 }: {
+  configured: () => void
   setup: Setup
   pendingDrawing?: boolean
   signedIn: (user: User) => void
@@ -23,6 +57,11 @@ export function Welcome({
   const form = useRef<HTMLFormElement>(null)
   const [error, setError] = useState<unknown>()
   const [busy, setBusy] = useState(false)
+  const sending = useRef(false)
+  const [slow, waiting] = useState(false)
+  const [uncertain, setUncertain] = useState(false)
+  const [checking, verify] = useState(false)
+
   const [reading, load] = useState(false)
   const [name, setName] = useState('')
   const [local, chooseLocal] = useState(false)
@@ -50,9 +89,43 @@ export function Welcome({
     form.current?.querySelector<HTMLElement>(target)?.focus()
   }, [busy, error])
 
+  function continueSetup(user: User) {
+    const extras = [!sim && 'profile', camera && 'camera', mqtt && 'mqtt'].filter(Boolean)
+    location.hash =
+      !camera && !mqtt ? (sim ? '/dashboard' : '/machine') : '/connections/' + extras.join('-')
+    signedIn(user)
+  }
+  async function checkSetup() {
+    if (checking) return
+    const started = performance.now()
+    setUncertain(true)
+    verify(true)
+    setError(undefined)
+    try {
+      const state = await api<Setup>('/setup')
+      if (typeof state?.ready !== 'boolean') throw new ApiError('offline', 0)
+      if (state.ready) {
+        try {
+          continueSetup(confirmedAccount(await api<User>('/me')))
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 401) configured()
+          else throw e
+        }
+      } else {
+        setUncertain(false)
+        setError(new ApiError('setupInterrupted'))
+      }
+    } catch (error) {
+      setError(error)
+    } finally {
+      verify(false)
+      measureSetup('status', started)
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (busy || reading) return
+    if (sending.current || busy || reading || uncertain) return
     setError(undefined)
     if (!login) {
       if (!/^[a-zA-Z0-9._-]{2,48}$/.test(name)) return invalid('setupName', '[name=username]')
@@ -64,41 +137,47 @@ export function Welcome({
       if (!safety) return invalid('safety', '[name=safety]')
     } else if ((!password && pairing) || !name)
       return invalid('badLogin', name ? '[name=password]' : '[name=username]')
+    sending.current = true
     setBusy(true)
+    const timer = login ? undefined : window.setTimeout(() => waiting(true), 1800)
     try {
       const account = {
         name,
         password: local ? '' : password,
         nameOnly: login ? !password && !pairing : local,
       }
-      const user = await post<User>(
-        login ? '/login' : '/setup',
-        login
-          ? { ...account, pairing }
-          : {
-              ...account,
-              language,
-              theme,
-              mode: sim ? 'simulation' : 'diagnostics',
-              profile,
-              custom: custom ? namedLaser(custom) : null,
-              safety,
-              code: code.trim(),
-            },
-      )
-      if (!login) {
-        const extras = [!sim && 'profile', camera && 'camera', mqtt && 'mqtt'].filter(Boolean)
-        location.hash =
-          !camera && !mqtt ? (sim ? '/dashboard' : '/machine') : '/connections/' + extras.join('-')
-      }
-      signedIn(user)
+      const user = login
+        ? await post<User>('/login', { ...account, pairing })
+        : await setupAccount({
+            ...account,
+            language,
+            theme,
+            mode: sim ? 'simulation' : 'diagnostics',
+            profile,
+            custom: custom ? namedLaser(custom) : null,
+            safety,
+            code: code.trim(),
+          })
+      if (login) signedIn(user)
+      else continueSetup(user)
     } catch (e) {
+      if (
+        !login &&
+        e instanceof ApiError &&
+        (e.status === 0 || e.status >= 500 || e.code === 'configured')
+      ) {
+        await checkSetup()
+        return
+      }
       if (!login && e instanceof ApiError && e.code === 'pairing') {
         accept(false)
         setCode('')
         invalid('setupCodeRejected', '[name=setupCode]')
       } else setError(e)
     } finally {
+      clearTimeout(timer)
+      sending.current = false
+      waiting(false)
       setBusy(false)
     }
   }
@@ -126,7 +205,7 @@ export function Welcome({
             <h1>{t(login ? 'signInTitle' : 'welcome')}</h1>
             <LanguageSelect />
           </div>
-          <fieldset className="setup-content" disabled={busy || reading}>
+          <fieldset className="setup-content" disabled={busy || reading || uncertain}>
             {login && pendingDrawing && <Notice alert>{t('loginWithDraft')}</Notice>}
             {!login && <p>{t('welcomeBody')}</p>}
             <div className={login || local ? 'login-fields' : 'login-fields credentials'}>
@@ -256,18 +335,37 @@ export function Welcome({
             )}
           </fieldset>
           <footer>
-            <Button className="forward" variant="primary" type="submit" disabled={busy || reading}>
-              {t(
-                busy || reading
-                  ? 'loading'
-                  : login
-                    ? 'login'
-                    : sim && !camera && !mqtt
-                      ? 'startSim'
-                      : 'completeSetup',
-              )}
-              <ArrowRight />
-            </Button>
+            {checking ? (
+              <p role="status">{t('setupRecovering')}</p>
+            ) : uncertain ? (
+              <div className="stack">
+                <small>{t('setupUnclear')}</small>
+                <Button variant="primary" onClick={() => void checkSetup()}>
+                  {t('setupCheck')}
+                </Button>
+              </div>
+            ) : (
+              <>
+                {busy && slow && !login && <p role="status">{t('setupWaiting')}</p>}
+                <Button
+                  className="forward"
+                  variant="primary"
+                  type="submit"
+                  disabled={busy || reading}
+                >
+                  {t(
+                    busy || reading
+                      ? 'loading'
+                      : login
+                        ? 'login'
+                        : sim && !camera && !mqtt
+                          ? 'startSim'
+                          : 'completeSetup',
+                  )}
+                  <ArrowRight />
+                </Button>
+              </>
+            )}
           </footer>
         </form>
       </div>

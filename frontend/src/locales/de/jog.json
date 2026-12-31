@@ -1,0 +1,12 @@
+{
+  "jogRateTitle": "Schnellwahl",
+  "jogTargets": "Werkstückkoordinaten · aktuell → gewünschtes Ziel",
+  "jogHomeHint": "Die Referenzfahrt bewegt die Achsen zur Maschinenreferenz.",
+  "jogOriginHint": "Hier den Werkstücknullpunkt setzen. Die Maschine bleibt stehen.",
+  "jogReturnHint": "Zum Werkstücknullpunkt {axes} fahren.",
+  "queryState": "Status lesen",
+  "queryInfo": "Firmwaredaten lesen",
+  "querySettings": "Controller-Einstellungen lesen",
+  "queryModes": "Aktive G-Code-Modi lesen",
+  "queryOffsets": "Koordinatenversatz lesen"
+}

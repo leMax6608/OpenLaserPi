@@ -1,3 +1,4 @@
+import { ErrorHelp } from '../components/ErrorHelp'
 import { useReviewWindow } from '../features/useReviewWindow'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -16,7 +17,8 @@ import {
 } from 'lucide-react'
 import { ProgramSource } from '../features/path/ProgramSource'
 import { ControllerIncident } from '../features/usb/ControllerIncident'
-import { useJobBoard, type ListedJob } from '../features/useJobBoard'
+import { HistoryHint, JobActions, MiniRoute, RepeatHint } from '../features/JobReviewInfo'
+import { calendarDay, useJobBoard, type ListedJob } from '../features/useJobBoard'
 import { useJobReview, canRepeat } from '../features/useJobReview'
 import { readyForWork } from '../features/usb/review'
 import { inspectJob, traceFrame, type Checked } from '../features/preparation'
@@ -45,6 +47,7 @@ function JobView({ id }: { id: string }) {
     canOperate,
     control,
     prepared,
+    setReviewSummary,
     studio,
   } = useApp()
   const initial = prepared?.id === id ? prepared : undefined
@@ -84,6 +87,18 @@ function JobView({ id }: { id: string }) {
     online &&
     queued &&
     allowReview
+  useEffect(() => {
+    if (valid && proof && item) {
+      setReviewSummary({
+        id,
+        hash: item.hash,
+        epoch: proof.epoch,
+        instance: proof.instance,
+        expires: proof.expires,
+        travel: !proof.preview.markBounds,
+      })
+    }
+  }, [valid, proof, item, id, setReviewSummary])
   const preview = queued ? (valid ? proof.preview : undefined) : archived
   useEffect(() => {
     if (!online) {
@@ -148,6 +163,7 @@ function JobView({ id }: { id: string }) {
     const current = beginReview()
     if (busy || removing || !current()) return
     working(true)
+    setReviewSummary(undefined)
     setError(undefined)
     try {
       if (command === 'preflight') {
@@ -189,10 +205,17 @@ function JobView({ id }: { id: string }) {
           </Button>
         )}
         {item && (
-          <a className="btn" href={'/api' + route + '/download'} download>
-            <Download />
-            {t('gcode')}
-          </a>
+          <JobActions>
+            <ProgramSource
+              source={{ kind: 'jobs', record: item }}
+              line={error instanceof ApiError ? error.line : undefined}
+            />
+
+            <a className="btn" href={'/api' + route + '/download'} download>
+              <Download />
+              {t('jobDownload')}
+            </a>
+          </JobActions>
         )}
       </Header>
       {!!readError && online && (
@@ -236,6 +259,7 @@ function JobView({ id }: { id: string }) {
       {!!error && !readError && (
         <Notice tone="error" alert>
           {describe(error, t)}
+          <ErrorHelp error={error} fallback="guideOrigins" />
         </Notice>
       )}
       {item && (
@@ -243,6 +267,7 @@ function JobView({ id }: { id: string }) {
           <div className="stack">
             {canOperate && !active && canRepeat(item) && (
               <div className="row repeat-actions">
+                <RepeatHint job={item} />
                 {ready && (
                   <Button
                     variant="primary"
@@ -267,7 +292,10 @@ function JobView({ id }: { id: string }) {
                   valid ? (
                     <span className="review-ok" role="status">
                       <CheckCheck aria-hidden="true" />
-                      {t(proof.afterFrame ? 'frameRechecked' : 'approved')}
+                      <span>
+                        <span>{t(proof.afterFrame ? 'frameRechecked' : 'approved')}</span>
+                        {!proof.preview.markBounds && <strong> · {t('motionOnlyReview')}</strong>}
+                      </span>
                     </span>
                   ) : (
                     t('preflight')
@@ -285,17 +313,6 @@ function JobView({ id }: { id: string }) {
               >
                 {initial?.reused && initial.hash === item.hash && (
                   <small>{t('queuedAgainChecked')}</small>
-                )}
-                {item.metadata.repeat && (
-                  <div className="row between">
-                    <small>{t('repeatStart')}</small>
-                    <button
-                      className="link"
-                      onClick={() => navigate('jobs/' + item.metadata.repeat)}
-                    >
-                      {t('repeatSource')}
-                    </button>
-                  </div>
                 )}
                 {framing ? (
                   <div role="status" className="stack">
@@ -315,7 +332,10 @@ function JobView({ id }: { id: string }) {
                   </div>
                 ) : valid ? (
                   <>
-                    <JobFacts report={proof.preview} profile={item.profile.data} />
+                    <div className="job-brief">
+                      <MiniRoute report={proof.preview} />
+                      <JobFacts report={proof.preview} profile={item.profile.data} />
+                    </div>
                     {!proof.preview.markBounds && <Notice>{t('jobTravelOnly')}</Notice>}
                     {m.usb?.sessionSeconds != null &&
                       proof.preview.seconds >= m.usb.sessionSeconds && (
@@ -431,22 +451,27 @@ function JobView({ id }: { id: string }) {
                 </span>
               }
             >
+              <HistoryHint job={item} />
               {item.metadata.review && (
                 <PinnedReview review={item.metadata.review} profile={item.profile.data} />
               )}
               {item.error && !valid && !error && (
-                <Notice tone="error">{t('error.' + item.error)}</Notice>
+                <Notice tone="error">
+                  {t('error.' + item.error)}
+                  <ErrorHelp error={item.error} fallback="guideOrigins" />
+                </Notice>
               )}
-              {item.metadata.incident && <ControllerIncident info={item.metadata.incident} />}
-              <div className="row">
-                <ProgramSource
-                  source={{ kind: 'jobs', record: item }}
-                  line={
-                    (error instanceof ApiError ? error.line : undefined) ??
-                    item.metadata.incident?.line
-                  }
-                />
-              </div>
+              {item.metadata.incident && (
+                <>
+                  <ControllerIncident info={item.metadata.incident} />
+                  {!!item.metadata.incident.line && (
+                    <ProgramSource
+                      source={{ kind: 'jobs', record: item }}
+                      line={item.metadata.incident.line}
+                    />
+                  )}
+                </>
+              )}
               <KeyValue
                 items={[
                   [t('profile'), item.profile.data.name],
@@ -455,9 +480,13 @@ function JobView({ id }: { id: string }) {
                   [t('project'), item.metadata.project || '—'],
                   [
                     item.metadata.simulationRate
-                      ? t('jobProcessTime', { rate: item.metadata.simulationRate })
-                      : t('duration'),
-                    stale ? '—' : duration(active ? m.job?.elapsed : item.duration),
+                      ? t('jobElapsedSimulation', { rate: item.metadata.simulationRate })
+                      : t('jobElapsed'),
+                    stale
+                      ? '—'
+                      : queued
+                        ? t('jobNotStarted')
+                        : duration(active ? m.job?.elapsed : item.duration),
                   ],
                   [
                     t('executed'),
@@ -465,6 +494,35 @@ function JobView({ id }: { id: string }) {
                   ],
                 ]}
               />
+              {item.currentFile && (
+                <div className="library-link">
+                  <button className="link" onClick={() => navigate('files/' + item.file_id)}>
+                    {item.currentFile.name} ·{' '}
+                    {t('fileRevision', { revision: item.currentFile.revision })}
+                  </button>
+                  <small>
+                    {item.metadata.fileRevision
+                      ? t('usedFileVersion', { revision: item.metadata.fileRevision })
+                      : t('fileUnknownRevision')}
+                  </small>
+                </div>
+              )}
+              {item.metadata.source?.projectRevision && (
+                <div className="library-link">
+                  {item.currentProject && (
+                    <button
+                      className="link"
+                      onClick={() => navigate('workspace/' + item.currentProject!.id)}
+                    >
+                      {item.currentProject.name} ·{' '}
+                      {t('currentDesign', { revision: item.currentProject.revision })}
+                    </button>
+                  )}
+                  <small>
+                    {t('savedSource', { revision: item.metadata.source.projectRevision })}
+                  </small>
+                </div>
+              )}
               {removable && (
                 <Button
                   variant="ghost"
@@ -550,7 +608,8 @@ export default function Jobs() {
   const { t, language } = useLang()
   const {
     path,
-    status: { machine: m },
+    reviewSummary,
+    status: { machine: m, time, instance },
     online,
     navigate,
   } = useApp()
@@ -594,6 +653,24 @@ export default function Jobs() {
               )}
             </small>
           </div>
+          {j.state === 'queued' &&
+            reviewSummary?.id === j.id &&
+            reviewSummary.hash === j.hash &&
+            online &&
+            reviewSummary.epoch === m.epoch &&
+            reviewSummary.instance === instance &&
+            reviewSummary.expires > time && (
+              <small className="job-checked">
+                {t('jobPassedHere')}
+                {reviewSummary.travel ? ' · ' + t('motionOnlyReview') : ''}
+              </small>
+            )}
+          {j.state === 'completed' && ready && <RepeatHint job={j} />}
+          {j.predecessor && (
+            <button className="link" onClick={() => navigate('jobs/' + j.predecessor)}>
+              {t('repeatSource')}
+            </button>
+          )}
           <span className={'state ' + state(j)}>
             <i />
             {t(state(j))}
@@ -604,7 +681,7 @@ export default function Jobs() {
               title={t('jobOpenAction', { name: j.name })}
               onClick={() => navigate('jobs/' + j.id)}
             >
-              {t('open')}
+              {t('jobDetailsAction')}
             </Button>
             {ready && (j.state === 'queued' || j.state === 'completed') && (
               <Button
@@ -617,7 +694,7 @@ export default function Jobs() {
                   pending === j.id
                     ? 'loading'
                     : j.state === 'queued'
-                      ? 'reviewQueued'
+                      ? 'jobPreflightAction'
                       : 'prepareAgain',
                 )}
               </Button>
@@ -662,6 +739,53 @@ export default function Jobs() {
             </option>
           ))}
         </select>
+        <select
+          aria-label={t('jobProfile')}
+          value={board.profileId}
+          onChange={(e) => board.update({ profileId: e.target.value })}
+        >
+          <option value="">{t('jobEveryProfile')}</option>
+          {board.profiles.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+              {board.profiles.some((x) => x.name === p.name && x.id !== p.id)
+                ? ' · ' + p.id.slice(0, 8)
+                : ''}
+            </option>
+          ))}
+        </select>
+        <div className="job-dates">
+          <label>
+            {t('jobCreatedFrom')}
+            <input
+              type="date"
+              min="1970-01-02"
+              max="9999-12-30"
+              value={board.from}
+              aria-invalid={board.invalid}
+              onChange={(e) => board.update({ from: e.target.value })}
+            />
+          </label>
+          <label>
+            {t('jobCreatedUntil')}
+            <input
+              type="date"
+              min="1970-01-02"
+              max="9999-12-30"
+              value={board.until}
+              aria-invalid={board.invalid}
+              onChange={(e) => board.update({ until: e.target.value })}
+            />
+          </label>
+          <Button
+            onClick={() => {
+              const date = calendarDay()
+              board.update({ from: date, until: date })
+            }}
+          >
+            {t('jobToday')}
+          </Button>
+        </div>
         {board.active && (
           <Button variant="ghost" onClick={board.clear}>
             {t('resetJobFilters')}
@@ -674,7 +798,12 @@ export default function Jobs() {
           {describe(board.error, t)} <Button onClick={board.refresh}>{t('retry')}</Button>
         </Notice>
       )}
-      {online && !list && !board.error && <p role="status">{t('loading')}</p>}
+      {board.invalid && (
+        <Notice tone="error" alert>
+          {t('jobDateOrder')}
+        </Notice>
+      )}
+      {online && !board.invalid && !list && !board.error && <p role="status">{t('loading')}</p>}
       {list && board.active && (
         <small role="status">{t('jobMatches', { count: list.stats.total })}</small>
       )}

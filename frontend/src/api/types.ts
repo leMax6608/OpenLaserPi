@@ -246,6 +246,7 @@ export interface Library {
   usage: number
   quota: number
   maxFile: number
+  uploadReserve?: number
 }
 export type Bounds = [number, number, number, number]
 export type Segment = [number, number, number, number, number, number, number, number]
@@ -328,6 +329,8 @@ export interface Job {
   estimate: number | null
 }
 export interface JobDetails extends Job {
+  currentFile?: { name: string; revision: number } | null
+  currentProject?: { id: string; name: string; revision: number } | null
   design_hash: string | null
   profile: { id: string; revision: number; data: Profile }
   metadata: {
@@ -335,10 +338,13 @@ export interface JobDetails extends Job {
     project: string
     size: number
     repeat?: string
+    position?: number[]
+    offset?: number[]
     incident?: UsbIncident
     simulationRate?: number | null
     review?: ExportReview
-    source: Record<string, unknown>
+    fileRevision?: number
+    source: Record<string, unknown> & { projectRevision?: number }
   }
 }
 export interface JobsList {

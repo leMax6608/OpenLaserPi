@@ -26,6 +26,7 @@ import { useEffect, useState, useRef, useMemo } from 'react'
 import {
   ClipboardPaste,
   CopyPlus,
+  Download,
   Circle,
   Scaling,
   SlidersHorizontal,
@@ -88,6 +89,7 @@ import { Review } from '../features/studio/Review'
 import { PlaceDialog } from '../features/studio/PlaceDialog'
 import {
   artworkName,
+  effective,
   insertProcessLayers,
   id,
   importShape,
@@ -406,6 +408,7 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
   const [path, trace] = useState<Point[] | null>(initial.pen?.points ?? null)
   const [removed, keep] = useState<Point[]>([])
   const dirty = project !== saved || !!path?.length
+  const savedSource = row && !dirty ? { id: row.id, revision: row.revision } : undefined
   const [unprotected, warn] = useState(initial.volatile ?? false)
   const [past, before] = useState<EditStep[]>(initial.focus?.past ?? [])
   const [future, after] = useState<EditStep[]>(initial.focus?.future ?? [])
@@ -1079,9 +1082,17 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     const top = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0
     window.scrollBy(0, target.getBoundingClientRect().top - top - 12)
   }
-  const available = project.objects.some(
-    (o) => project.layers.find((l) => l.id === o.layer)?.visible,
-  )
+  const { available, motionOnly } = useMemo(() => {
+    const activeLayers = new Map(project.layers.filter((l) => l.visible).map((l) => [l.id, l]))
+    let available = false
+    for (const shape of project.objects) {
+      const current = activeLayers.get(shape.layer)
+      if (!current) continue
+      available = true
+      if (effective(shape, current).power !== 0) return { available, motionOnly: false }
+    }
+    return { available, motionOnly: available }
+  }, [project])
   const bed = drawingArea(m, online)
   const { minX, minY, maxX, maxY, w, h, known, planning } = bed
   const sheetAlert = useMemo(
@@ -1189,7 +1200,13 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
     wait(true)
     try {
       await action(async () => {
-        const result = await prepareDesign(project, language, { instance, epoch: m.epoch }, current)
+        const result = await prepareDesign(
+          project,
+          language,
+          { instance, epoch: m.epoch },
+          current,
+          savedSource,
+        )
         if (result && current()) navigate('jobs/' + result.id, { ...result, fromStudio: true })
       })
     } finally {
@@ -1237,6 +1254,25 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                 event.currentTarget.blur()
             }}
           />
+          <div className="project-location">
+            <small role="status" title={row && !dirty ? project.name : t('localDraftExplain')}>
+              {row && !dirty
+                ? t('serverDraft', { revision: row.revision })
+                : t(unprotected && dirty ? 'volatileDraft' : 'localDraft')}
+            </small>
+          </div>
+          {canOperate && !compactTools && !path && (
+            <button
+              className="link project-export"
+              type="button"
+              disabled={noFile}
+              aria-label={t('draftExport')}
+              title={t('draftExport')}
+              onClick={exportProject}
+            >
+              <Download />
+            </button>
+          )}
           {dirty && (
             <span
               className="dirty"
@@ -1326,13 +1362,14 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
             ) : (
               <>
                 {row && !compactTools && (
-                  <IconButton
-                    label={t('saveCopy')}
+                  <Button
+                    className="save-project-copy"
+                    aria-label={t('saveCopy')}
                     disabled={noFile}
                     onClick={() => void save(true)}
                   >
-                    <CopyPlus />
-                  </IconButton>
+                    <CopyPlus /> {t('saveCopy')}
+                  </Button>
                 )}
                 <Button
                   aria-label={available ? t('placeTitle') : undefined}
@@ -1381,20 +1418,29 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
                     <FileCode2 />
                     {t('gcode')}
                   </Button>
-                  <Button
-                    variant="primary"
-                    aria-label={t('studioDirect')}
-                    title={directHint}
-                    aria-keyshortcuts="Control+Enter Meta+Enter"
-                    disabled={!canPrepare}
-                    onClick={() => void quickReview()}
-                  >
-                    <CheckCheck />
-                    <span className="wide-action">
-                      {t(direct.current ? 'loading' : 'studioDirect')}
-                    </span>
-                    <span className="narrow-action">{t('reviewShort')}</span>
-                  </Button>
+                  <div className="studio-dry">
+                    <Button
+                      variant="primary"
+                      aria-label={t('studioDirect')}
+                      aria-describedby={motionOnly ? 'studio-dry' : undefined}
+                      title={directHint}
+                      aria-keyshortcuts="Control+Enter Meta+Enter"
+                      disabled={!canPrepare}
+                      onClick={() => void quickReview()}
+                    >
+                      <CheckCheck />
+                      <span className="wide-action">
+                        {t(direct.current ? 'loading' : 'studioDirect')}
+                      </span>
+                      <span className="narrow-action">{t('reviewShort')}</span>
+                    </Button>
+                    <small
+                      id="studio-dry"
+                      style={{ visibility: motionOnly ? 'visible' : 'hidden' }}
+                    >
+                      {t('motionOnlyReview')}
+                    </small>
+                  </div>
                 </div>
               </>
             )}
@@ -1719,7 +1765,12 @@ function Editor({ initial, stored }: { initial: EditorInitial; stored: string })
         <RecipeEditor initial={recipe} close={() => savePreset(undefined)} done={reload} />
       )}
       {review && (
-        <Review project={project} framing={review === 'frame'} close={() => preview(null)} />
+        <Review
+          project={project}
+          saved={savedSource}
+          framing={review === 'frame'}
+          close={() => preview(null)}
+        />
       )}
       {gallery && (
         <ArtworkGallery

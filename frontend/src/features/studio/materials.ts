@@ -93,7 +93,10 @@ export function stockGroups(available: Entry<Recipe>[], language: string) {
   const groups = new Map<string, StockGroup>()
   for (const row of available) {
     const d = row.data
-    const id = (d.personal ? 'personal' : 'workshop') + stockId(d)
+    const id =
+      (d.status === 'illustrative' ? 'example-' : '') +
+      (d.personal ? 'personal' : 'workshop') +
+      stockId(d)
     const group = groups.get(id) ?? {
       id,
       title: stockLabel(d, language),
@@ -107,6 +110,8 @@ export function stockGroups(available: Entry<Recipe>[], language: string) {
   }
   return [...groups.values()].sort(
     (a, b) =>
+      Number(a.entries[0].data.status === 'illustrative') -
+        Number(b.entries[0].data.status === 'illustrative') ||
       Number(b.favorite) - Number(a.favorite) ||
       a.title.localeCompare(b.title, language, { numeric: true }),
   )

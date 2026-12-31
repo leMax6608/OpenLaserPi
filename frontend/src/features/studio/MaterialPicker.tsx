@@ -85,6 +85,9 @@ function Settings({
   return (
     <div className="stack stock-choice">
       <h3>{group.title}</h3>
+      {group.entries.some((r) => r.data.status === 'illustrative') && (
+        <strong className="example-tag">{t('illustrative')}</strong>
+      )}
       {choices('cut', cuts, selectedCut, cut)}
       {choices('engrave', lines, selectedLine, engrave)}
       {selectedCut && selectedLine ? (
@@ -241,6 +244,9 @@ export function MaterialPicker({
                   <b className="row">
                     {g.favorite && <Star size={15} fill="currentColor" />}
                     {g.title}
+                    {g.entries.some((r) => r.data.status === 'illustrative') && (
+                      <span className="example-tag">{t('illustrative')}</span>
+                    )}
                   </b>
                   <small>
                     {[

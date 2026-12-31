@@ -85,6 +85,8 @@ class Guard:
             cap = 5 * 1024**2
         elif url in ("/api/login", "/api/machine/control"):
             cap = 4096
+        elif url in ("/api/files/move/check", "/api/files/move/apply"):
+            cap = 512 * 1024
         elif url == "/api/machine/reports":
             cap = 256 * 1024
 
@@ -110,7 +112,7 @@ class Guard:
                 if (
                     method in ("POST", "PUT", "DELETE")
                     and 200 <= message["status"] < 300
-                    and url != "/api/jobs/search"
+                    and url not in ("/api/jobs/search", "/api/files/move/check")
                     and url.startswith(
                         (
                             "/api/files",

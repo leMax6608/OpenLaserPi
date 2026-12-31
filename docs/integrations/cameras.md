@@ -2,6 +2,8 @@
 
 A camera is a delayed convenience view. Maintain independent local safeguards and in-person supervision. Keep cameras disabled until the relevant people have consented to capture. Everyone with read access to this server can request frames and see stored captures.
 
+Preview the built-in chart to learn the camera controls without creating a source. The example uses a fixed generated picture and never opens a device. Saving an enabled chart as a camera is a separate choice. Watch the elapsed image age during live use. A visible picture can be old when capture or the connection is interrupted.
+
 Choose **Cameras → Add camera**. Name a source, set its size and rate, and explicitly enable it. Loading the camera page, an enabled Overview preview, a calibration view or the Studio overlay requests authenticated JPEG frames. The browser stops polling while its tab is hidden. Background recording requires a separate choice. No device opens merely because OpenLaserPi boots.
 
 | Provider | Requirements | Validation |
@@ -33,7 +35,7 @@ A calibrated view relates one fixed camera to a flat plane. Use a known, station
 1. Choose **Check alignment** in the administrator's camera panel. The server returns one rectified still. Confirm its time, camera and active profile. A new still discards the selected points.
 2. Select 3–12 independent reference marks. Measure X and Y in **millimeters from the lower left of the bed** with Y increasing upward. The application uses this physical reference convention even if the work origin changes. Keep points spread across the image. Include several positions around the perimeter and one near the center, avoiding the four calibration points.
 3. For each mark select its center on the image or enter its percentages from the upper left. Use **Detail · 4×** and the arrow buttons or arrow keys there to move one rectified image pixel. On the chart, select the four dark crosses clockwise from top left. The reference distances for these simulated marks are prefilled. The measured positions always start empty.
-4. Choose **Calculate deviations**. Compare the signed X and Y offsets, largest distance, RMS distance and the nominal millimeters per rectified pixel. Download the JSON if you want to keep the observations. The file names no camera or account and contains no image, ticket or address. It contains the profile identifier, revisions, dimensions, timestamp, inputs and results.
+4. Choose **Calculate deviations**. Compare the signed X and Y offsets, largest distance, RMS distance and the nominal millimeters per rectified pixel. Inspect the point map and the largest deviation. Download the JSON if you want to keep the observations. The report includes opaque camera and profile identifiers, revisions, dimensions, timestamp, inputs and results. It excludes camera and account names, image data, tickets and addresses. Review the identifiers before sharing it.
 
 ![Manual comparison with the built-in chart, selected reference points and a detail view in German](../screenshots/camera-check-de.png)
 

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { FileCode2, Image } from 'lucide-react'
 import { api } from '../api/http'
+import { useLang } from '../locales'
 import type { Asset, Library } from '../api/types'
 import { useApp } from '../components/context'
 
@@ -87,6 +88,41 @@ export function useFilePage(size: number, busy = false, onlyDesigns = false) {
     error: problem?.query === query ? problem.error : undefined,
     reload,
   }
+}
+
+export function UploadSpace({ library }: { library: Library }) {
+  const { t, bytes } = useLang()
+  const {
+    admin,
+    navigate,
+    online,
+    status: { host },
+  } = useApp()
+  const quota = Math.max(0, library.quota - library.usage)
+  const reserve = library.uploadReserve
+  const disk =
+    host.free == null || reserve == null ? undefined : Math.max(0, host.free - reserve - 1)
+  const remaining = disk == null ? quota : Math.min(disk, quota)
+  const limit = disk == null ? 'spaceHostMissing' : disk < quota ? 'spaceHost' : 'spaceContent'
+  if (!online) return null
+  return (
+    <div className="upload-space">
+      <div className="row between">
+        <strong>{t(limit, { size: bytes(remaining) })}</strong>
+        <button className="link" onClick={() => navigate(admin ? 'system/storage' : 'projects')}>
+          {t(admin ? 'storageOverview' : 'projects')}
+        </button>
+      </div>
+      <small>
+        {t('spaceFigures', {
+          size: bytes(library.maxFile),
+          quota: bytes(quota),
+          disk: bytes(disk),
+        })}
+      </small>
+      <small>{t('spaceDetails', { reserve: bytes(reserve) })}</small>
+    </div>
+  )
 }
 
 export function Thumbnail({ item }: { item: Asset }) {

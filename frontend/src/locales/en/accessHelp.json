@@ -1,0 +1,19 @@
+{
+  "nameOnlyUnavailable": "Name-only sign-in cannot control USB directly in the browser.",
+  "roleReadOnly": "Read only",
+  "roleInfo.monitor": "Can view the workshop and job status. Cannot edit work, take control or start a job.",
+  "roleInfo.operator": "Can edit designs and presets, queue jobs and operate the configured machine.",
+  "roleInfo.admin": "Can operate the machine and manage accounts, profiles, integrations and backups.",
+  "rolePanel": "Direct browser control requires a regular local session. An idle machine can be taken over, and only one session controls it at a time.",
+  "setupDirect": "Open a connection step",
+  "frameBrowser": "Browser preview",
+  "frameExample": "Sample outline at {level}% brightness",
+  "openElsewhere": "The link opens this server. Sign in separately and save the project to the server before switching. Local drafts and the active USB session stay in this browser.",
+  "setupWaiting": "The server is processing the initial setup. Keep this page open. Your request has already been sent.",
+  "setupRecovering": "Checking whether setup completed on the server…",
+  "setupCheck": "Check setup status",
+  "setupUnclear": "The response was interrupted. Check the server status before submitting again.",
+  "error.setupInterrupted": "Setup has not finished. Check the entries and submit again when ready.",
+  "inlineHelp": "Help with this issue",
+  "inlineBack": "Back to my entries"
+}

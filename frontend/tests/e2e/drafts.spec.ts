@@ -16,6 +16,11 @@ test('Leave a job for the same unsaved drawing without carrying forward a prefli
   const name = page.getByLabel('Projektname')
   await name.fill('Gepäckschild')
   await go('Rechteck')
+  await expect(page.locator('.project-location')).toContainText('Nur in diesem Tab')
+  await expect(page.locator('#studio-dry')).toHaveText('Nur Fahrbewegungen')
+  await expect(
+    page.getByRole('button', { name: 'Auftrag prüfen', exact: true }),
+  ).toHaveAccessibleDescription('Nur Fahrbewegungen')
   const width = page.getByLabel('Breite', { exact: true })
   await width.fill('51,5')
   await width.press('Enter')

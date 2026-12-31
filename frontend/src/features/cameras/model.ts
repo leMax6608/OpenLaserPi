@@ -90,6 +90,7 @@ export function useCameras() {
   return online && sources?.generation === generation ? sources.rows : []
 }
 interface Picture {
+  capturedAt: number
   src: string
   time: number
   source: string
@@ -145,7 +146,12 @@ export function useFrame(cam: Camera | undefined, overlay = false, enabled = tru
           throw new ApiError('cameraFailed')
         if (url) URL.revokeObjectURL(url)
         url = URL.createObjectURL(blob)
-        set({ src: url, time: frameTime, source: identity })
+        set({
+          src: url,
+          time: frameTime,
+          capturedAt: performance.now() - elapsed,
+          source: identity,
+        })
         fail('')
         window.clearTimeout(stale)
         stale = window.setTimeout(() => {

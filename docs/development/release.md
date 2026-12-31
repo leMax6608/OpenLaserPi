@@ -9,6 +9,18 @@ This procedure is for the owner of the [canonical repository](https://github.com
 3. Build from a clean public checkout. Follow [Contributing](../../CONTRIBUTING.md) and run the [native and offline checks](https://github.com/leMax6608/OpenLaserPi/blob/main/.github/workflows/linux.yml) on disposable hosts. Never target a real machine.
 4. Review the release notes in English. Include the installation paths, migration considerations, known risks, test environments and open hardware work. Use absolute URLs into the versioned source for links on GitHub's release page.
 
+### Describe upgrade impact
+
+Include these optional fields as plain text in the release notes, one unindented line per key. Replace all example values with the values checked for that candidate.
+
+```text
+Minimum OpenLaserPi: 0.1.0-alpha.1
+Affected protocols: grbl, grblhal, fluidnc
+USB setup: review
+```
+
+Use a supported version string without a leading v. List affected protocols from `simulator`, `grbl`, `grblhal` and `fluidnc`, or write `none` alone. Set the USB value to `unchanged`, `review` or `repeat`. An absent, duplicated or invalid field is shown as unknown. Keep these lines in the release summary visible to the client. The System page matches the declared protocols against local profiles. The fields are advisory. Continue to verify signed-off test results, backup compatibility and any migration or setup instructions separately.
+
 ## Verify the files
 
 Archive assembly, publication and readback use the same size limits.

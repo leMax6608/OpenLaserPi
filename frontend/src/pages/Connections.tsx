@@ -5,7 +5,6 @@ import { useApp } from '../components/context'
 import { Header, Panel, Button, Notice, KeyValue } from '../components/ui'
 import { useLang } from '../locales'
 import { UsbPanel } from '../features/usb/UsbPanel'
-import { Inspection } from '../features/Inspection'
 import { Mqtt } from './Integrations'
 import { newLaser } from '../features/newLaser'
 import { canRevise } from '../features/machine/profileActions'
@@ -70,9 +69,6 @@ function ProfileStep() {
       ) : (
         <div className="stack">
           <UsbPanel />
-          {!m.usb?.active && !m.fault && (
-            <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
-          )}
         </div>
       )}
     </div>
@@ -205,6 +201,30 @@ export default function Connections() {
         </div>
       </div>
 
+      {order.length > 2 && (
+        <nav className="connection-shortcuts" aria-label={t('setupDirect')}>
+          {order.map((key, i) => (
+            <button
+              type="button"
+              key={key}
+              aria-current={index === i ? 'step' : undefined}
+              className="link"
+              onClick={() => show(i)}
+            >
+              {i + 1} ·{' '}
+              {t(
+                key === 'summary'
+                  ? 'setupReview'
+                  : key === 'profile'
+                    ? 'profile'
+                    : key === 'mqtt'
+                      ? 'setupBroker'
+                      : 'setupCamera',
+              )}
+            </button>
+          ))}
+        </nav>
+      )}
       {step === 'profile' ? (
         <ProfileStep />
       ) : step === 'camera' ? (

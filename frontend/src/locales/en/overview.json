@@ -1,0 +1,18 @@
+{
+  "layoutCompactBed": "Show position instead of the empty grid while idle",
+  "layoutStartPage": "Start page in this browser",
+  "layoutStartHint": "Applies when opening the app without a direct link. It never opens a USB connection.",
+  "overviewWaiting": "{count} queued",
+  "overviewCheck": "Review {name}",
+  "overviewView": "View {name}",
+  "diskUsed": "Disk used",
+  "hostFree": "Free on host",
+  "projectQuota": "Project quota",
+  "storageOverview": "Storage overview",
+  "storageDifference": "Host space covers the whole drive. The project quota counts unique file content, editable projects and archived designs. Backups and camera images also need free disk space.",
+  "spaceContent": "New content · {size} left in the project quota",
+  "spaceHost": "New content · {size} left on the host",
+  "spaceHostMissing": "Project quota · {size} left. Host space unknown.",
+  "spaceFigures": "Per file up to {size} · Project quota left {quota} · Usable host space {disk}",
+  "spaceDetails": "Estimate after a host reserve of {reserve}. Identical content counts once. Jobs can keep deleted files in storage."
+}

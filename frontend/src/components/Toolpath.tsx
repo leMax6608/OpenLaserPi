@@ -1,3 +1,4 @@
+import { cutLabels } from '../features/path/cutLabels'
 import { Analysis } from './Extensions'
 import type { SourceRecord } from '../features/path/ProgramSource'
 import { PathSteps } from '../features/path/PathSteps'
@@ -67,6 +68,7 @@ export function Toolpath({
   inspectable = true,
   source,
   highlight,
+  sequence,
   frame,
 }: {
   report: Preview
@@ -77,6 +79,7 @@ export function Toolpath({
   inspectable?: boolean
   source?: SourceRecord
   highlight?: { first: number; last: number }
+  sequence?: { first: number; last: number }[]
   frame?: number
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -108,6 +111,10 @@ export function Toolpath({
   const visible = useMemo(
     () => (compact ? [] : shownSegments(report.segments, travel, burn, layer, highlight)),
     [compact, report, travel, burn, layer, highlight],
+  )
+  const labels = useMemo(
+    () => (sequence ? cutLabels(report.segments, sequence, layer, travel, burn) : []),
+    [sequence, report, layer, travel, burn],
   )
   const cursor = open ? Math.max(0, visible.indexOf(selection.id)) : -1
   const current = visible[cursor] ?? -1
@@ -254,6 +261,30 @@ export function Toolpath({
       line(X(x) - 10, Y(y), X(x) + 10, Y(y))
       line(X(x), Y(y) - 10, X(x), Y(y) + 10)
     }
+    if (labels.length && !open) {
+      ctx.font = 'bold 11px Inter,sans-serif'
+      ctx.textBaseline = 'middle'
+      ctx.lineWidth = 1.5
+      const used: [number, number][] = []
+      for (const marker of labels) {
+        if (highlight && sequence?.[marker.order - 1]?.first !== highlight.first) continue
+        const a = X(marker.x),
+          b = Y(marker.y)
+        if (a < 47 || a > w - 15 || b < 15 || b > h - 38) continue
+        // At low zoom keep adjacent labels legible. Selecting an individual
+        // step always shows its own marker, even in a dense cluster.
+        if (used.length >= 250 || used.some(([u, v]) => Math.hypot(u - a, v - b) < 26)) continue
+        used.push([a, b])
+        ctx.fillStyle = color('surface')
+        ctx.strokeStyle = color('accent-strong')
+        ctx.beginPath()
+        ctx.arc(a, b, 12, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = color('accent-strong')
+        ctx.fillText(String(marker.order), a, b + 0.5, 20)
+      }
+    }
     ctx.restore()
     for (let n = Math.ceil((34 - ox) / scale / step); X(n * step) < w - 16; n++) {
       const v = n * step
@@ -279,6 +310,8 @@ export function Toolpath({
     arrows,
     completed,
     highlight,
+    labels,
+    sequence,
     frame,
     open,
     current,

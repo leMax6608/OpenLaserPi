@@ -651,48 +651,60 @@ export function Inspector({
               className="stack"
               disabled={!canOperate}
             >
-              <div className="row small-gap">
-                {frame && (
-                  <IconButton
-                    label={t(area !== bed ? 'sheetCenter' : 'studioCenter')}
-                    aria-description={t('studioCenterHelp')}
-                    disabled={!frame.fits || invalid || !matched || (!frame.dx && !frame.dy)}
-                    onClick={() => change(centered(p, active, area))}
-                  >
-                    <ScanLine />
+              <div className="selection-tools">
+                <div role="group" aria-label={t('selectionArrange')}>
+                  <small>{t('selectionArrange')}</small>
+                  <div className="row small-gap">
+                    {frame && (
+                      <IconButton
+                        label={t(area !== bed ? 'sheetCenter' : 'studioCenter')}
+                        aria-description={t('studioCenterHelp')}
+                        disabled={!frame.fits || invalid || !matched || (!frame.dx && !frame.dy)}
+                        onClick={() => change(centered(p, active, area))}
+                      >
+                        <ScanLine />
+                      </IconButton>
+                    )}
+                    <IconButton
+                      label={t('group')}
+                      disabled={active.length < 2}
+                      onClick={() => group(false)}
+                    >
+                      <Group />
+                    </IconButton>
+                    <IconButton
+                      label={t('ungroup')}
+                      disabled={!active.some((o) => o.group)}
+                      onClick={() => group(true)}
+                    >
+                      <Ungroup />
+                    </IconButton>
+                  </div>
+                </div>
+                <div role="group" aria-label={t('selectionCopy')}>
+                  <small>{t('selectionCopy')}</small>
+                  <div className="row small-gap">
+                    <IconButton label={t('copyArtwork')} disabled={invalid} onClick={copyArtwork}>
+                      <Copy />
+                    </IconButton>
+                    <IconButton label={t('duplicate')} disabled={invalid} onClick={duplicate}>
+                      <CopyPlus />
+                    </IconButton>
+                    <IconButton
+                      label={t('placeSeries')}
+                      disabled={!layoutCopies}
+                      onClick={layoutCopies}
+                    >
+                      <Grid2x2Plus />
+                    </IconButton>
+                  </div>
+                </div>
+                <div>
+                  <small>{t('delete')}</small>
+                  <IconButton label={t('delete')} onClick={remove}>
+                    <Trash2 />
                   </IconButton>
-                )}
-                <IconButton label={t('copyArtwork')} disabled={invalid} onClick={copyArtwork}>
-                  <Copy />
-                </IconButton>
-                <IconButton label={t('duplicate')} disabled={invalid} onClick={duplicate}>
-                  <CopyPlus />
-                </IconButton>
-                <IconButton
-                  label={t('placeSeries')}
-                  disabled={!layoutCopies}
-                  onClick={layoutCopies}
-                >
-                  <Grid2x2Plus />
-                </IconButton>
-                <IconButton
-                  label={t('group')}
-                  disabled={active.length < 2}
-                  onClick={() => group(false)}
-                >
-                  <Group />
-                </IconButton>
-                <IconButton
-                  label={t('ungroup')}
-                  disabled={!active.some((o) => o.group)}
-                  onClick={() => group(true)}
-                >
-                  <Ungroup />
-                </IconButton>
-                <div className="spacer" />
-                <IconButton label={t('delete')} onClick={remove}>
-                  <Trash2 />
-                </IconButton>
+                </div>
               </div>
               {frame?.outside && (
                 <small className="caution" role="status">
@@ -732,6 +744,7 @@ export function Inspector({
                 <BatchTransform
                   key={JSON.stringify([p.unit, selected])}
                   selection={active}
+                  layers={p.layers}
                   groups={groups}
                   unit={p.unit}
                   apply={replace}

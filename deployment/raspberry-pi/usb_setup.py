@@ -172,7 +172,21 @@ def display_key(key: str, de: bool) -> None:
 
 
 def remove_permission(de: bool) -> None:
-    record = commission.installed()
+    try:
+        record = commission.installed()
+    except Problem as exc:
+        if exc.code != "legacyPanel":
+            raise
+        # The parser recognizes this exact old format only on a trusted
+        # file with no keyboard ACL or GPIO installation to revoke.
+        record = None
+        print(
+            text(
+                de,
+                "Old browser setup. Complete both stages again after removal.",
+                "Alte Browser-Einrichtung. Nach dem Entfernen beide Stufen neu einrichten.",
+            )
+        )
     print(
         text(
             de,
@@ -183,7 +197,7 @@ def remove_permission(de: bool) -> None:
     confirm(de, "REMOVE")
     # Keep the record until revocation succeeds so a failed removal can
     # be retried. Unplugging or rebooting already removes a device ACL.
-    if record.localKey and record.localKey in local_key.devices():
+    if record and record.localKey and record.localKey in local_key.devices():
         assign_key(record.localKey, remove=True)
     commission.LOCATION.unlink()
 
@@ -287,8 +301,8 @@ def apply(candidate: Candidate, gid: int, de: bool) -> None:
         print(
             text(
                 de,
-                "Direct browser control. All authenticated local operators and administrators can request motion and laser jobs without F8 or GPIO. No local presence, guard or emergency stop feedback is available. Verify independent machine safeguards, a restricted network and continuous on-site supervision before approving.",
-                "Direkte Browsersteuerung. Alle im lokalen Netz angemeldeten Bediener und Administratoren können Bewegungen und Laseraufträge ohne F8 oder GPIO auslösen. Keine Rückmeldung zu Anwesenheit, Schutzkontakten oder Not-Aus. Prüfe unabhängige Maschinensicherung, abgeschottetes Netz und durchgehende Aufsicht vor Ort.",
+                "Direct browser control. All authenticated local operators and administrators can use the reviewed stage without F8 or GPIO. No local presence, guard or emergency stop feedback is available. Verify independent machine safeguards, a restricted network and continuous on-site supervision before approving.",
+                "Direkte Browsersteuerung. Lokal angemeldete Bediener und Administratoren können die geprüfte Stufe ohne F8 oder GPIO nutzen. Keine Rückmeldung zu Anwesenheit, Schutzkontakten oder Not-Aus. Prüfe unabhängige Maschinensicherung, abgeschottetes Netz und durchgehende Aufsicht vor Ort.",
             )
         )
     confirm(de, record.stage.upper(), details)
@@ -349,6 +363,16 @@ def main() -> None:
         )
     except (OSError, ValueError, KeyError, Problem, EOFError, subprocess.SubprocessError) as exc:
         code = exc.code if isinstance(exc, Problem) else type(exc).__name__
+        if code == "legacyPanel":
+            print(
+                text(
+                    de,
+                    "Old browser setup. Use the local remove command before setting up again.",
+                    "Alte Browser-Einrichtung. Vor der Neueinrichtung lokal mit remove entfernen.",
+                ),
+                file=sys.stderr,
+            )
+            raise SystemExit(1) from None
         if code in ("keyTimeout", "localStop", "keyLost", "keyUnavailable", "localStale"):
             print(
                 text(

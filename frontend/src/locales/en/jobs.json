@@ -89,7 +89,7 @@
   "frameNext": "Keep this page open for a fresh check after framing.",
   "frameManual": "Frame complete. The starting position matters for this file. Check the position and run preflight again.",
   "jobPeakPwm": "Peak PWM",
-  "jobTimeShort": "Est. time",
+  "jobTimeShort": "Estimated",
   "reviewClock": "Valid for {clock}",
   "jobLookup": "Search jobs",
   "jobLookupHint": "File, material, project or machine",

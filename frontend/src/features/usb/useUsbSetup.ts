@@ -6,6 +6,7 @@ import { usePortWatch } from './usePortWatch'
 
 export interface SetupInfo {
   panelAvailable?: boolean
+  panelIssue?: string | null
   prepared?: {
     panel?: boolean
     ticket: string

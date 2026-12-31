@@ -130,3 +130,72 @@ def test_preview_does_not_survive_concurrent_motion(client, monkeypatch, observe
     current = client.get(route).json()
     assert queue({**current, "instance": "prior"}).status_code == 409
     assert queue(current).is_success
+
+
+def test_batch_move_reserves_all_names_and_rechecks_before_writing(client):
+    for folder in ["A", "B", "C"]:
+        assert client.post("/api/folders", json={"name": folder}).is_success
+    assets = [
+        add(client, "Straße.nc", "A"),
+        add(client, "strasse.nc", "B"),
+        add(client, "strasse (2).nc", "B"),
+        add(client, "fixed.nc", "C"),
+    ]
+    existing = add(client, "STRASSE.nc", "C")
+    body = {
+        "folder": "C",
+        "items": [{key: row[key] for key in ("id", "name", "revision")} for row in assets],
+    }
+    path = "/api/files/move/"
+    before = client.app.state.service.catalog_revision
+    report = client.post(path + "check", json=body).json()
+    assert [row["status"] for row in report] == ["collision", "collision", "ready", "unchanged"]
+    assert [row["suggestion"] for row in report[:2]] == ["Straße (3).nc", "strasse (4).nc"]
+    assert before == client.app.state.service.catalog_revision
+    assert client.post(path + "apply", json=body).status_code == 409
+    for item, row in zip(body["items"], report, strict=True):
+        if row["suggestion"]:
+            item["name"] = row["suggestion"]
+    assert client.post(path + "check", json=body).json()[0]["status"] == "ready"
+    conflict = add(client, "strasse (4).nc", "C")
+    assert client.post(path + "apply", json=body).status_code == 409
+    assert client.get("/api/files/" + assets[0]["id"]).json() == assets[0]
+    assert client.delete("/api/files/" + conflict["id"]).is_success
+    assert client.post(path + "apply", json=body).json() == {"moved": 3}
+    assert client.get("/api/files/" + existing["id"]).json() == existing
+    assert client.get("/api/files/" + assets[-1]["id"]).json() == assets[-1]
+    for item in assets[:3]:
+        moved = client.get("/api/files/" + item["id"]).json()
+        assert moved["revision"] == 2 and moved["hash"] == item["hash"] and moved["folder"] == "C"
+    assert client.post(path + "apply", json=body).status_code == 409
+
+
+def test_batch_move_never_changes_file_types_or_stale_records(client):
+    assert client.post("/api/folders", json={"name": "Target"}).is_success
+    item = add(client, "Workshop.nc")
+    selection = {"id": item["id"], "revision": 1, "name": item["name"]}
+    token = client.post("/api/tokens", json={"name": "browse", "scope": "read"}).json()["token"]
+    path = "/api/files/move/"
+    for action in ["check", "apply"]:
+        assert (
+            client.post(
+                path + action,
+                json={"folder": "Target", "items": [selection]},
+                headers={"authorization": "Bearer " + token},
+            ).status_code
+            == 403
+        )
+    for change, issue in [
+        ({"name": "bad.svg"}, "name"),
+        ({"name": "../foo.nc"}, "name"),
+        ({"revision": 2}, "stale"),
+        ({"id": "0" * 32}, "missing"),
+    ]:
+        body = {"folder": "Target", "items": [{**selection, **change}]}
+        assert client.post(path + "check", json=body).json()[0]["status"] == issue
+        assert client.post(path + "apply", json=body).status_code == 409
+    for bad in [[], [selection] * 2, [selection] * 251]:
+        assert (
+            client.post(path + "apply", json={"folder": "Target", "items": bad}).status_code >= 400
+        )
+    assert client.get("/api/files/" + item["id"]).json() == item

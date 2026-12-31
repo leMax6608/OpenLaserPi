@@ -109,3 +109,95 @@ test('LAN code correction preserves the profile and language but requires a fres
   expect(rejected).toBe(true)
   expect(await (await page.request.get('/api/profiles')).json()).toHaveLength(1)
 })
+
+test('Delayed setup explains the pending request and cannot be submitted twice', async ({
+  page,
+}) => {
+  let posts = 0
+  let unblock!: () => void
+  const delay = new Promise<void>((resolve) => {
+    unblock = resolve
+  })
+  await page.route('**/api/setup', async (route) => {
+    if (route.request().method() === 'POST') {
+      posts++
+      const response = await route.fetch()
+      expect(response.headers()['server-timing']).toContain('setup-save')
+      await delay
+      await route.fulfill({ response })
+    } else await route.continue()
+  })
+  await page.goto('/')
+  await page.getByLabel('Username').fill('Sample')
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel(/I understand/).check()
+  await page.getByRole('button', { name: 'Start simulator' }).click()
+  await expect(page.getByText(/processing the initial setup/)).toBeVisible()
+  await expect(page.locator('.forward')).toBeDisabled()
+  await page
+    .locator('.setup-body')
+    .evaluate((element) => (element as HTMLFormElement).requestSubmit())
+  expect(posts).toBe(1)
+  await shot(page, 'setup-delayed')
+  unblock()
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
+  expect(posts).toBe(1)
+  expect(
+    await page.evaluate(() => performance.getEntriesByName('openlaserpi.setup.roundtrip').length),
+  ).toBe(1)
+})
+
+test('Dropped setup response queries current status without silently repeating a write', async ({
+  page,
+}) => {
+  let reads = 0,
+    posts = 0
+  await page.route('**/api/setup', async (route) => {
+    if (route.request().method() === 'POST') {
+      posts++
+      await route.fetch()
+      await route.abort()
+    } else if (++reads === 2) await route.abort()
+    else await route.continue()
+  })
+  await page.goto('/')
+  await page.getByLabel('Username').fill('Sample')
+  await page.getByLabel('No password', { exact: true }).check()
+  await expect(page.getByText(/cannot control USB directly/)).toBeVisible()
+  await page.getByLabel(/I understand/).check()
+  await page.getByRole('button', { name: 'Start simulator' }).click()
+  await page.getByRole('button', { name: 'Check setup status' }).click()
+  await expect(page.getByRole('heading', { name: /Overview|Sign in/ }).first()).toBeVisible()
+  expect(posts).toBe(1)
+  expect(reads).toBe(3)
+})
+
+test('Truncated setup and invalid recovery do not enable a second write', async ({ page }) => {
+  let reads = 0,
+    posts = 0
+  await page.route('**/api/setup', async (route) => {
+    if (route.request().method() === 'POST') {
+      posts++
+      const response = await route.fetch()
+      await route.fulfill({ response, body: '{"id":' })
+    } else if (++reads === 2) await route.fulfill({ json: {} })
+    else await route.continue()
+  })
+  await page.goto('/')
+  await page.getByLabel('Username').fill('Sample')
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel(/I understand/).check()
+  await page.getByRole('button', { name: 'Start simulator' }).click()
+  const check = page.getByRole('button', { name: 'Check setup status' })
+  await expect(check).toBeVisible()
+  await expect(page.locator('.forward')).toHaveCount(0)
+  await page.locator('.setup-body').evaluate((node) => (node as HTMLFormElement).requestSubmit())
+  expect(posts).toBe(1)
+  await check.click()
+  await expect(page.getByRole('heading', { name: /Overview|Sign in/ }).first()).toBeVisible()
+  expect(posts).toBe(1)
+  expect(reads).toBe(3)
+  expect(
+    await page.evaluate(() => performance.getEntriesByName('openlaserpi.setup.status').length),
+  ).toBe(1)
+})

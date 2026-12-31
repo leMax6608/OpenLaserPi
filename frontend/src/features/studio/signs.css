@@ -167,3 +167,34 @@ dialog.wide:has(> .sign-studio) {
     padding-top: 6px;
   }
 }
+
+.sign-controls > .csv-columns {
+  grid-area: auto;
+}
+.csv-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.csv-source small {
+  flex: 1 1 130px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sign-controls select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.csv-preview {
+  margin: 0;
+  padding-left: 2em;
+  overflow-wrap: anywhere;
+  max-height: 200px;
+  overflow: auto;
+}
+.csv-error {
+  display: block;
+  color: var(--red);
+}

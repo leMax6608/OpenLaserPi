@@ -1,3 +1,4 @@
+import { startPage, remember } from '../utils/preferences'
 import { useState } from 'react'
 import { PanelsTopLeft } from 'lucide-react'
 import { api } from '../api/http'
@@ -6,6 +7,7 @@ import { Button, IconButton, Modal } from '../components/ui'
 import { useLang } from '../locales'
 
 export interface Layout {
+  compactBed: boolean
   recent: boolean
   health: boolean
   camera: boolean
@@ -20,7 +22,8 @@ export function Customize({
   change: (next: Layout) => void
 }) {
   const { t } = useLang()
-  const { action } = useApp()
+  const { action, canOperate } = useApp()
+  const [landing, setLanding] = useState<string>(() => startPage(canOperate))
   const [draft, set] = useState<Layout>()
   const [busy, wait] = useState(false)
   const close = () => set(undefined)
@@ -29,13 +32,20 @@ export function Customize({
     wait(true)
     await action(async () => {
       change(await api('/me/dashboard', 'PUT', draft))
+      remember('start-page', landing)
       close()
     }, t('saved'))
     wait(false)
   }
   return (
     <>
-      <IconButton label={t('layoutTitle')} onClick={() => set(current)}>
+      <IconButton
+        label={t('layoutTitle')}
+        onClick={() => {
+          setLanding(startPage(canOperate))
+          set(current)
+        }}
+      >
         <PanelsTopLeft />
       </IconButton>
       {draft && (
@@ -44,6 +54,7 @@ export function Customize({
           <fieldset className="stack" disabled={busy}>
             {(
               [
+                ['compactBed', 'layoutCompactBed'],
                 ['camera', 'layoutCamera'],
                 ['recent', 'layoutRecent'],
                 ['tools', 'layoutTools'],
@@ -59,6 +70,15 @@ export function Customize({
                 {t(label)}
               </label>
             ))}
+            <label className="field">
+              {t('layoutStartPage')}
+              <select value={landing} onChange={(e) => setLanding(e.target.value)}>
+                <option value="dashboard">{t('dashboard')}</option>
+                <option value="machine">{t('machine')}</option>
+                {canOperate && <option value="workspace">{t('workspace')}</option>}
+              </select>
+            </label>
+            <small>{t('layoutStartHint')}</small>
           </fieldset>
           <div className="row end">
             <Button onClick={close}>{t('cancel')}</Button>

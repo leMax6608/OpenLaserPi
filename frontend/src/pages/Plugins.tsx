@@ -177,6 +177,22 @@ export default function Plugins() {
           )[kind],
         )
     }, t('saved'))
+  const examples = admin && (
+    <>
+      <Panel title={t('pluginBuiltin')}>
+        {samples.map((sample) => (
+          <div key={sample.id} className="list-item wrap">
+            <div className="grow">
+              <b>{sample.name[language]}</b>
+              <p>{sample.description[language]}</p>
+            </div>
+            <Button onClick={() => void action(() => review(sample))}>{t('pluginInspect')}</Button>
+          </div>
+        ))}
+      </Panel>
+      <Notice>{t('pluginSecurity')}</Notice>
+    </>
+  )
   return (
     <>
       <Header title={t('plugins')} subtitle={t('pluginIntro')}>
@@ -194,13 +210,14 @@ export default function Plugins() {
         )}
       </Header>
       {library?.errors ? <Notice tone="error">{t('pluginSkipped')}</Notice> : null}
+      {!library?.items.length && examples}
       <Panel title={t('pluginList')} action={<small>API {library?.api ?? '—'}</small>}>
         {!library ? (
           <p>{t('loading')}</p>
         ) : !library.items.length ? (
-          <div className="blank">
+          <div className="row">
             <PackageOpen />
-            {t('empty')}
+            <small>{t('empty')}</small>
           </div>
         ) : (
           library.items.map((row) => {
@@ -253,6 +270,14 @@ export default function Plugins() {
                 </div>
                 <p>{row.description[language]}</p>
                 <small>{features(row.provides)}</small>
+                {enabled && canOperate && row.provides.includes('importer') && (
+                  <small>{t('pluginCsvSave')}</small>
+                )}
+                {enabled &&
+                  canOperate &&
+                  row.provides.some((name) =>
+                    ['materials', 'camera', 'project', 'profile'].includes(name),
+                  ) && <small>{t('pluginCopiesPersist')}</small>}
                 {enabled && canOperate && (
                   <div className="row">
                     {row.provides.includes('importer') && (
@@ -292,24 +317,7 @@ export default function Plugins() {
         )}
         <small>{t('pluginCopyInfo')}</small>
       </Panel>
-      {admin && (
-        <>
-          <Panel title={t('pluginBuiltin')}>
-            {samples.map((sample) => (
-              <div key={sample.id} className="list-item wrap">
-                <div className="grow">
-                  <b>{sample.name[language]}</b>
-                  <p>{sample.description[language]}</p>
-                </div>
-                <Button onClick={() => void action(() => review(sample))}>
-                  {t('pluginInspect')}
-                </Button>
-              </div>
-            ))}
-          </Panel>
-          <Notice>{t('pluginSecurity')}</Notice>
-        </>
-      )}
+      {!!library?.items.length && examples}
       {check && (
         <Modal wide title={t('pluginInspect')} close={() => inspect(undefined)}>
           <h3>
@@ -322,6 +330,18 @@ export default function Plugins() {
               [t('pluginFingerprint'), <code>{check.sha256}</code>],
             ]}
           />
+          <div className="stack small-gap">
+            <strong>{t('pluginSavedData')}</strong>
+            <small>{t('pluginSaveManifest')}</small>
+            {check.provides.includes('importer') && <small>{t('pluginCsvSave')}</small>}
+            {check.provides
+              .filter((name) => ['materials', 'camera', 'project', 'profile'].includes(name))
+              .map((name) => (
+                <small key={name}>
+                  {t('contribution.' + name)} · {t('pluginCopiesPersist')}
+                </small>
+              ))}
+          </div>
           <details>
             <summary>{t('pluginPackage')}</summary>
             <pre>{JSON.stringify(check.manifest, null, 2)}</pre>

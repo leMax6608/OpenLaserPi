@@ -19,9 +19,18 @@ export function newer(current: Snapshot | undefined, incoming: Snapshot, socket:
 const grace = 4500
 const retry = 1800
 
+// Retry the first loss quickly. Spread subsequent attempts across browsers,
+// even at the ceiling. Only an accepted live frame resets this sequence.
+export function reconnectDelay(attempt: number, random = Math.random()) {
+  if (attempt <= 0) return retry
+  const cap = Math.min(20_000, retry * 2 ** Math.min(attempt, 4))
+  return Math.round(cap * (0.75 + 0.25 * random))
+}
+
 export function useLive(account: string) {
   const [status, setStatus] = useState<Snapshot>()
   const latest = useRef<Snapshot | undefined>(undefined)
+  const [interrupted, setInterrupted] = useState<number>()
   const [online, setOnline] = useState(false)
   const [pending, connecting] = useState(true)
   const apply = useCallback((packet: Snapshot, socket: boolean) => {
@@ -38,10 +47,12 @@ export function useLive(account: string) {
       socket: WebSocket | undefined,
       timer: number,
       timeout: number
-    let lastFrame = 0
+    let lastFrame = 0,
+      attempt = 0
     function reconnect(old: WebSocket) {
       if (stopped || old !== socket) return
       socket = undefined
+      if (lastFrame) setInterrupted(lastFrame)
       lastFrame = 0
       connecting(false)
       setOnline(false)
@@ -50,7 +61,7 @@ export function useLive(account: string) {
       timer = window.setTimeout(() => {
         void refresh().catch(() => {})
         connect()
-      }, retry)
+      }, reconnectDelay(attempt++))
     }
     function connect() {
       if (stopped) return
@@ -74,6 +85,7 @@ export function useLive(account: string) {
         } catch {
           return reconnect(ws)
         }
+        attempt = 0
         lastFrame = Date.now()
         connecting(false)
         setOnline(true)
@@ -106,5 +118,12 @@ export function useLive(account: string) {
       clearTimeout(timeout)
     }
   }, [apply, refresh, account])
-  return { status, online, refresh, pending }
+  return {
+    status,
+    online,
+    refresh,
+    pending,
+    interrupted,
+    dismissInterruption: () => setInterrupted(undefined),
+  }
 }

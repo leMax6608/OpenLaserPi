@@ -6,6 +6,14 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 **Experimental USB control can move a physical machine and emit laser energy.** Start in simulation. No physical laser, protective device or material has been qualified. Existing accounts keep their sign-in method until explicitly changed. Read the [hardware checklist](docs/hardware/validation.md) and [operating limits](docs/hardware/usb-control.md) before considering hardware access.
 
+### Workshop tools
+
+- Plan a [series of signs](docs/getting-started/workshop.md) from a local CSV or TSV, check individual rows and preview the cutting order. Estimate rectangular offcuts inside measured margins.
+- Pin and tag saved projects. Follow links between saved revisions, programs and jobs. Resolve file move conflicts together. Compare presets and record manual observations with optional camera and job references.
+- See waiting work, optional compact bed coordinates and content headroom on the overview. Choose a start page per browser. Review planned travel, elapsed time, repeat differences and comparable run times. Search by day, date range and recorded machine profile.
+- Distinguish read-only USB observation, setup method, motion tests and powered operation. Check per-profile availability and affected work. See the time of the last live update after a disconnect. Reconnection backs off without replaying commands.
+- Preview a camera chart, review alignment deviations, test an MQTT draft, inspect diagnostic JSON and compare local backup checks and release requirements. Desktop Setup explains access, package sources, network use and the Imager handoff.
+
 ### Setup and accounts
 
 - Start in English or German with one local administrator and the simulator. Add a personal laser during setup or from the overview. New installations include no physical profiles.

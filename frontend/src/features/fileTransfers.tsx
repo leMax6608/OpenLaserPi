@@ -3,10 +3,21 @@ import { ArrowRight, RefreshCw, X } from 'lucide-react'
 import { ApiError, PreviousSession } from '../api/http'
 import type { Asset } from '../api/types'
 import { useApp } from '../components/context'
-import { Button, IconButton, Notice } from '../components/ui'
+import { Button, IconButton, Notice, Modal } from '../components/ui'
 import { describe, useLang } from '../locales'
-import { libraryRoute, uploadFile } from './openFile'
+import { importProject, projectFile } from './projectFile'
+import { id } from './studio/model'
+import { useReviewWindow } from './useReviewWindow'
+import { libraryRoute, uploadFile, isProgram, programTypes } from './openFile'
 
+function otherRoute(file: File) {
+  if (/\.lbrn2?$/i.test(file.name)) return 'lightburnTitle'
+  return projectFile(file.name)
+    ? 'filesProject'
+    : /\.pdf$/i.test(file.name)
+      ? 'filesPdf'
+      : undefined
+}
 type Failed = { file: File; error: unknown }
 type Batch = {
   folder: string
@@ -37,8 +48,12 @@ export function useFileTransfers(
     notify,
     navigate,
     user,
-    status: { instance },
+    action,
+    studio,
+    status: { instance, machine: m },
   } = useApp()
+  const begin = useReviewWindow()
+  const [importing, working] = useState(false)
   const [report, display] = useState<Batch>()
   const [progress, advance] = useState<Progress>()
   const active = useRef<Send | null>(null)
@@ -54,6 +69,82 @@ export function useFileTransfers(
     if (!online && active.current) active.current.stop = true
   }, [online])
 
+  const [lightburn, instructions] = useState(false)
+  const mayImport = canOperate && online && !m.job && !importing && !active.current
+  async function open(file: File) {
+    if (otherRoute(file) === 'lightburnTitle') {
+      instructions(true)
+      return
+    }
+    if (!mayImport) return
+    if (otherRoute(file) === 'filesPdf') {
+      const path = 'workspace/new/' + id()
+      studio.entering.current = {
+        path,
+        instance,
+        profile: m.profileId,
+        revision: m.revision,
+        files: [file],
+      }
+      navigate(path)
+    } else if (projectFile(file.name)) {
+      const here = begin()
+      working(true)
+      await action(async () => {
+        const path = await importProject(file, here)
+        if (path && here()) navigate(path)
+      })
+      working(false)
+    } else notify(t('error.format'), true)
+  }
+  function choose(accept: string) {
+    const picker = document.createElement('input')
+    picker.type = 'file'
+    picker.accept = accept
+    const here = begin()
+    picker.onchange = () => {
+      const file = picker.files?.[0]
+      if (!file || !here()) return
+      if (accept === programTypes) {
+        if (!isProgram(file.name)) {
+          notify(t('lightburnFile'), true)
+          return
+        }
+        instructions(false)
+        upload([file])
+      } else void open(file)
+    }
+    picker.click()
+  }
+  const shortcuts = canOperate && (
+    <div className="row file-shortcuts">
+      <Button variant="ghost" onClick={() => instructions(true)}>
+        {t('lightburnTitle')}
+      </Button>
+      {lightburn && (
+        <Modal title={t('lightburnTitle')} close={() => instructions(false)}>
+          <p>{t('lightburnHint')}</p>
+          <Notice>{t('lightburnFile')}</Notice>
+          <div className="row end">
+            <Button onClick={() => instructions(false)}>{t('cancel')}</Button>
+            <Button
+              variant="primary"
+              disabled={!online || importing || !!progress}
+              onClick={() => choose(programTypes)}
+            >
+              {t('lightburnOpen')}
+            </Button>
+          </div>
+        </Modal>
+      )}
+      <Button variant="ghost" disabled={!mayImport} onClick={() => choose('.pdf')}>
+        {t('filesPdf')}
+      </Button>
+      <Button variant="ghost" disabled={!mayImport} onClick={() => choose('.json')}>
+        {t('filesProject')}
+      </Button>
+    </div>
+  )
   async function send(files: File[], start: Batch) {
     if (!online || !canOperate || active.current || !files.length || start.instance !== instance)
       return
@@ -82,6 +173,7 @@ export function useFileTransfers(
           stopping: false,
         })
         try {
+          if (otherRoute(file)) throw new ApiError('filesOtherRoute')
           const saved = await uploadFile(file, result.folder)
           result.accepted++
           if (file.name !== saved.name) result.renamed.push({ from: file.name, to: saved.name })
@@ -126,6 +218,7 @@ export function useFileTransfers(
   }
 
   const batch = report?.instance === instance ? report : undefined
+  const repeatable = batch?.rejected.filter((r) => !otherRoute(r.file)) ?? []
   const design = batch?.design
   const stop = () => {
     if (!active.current) return
@@ -206,16 +299,21 @@ export function useFileTransfers(
                   {batch.rejected.map(({ file, error }, i) => (
                     <li key={i}>
                       <bdi>{file.name}</bdi> · {describe(error, t)}
+                      {otherRoute(file) && (
+                        <Button disabled={!mayImport} onClick={() => void open(file)}>
+                          {t(otherRoute(file)!)}
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>
-                {!batch.remaining.length && (
+                {!batch.remaining.length && !!repeatable.length && (
                   <Button
                     disabled={!online}
                     onClick={() =>
                       void send(
-                        batch.rejected.map((r) => r.file),
-                        { ...batch, rejected: [] },
+                        repeatable.map((r) => r.file),
+                        { ...batch, rejected: batch.rejected.filter((r) => otherRoute(r.file)) },
                       )
                     }
                   >
@@ -230,5 +328,5 @@ export function useFileTransfers(
       )}
     </section>
   )
-  return { upload, feedback }
+  return { upload, feedback, shortcuts, importing }
 }

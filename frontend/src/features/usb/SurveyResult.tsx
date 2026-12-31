@@ -17,6 +17,7 @@ import {
   type Survey,
   type Measurements,
 } from './survey'
+import { ProfileImpact } from '../machine/ProfileImpact'
 import { Findings } from './Findings'
 import { ReviewJump } from './ReviewJump'
 
@@ -76,7 +77,7 @@ export function SurveyResult({
   const { t, decimal, language } = useLang()
   const {
     status: {
-      machine: { profile: stored, profileBuiltin },
+      machine: { profile: stored, profileBuiltin, profileId, revision },
     },
   } = useApp()
   const profile = { ...stored, ...proposal }
@@ -158,6 +159,7 @@ export function SurveyResult({
   return (
     <div className="survey-result">
       <div className="survey-content stack" inert={busy}>
+        {completable && <ProfileImpact id={profileId} revision={revision} />}
         <section className="stack small-gap" aria-label={t('surveyStatus')}>
           <div className="row wrap survey-info">
             <h3>{t('surveyStatus')}</h3>

@@ -7,10 +7,11 @@ import {
 import { Decimal } from '../../components/Decimal'
 import { IconButton } from '../../components/ui'
 import { useLang } from '../../locales'
-import { bounds, type Design, type Shape } from './model'
+import { bounds, effective, type Design, type Shape } from './model'
 import { batchTransform, mirrorSelection } from './selection'
 
 interface Props {
+  layers: Design['layers']
   selection: Shape[]
   unit: Design['unit']
   apply: (objects: Shape[]) => void
@@ -18,13 +19,38 @@ interface Props {
   groups: number
 }
 
-export function BatchTransform({ selection, unit, apply, distribute, groups }: Props) {
+export function BatchTransform({ selection, layers, unit, apply, distribute, groups }: Props) {
   const { t } = useLang()
+  const different = (values: unknown[]) => new Set(values).size
+  const byId = new Map(layers.map((l) => [l.id, l]))
+  const processes = selection.map((shape) => effective(shape, byId.get(shape.layer)!))
+  const fields: [string, number][] = [
+    ['width', different(selection.map((o) => o.width))],
+    ['height', different(selection.map((o) => o.height))],
+    ['selectionRotation', different(selection.map((o) => o.rotation))],
+    ['selectionLayers', different(selection.map((o) => o.layer))],
+    ['selectionOperation', different(processes.map((o) => o.operation))],
+    ['power', different(processes.map((o) => o.power))],
+    ['speed', different(processes.map((o) => o.speed * (o.unit === 'mm/s' ? 60 : 1)))],
+    ['selectionParameters', different(processes.map((o) => JSON.stringify(o)))],
+  ]
+  const mixed = fields.filter(([, count]) => count > 1)
   const b = bounds(selection)
   const dimensions = { x: b.minX, y: b.minY, width: b.width, height: b.height }
   const mm = unit === 'in' ? 25.4 : 1
   return (
     <>
+      <div className="selection-scope">
+        <b>{t('selectionScope', { count: selection.length })}</b>
+        <small>
+          {mixed.length
+            ? t('selectionMixed') +
+              ' · ' +
+              mixed.map(([field, count]) => t(field) + ' × ' + count).join(' · ')
+            : t('selectionSame')}
+        </small>
+        <small>{t('selectionUndo')}</small>
+      </div>
       <h3>
         {t('studioGroupSize')} · {unit}
       </h3>

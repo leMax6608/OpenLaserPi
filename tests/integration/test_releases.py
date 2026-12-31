@@ -381,3 +381,39 @@ def test_installed_application_returns_nonzero_diagnostics(monkeypatch, tmp_path
     )
     with pytest.raises(SystemExit, match=f"exit {code}"):
         installed.run(tmp_path / "Setup", "--self-test-image", 1050)
+
+
+def test_release_impact_uses_only_declared_protocols_and_visible_local_names(client, monkeypatch):
+    entries = feed(monkeypatch, packaged())
+    url = "/api/system/releases"
+    assert client.post(url).json()["impact"] == {
+        "minimum": None,
+        "meetsMinimum": None,
+        "protocols": None,
+        "usb": None,
+    }
+    entries[1]["body"] = (
+        "Minimum OpenLaserPi: 0.0.1\r\nAffected protocols: simulator, grbl\r\n"
+        "USB setup: review\nUpdates do not include setup notes here."
+    )
+    impact = client.post(url).json()["impact"]
+    assert impact["minimum"] == "0.0.1" and impact["meetsMinimum"] is True
+    assert impact["protocols"] == ["grbl", "simulator"] and impact["usb"] == "review"
+    assert impact["profiles"] == [
+        item["data"]["name"]
+        for item in client.get("/api/profiles").json()
+        if item["data"]["protocol"] in impact["protocols"]
+    ]
+    assert impact["profiles"]
+    entries[1]["body"] = (
+        "Minimum OpenLaserPi: 99.0.0\nAffected protocols: none\nUSB setup: unchanged"
+    )
+    impact = client.post(url).json()["impact"]
+    assert impact["meetsMinimum"] is False
+    assert impact["protocols"] == [] and impact["profiles"] == []
+    result = releases.impact(
+        "USB setup: review\nUSB setup: unchanged\nMinimum OpenLaserPi: 1.2\n"
+        "Affected protocols: grbl, unrecognized",
+        STABLE,
+    )
+    assert all(value is None for value in result.values())

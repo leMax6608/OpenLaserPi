@@ -16,6 +16,12 @@ Choose the [package and verified digest](downloads.md#server-and-setup) for your
 
 Always validate a hash using a trusted source independent of the downloaded file. Substitute the actual filename for PACKAGE. A matching checksum cannot establish ownership on its own.
 
+### Review connection and package choices
+
+The access summary distinguishes a browser on the Setup computer using the SSH tunnel from a browser using a private LAN address. Keep Setup open while using the tunnel. Check existing access settings on an installed server before assuming another device can reach it.
+
+Review where the server archive and dependencies come from and which computer needs network access before starting. Choosing a local server archive alone does not supply the operating system packages or Python wheels. Inspect the complete path when filenames are similar. The verification view groups technical values for comparison and copying. Compare the full checksum with a trusted source.
+
 ## Existing Pi
 
 After alpha 1, select **Open web interface** when Setup detects a managed installation on the default port 8787. It checks the running version over SSH without uploading files or reinstalling. **Update or repair the installation** returns to the package choices.
@@ -43,6 +49,8 @@ The offline options use the same verified SSH session and a private copy on the 
 After alpha 1 the packaged desktop app can [prepare a local image](card.md) with the server and its offline packages. The following manual path remains available using a regular Raspberry Pi OS installation.
 
 Choose the second option in Setup. Use the linked [official Raspberry Pi Imager](https://www.raspberrypi.com/software/) to select the correct model and Raspberry Pi OS Lite 64-bit. Set hostname, time zone, Wi-Fi if required, a unique account and SSH with your public key. Inspect the target device, back up needed contents and explicitly authorize erasure in Imager. Complete verification before removing media. Boot, wait for the network, then follow the existing Pi workflow. Setup never enumerates, flashes or erases drives.
+
+The image workflow distinguishes preparing the image from handing it to Raspberry Pi Imager. Opening Imager leaves card selection, customization, writing and verification to the operator. A completed preparation step cannot confirm that a card has been written or booted.
 
 ## Recovery
 

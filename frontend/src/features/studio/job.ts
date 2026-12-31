@@ -6,6 +6,8 @@ import type { CutStep } from './CutSequence'
 import { stockLabel, projectStock } from './materials'
 import type { Design } from './model'
 
+export type SavedSource = { id: string; revision: number }
+
 export type StudioReport = Preview & {
   cutSequence?: CutStep[]
   review: Stamp & { design: string; program: string }
@@ -29,6 +31,7 @@ export async function saveProgram(
   material: string,
   preview: StudioReport,
   reuse: boolean,
+  saved?: SavedSource,
 ) {
   const { review } = preview
   const result = await post<{ file: Asset; preview: StudioReport }>('/studio/generate', {
@@ -36,6 +39,7 @@ export async function saveProgram(
     material,
     review,
     reuse,
+    saved,
   })
   const next = result.preview.review
   if (
@@ -69,10 +73,17 @@ export async function prepareDesign(
   language: string,
   origin: Stamp,
   current: () => boolean,
+  saved?: SavedSource,
 ) {
   const preview = await inspectDesign(project, origin)
   if (!current()) return
-  const { file } = await saveProgram(project, defaultMaterial(project, language), preview, true)
+  const { file } = await saveProgram(
+    project,
+    defaultMaterial(project, language),
+    preview,
+    true,
+    saved,
+  )
   if (!current()) return
   const job = await queueProgram(file, preview, true)
   if (!current()) return

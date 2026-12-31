@@ -22,6 +22,7 @@ OpenLaserPi runs on a local server. Choose English or German during setup or cha
 2. [Make a coaster](getting-started/studio.md#make-the-summit-coaster) and edit [objects and layers](getting-started/studio.md#objects-and-layers).
 3. [Build a material library](getting-started/studio.md#material-workflow) and [compare a range of settings](getting-started/studio.md#compare-values-and-keep-a-new-preset).
 4. [Import a design](getting-started/studio.md#file-support-and-boundaries) or [check an exported G-code file](integrations/lightburn.md).
+5. [Organize a series, plan offcuts and compare earlier jobs](getting-started/workshop.md).
 
 See [supported G-code](configuration/gcode.md) for limits on units, coordinates and commands. Before considering a USB connection, read the [controller notes](hardware/controllers.md) and [hardware checklist](hardware/validation.md). Even opening a serial port can reset a controller. A software stop cannot replace an independent emergency stop. Always supervise physical equipment in person.
 

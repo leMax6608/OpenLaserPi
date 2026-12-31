@@ -168,6 +168,7 @@ async def replace(svc: Service, key: str, sha: str, actor: str):
     await svc.detach()
     svc.attach()
     svc.db.audit(actor, "backup.restore", key)
+    await asyncio.to_thread(svc.vault.record_check, key, sha, result["report"]["created"], True)
     return result
 
 
@@ -209,8 +210,17 @@ async def releases_list(
         entries = await asyncio.to_thread(releases.discover, channel == "preview")
     except (releases.Unavailable, releases.InvalidRelease) as exc:
         raise Problem("releaseCheck", 502) from exc
+    who.recheck(svc.db)
+    impact = releases.impact(entries[0].notes, VERSION) if entries else None
+    if impact and impact["protocols"] is not None:
+        impact["profiles"] = [
+            row["data"]["name"]
+            for row in svc.profiles()
+            if row["data"]["protocol"] in impact["protocols"]
+        ]
     return {
         "current": VERSION,
+        "impact": impact,
         "channel": channel,
         "checked": now(),
         "latest": entries[0].summary() if entries else None,

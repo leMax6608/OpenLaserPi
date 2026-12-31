@@ -287,3 +287,70 @@ test('Edit grouped lettering directly on the bed or by keyboard without moving t
   expect(new Set(shapesInProject.map((o) => o.group)).size).toBe(1)
   expect(shapesInProject[0].text).toBe('Mia')
 })
+
+test('CSV sign fields keep leading zeros, isolate raster settings and compile actual grouped QR artwork', async ({
+  page,
+}) => {
+  await signed(page)
+  await page.goto('/#/workspace/new')
+  const go = (name: string) => button(page, name).click()
+  await go('Sign with cut outline')
+  const modal = page.getByRole('dialog')
+  await modal.getByLabel('Use a CSV table').check()
+  const input = modal.getByLabel('Table with header')
+  await input.fill('Name,Number,QR\nAda,,part-1\nBob,002,')
+  await expect(modal.locator('.csv-error')).toHaveCount(2)
+  await expect(button(page, 'Insert sign')).toBeDisabled()
+  const selection = page.waitForEvent('filechooser')
+  await modal.getByRole('button', { name: 'Open CSV or TSV' }).click()
+  await (
+    await selection
+  ).setFiles({
+    name: 'parts.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Item;Person;Destination\n001;Ada;part-1\n002;Bob;part-2'),
+  })
+  await expect(modal.locator('.csv-source')).toContainText('parts.csv')
+  await modal.getByLabel('Name column').selectOption({ label: 'Person' })
+  await modal.getByLabel('Number column').selectOption({ label: 'Item' })
+  await modal.getByLabel('QR content column').selectOption({ label: 'Destination' })
+  await input.fill('Item;Person;Destination\n001;Ada;part-1\n002;;part-2')
+  await expect(modal.locator('.csv-source')).not.toContainText('parts.csv')
+  await expect(modal.locator('.csv-error')).toHaveCount(1)
+  await input.fill('Item;Person;Destination\n001;Ada;part-1\n002;Bob;part-2')
+  await expect(modal.getByLabel('Name column')).toHaveValue('1')
+  await expect(modal.getByLabel('Number column')).toHaveValue('0')
+  await expect(modal.getByLabel('QR content column')).toHaveValue('2')
+  await expect(modal.locator('.sign-qr')).toHaveCount(2)
+  await expect(modal.locator('.csv-preview')).toContainText('Ada · 001')
+  await modal.getByLabel('Side including margin (mm)').fill('60')
+  await expect(modal.locator('.csv-error')).toHaveCount(2)
+  await expect(button(page, 'Insert 2 signs')).toBeDisabled()
+  await modal.getByLabel('Side including margin (mm)').fill('16')
+  await expect(button(page, 'Insert 2 signs')).toBeEnabled()
+  await shot(page, 'csv-signs')
+  await scan(page)
+  await go('Insert 2 signs')
+  await expect(page.locator('.design-shape')).toHaveCount(6)
+  await go('Undo')
+  await expect(page.locator('.design-shape')).toHaveCount(0)
+  await go('Redo')
+  await go('Save project')
+  await expect(page.locator('.project-location')).toContainText('Saved on server · v1')
+  const id = page.url().split('/').pop()
+  const design: Design = (await (await page.request.get('/api/projects/' + id)).json()).data
+  expect(design.objects.filter((o) => o.kind === 'text').map((o) => o.text)).toEqual([
+    'Ada · 001',
+    'Bob · 002',
+  ])
+  const qr = design.objects.filter((o) => o.kind === 'image')
+  expect(qr.map((o) => o.text)).toEqual(['part-1', 'part-2'])
+  expect(qr[0].image?.pixels).not.toEqual(qr[1].image?.pixels)
+  expect(design.layers[1].engrave).toMatchObject({ operation: 'raster', power: 0 })
+  for (const code of qr)
+    expect(design.objects.filter((o) => o.group === code.group)).toHaveLength(3)
+  const response = page.waitForResponse((r) => r.url().endsWith('/api/studio/preview'))
+  await go('Generate G-code')
+  expect((await response).ok()).toBe(true)
+  await expect(modal.locator('canvas')).toBeVisible()
+})

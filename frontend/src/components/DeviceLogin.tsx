@@ -70,7 +70,11 @@ export function NameOnlyChoice({
         />
         {t('nameOnly')}
       </label>
-      {checked && <Notice>{t('nameOnlyWarning')}</Notice>}
+      {checked && (
+        <Notice>
+          {t('nameOnlyWarning')} <strong>{t('nameOnlyUnavailable')}</strong>
+        </Notice>
+      )}
     </div>
   )
 }

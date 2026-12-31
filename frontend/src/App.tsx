@@ -1,4 +1,5 @@
-import { preference, remember } from './utils/preferences'
+import { ErrorHelp, errorGuide, type Guide } from './components/ErrorHelp'
+import { preference, remember, startPage } from './utils/preferences'
 import { ReloadAction, ViewBoundary } from './components/ViewBoundary'
 import { needsSave, parkDrawing, recoveryPath, type StudioMemory } from './features/studio/drafts'
 import type { Intake } from './features/studio/intake'
@@ -7,6 +8,7 @@ import { hasFiles } from './features/openFile'
 import { faultText, replyCode } from './features/usb/diagnostic'
 import { useReviewWindow, type ReviewWindow } from './features/useReviewWindow'
 import { machineMode, plan, cancelPlan, type Review } from './features/usb/review'
+import type { ReviewSummary } from './components/context'
 import { useLive } from './hooks/useLive'
 import { ExtensionAlerts } from './components/Extensions'
 import { createPortal } from 'react-dom'
@@ -124,16 +126,36 @@ function Shell({
   setUser: (v: User) => void
   logout: () => void
 }) {
-  const { t } = useLang()
-  const { status, online, refresh, pending } = useLive(user.id)
+  const { t, language } = useLang()
+  const { status, online, refresh, pending, interrupted, dismissInterruption } = useLive(user.id)
   const [loadedWeb] = useState(() => {
     const entry = document.querySelector<HTMLScriptElement>(
       'script[type="module"][src^="/assets/index-"]',
     )
     return entry?.src.match(/\/assets\/index-([\w-]{8})\.js$/)?.[1]
   })
-  const [{ path, view }, show] = useState(() => ({ path: route(), view: 0 }))
+  const [{ path, view }, show] = useState(() => ({
+    path: location.hash ? route() : startPage(user.role !== 'monitor'),
+    view: 0,
+  }))
+  useLayoutEffect(() => {
+    if (!view && !location.hash && path !== 'dashboard')
+      history.replaceState(history.state, '', '#/' + path)
+  }, [path, view])
   // Remember filters between the list and an inspection in this visit only.
+  // A list badge may outlive the detail view. It contains no receipt or consent.
+  const [reviewSummary, setReviewSummary] = useState<ReviewSummary>()
+  useEffect(() => {
+    if (
+      reviewSummary &&
+      (!online ||
+        !path.startsWith('jobs') ||
+        status?.machine.epoch !== reviewSummary.epoch ||
+        status.instance !== reviewSummary.instance ||
+        status.time >= reviewSummary.expires)
+    )
+      setReviewSummary(undefined)
+  }, [online, path, reviewSummary, status])
   const [jobFilters, setJobFilters] = useState<JobFilters>()
   // Never put preflight receipts in a URL, browser history or storage.
   const [prepared, stage] = useState<Preparation>()
@@ -154,9 +176,40 @@ function Shell({
   const [leaving, waitForLogout] = useState(false)
   const [signingOut, askToLeave] = useState(false)
   const planning = useRef(false)
-  const [notice, setNotice] = useState<{ text: string; error: boolean }>()
+  const [notice, setNotice] = useState<{
+    text: string
+    error: boolean
+    topic?: Guide
+    reading?: boolean
+  }>()
   const content = useRef<HTMLElement>(null)
   const sidebar = useRef<HTMLElement>(null)
+  const navigation = useRef<HTMLElement>(null)
+  const hasStatus = !!status
+  useLayoutEffect(() => {
+    const nav = navigation.current
+    if (!nav) return
+    const indicator = () =>
+      nav.toggleAttribute('data-below', nav.scrollHeight - nav.clientHeight - nav.scrollTop > 2)
+    const reveal = () => {
+      const current = nav.querySelector<HTMLElement>('[aria-current=page]')
+      if (current) {
+        const box = nav.getBoundingClientRect()
+        const link = current.getBoundingClientRect()
+        if (link.top < box.top + 6) nav.scrollTop += link.top - box.top - 6
+        else if (link.bottom > box.bottom - 22) nav.scrollTop += link.bottom - box.bottom + 22
+      }
+      indicator()
+    }
+    const observer = new ResizeObserver(reveal)
+    observer.observe(nav)
+    nav.addEventListener('scroll', indicator)
+    reveal()
+    return () => {
+      observer.disconnect()
+      nav.removeEventListener('scroll', indicator)
+    }
+  }, [page, drawer, compact, language, hasStatus])
   const closeMenu = useCallback(() => {
     toggle(false)
     requestAnimationFrame(() =>
@@ -172,8 +225,8 @@ function Shell({
     currentView.current = view
   }, [view])
   const notify = useCallback(
-    (text: string, error = false) => {
-      if (error || currentView.current === view) setNotice({ text, error })
+    (text: string, error = false, topic?: Guide) => {
+      if (error || currentView.current === view) setNotice({ text, error, topic })
     },
     [view],
   )
@@ -189,14 +242,14 @@ function Shell({
         void refresh().catch(() => {})
         return true
       } catch (e) {
-        if (!(e instanceof PreviousSession)) notify(describe(e, t), true)
+        if (!(e instanceof PreviousSession)) notify(describe(e, t), true, errorGuide(e))
         return false
       }
     },
     [t, notify, refresh],
   )
   useEffect(() => {
-    if (!notice) return
+    if (!notice || notice.reading) return
     const id = setTimeout(() => setNotice(undefined), notice.error ? 9000 : 3500)
     return () => clearTimeout(id)
   }, [notice])
@@ -311,10 +364,18 @@ function Shell({
       </main>
     )
   const m = status.machine
+  const lastFrame =
+    interrupted &&
+    t('liveLastFrame', {
+      time: new Date(interrupted).toLocaleString(language, {
+        dateStyle: 'short',
+        timeStyle: 'medium',
+      }),
+    })
   const currentMachine = (
     <>
       {' '}
-      <span className="machine-name">
+      <span className="machine-name" title={m.profile.name}>
         <Cpu />
         <span>{m.profile.name}</span>
       </span>
@@ -369,6 +430,8 @@ function Shell({
         prepared,
         jobFilters,
         setJobFilters,
+        reviewSummary,
+        setReviewSummary,
         studio,
         unsafeDrawing,
         protectDrawing,
@@ -421,7 +484,7 @@ function Shell({
             </IconButton>
           </div>
           {drawer && <SurfaceStatus />}
-          <nav aria-label={t('menu')}>
+          <nav ref={navigation} aria-label={t('menu')}>
             {groups.map(([group, items]) => (
               <div key={group}>
                 <span className="section-label">{t(group)}</span>
@@ -509,7 +572,20 @@ function Shell({
             </div>
             {!online && (
               <Notice tone="error" alert>
-                {t('stale')} {t('uncertain')}
+                {t('stale')} {lastFrame} {t('uncertain')} {t('liveRetry')}
+              </Notice>
+            )}
+            {online && lastFrame && (
+              <Notice tone="info">
+                <strong>{t('liveRestored')}</strong> {lastFrame}{' '}
+                {t(
+                  m.fault || m.usb?.uncertain
+                    ? 'liveCheckFault'
+                    : m.job
+                      ? 'liveCheckJob'
+                      : 'liveCheckState',
+                )}{' '}
+                <Button onClick={dismissInterruption}>{t('liveDismiss')}</Button>
               </Notice>
             )}
             {online &&
@@ -598,7 +674,18 @@ function Shell({
               role={notice.error ? 'alert' : 'status'}
             >
               {!notice.error && <Check />}
-              {notice.text}
+              <span>
+                {notice.text}
+                {notice.topic && (
+                  <ErrorHelp
+                    key={notice.text}
+                    fallback={notice.topic}
+                    onToggle={(reading) =>
+                      setNotice((current) => current && { ...current, reading })
+                    }
+                  />
+                )}
+              </span>
               <IconButton label={t('close')} onClick={() => setNotice(undefined)}>
                 <X />
               </IconButton>
@@ -735,7 +822,13 @@ export default function App() {
           logout={logout}
         />
       ) : (
-        <Welcome setup={setup} signedIn={returnToApp} pendingDrawing={pendingDrawing} />
+        <Welcome
+          key={setup.ready ? 'login' : 'start'}
+          configured={() => setSetup({ ready: true })}
+          setup={setup}
+          signedIn={returnToApp}
+          pendingDrawing={pendingDrawing}
+        />
       )}
     </LocaleContext.Provider>
   )

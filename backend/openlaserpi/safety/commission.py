@@ -267,7 +267,22 @@ def installed() -> Installation:
             )
         finally:
             os.close(fd)
-        return Installation.model_validate_json(data)
+        try:
+            return Installation.model_validate_json(data)
+        except ValidationError as exc:
+            # The unreleased, fingerprint-based browser mode cannot be
+            # upgraded to role-wide access. Recognize it for removal only.
+            errors = exc.errors(include_url=False)
+            if len(errors) == 1 and errors[0]["loc"] == ("panel",):
+                old = errors[0].get("input")
+                if isinstance(old, str) and re.fullmatch(r"[a-f0-9]{64}", old):
+                    import json
+
+                    obj = json.loads(data)
+                    if isinstance(obj, dict) and obj.get("panel") == old:
+                        Installation.model_validate({**obj, "panel": True})
+                        raise Problem("legacyPanel", 403) from None
+            raise
     except FileNotFoundError as exc:
         raise Problem("physicalLocked", 403) from exc
     except (OSError, ValueError, ValidationError) as exc:

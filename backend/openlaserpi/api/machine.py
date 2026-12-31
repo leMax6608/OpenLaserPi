@@ -7,7 +7,7 @@ from pydantic import Field, StrictBool, StrictInt
 
 from openlaserpi.authentication.service import Administrator, Operator, Reader
 from openlaserpi.configuration import history as versions
-from openlaserpi.configuration import simulations
+from openlaserpi.configuration import impact, simulations
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.controllers.reports import review
 from openlaserpi.controllers.simulator import Failure
@@ -242,6 +242,74 @@ async def cancel_inspection(key: str, request: Request, who: Administrator):
 @router.get("/profiles")
 async def list_profiles(who: Reader, request: Request):
     return request.app.state.service.profiles()
+
+
+def _presence(rows, inspect: bool, control: bool):
+    # Enumerate OS metadata once. No inventory invalidation, review ticket,
+    # serial connection, enrollment, or transfer of physical-device identifiers.
+    devices = None
+    if inspect and any(r["data"]["port"] and r["data"]["protocol"] != "simulator" for r in rows):
+        try:
+            devices = ports()
+        except (Problem, OSError):
+            pass
+    installed = None
+    if control:
+        try:
+            installed = commission.installed()
+        except (Problem, OSError):
+            pass
+    result = {}
+    for row in rows:
+        profile = Profile.model_validate(row["data"])
+        if profile.simulated:
+            continue
+        state: str = (
+            commission.inspect_port(profile.port, devices)[0]
+            if devices is not None
+            else "unknown"
+            if profile.port
+            else "unselected"
+        )
+        stage: str | None = None
+        if installed and installed.profileId == row["id"]:
+            try:
+                installed.bind(row["id"], row["revision"], profile)
+                stage = installed.stage
+                if devices is not None and state == "detected":
+                    try:
+                        installed.device(profile, devices)
+                    except Problem:
+                        state = "changed"
+            except Problem:
+                stage = "stale"
+        result[row["id"]] = {
+            "revision": row["revision"],
+            "port": state,
+            "stage": stage,
+            "enabled": control,
+        }
+    return result
+
+
+@router.get("/profiles/presence")
+async def presence(request: Request, who: Reader):
+    svc: Service = request.app.state.service
+    svc.auth.limits.charge("profiles.presence:" + who.id, 30)
+    check(who.scope == "session", "usbSession", 403)
+    rows = svc.profiles()
+    version = svc.profiles_revision
+    result = await asyncio.to_thread(
+        _presence, rows, svc.cfg.serial_enabled, svc.cfg.serial_control
+    )
+    who.recheck(svc.db)
+    check(version == svc.profiles_revision, "conflict", 409)
+    return result
+
+
+@router.get("/profiles/{key}/impact")
+async def profile_impact(request: Request, key: str, who: Administrator):
+    return impact.affected(request.app.state.service.db, who.id, key)
 
 
 @router.post("/profiles")

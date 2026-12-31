@@ -10,7 +10,7 @@ import {
 } from '../src/features/machine/travel'
 
 const m = {
-  profile: { width: 70, height: 60, maxFeed: 6000 },
+  profile: { axes: 'XY', width: 70, height: 60, maxFeed: 6000 },
   simulation: false,
   work: [5, 5, 0],
   offset: [10, 20, 0],
@@ -56,6 +56,16 @@ describe('Manual work positioning', () => {
     expect(jogIssue(m, 'X', -15)).toBe('')
     expect(jogIssue(m, 'X', -15.001)).toBe('error.bounds')
     expect(jogIssue(m, 'Y', 35.001)).toBe('error.bounds')
+  })
+  it('checks Z travel and rotation in their own units', () => {
+    const xyz: Machine = { ...m, profile: { ...m.profile, axes: 'XYZ', zTravel: 5 } }
+    expect(jogIssue(xyz, 'Z', 5)).toBe('')
+    expect(jogIssue(xyz, 'Z', 5.01)).toBe('error.bounds')
+    expect(jogIssue(xyz, 'Z', -1)).toBe('error.bounds')
+    const rotary: Machine = { ...m, profile: { ...m.profile, axes: 'XYA' } }
+    expect(jogIssue(rotary, 'A', -360)).toBe('')
+    expect(jogIssue(rotary, 'A', 361)).toBe('error.bounds')
+    expect(jogIssue(rotary, 'Z', 1)).toBe('error.changedState')
   })
   it('uses the live speed cap and expires on stale data', () => {
     expect(plan({ x: 0, y: 0 }, 1500.0001).issue).toBe('error.feed')

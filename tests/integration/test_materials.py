@@ -440,3 +440,63 @@ def test_no_revision_on_generic_preset_and_no_untested_import_claim(client):
     entry.update(status="tested", notes="Imported from another setup")
     (item,) = client.post("/api/materials/import", json={"version": 1, "presets": [entry]}).json()
     assert item["data"]["status"] == "untested"
+
+
+def test_observations_are_private_revision_bound_and_do_not_approve_recipes(client, setup_data):
+    user = another_account(client)
+    sign_in(client, user)
+    saved = client.post("/api/materials", json={**preset("line"), "personal": True}).json()
+    path = "/api/materials/" + saved["id"]
+    url = path + "/tests"
+    obs = {
+        "profile": "simulator",
+        "profileRevision": 1,
+        "revision": 1,
+        "cell": "A3",
+        "note": "Inspect line",
+    }
+    assert client.post(url, json={**obs, "cell": "A11"}).status_code == 422
+    assert client.post(url, json={**obs, "cell": "", "note": ""}).json()["code"] == "testResult"
+    assert client.post(url, json={**obs, "profileRevision": 2}).status_code == 409
+    assert client.post(url, json={**obs, "revision": 2}).status_code == 409
+    assert client.post(url, json={**obs, "job": "a" * 32}).status_code == 404
+    response = client.post(url, json=obs)
+    assert response.is_success, response.text
+    result = client.get(url).json()["items"][0]
+    assert result["simulation"] and result["cell"] == "A3" and result["profileRevision"] == 1
+    assert client.get(path + "/history").json()["current"] == saved
+    assert client.put(path + "?revision=1", json={**saved["data"], "name": "Updated"}).is_success
+    assert client.post(url, json=obs).status_code == 409
+    assert client.get(url).json()["items"][0]["revision"] == 1
+    sign_in(client, setup_data)
+    assert client.get(url).status_code == 404
+    assert client.post(url, json=obs).status_code == 404
+    assert client.delete(url + "/" + result["id"]).status_code == 404
+    sign_in(client, user)
+    assert client.delete(url + "/" + result["id"]).is_success
+    assert client.get(url).json()["items"] == []
+
+
+def test_material_capture_reference_follows_image_retention(client):
+    camera = client.post(
+        "/api/cameras",
+        json={
+            "name": "Test",
+            "provider": "chart",
+            "enabled": True,
+            "fps": 4,
+            "width": 320,
+            "height": 240,
+        },
+    ).json()
+    photo = client.post("/api/cameras/" + camera["id"] + "/snapshot").json()
+    row = client.post("/api/materials", json=preset("line")).json()
+    url = "/api/materials/" + row["id"] + "/tests"
+    body = {"profile": "simulator", "profileRevision": 1, "revision": 1, "capture": photo["id"]}
+    reply = client.post(url, json=body)
+    assert reply.is_success, reply.text
+    assert client.get(url).json()["items"][0]["capture"] == photo["id"]
+    assert client.delete("/api/captures/" + photo["id"]).is_success
+    observation = client.get(url).json()["items"][0]
+    assert observation["hasPhoto"] and observation["capture"] is None
+    assert client.post(url, json=body).status_code == 404

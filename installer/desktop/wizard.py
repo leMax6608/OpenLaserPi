@@ -33,7 +33,20 @@ from .images.recipe import ImageError
 from .network import Failure, Found, Identity, Login
 from .packs import Pack
 from .tunnel import Tunnel
-from .widgets import Worker, button, catalog, choice, edit, field, icon, label, notice, row
+from .widgets import (
+    CheckValue,
+    LocalPath,
+    Worker,
+    button,
+    catalog,
+    choice,
+    edit,
+    field,
+    icon,
+    label,
+    notice,
+    row,
+)
 
 RECOVERY = "https://github.com/leMax6608/OpenLaserPi/blob/main/docs/installation/recovery.md"
 
@@ -136,6 +149,11 @@ class Wizard(QWidget):
         self.error.setMargin(11)
         feedback = QVBoxLayout()
         feedback.setContentsMargins(32, 0, 32, 12)
+        self.destination_hint = label("", "field")
+        self.destination_hint.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.destination_hint.setObjectName("target")
+        self.destination_hint.setMargin(8)
+        feedback.addWidget(self.destination_hint)
         feedback.addWidget(self.error)
         main.addLayout(feedback)
         self.busy = QProgressBar()
@@ -159,6 +177,7 @@ class Wizard(QWidget):
 
     def build_page(self):
         self.card = None
+        self.destination_hint.hide()
         previous = self.viewport_area.takeWidget()
         if previous:
             previous.deleteLater()
@@ -201,6 +220,15 @@ class Wizard(QWidget):
         self.viewport_area.setWidget(self.page)
         self.viewport_area.verticalScrollBar().setValue(0)
         self.page.setFocus()
+
+    def path_view(self, name: str, title: str) -> LocalPath:
+        return LocalPath(name, self.t(title), self.t("copyPath"), self.t("copied"))
+
+    def check_view(self, name: str) -> CheckValue:
+        check = CheckValue(name, self.t("copyHash"), self.t("copied"))
+        self.form.addWidget(check)
+        check.hide()
+        return check
 
     def check(self, name: str, text: str) -> QCheckBox:
         box = QCheckBox()
@@ -385,6 +413,8 @@ class Wizard(QWidget):
         self.build_page()
 
     def find_pi(self):
+        if self.fresh and self.output:
+            self.form.addWidget(label(self.t("cardProgressFind"), "section"))
         self.form.addWidget(label(self.t("network")))
         self.host_field = edit("host", self.hostname)
         self.host_field.setMaxLength(253)
@@ -440,7 +470,8 @@ class Wizard(QWidget):
         notice(self.form, f"{pin.host}   ·   {pin.ip}   ·   {pin.port}", "code")
         self.form.addWidget(label(self.t("compare")))
         notice(self.form, pin.instruction, "code")
-        notice(self.form, pin.kind + "\n" + pin.fingerprint, "code")
+        self.fingerprint = self.check_view("fingerprint")
+        self.fingerprint.show_value(pin.kind, pin.fingerprint)
         self.form.addWidget(label(self.t("keyMatches" if pin.known else "keyNew")))
         self.confirm = self.check("confirm", self.t("verified"))
         self.next_btn.setEnabled(False)
@@ -545,9 +576,7 @@ class Wizard(QWidget):
         self.versions = choice("versions", [])
         self.version_label = field(self.form, self.t("selectRelease"), self.versions)
         self.versions.currentIndexChanged.connect(self.version_selected)
-        self.archive = edit("archive")
-        self.archive.setReadOnly(True)
-        self.archive.setAccessibleName(self.t("filename"))
+        self.archive = self.path_view("archive", "filename")
         self.choose_archive = button(self.t("selectArchive"), "selectArchive", self.pick_package)
         self.form.addWidget(self.archive)
         self.form.addWidget(self.choose_archive)
@@ -556,7 +585,7 @@ class Wizard(QWidget):
         self.sha_label = field(self.form, self.t("sha"), self.sha)
         self.verify_button = button(self.t("checkBuild"), "verifyBuild", self.check_build)
         self.form.addWidget(self.verify_button)
-        self.build_info = notice(self.form, "", "code")
+        self.build_info = self.check_view("server")
         self.pack: Pack | None = None
         self.modes = [] if host.arch == "armhf" else ["packOnPi"]
         if host.arch == "armhf":
@@ -572,9 +601,7 @@ class Wizard(QWidget):
         self.offline_name.setAccessibleName(self.t("packName"))
         self.locate_pack = button(self.t("packLookup"), "lookupPack", self.check_pack)
         self.form.addWidget(self.locate_pack)
-        self.zip_path = edit("zip")
-        self.zip_path.setReadOnly(True)
-        self.zip_path.setAccessibleName(self.t("packFilename"))
+        self.zip_path = self.path_view("zip", "packFilename")
         self.zip_pick = button(self.t("packPick"), "pickPack", self.pick_pack)
         self.form.addWidget(self.zip_path)
         self.form.addWidget(self.zip_pick)
@@ -583,7 +610,7 @@ class Wizard(QWidget):
         self.zip_label = field(self.form, self.t("packDigest"), self.zip_sha)
         self.zip_verify = button(self.t("packVerify"), "checkPack", self.check_pack)
         self.form.addWidget(self.zip_verify)
-        self.pack_info = notice(self.form, "", "code")
+        self.pack_info = self.check_view("dependencies")
         self.sudo = edit("sudo", secret=True)
         self.sudo_label = field(self.form, self.t("sudo"), self.sudo)
         self.sudo_label.setVisible(not host.sudo)
@@ -594,19 +621,26 @@ class Wizard(QWidget):
             self.form.addWidget(label(self.t("preserved")))
         self.lan = self.check("lan", self.t("lan"))
         self.lan.setEnabled(not host.managed)
-        self.form.addWidget(label(self.t("lanHelp")))
+        self.access_help = label(self.t("lanHelp"))
+        self.access_help.setVisible(not host.managed)
+        self.form.addWidget(self.access_help)
+        self.lan.toggled.connect(
+            lambda enabled: self.access_help.setText(self.t("lanOpen" if enabled else "lanHelp"))
+        )
         self.usb = self.check("usb", self.t("usbSetup"))
         self.usb_help = label("")
         self.form.addWidget(self.usb_help)
         self.usb.toggled.connect(self.reset_consent)
+        self.downloads = notice(self.form, "", "guide")
+        self.usb.toggled.connect(self.download_plan)
         self.trust = self.check("trust", self.t("trust"))
         self.trust.toggled.connect(self.can_install)
         self.lan.toggled.connect(self.reset_consent)
         self.sha.textChanged.connect(self.invalidate)
-        self.archive.textChanged.connect(self.invalidate)
+        self.archive.changed.connect(self.invalidate)
         self.dependencies.currentIndexChanged.connect(self.runtime_changed)
         self.zip_sha.textChanged.connect(self.invalidate_pack)
-        self.zip_path.textChanged.connect(self.invalidate_pack)
+        self.zip_path.changed.connect(self.invalidate_pack)
         self.source.currentIndexChanged.connect(self.source_changed)
         self.source_changed(0)
 
@@ -657,11 +691,21 @@ class Wizard(QWidget):
         self.pack_info.hide()
         self.reset_consent()
 
+    def download_plan(self):
+        # The source of the server and of Python wheels are independent.
+        # Only the on-Pi mode invokes --install-deps.
+        origin = ("Bundle", "GitHub", "GitHub", "Local")[self.source.currentIndex()]
+        mode = self.mode()
+        plan = self.t("downloads" + origin + "." + mode)
+        if mode == "packOnPi" and self.usb.isChecked():
+            plan += " " + self.t("downloadsAcl")
+        self.downloads.setText(plan)
+
     def runtime_changed(self):
         self.invalidate_pack()
         self.error.hide()
         self.zip_sha.clear()
-        self.zip_path.clear()
+        self.zip_path.choose(None)
         mode = self.mode()
         package = self.package
         self.dependencies.setEnabled(bool(package))
@@ -672,8 +716,7 @@ class Wizard(QWidget):
         self.usb_help.setText(self.t("error." + issue if issue else "usbHelp"))
         available = False
         self.offline_name.hide()
-        self.pack_help.setText(self.t("packOnline"))
-        self.pack_help.setVisible(bool(package))
+        self.pack_help.setVisible(bool(package) and mode != "packOnPi")
         if mode != "packOnPi" and package:
             assert self.session and self.session.host
             try:
@@ -686,6 +729,7 @@ class Wizard(QWidget):
                 available = True
             except Failure as exc:
                 self.pack_help.setText(self.t("error." + exc.code))
+        self.download_plan()
         self.locate_pack.setVisible(available and mode == "packRelease")
         for widget in (self.zip_path, self.zip_pick, self.zip_sha, self.zip_label, self.zip_verify):
             widget.setVisible(available and mode == "packLocal")
@@ -696,7 +740,7 @@ class Wizard(QWidget):
         )
         if selected:
             self.directory = Path(selected).parent
-            self.zip_path.setText(selected)
+            self.zip_path.choose(Path(selected))
             self.zip_sha.clear()
 
     def check_pack(self):
@@ -709,7 +753,10 @@ class Wizard(QWidget):
         if self.mode() == "packRelease":
             self.run(lambda _: Pack.official(package.release, platform), self.selected_pack)
         else:
-            file = Path(self.zip_path.text())
+            file = self.zip_path.path
+            if not file:
+                self.warn("error.packRequired")
+                return
             sha = self.zip_sha.text()
             self.run(lambda _: Pack.local(package.release, platform, file, sha), self.selected_pack)
 
@@ -717,8 +764,7 @@ class Wizard(QWidget):
         self.pack = pack
         self.reset_consent()
         self.error.hide()
-        self.pack_info.setPlainText(f"{pack.size / 1024**2:.2f} MiB   ·   SHA-256\n{pack.digest}")
-        self.pack_info.show()
+        self.pack_info.show_value(f"{pack.size / 1024**2:.2f} MiB   ·   SHA-256", pack.digest)
         # Wait for the text block to wrap at this window width before scrolling.
         QTimer.singleShot(0, self.show_verification)
 
@@ -731,10 +777,9 @@ class Wizard(QWidget):
         self.reset_consent()
         self.error.hide()
         entry = package.release
-        self.build_info.setPlainText(
-            f"{entry.version}   ·   {entry.size / 1024:.1f} KiB\nSHA-256   {entry.sha256}"
+        self.build_info.show_value(
+            f"{entry.version}   ·   {entry.size / 1024:.1f} KiB   ·   SHA-256", entry.sha256
         )
-        self.build_info.show()
         self.runtime_changed()
 
     def find_releases(self):
@@ -763,11 +808,14 @@ class Wizard(QWidget):
         )
         if selected:
             self.directory = Path(selected).parent
-            self.archive.setText(selected)
+            self.archive.choose(Path(selected))
             self.sha.clear()
 
     def check_build(self):
-        file = Path(self.archive.text())
+        file = self.archive.path
+        if not file:
+            self.warn("error.archive")
+            return
         sha = self.sha.text()
         self.invalidate()
         self.run(lambda _: Package.local(file, sha), self.selected)
@@ -840,11 +888,25 @@ class Wizard(QWidget):
         self.form.takeAt(self.form.count() - 1)
         if installed.usb:
             self.form.addWidget(label(self.t("usbReady")))
+        self.tunnel_address = label("", "field", True)
+        self.tunnel_address.hide()
+        self.form.addWidget(self.tunnel_address)
         self.form.addWidget(label(self.t("tunnel")))
         command = f"ssh -N -L 127.0.0.1:8787:127.0.0.1:{installed.port} -p {self.port} {self.username}@{self.hostname}"
         notice(self.form, command, "code")
         if installed.lan:
+            ip = self.session.identity.ip if self.session else ""
+            if network.private(ip) and not ip.startswith("127."):
+                self.access_result = notice(
+                    self.form, self.t("lanResult", url=f"http://{ip}:{installed.port}")
+                )
+            else:
+                self.access_result = notice(self.form, self.t("lanUnknown", port=installed.port))
             self.form.addWidget(label(self.t("direct")))
+        else:
+            self.access_result = notice(
+                self.form, self.t("existingResult" if self.attach else "localResult")
+            )
         self.form.addStretch()
 
     def open_web(self):
@@ -897,6 +959,8 @@ class Wizard(QWidget):
 
     def open_link(self, tunnel: Tunnel):
         self.tunnel = tunnel
+        self.tunnel_address.setText(self.t("activeTunnel", url=tunnel.url))
+        self.tunnel_address.show()
         if not QDesktopServices.openUrl(QUrl(tunnel.url)):
             self.warn("error.tunnel")
 

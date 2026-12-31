@@ -13,8 +13,9 @@ QLabel[role="heading"] { font-size: 25px; font-weight: 650; }
 QLabel[role="text"] { color: #4a606b; }
 QLabel[role="field"] { font-size: 13px; font-weight: 600; }
 QLabel[role="note"] { color: #13564d; background: #e8f6f2; border-radius: 6px; }
+QLabel#target { color: #13564d; background: #e8f6f2; border-radius: 6px; }
 QLabel[role="guide"] { color: #415762; background: #f3f6f7; border-radius: 6px; }
-QPlainTextEdit#code { font-family: Menlo, Consolas, monospace; font-size: 13px; color: #123737; background: #f2f6f7; border-radius: 5px; }
+QLabel[role="fingerprint"], QPlainTextEdit#code { font-family: Menlo, Consolas, monospace; font-size: 13px; color: #123737; background: #f2f6f7; border-radius: 5px; }
 QLabel[role="error"] { color: #972332; background: #ffeff0; border-radius: 6px; }
 QWidget#bottom { border-top: 1px solid #dfe6e9; }
 QPushButton, QLineEdit, QComboBox, QSpinBox {

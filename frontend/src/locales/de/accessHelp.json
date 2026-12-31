@@ -1,0 +1,19 @@
+{
+  "nameOnlyUnavailable": "Bei Anmeldung nur mit Namen ist die direkte USB-Browsersteuerung gesperrt.",
+  "roleReadOnly": "Nur lesen",
+  "roleInfo.monitor": "Kann Werkstatt und Auftragsstatus ansehen. Darf keine Arbeiten ändern, die Maschine übernehmen oder starten.",
+  "roleInfo.operator": "Darf Entwürfe und Vorlagen ändern, Aufträge vormerken und die eingerichtete Maschine bedienen.",
+  "roleInfo.admin": "Darf die Maschine bedienen und Konten, Profile, Integrationen und Sicherungen verwalten.",
+  "rolePanel": "Die direkte Browsersteuerung setzt eine reguläre lokale Anmeldung voraus. Eine ruhende Maschine lässt sich übernehmen. Es steuert jeweils nur eine Sitzung.",
+  "setupDirect": "Verbindungsschritt direkt öffnen",
+  "frameBrowser": "Vorschau im Browser",
+  "frameExample": "Beispielkontur mit {level} % Helligkeit",
+  "openElsewhere": "Der Link öffnet diesen Server. Melde dich dort neu an und speichere das Projekt vorher auf dem Server. Lokale Entwürfe und die aktive USB-Sitzung bleiben in diesem Browser.",
+  "setupWaiting": "Der Server verarbeitet die Ersteinrichtung. Lass diese Seite geöffnet. Deine Anfrage ist bereits gesendet.",
+  "setupRecovering": "Prüfe, ob die Einrichtung auf dem Server abgeschlossen ist …",
+  "setupCheck": "Einrichtungsstand prüfen",
+  "setupUnclear": "Die Antwort ist abgebrochen. Prüfe vor dem erneuten Absenden den Stand auf dem Server.",
+  "error.setupInterrupted": "Die Einrichtung ist noch nicht abgeschlossen. Prüfe die Eingaben und sende sie bei Bedarf erneut ab.",
+  "inlineHelp": "Hilfe zu diesem Fehler",
+  "inlineBack": "Zurück zu meinen Eingaben"
+}

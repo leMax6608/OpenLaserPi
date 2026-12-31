@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReviewWindow } from '../useReviewWindow'
 import { LocalCommand, LocalInstallation, ReviewedInputs, utility } from './LocalInstallation'
+import { PanelHint, PanelIssue, SetupProgress } from './ControlMethod'
 import { ReviewJump } from './ReviewJump'
 import { ReadIssue } from './ReadIssue'
 import { UsbStart } from './UsbStart'
@@ -315,15 +316,9 @@ export function Enrollment({
             <p>{t('usbWaitForKey')}</p>
             <small>{t('usbKeySafety')}</small>
             <UsbStart config={config} reload={close} monitor />
+            <strong>{t('usbSetupChoose')}</strong>
+            <PanelIssue config={config} />
             <div className="row wrap">
-              <Button
-                onClick={() => {
-                  close()
-                  navigate(studio.path)
-                }}
-              >
-                {t('usbOpenStudio')}
-              </Button>
               {config.panelAvailable && (
                 <Button
                   onClick={() => {
@@ -336,6 +331,15 @@ export function Enrollment({
                 </Button>
               )}
               <Button onClick={() => expand(true)}>{t('usbMoreInputs')}</Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  close()
+                  navigate(studio.path)
+                }}
+              >
+                {t('usbOpenStudio')}
+              </Button>
             </div>
           </>
         ) : file ? (
@@ -391,6 +395,7 @@ export function Enrollment({
         ) : (
           <div className="survey-result enroll-review">
             <div className="survey-content stack">
+              <SetupProgress config={config} />
               <details className="enroll-machine">
                 <summary>
                   {m.profile.name} · {m.profile.width ? display(m.profile.width) : '—'} ×{' '}
@@ -535,8 +540,11 @@ export function Enrollment({
                       </Button>
                     )}
                   </div>
+                  <PanelIssue config={config} />
                   {panel ? (
-                    <Notice tone="warning">{t('usbPanelHint')}</Notice>
+                    <Notice tone="warning">
+                      <PanelHint stage="motion" />
+                    </Notice>
                   ) : gpio ? (
                     <>
                       {!reviewedInputs && (

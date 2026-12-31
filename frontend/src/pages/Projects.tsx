@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Copy, Download, Plus, Trash2, Upload, Pencil, PenTool } from 'lucide-react'
+import { Tags, Copy, Download, Plus, Trash2, Upload, Pencil, PenTool } from 'lucide-react'
 import { api, ApiError, post, download } from '../api/http'
+import { ProjectLinks } from '../features/LibraryLinks'
 import { importProject } from '../features/projectFile'
 import type { Entry } from '../api/types'
 import { useApp } from '../components/context'
@@ -48,6 +49,7 @@ export default function Projects() {
   }
   const listing = useProjectList()
   const { rows, reload } = listing
+  const [details, info] = useState<Summary>()
   const [editing, rename] = useState<{ row: Summary; name: string }>()
   const [saving, wait] = useState(false)
   const changed =
@@ -172,6 +174,9 @@ export default function Projects() {
             pick={navigate}
             controls={(r) => (
               <div className="project-actions">
+                <IconButton label={t('projectLinks') + ' · ' + r.name} onClick={() => info(r)}>
+                  <Tags />
+                </IconButton>
                 <IconButton
                   label={t('download') + ' · ' + r.name}
                   onClick={() =>
@@ -222,6 +227,7 @@ export default function Projects() {
           />
         </Panel>
       )}
+      {details && <ProjectLinks row={details} close={() => info(undefined)} reload={reload} />}
       {editing && (
         <Modal
           title={t('projectRename')}

@@ -15,7 +15,8 @@ import {
 import { importProject, projectFile } from '../features/projectFile'
 import { useEffect, useState, useRef } from 'react'
 import { api } from '../api/http'
-import type { Preview } from '../api/types'
+import { useJobReview } from '../features/useJobReview'
+import type { Job, Preview } from '../api/types'
 import { Toolpath } from '../components/Toolpath'
 import { ContinueWork, Recent, useRecent } from '../features/RecentWork'
 import { id } from '../features/studio/model'
@@ -40,10 +41,64 @@ import { useLang } from '../locales'
 import { formatUptime } from '../utils/format'
 import { Metrics } from '../components/Position'
 
-export function HostHealth() {
+interface Overview {
+  queued: number
+  first: Pick<Job, 'id' | 'hash' | 'state' | 'name'> | null
+  quota: number
+  used: number
+}
+
+function useOverview() {
+  const {
+    online,
+    status: { instance, machine, catalogRevision },
+  } = useApp()
+  const key = [instance, catalogRevision, machine.epoch].join('/')
+  const [data, set] = useState<{ key: string; summary: Overview }>()
+  useEffect(() => {
+    if (!online) {
+      set(undefined)
+      return
+    }
+    const controller = new AbortController()
+    void api<Overview>('/me/overview', 'GET', undefined, controller.signal)
+      .then((summary) => {
+        if (!controller.signal.aborted) set({ key, summary })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) set(undefined)
+      })
+    return () => controller.abort()
+  }, [online, key])
+  return online && key === data?.key ? data.summary : undefined
+}
+
+function QueueLink({ overview }: { overview: Overview }) {
+  const { navigate } = useApp()
+  const { t } = useLang()
+  const { ready, prepare, pending } = useJobReview()
+  const job = overview.first
+  if (!job) return null
+  return (
+    <div className="row queue-link">
+      <strong>{t('overviewWaiting', { count: overview.queued })}</strong>
+      <button
+        className="link"
+        disabled={!!pending}
+        onClick={() => (ready ? prepare(job) : navigate('jobs/' + job.id))}
+      >
+        {t(pending ? 'loading' : ready ? 'overviewCheck' : 'overviewView', { name: job.name })}
+      </button>
+    </div>
+  )
+}
+
+export function HostHealth({ overview }: { overview?: Overview }) {
   const {
     status: { host: h },
     online,
+    admin,
+    navigate,
   } = useApp()
   const { t, language, number, bytes } = useLang()
   return (
@@ -65,7 +120,7 @@ export function HostHealth() {
               [
                 ['cpu', h.cpu, Activity],
                 ['ram', h.memory, Box],
-                ['disk', h.disk, HardDrive],
+                ['diskUsed', h.disk, HardDrive],
               ] as const
             ).map(([k, n, Icon]) => (
               <div key={k}>
@@ -82,7 +137,13 @@ export function HostHealth() {
                     aria-label={t(k)}
                     aria-valuetext={number(n, ' %')}
                     className={
-                      k === 'disk' ? (h.lowStorage ? 'critical' : n >= 90 ? 'high' : '') : undefined
+                      k === 'diskUsed'
+                        ? h.lowStorage
+                          ? 'critical'
+                          : n >= 90
+                            ? 'high'
+                            : ''
+                        : undefined
                     }
                   />
                 )}
@@ -108,12 +169,19 @@ export function HostHealth() {
               [
                 <>
                   <HardDrive />
-                  {t('disk')}
+                  {t('hostFree')}
                 </>,
-                bytes(h.free) + ' ' + t('free'),
+                bytes(h.free),
+              ],
+              [
+                t('projectQuota'),
+                overview ? bytes(overview.used) + ' / ' + bytes(overview.quota) : t('unavailable'),
               ],
             ]}
           />
+          <button className="link" onClick={() => navigate(admin ? 'system/storage' : 'files')}>
+            {t(admin ? 'storageOverview' : 'reviewStorage')}
+          </button>
           <StorageWarning />
         </>
       )}
@@ -240,6 +308,10 @@ export default function Dashboard() {
   const { t } = useLang()
   const [layout, setLayout] = useState<Layout>()
   const recent = useRecent(!!layout?.recent)
+  const overview = useOverview()
+  const compact =
+    !!layout?.compactBed && online && !m.job && !m.fault && m.state === 'idle' && !!m.position
+
   const [busy, working] = useState(false)
   const mounted = useRef(false)
   useEffect(() => {
@@ -295,7 +367,16 @@ export default function Dashboard() {
   }, [action])
   const bed = (
     <Panel title={m.profile.name} action={<MachineState />} className="main-bed">
-      {online ? <LiveBed key={m.job?.id} /> : <Bed />}
+      {compact ? (
+        <>
+          <Position />
+          <Metrics />
+        </>
+      ) : online ? (
+        <LiveBed key={m.job?.id} />
+      ) : (
+        <Bed />
+      )}
       <div className="row between">
         <small>
           {t('area')} ·{' '}
@@ -356,6 +437,7 @@ export default function Dashboard() {
           title={t(accepts ? 'fileOpenTask' : 'activeJob')}
           action={accepts ? <small>{t('noJob')}</small> : undefined}
         >
+          {overview?.first && <QueueLink overview={overview} />}
           {accepts ? (
             <>
               <div className={'start-upload' + (drop.over ? ' over' : '')}>
@@ -393,17 +475,19 @@ export default function Dashboard() {
         {!awaitingUsb && (
           <>
             {bed}
-            <Panel title={t('position')}>
-              <Position />
-              <Metrics />
-            </Panel>
+            {!compact && (
+              <Panel title={t('position')}>
+                <Position />
+                <Metrics />
+              </Panel>
+            )}
           </>
         )}
       </div>
       {layout?.camera && <DashboardCamera />}
       {layout?.recent && <Recent {...recent} />}
       {layout?.tools && <HostExtensions />}
-      {layout?.health ? <HostHealth /> : online && <StorageWarning />}
+      {layout?.health ? <HostHealth overview={overview} /> : online && <StorageWarning />}
     </>
   )
 }
@@ -411,14 +495,15 @@ export default function Dashboard() {
 function StorageWarning() {
   const {
     status: { host },
+    admin,
     navigate,
   } = useApp()
   const { t } = useLang()
   return host.lowStorage ? (
     <Notice tone="error">
       {t('lowStorage')}{' '}
-      <button className="link" onClick={() => navigate('files')}>
-        {t('reviewStorage')}
+      <button className="link" onClick={() => navigate(admin ? 'system/storage' : 'files')}>
+        {t(admin ? 'storageOverview' : 'reviewStorage')}
       </button>
     </Notice>
   ) : null

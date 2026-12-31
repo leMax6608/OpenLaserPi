@@ -9,6 +9,17 @@ import { useApp } from '../components/context'
 import { stamp } from '../utils/format'
 import { LocalAddress } from './LocalAddress'
 
+export function RoleInfo({ role, nameOnly }: { role: Role; nameOnly?: boolean }) {
+  const { t } = useLang()
+  return (
+    <div className="role-info" role="status">
+      <strong>{t(role)}</strong>
+      <small>{t('roleInfo.' + role)}</small>
+      {role !== 'monitor' && <small>{t(nameOnly ? 'nameOnlyUnavailable' : 'rolePanel')}</small>}
+    </div>
+  )
+}
+
 interface Session {
   created: number
   expires: number
@@ -277,7 +288,11 @@ export function Sessions({ edit }: { edit: () => void }) {
         </Button>
       }
     >
-      {user.nameOnly && <Notice>{t('nameOnlyActive')}</Notice>}
+      {user.nameOnly && (
+        <Notice>
+          {t('nameOnlyActive')} {t('nameOnlyUnavailable')}
+        </Notice>
+      )}
       <Button onClick={edit}>{t('editAccount', { name: user.name })}</Button>
       {admin && <LocalAddress pair={user.passwordless ? pair : undefined} />}
       {user.passwordless && (
@@ -373,6 +388,7 @@ export function RoleChange({
             ))}
           </select>
         </Field>
+        <RoleInfo role={role} nameOnly={target.nameOnly} />
         {!user.nameOnly && (
           <PasswordField
             label={t(user.passwordless ? 'recoveryKey' : 'currentPassword')}

@@ -232,7 +232,7 @@ export function UsbStart({
           onClick={(event) => void connect(event.currentTarget.value)}
         >
           <PlugZap aria-hidden />
-          {t(busy ? 'connecting' : monitor && needsKey(config) ? 'usbConnectRead' : 'connect')}
+          {t(busy ? 'connecting' : monitor ? 'usbConnectRead' : 'connect')}
         </Button>
         {children}
       </div>

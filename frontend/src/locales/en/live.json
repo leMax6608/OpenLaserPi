@@ -16,5 +16,12 @@
   "overviewDesign": "Edit in Studio",
   "overviewCode": "Preview program",
   "overviewEmptyJobs": "Prepared jobs appear here.",
-  "overviewEmptyFiles": "Files you open or save appear here."
+  "overviewEmptyFiles": "Files you open or save appear here.",
+  "liveLastFrame": "Last live update before the interruption at {time}.",
+  "liveRetry": "Reconnecting to status only. Commands are never replayed.",
+  "liveRestored": "Live data restored.",
+  "liveCheckFault": "Check the fault at the machine. No command was repeated.",
+  "liveCheckJob": "Check the active job and machine in person. No command was repeated.",
+  "liveCheckState": "Check the current position and machine state before any new action. No command was repeated.",
+  "liveDismiss": "Dismiss connection notice"
 }

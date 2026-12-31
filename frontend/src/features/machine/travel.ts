@@ -59,10 +59,17 @@ export function planTravel(m: Machine, online: boolean, point: Target, speed: nu
 
 export type TravelPlan = ReturnType<typeof planTravel>
 
-export function jogIssue(m: Machine, axis: 'X' | 'Y', distance: number) {
-  const index = axis === 'X' ? 0 : 1
+export function jogIssue(m: Machine, axis: string, distance: number) {
+  const index = m.profile.axes.indexOf(axis)
+  if (index < 0 || !m.position || !Number.isFinite(m.position[index])) return 'error.changedState'
+  if (index === 2) {
+    const target = m.position[index] + distance
+    const inside =
+      axis === 'A' ? Math.abs(target) <= 360 : target >= 0 && target <= (m.profile.zTravel ?? 0)
+    return inside ? '' : 'error.bounds'
+  }
   const limit = index ? m.profile.height : m.profile.width
-  if (!m.position || !limit) return 'error.changedState'
+  if (!limit) return 'error.changedState'
   if (!between(m.position[index] + distance, 0, limit)) return 'error.bounds'
   if (m.usb?.steps && Math.abs(distance) * m.usb.steps[index] < 1) return 'error.usbStep'
   return ''

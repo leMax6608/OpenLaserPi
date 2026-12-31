@@ -16,5 +16,12 @@
   "overviewDesign": "Im Studio bearbeiten",
   "overviewCode": "Programm ansehen",
   "overviewEmptyJobs": "Hier erscheinen deine vorbereiteten Aufträge.",
-  "overviewEmptyFiles": "Hier erscheinen deine geöffneten und gespeicherten Dateien."
+  "overviewEmptyFiles": "Hier erscheinen deine geöffneten und gespeicherten Dateien.",
+  "liveLastFrame": "Letzter Live-Stand vor der Unterbrechung am {time}.",
+  "liveRetry": "Der Status wird neu verbunden. Befehle werden nie erneut gesendet.",
+  "liveRestored": "Live-Daten wieder verbunden.",
+  "liveCheckFault": "Störung an der Maschine prüfen. Kein Befehl wurde wiederholt.",
+  "liveCheckJob": "Laufenden Auftrag und Maschine vor Ort prüfen. Kein Befehl wurde wiederholt.",
+  "liveCheckState": "Vor der nächsten Aktion Position und Maschinenzustand prüfen. Kein Befehl wurde wiederholt.",
+  "liveDismiss": "Verbindungshinweis schließen"
 }

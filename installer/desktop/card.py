@@ -13,17 +13,12 @@ from PySide6.QtWidgets import QFileDialog, QProgressBar
 from .image_input import ImageInput
 from .images.prepare import ICON_NAME, MANIFEST_NAME, ImageError, Kit, image_name, prepare
 from .network import Failure
-from .widgets import button, choice, edit, field, label, notice, row
+from .widgets import button, choice, field, label, notice, row
 
 if TYPE_CHECKING:
     from .wizard import Wizard
 
 IMAGER = "https://www.raspberrypi.com/software/"
-
-
-def display_path(path: Path) -> str:
-    home = Path.home()
-    return str(Path("~") / path.relative_to(home)) if path.is_relative_to(home) else str(path)
 
 
 class CardPage:
@@ -44,25 +39,25 @@ class CardPage:
         t = w.t
         base = self.kit.base
         w.title.setText(t("cardTitle"))
+        self.steps = label(t("cardProgressCreate"), "section")
+        w.form.addWidget(self.steps)
         w.form.addWidget(label(t("cardExplain")))
         self.method = choice(
             "systemSource", [t("cardAuto", size=(base.size + 999999) // 1000000), t("cardLocal")]
         )
         field(w.form, t("cardBase", date=base.published), self.method)
-        self.file = edit("osFile")
-        self.file.setAccessibleName(t("cardName"))
-        self.file.setReadOnly(True)
-        self.file.setPlaceholderText(base.url.split("/")[-1])
+        self.file = w.path_view("osFile", "cardName")
+        self.file.entry.setPlaceholderText(base.url.split("/")[-1])
         self.choose = ImageInput(self.pick, self.select)
-        w.form.addLayout(row(self.file, self.choose))
+        w.form.addWidget(self.file)
+        w.form.addWidget(self.choose)
         self.expected = label(t("cardRequired") + "\n" + base.url.split("/")[-1], "text", True)
         w.form.addWidget(self.expected)
         self.method.currentIndexChanged.connect(self.changed)
         default = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
         self.directory = Path(default) if default and Path(default).is_dir() else Path.home()
-        self.destination = edit("imageFolder", display_path(self.directory))
-        self.destination.setReadOnly(True)
-        self.destination.setAccessibleName(t("cardFolder"))
+        self.destination = w.path_view("imageFolder", "cardFolder")
+        self.show_target()
         title = label(t("cardFolder"), "field")
         title.setBuddy(self.destination)
         w.form.addWidget(title)
@@ -78,6 +73,15 @@ class CardPage:
         w.form.addWidget(self.state)
         self.reset()
         self.changed(0)
+
+    def show_target(self):
+        self.destination.choose(self.directory)
+        name = self.directory.name or str(self.directory)
+        if len(name) > 40:
+            name = name[:18] + "…" + name[-18:]
+        self.w.destination_hint.setText(self.w.t("cardDestination", folder=name))
+        self.w.destination_hint.setToolTip(str(self.directory))
+        self.w.destination_hint.show()
 
     def reset(self):
         self.w.next_btn.setText(self.w.t("cardBuild"))
@@ -104,8 +108,7 @@ class CardPage:
         if self.w.task is not None:
             return
         self.source = file
-        self.file.setText(file.name)
-        self.file.setToolTip(display_path(file))
+        self.file.choose(file)
         self.method.setCurrentIndex(1)
         self.changed(1)
 
@@ -115,7 +118,7 @@ class CardPage:
         )
         if folder:
             self.directory = Path(folder)
-            self.destination.setText(display_path(self.directory))
+            self.show_target()
             self.w.error.hide()
 
     def cancel(self):
@@ -179,8 +182,10 @@ class CardPage:
         t = w.t
         manifest, _ = output
         w.title.setText(t("cardReady"))
+        self.steps = label(t("cardProgressReady"), "section")
+        w.form.addWidget(self.steps)
         notice(w.form, t("cardReadyHint"))
-        notice(w.form, display_path(manifest.parent), "code")
+        notice(w.form, str(manifest.parent), "code")
         w.form.addLayout(
             row(
                 button(t("cardLaunch"), "launchImager", self.launch, "primary"),
@@ -224,6 +229,8 @@ class CardPage:
             # Open only this generated manifest. Never pass a device name or write flag.
             if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(repo))):
                 self.w.warn("error.imageLaunch")
+            else:
+                self.steps.setText(self.w.t("cardProgressSent"))
         except OSError:
             self.w.warn("error.imageMissing")
 

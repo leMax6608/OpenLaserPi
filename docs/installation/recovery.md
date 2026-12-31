@@ -12,6 +12,12 @@ Each archive contains the committed database including password hashes, profile 
 
 There are eight ordinary slots and a ninth emergency slot. Creation, upload, verification and restore check available space. Allow at least three times the archive size plus room for a backup of the current data. The embedded database has a 384 MiB limit. The combined archive limit is the configured content quota plus 512 MiB. Keep file size and quota settings large enough for older data.
 
+### Read the backup history
+
+The archive date, last successful check on this server and last completed local restore are separate. A recent upload can contain an old snapshot. For an imported archive without a usable record, verify it to recover its original creation date. A missing restore date means no local restore has been recorded. Verification checks the archive with the current key. It cannot prove that a replacement machine, its permissions or the offline copy of the key will work.
+
+A small local verification receipt is bound to the archive digest and file metadata for the archive and key. If either changes, previous checks can disappear from the list. Removing an archive removes its receipt. A receipt is optional and is never accepted as authorization for a restore. Restore always verifies the archive again.
+
 ## Restore
 
 Before a restore, download a project file for every drawing you need to keep, including edits made since the backup. A restore replaces the server database. An editor that only exists in memory blocks restore, restart, stop and the in-app reload buttons in its own tab. Return to the drawing to protect it. The server cannot see unsaved work on another device or in a different tab.
@@ -27,6 +33,8 @@ The service uses the [cryptography library](https://cryptography.io/en/latest/ha
 ## Updates
 
 **System → Check GitHub** makes an explicit HTTPS request. Stable excludes previews. The preview channel also lists alpha, beta and RC releases. Results are limited to the newest 50 published records returned by GitHub. Versions with missing or malformed server assets are ignored. Review the release page, its author, notes and compatibility before approval. A digest from the [GitHub assets API](https://docs.github.com/en/rest/releases/assets) verifies artifact integrity relative to that account. It does not provide independent publisher authentication or code signing.
+
+Review the current and target versions, newest known archive date, its last check, affected local profiles and USB setup guidance. These hints come from [explicit release metadata](../development/release.md#describe-upgrade-impact). An unknown field means the publisher supplied no usable value. Check the release notes and requirements before proceeding. A new import with an older archive date does not replace the most recent known snapshot in this summary.
 
 On a native managed installation, entering **UPDATE** with your password stages the selected newer release after rechecking the tag, SHA-256, expansion limit, archive entries and internal manifest. It also creates a recovery point. The web service has no sudo privileges. Copy the displayed command into a trusted local shell on the Pi. It follows this structure.
 
@@ -52,7 +60,7 @@ There is one rotating `before` slot and one `rescue` slot, separate from the web
 
 ## Diagnostics
 
-Use **Export diagnostics** to download an allowlisted snapshot including runtime versions, health, storage, machine state and the last 100 event codes. The database audit is bounded to approximately 2,000 events. The service limits journal output and disables request access logs. Inspect any report before sharing. User preferences can be exported under **Settings**. Machine profiles, projects and materials have separate, versioned exports.
+Open the diagnostic preview to see its event categories, range, size and complete JSON. The download uses the same snapshot with runtime versions, health, storage, machine state and up to 100 event codes. For a version question, copy just the application, build, platform, architecture, Python, SQLite and schema fields. Neither action submits a report. The database audit is bounded to approximately 2,000 events. The service limits journal output and disables request access logs. Inspect any report before sharing. User preferences can be exported under **Settings**. Machine profiles, projects and materials have separate, versioned exports.
 
 ## Content storage
 
@@ -61,6 +69,8 @@ Use **Export diagnostics** to download an allowlisted snapshot including runtime
 - **files** counts unique program and asset bytes including files retained only by history.
 - **projects** counts the UTF-8 bytes of each saved editable project.
 - **designs** counts unique immutable Studio design snapshots referenced by files or jobs. Deleting the final reference removes a snapshot. Completed jobs retain their inputs.
+
+At upload time, the estimated headroom for new content uses the smaller of the remaining content quota and disk space after the host reserve. The per-file limit still applies. Deduplication, separate database and backup limits and concurrent writes can change the final result. Check System for the breakdown.
 
 This budget excludes indices, accounts, machine metadata, encrypted backups and camera archives. Database size overlaps the project and snapshot totals. Check free disk space separately. A 320 MiB soft limit on database growth for projects, files, jobs and plugins leaves room for maintenance inside the snapshot limit. File uploads and database growth also reserve at least 32 MiB of free space. These checks cannot protect against unrelated disk use.
 

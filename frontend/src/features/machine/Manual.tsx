@@ -77,8 +77,7 @@ export function Manual({ free, idle, unit, setUnit }: Props) {
   const motion = { speed, angularSpeed: rotary ? angularSpeed : 180 }
   const smallStep = !!m.usb?.steps?.some((steps) => steps * delta < 1)
   const jog = (axis: string, sign: number) => {
-    if (!idle || !ready || ((axis === 'X' || axis === 'Y') && jogIssue(m, axis, sign * delta)))
-      return
+    if (!idle || !ready || jogIssue(m, axis, sign * (axis === 'A' ? angle : delta))) return
     control('jog', { axis, delta: sign * (axis === 'A' ? angle : delta), ...motion })
   }
 
@@ -100,35 +99,42 @@ export function Manual({ free, idle, unit, setUnit }: Props) {
         </div>
       </div>
       <fieldset className="manual" disabled={!idle} onKeyDownCapture={guardActivation}>
-        <div className="jog">
-          {(
-            [
-              ['Y', 1, ArrowUp, 'up'],
-              ['X', -1, ArrowLeft, 'left'],
-              ['X', 1, ArrowRight, 'right'],
-              ['Y', -1, ArrowDown, 'down'],
-            ] as const
-          ).map(([axis, sign, Icon, where]) => {
-            const issue = idle ? jogIssue(m, axis, sign * delta) : ''
-            return (
-              <Button
-                key={where}
-                aria-describedby={description}
-                className={where}
-                disabled={!ready || !!issue}
-                title={issue ? t(issue) : undefined}
-                onClick={() => jog(axis, sign)}
-              >
-                <Icon />
-                {axis}
-                {sign === 1 ? '+' : '−'}
-              </Button>
-            )
-          })}
-          <div className="center" id={description}>
-            <strong className={step.length > 6 ? 'long' : undefined}>{step}</strong>
-            <small>{distanceUnit}</small>
+        <div className="jog-pad">
+          <div className="jog">
+            {(
+              [
+                ['Y', 1, ArrowUp, 'up'],
+                ['X', -1, ArrowLeft, 'left'],
+                ['X', 1, ArrowRight, 'right'],
+                ['Y', -1, ArrowDown, 'down'],
+              ] as const
+            ).map(([axis, sign, Icon, where]) => {
+              const issue = idle ? jogIssue(m, axis, sign * delta) : ''
+              return (
+                <Button
+                  key={where}
+                  aria-describedby={description}
+                  aria-details={idle ? description + axis + sign : undefined}
+                  className={where}
+                  disabled={!ready || !!issue}
+                  title={issue ? t(issue) : undefined}
+                  onClick={() => jog(axis, sign)}
+                >
+                  <Icon />
+                  {axis}
+                  {sign === 1 ? '+' : '−'}
+                </Button>
+              )
+            })}
+            <div className="center" id={description}>
+              <strong className={step.length > 6 ? 'long' : undefined}>{step}</strong>
+              <small>{distanceUnit}</small>
+            </div>
           </div>
+          <strong className="jog-summary">
+            {step} {distanceUnit} ·{' '}
+            {validLinear ? plainNumber(+(speed / factor).toFixed(6), language) : '—'} {unit}
+          </strong>
         </div>
         <div className="jog-settings">
           <label className="jog-step">
@@ -183,21 +189,26 @@ export function Manual({ free, idle, unit, setUnit }: Props) {
             </Field>
           </div>
           {rates.length > 0 && (
-            <div className="jog-distances jog-speeds" role="group" aria-label={t('quickSpeeds')}>
-              {rates.map((rate) => (
-                <Button
-                  key={rate}
-                  aria-pressed={speed === rate}
-                  onClick={() => {
-                    typeSpeed(undefined)
-                    feed(rate)
-                  }}
-                >
-                  {plainNumber(+(rate / factor).toFixed(6), language)}{' '}
-                  <span className="visually-hidden">{unit}</span>
-                </Button>
-              ))}
-            </div>
+            <>
+              <small>
+                {t('jogRateTitle')} · {unit}
+              </small>
+              <div className="jog-distances jog-speeds" role="group" aria-label={t('quickSpeeds')}>
+                {rates.map((rate) => (
+                  <Button
+                    key={rate}
+                    aria-pressed={speed === rate}
+                    onClick={() => {
+                      typeSpeed(undefined)
+                      feed(rate)
+                    }}
+                  >
+                    {plainNumber(+(rate / factor).toFixed(6), language)}{' '}
+                    <span className="visually-hidden">{unit}</span>
+                  </Button>
+                ))}
+              </div>
+            </>
           )}
           {!validLinear && (
             <small role="alert">
@@ -237,13 +248,50 @@ export function Manual({ free, idle, unit, setUnit }: Props) {
           {m.profile.axes.length === 3 && (
             <div className="row">
               {[-1, 1].map((n) => (
-                <Button key={n} disabled={!ready} onClick={() => jog(m.profile.axes[2], n)}>
+                <Button
+                  key={n}
+                  disabled={
+                    !ready || !!jogIssue(m, m.profile.axes[2], n * (rotary ? angle : delta))
+                  }
+                  aria-details={idle ? description + m.profile.axes[2] + n : undefined}
+                  onClick={() => jog(m.profile.axes[2], n)}
+                >
                   {m.profile.axes[2]} {n < 0 ? '−' : '+'}
                 </Button>
               ))}
             </div>
           )}
         </div>
+        {idle && online && m.work && (
+          <div className="jog-targets">
+            <small>{t('jogTargets')}</small>
+            {m.profile.axes.split('').map((axis, index) => {
+              const amount = axis === 'A' ? angle : delta
+              const scale = axis === 'A' ? 1 : length
+              const start = m.work![index]
+              const display = (mm: number) => plainNumber(+(mm / scale).toFixed(6), language)
+              return [-1, 1].map((sign) => {
+                const issue = jogIssue(m, axis, sign * amount)
+                const id = description + axis + sign
+                return (
+                  <div key={id} id={id} className={issue ? 'jog-blocked' : undefined}>
+                    <b>
+                      {axis}
+                      {sign === 1 ? '+' : '−'}
+                    </b>{' '}
+                    {Number.isFinite(start) && (
+                      <span>
+                        {display(start)} → {display(start + sign * amount)}{' '}
+                        {axis === 'A' ? '°' : distanceUnit}
+                      </span>
+                    )}
+                    {issue && <small>{t(issue)}</small>}
+                  </div>
+                )
+              })
+            })}
+          </div>
+        )}
       </fieldset>
       {rotary && <small>{t('rotaryLimit')}</small>}
       {smallStep && idle && <small role="status">{t('jogShort')}</small>}
@@ -256,20 +304,41 @@ export function Manual({ free, idle, unit, setUnit }: Props) {
           step={delta}
         />
         <Button
+          aria-describedby={description + 'home'}
           title={t(m.profile.capabilities.homing ? 'home' : 'unsupportedHome')}
           disabled={!idle || !m.profile.capabilities.homing || !ready}
           onClick={() => control('home', motion)}
         >
           <Home /> {t('home')}
         </Button>
-        <Button disabled={!idle} onClick={() => control('origin')}>
+        <small id={description + 'home'} className="jog-explain">
+          {t(m.profile.capabilities.homing ? 'jogHomeHint' : 'unsupportedHome')}
+        </small>
+        <Button
+          aria-describedby={description + 'origin'}
+          disabled={!idle}
+          onClick={() => control('origin')}
+        >
           <Crosshair />
           {t('origin')}
         </Button>
-        <Button disabled={!idle || !ready} onClick={() => control('return', motion)}>
+        <Button
+          aria-describedby={description + 'return'}
+          disabled={!idle || !ready}
+          onClick={() => control('return', motion)}
+        >
           <LocateFixed />
           {t('return')}
         </Button>
+        <small id={description + 'origin'}>{t('jogOriginHint')}</small>
+        <small id={description + 'return'}>
+          {t('jogReturnHint', {
+            axes: m.profile.axes
+              .split('')
+              .map((axis) => axis + '0')
+              .join(' '),
+          })}
+        </small>
         {m.profile.capabilities.air && (
           <Button
             disabled={!free}

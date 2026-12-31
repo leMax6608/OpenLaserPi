@@ -3,9 +3,8 @@
   "packOnPi": "Auf dem Pi herunterladen",
   "packRelease": "Über diesen Rechner von GitHub übertragen",
   "packLocal": "Lokales Offline-ZIP übertragen",
-  "packOnline": "Der Pi lädt Systempakete und Python-Abhängigkeiten herunter. Dafür braucht er Internetzugang.",
-  "packOffline": "Der Pi verwendet ausschließlich lokale Pakete. Prüfe den SHA-256-Wert unabhängig, bevor du der Datei vertraust.",
-  "packHosted": "Dieser Rechner lädt das passende Paket nach der Freigabe. Der Pi braucht keinen Internetzugang.",
+  "packOffline": "Prüfe das lokale ZIP unabhängig. Die benötigten Systemwerkzeuge müssen auf dem Pi bereits installiert sein.",
+  "packHosted": "Setup sucht das passende Paket auf GitHub. Die benötigten Systemwerkzeuge müssen auf dem Pi bereits installiert sein.",
   "packArm32": "Die experimentelle ARMv7-Installation erfordert ein passendes Offline-Paket.",
   "packLookup": "Diese Version auf GitHub prüfen",
   "packPick": "Offline-ZIP wählen",
@@ -18,5 +17,15 @@
   "error.packPlatform": "Paket und Serverversion, Betriebssystem, Architektur und Python-Version müssen übereinstimmen. Prüfe die Offline-Anleitung.",
   "error.packChecksum": "Das ZIP oder sein SHA-256-Wert hat sich geändert oder ist ungültig. Besorge eine neue vertrauenswürdige Kopie.",
   "error.packRelease": "Für diesen Serverbuild ist kein passendes Paket auf GitHub verfügbar. Prüfe die Version oder wähle ein vertrauenswürdiges lokales ZIP.",
-  "error.prerequisites": "Die Offline-Einrichtung benötigt curl, CPython und python3-venv auf dem Pi. Installiere diese vor der erneuten Verbindung."
+  "error.prerequisites": "Die Offline-Einrichtung benötigt curl, CPython und python3-venv auf dem Pi. Installiere diese vor der erneuten Verbindung.",
+  "downloadsBundle.packOnPi": "Setup überträgt den mitgelieferten Server und der Pi lädt Systempakete und Python-Abhängigkeiten herunter.",
+  "downloadsBundle.packRelease": "Dieser Rechner nutzt den mitgelieferten Server und lädt das Python-Paket von GitHub. Der Pi braucht kein Internet.",
+  "downloadsBundle.packLocal": "Setup überträgt den mitgelieferten Server und das lokale Python-ZIP per SSH. Beide Geräte kommen ohne Internet aus.",
+  "downloadsLocal.packOnPi": "Dieser Rechner überträgt das lokale Serverarchiv und der Pi lädt Systempakete und Python-Abhängigkeiten herunter.",
+  "downloadsLocal.packRelease": "Dieser Rechner nutzt das lokale Serverarchiv und lädt das Python-Paket von GitHub. Der Pi braucht kein Internet.",
+  "downloadsLocal.packLocal": "Dieser Rechner überträgt beide lokalen Archive per SSH. Beide Geräte kommen ohne Internet aus.",
+  "downloadsGitHub.packOnPi": "Dieser Rechner lädt den Server von GitHub und der Pi lädt Systempakete und Python-Abhängigkeiten herunter.",
+  "downloadsGitHub.packRelease": "Dieser Rechner lädt den Server und das Python-Paket von GitHub. Der Pi braucht kein Internet.",
+  "downloadsGitHub.packLocal": "Dieser Rechner lädt den Server von GitHub und überträgt das lokale Python-ZIP. Der Pi braucht kein Internet.",
+  "downloadsAcl": "Für USB installiert der Pi zusätzlich das Paket acl."
 }

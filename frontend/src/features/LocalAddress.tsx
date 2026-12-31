@@ -151,6 +151,7 @@ export function LocalAddress({ pair }: { pair?: () => void }) {
       {visible && (
         <Modal title={t('accessDevice')} close={() => open(false)}>
           <div className="stack local-access">
+            <p>{t('openElsewhere')}</p>
             {online ? (
               <Addresses key={attempt} retry={() => refresh((n) => n + 1)} />
             ) : (

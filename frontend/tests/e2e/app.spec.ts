@@ -270,10 +270,16 @@ test('Overview preferences, missing live frames, reconnect and independent job u
   await expect(button('X+')).toBeDisabled()
   await expect(page.locator('tbody').first()).not.toContainText('0.00')
   await expect(page.getByRole('alert')).toContainText('Live data interrupted')
+  await expect(page.getByRole('alert')).toContainText(
+    /Last live update before the interruption at .*\d+:\d+:\d+/,
+  )
   await page.request.post('/api/machine/inject', { headers, data: { kind: 'alarm' } })
   passing = true
   await expect(page.locator('.top .state')).toHaveText('Alarm', { timeout: 9500 })
   expect(streams).toBeGreaterThan(count)
+  await expect(page.locator('.top')).toContainText('No command was repeated')
+  await button('Dismiss connection notice').click()
+  await expect(page.locator('.top')).not.toContainText('Last live update')
   await expect(button('X+')).toBeDisabled()
 })
 

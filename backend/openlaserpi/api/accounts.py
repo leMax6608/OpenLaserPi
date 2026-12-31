@@ -1,5 +1,6 @@
 import asyncio
 import secrets
+import time
 from typing import Literal
 
 from fastapi import APIRouter, Request, Response
@@ -35,6 +36,7 @@ class EditUser(Login):
 
 
 class Dashboard(Model):
+    compactBed: StrictBool = False
     recent: StrictBool = True
     health: StrictBool = True
     camera: StrictBool = True
@@ -84,6 +86,7 @@ async def first_run(request: Request):
 async def setup(data: Setup, request: Request, response: Response):
     svc = request.app.state.service
     auth = attempt(request)
+    started = time.perf_counter()
     check(not auth.ready(), "configured", 409)
     if remote(request):
         check(
@@ -97,6 +100,7 @@ async def setup(data: Setup, request: Request, response: Response):
     hashed, recovery = await auth.enroll(
         data.password, data.passwordless, name_only=data.nameOnly, request=request
     )
+    enrolled = time.perf_counter()
     with auth.db.atomic():
         check(not auth.ready(), "configured", 409)
         key = auth.add(data, hashed, "admin", data.language, data.theme)
@@ -111,6 +115,10 @@ async def setup(data: Setup, request: Request, response: Response):
         result = auth.session(response, key)
     auth.setup_key.unlink(missing_ok=True)
     svc.machine.select(pid)
+    response.headers["Server-Timing"] = (
+        f"setup-account;dur={(enrolled - started) * 1000:.1f}, "
+        f"setup-save;dur={(time.perf_counter() - enrolled) * 1000:.1f}"
+    )
     return {**result, **({"recoveryKey": recovery} if recovery else {})}
 
 
@@ -182,6 +190,22 @@ async def preferences(data: Preferences, who: Reader, request: Request):
 async def dashboard(who: Reader, request: Request):
     check(who.scope == "session", "forbidden", 403)
     return Dashboard.model_validate(request.app.state.service.db.setting("dashboard/" + who.id, {}))
+
+
+@router.get("/me/overview")
+async def overview(who: Reader, request: Request):
+    """Keep waiting work independent of the optional recent history panel."""
+    check(who.scope == "session", "forbidden", 403)
+    svc = request.app.state.service
+    db = svc.db
+    return {
+        "queued": db.get("SELECT count(*) n FROM jobs WHERE state='queued'")["n"],
+        "first": db.one(
+            "SELECT id,name,hash,state FROM jobs WHERE state='queued' ORDER BY created,rowid LIMIT 1"
+        ),
+        "quota": svc.cfg.quota,
+        "used": sum(db.usage().values()),
+    }
 
 
 @router.get("/me/recent")

@@ -16,6 +16,7 @@ export function useJobReview() {
   const {
     action,
     canOperate,
+    setReviewSummary,
     navigate,
     online,
     status: { machine, instance },
@@ -33,6 +34,7 @@ export function useJobReview() {
     const origin = { instance, epoch: machine.epoch }
     const current = beginReview()
     if (!current()) return
+    setReviewSummary(undefined)
     lock.current = true
     setPending(original.id)
     void action(async () => {

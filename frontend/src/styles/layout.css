@@ -325,6 +325,22 @@
 .top-row > .icon {
   display: none;
 }
+.sidebar nav[data-below] + .account {
+  position: relative;
+}
+.sidebar nav[data-below] + .account::before {
+  content: '⌄';
+  position: absolute;
+  inset: auto 0 100%;
+  color: var(--accent-strong);
+  background: linear-gradient(transparent, var(--surface) 75%);
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+  line-height: 1;
+  height: 22px;
+}
 .sidebar nav {
   flex: 1;
   overflow: auto;
@@ -683,6 +699,11 @@
     --top: 57px;
   }
   .machine-name {
+    font-size: 0.83rem;
+    max-width: min(22vw, 125px);
+    min-width: 42px;
+  }
+  .machine-name > svg {
     display: none;
   }
   .top-row {
@@ -1358,4 +1379,25 @@ dialog > .surface-status {
 }
 .upload-issues li {
   padding-block: 2px;
+}
+
+.queue-link {
+  padding: 8px 10px;
+  background: var(--active);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.queue-link > .link {
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+}
+
+.upload-space {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.upload-space strong {
+  font-size: 0.94rem;
 }

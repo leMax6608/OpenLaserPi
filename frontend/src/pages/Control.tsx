@@ -121,8 +121,16 @@ export default function Control() {
                     value={query}
                     onChange={(e) => choose(e.target.value)}
                   >
-                    {['?', '$I', '$$', '$G', '$#'].map((q) => (
-                      <option key={q}>{q}</option>
+                    {[
+                      ['?', 'queryState'],
+                      ['$I', 'queryInfo'],
+                      ['$$', 'querySettings'],
+                      ['$G', 'queryModes'],
+                      ['$#', 'queryOffsets'],
+                    ].map(([q, label]) => (
+                      <option key={q} value={q}>
+                        {q} · {t(label)}
+                      </option>
                     ))}
                   </select>
                   <Button

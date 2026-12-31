@@ -248,3 +248,59 @@ def test_enforce_profile_storage_budget(client, monkeypatch):
     attempt = client.post("/api/profiles", json=known[0]["data"])
     assert attempt.json()["code"] == "limit"
     assert client.get("/api/profiles").json() == known
+
+
+@pytest.mark.usefixtures("example_profiles")
+def test_profile_presence_has_no_serial_access_or_new_machine_review(client, monkeypatch):
+    from openlaserpi.api import machine
+
+    path, draft = new(client)
+    key = path.split("/")[-1]
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("No USB access permitted")
+
+    monkeypatch.setattr("serial.Serial.open", forbidden)
+    fixture = {"path": draft["port"], "device": "/dev/ttyUSB0", "usb": "1:2:1-1.1"}
+    monkeypatch.setattr(machine, "ports", lambda: [fixture])
+    before = client.get("/api/status").json()["machine"]
+    result = machine._presence(client.portal.call(client.app.state.service.profiles), True, False)
+    assert result[key] == {"port": "detected", "stage": None, "revision": 1, "enabled": False}
+    assert fixture["device"] not in str(result) and fixture["path"] not in str(result)
+    monkeypatch.setattr(machine, "ports", forbidden)
+    assert client.get("/api/profiles/presence").json()[key]["port"] == "unknown"
+    assert client.get("/api/status").json()["machine"]["epoch"] == before["epoch"]
+
+
+def test_profile_impact_skips_hidden_presets_and_keeps_job_revision(client, setup_data):
+    user = {"name": "ImpactReader", "password": secrets.token_urlsafe(18)}
+    assert client.post("/api/users", json={**user, "role": "operator"}).is_success
+    assert client.post("/api/login", json=user).is_success
+    sample = {
+        "version": 1,
+        "category": "Test",
+        "name": "My private sheet",
+        "thickness": 2,
+        "settings": {"profileId": "simulator", "speed": 400, "power": 0, "operation": "line"},
+    }
+    hidden = client.post("/api/materials", json={**sample, "personal": True}).json()
+    path = "/api/profiles/simulator/impact"
+    assert client.get(path).status_code == 403
+    assert client.post(
+        "/api/login", json={k: setup_data[k] for k in ("name", "password")}
+    ).is_success
+    shared = client.post("/api/materials", json={**sample, "name": "Shared"}).json()
+    file = client.post(
+        "/api/files", files={"file": ("part.nc", b"G21 G90\nG1 X1 Y2 F600\n")}
+    ).json()
+    job = client.post("/api/jobs", json={"file": file["id"]}).json()
+    response = client.get(path)
+    assert (
+        response.is_success
+        and hidden["id"] not in response.text
+        and hidden["name"] not in response.text
+    )
+    data = response.json()
+    assert shared["id"] in [r["id"] for r in data["materials"]]
+    assert data["jobs"][0]["id"] == job["id"] and data["jobs"][0]["profileRevision"] == 1
+    assert client.get("/api/profiles/absent/impact").status_code == 404

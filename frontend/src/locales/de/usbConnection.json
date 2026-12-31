@@ -36,7 +36,7 @@
   "usbKeyReplace": "Tastatur oder Anschluss gewechselt?",
   "usbLocalKeyTest": "Drücke bei der Aufforderung am Pi kurz F8 auf der zugeordneten Tastatur und lass die Taste los. Diese Prüfung startet keine Bewegung.",
   "error.usbLocalInput": "Für die Steuerung fehlt eine lokale Bestätigung am Pi.",
-  "usbKeySafety": "Ein Ein-/Ausschalter meldet dem Pi keinen Zustand. Für die Steuerung müssen ein unabhängiger Not-Aus, Schutzvorrichtungen und eine lokale Freigabe vor Ort geprüft sein.",
+  "usbKeySafety": "Ein Ein-/Ausschalter meldet dem Pi keinen Zustand. Vor der Einrichtung der Steuerung unabhängigen Not-Aus und Schutzvorrichtungen vor Ort prüfen.",
   "usbWaitForKey": "Du kannst per USB die Position und Einstellungen lesen und im Studio Projekte vorbereiten. Dafür brauchst du keine Tastatur am Pi.",
   "usbMonitorSetupHint": "Motoren und Laser stromlos lassen. Zur Einrichtung wird die Leseverbindung beendet."
 }

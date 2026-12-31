@@ -1,3 +1,5 @@
+import { ErrorHelp } from '../../components/ErrorHelp'
+import { PanelHint, SetupProgress } from './ControlMethod'
 import { useMonitor } from './Monitor'
 import { Inspection } from '../Inspection'
 import { QuickCheck } from './QuickCheck'
@@ -115,6 +117,8 @@ function Active() {
   } = useApp()
   const { t, number } = useLang()
   const usb = m.usb!
+  const xyz = (values: number[]) =>
+    values.map((n, i) => 'XYZ'[i] + ' ' + number(n, '', 3)).join(' · ') + ' mm'
   const reference = m.state === 'unreferenced'
   const fixture = usb.reference === 'fixture'
   const levels = usb.levels
@@ -151,10 +155,7 @@ function Active() {
               items={[
                 [t('mode'), t(usb.stage === 'laser' ? 'usbLaser' : 'usbMotion')],
                 [t('usbController'), usb.controller || '—'],
-                [
-                  t('machinePosition'),
-                  usb.raw ? usb.raw.map((n) => number(n, '', 3)).join(' · ') + ' mm' : '—',
-                ],
+                [t('machinePosition'), usb.raw ? xyz(usb.raw) : '—'],
                 [
                   t('usbInput'),
                   t(
@@ -167,6 +168,19 @@ function Active() {
                 ],
               ]}
             />
+            {usb.raw && !reference && m.position && m.work && (
+              <details>
+                <summary>{t('usbCoordinateFrames')}</summary>
+                <p>{t('usbCoordinateHelp')}</p>
+                <KeyValue
+                  items={[
+                    [t('machinePosition'), xyz(usb.raw)],
+                    [t('usbBedPosition'), xyz(m.position)],
+                    [t('workPosition'), xyz(m.work)],
+                  ]}
+                />
+              </details>
+            )}
             {levels ? (
               <div className="row">
                 {(
@@ -185,7 +199,13 @@ function Active() {
                 ))}
               </div>
             ) : (
-              <small>{t(usb.method === 'panel' ? 'usbPanelHint' : 'usbNoSensing')}</small>
+              <small>
+                {usb.method === 'panel' ? (
+                  <PanelHint stage={usb.stage} owner={usb.owned} />
+                ) : (
+                  t('usbNoSensing')
+                )}
+              </small>
             )}
             {!usb.owned && canOperate && <Notice tone="info">{t('usbOtherOwner')}</Notice>}
             {reference && usb.owned && (
@@ -293,7 +313,14 @@ export function UsbPanel() {
     ) : (
       <Button
         title={portProblem ? t(portProblem) : t('usbSetupHelp')}
-        disabled={!check || m.inspection || loading || incomplete || !!portProblem}
+        disabled={
+          !check ||
+          m.inspection ||
+          loading ||
+          incomplete ||
+          !!portProblem ||
+          config.issue === 'legacyPanel'
+        }
         onClick={() => open('setup')}
       >
         <SlidersHorizontal />
@@ -357,8 +384,17 @@ export function UsbPanel() {
                         </div>
                       )}
                       {config.issue && config.issue !== 'physicalLocked' && (
-                        <Notice>{t('error.' + config.issue)}</Notice>
+                        <Notice>
+                          {t('error.' + config.issue)}
+                          <ErrorHelp fallback="guideUsb" />
+                        </Notice>
                       )}
+                      {config.issue === 'legacyPanel' && admin && (
+                        <LocalCommand
+                          value={utility + (language === 'de' ? ' --de remove' : ' remove')}
+                        />
+                      )}
+                      {config.stage && !dialog && <SetupProgress config={config} />}
                       {!dialog && (
                         <UsbStart
                           key={config.installation ?? config.generation}
@@ -371,14 +407,11 @@ export function UsbPanel() {
                       )}
                       {config.stage && (
                         <small>
-                          {t(
-                            config.method === 'panel'
-                              ? 'usbPanelHint'
-                              : config.stage === 'laser'
-                                ? 'usbLaserReview'
-                                : config.tested
-                                  ? 'usbReviewed'
-                                  : 'usbCheckMotion',
+                          {config.method === 'panel' && <PanelHint stage={config.stage} />}
+                          {config.stage === 'motion' ? (
+                            <span> {t(config.tested ? 'usbReviewed' : 'usbCheckMotion')}</span>
+                          ) : (
+                            config.method !== 'panel' && t('usbLaserReview')
                           )}
                         </small>
                       )}
@@ -431,6 +464,7 @@ export function UsbPanel() {
             <Notice tone="warning" alert>
               <div className="row wrap">
                 {t('usbConfigFailed')} {describe(failure, t)}
+                <ErrorHelp fallback="guideUsb" />
                 <Button disabled={!check || m.inspection} onClick={() => reload()}>
                   <RefreshCw /> {t('retry')}
                 </Button>

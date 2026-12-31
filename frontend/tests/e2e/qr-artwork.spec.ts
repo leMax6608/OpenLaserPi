@@ -308,6 +308,9 @@ test('The action row fits the remaining width with a gutter and wider lettering'
     }
     for (const width of [320, 350, 351, 365, 366, 375, 400, 415, 456, 475, 510, 540, 640, 760]) {
       await page.setViewportSize({ width, height: 780 })
+      // Wait for the responsive menu to pick up the media-query change.
+      // Saved projects have an additional labelled command outside the menu.
+      await expect(commands).toHaveCount(saved && width > 530 ? 5 : 4)
       const { tops, clipped } = await actions.evaluate((row) => {
         const btns = [...row.querySelectorAll<HTMLElement>(':scope > .btn:not(.icon)')]
         const edge = row.getBoundingClientRect().right
@@ -321,6 +324,49 @@ test('The action row fits the remaining width with a gutter and wider lettering'
       })
       const label = String(width) + (saved ? ' saved' : ' empty')
       expect.soft(new Set(tops).size, label).toBe(1)
+      expect.soft(clipped, label).toBeFalsy()
+    }
+  }
+})
+
+test('File commands and preflight stay together at desktop widths with a saved design', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  await page.goto('/#/workspace/new')
+  const actions = page.locator('.studio-actions')
+  const primary = actions.locator('.studio-dry .primary')
+  await expect(primary).toBeVisible()
+  await page.addStyleTag({
+    content: '.studio-actions {margin-inline-end:18px} .studio-actions .btn {letter-spacing:.01em}',
+  })
+  await page.evaluate(() => document.fonts.ready)
+  for (const saved of [false, true]) {
+    if (saved) {
+      await page.getByRole('button', { name: 'Rechteck', exact: true }).click()
+      await page.getByRole('button', { name: 'Projekt speichern', exact: true }).click()
+      await expect(actions.locator('.save-project-copy')).toBeVisible()
+      await expect(primary).toHaveAccessibleDescription('Nur Fahrbewegungen')
+    }
+    for (const width of [1024, 1136, 1200, 1230, 1280, 1312, 1366, 1440, 1512, 1570, 1680]) {
+      await page.setViewportSize({ width, height: 800 })
+      const { count, delta, clipped } = await actions.evaluate((row) => {
+        const buttons = [
+          ...row.querySelectorAll<HTMLElement>('.btn:not(.icon):not(.ghost)'),
+        ].filter((btn) => !!btn.clientHeight)
+        const centers = buttons.map((btn) => {
+          const box = btn.getBoundingClientRect()
+          return box.y + box.height / 2
+        })
+        return {
+          count: buttons.length,
+          delta: Math.max(...centers) - Math.min(...centers),
+          clipped: buttons.some((btn) => btn.scrollWidth > btn.clientWidth + 1),
+        }
+      })
+      const label = String(width) + (saved ? ' saved' : ' new')
+      expect.soft(count, label).toBe(saved ? 7 : 6)
+      expect.soft(delta, label).toBeLessThanOrEqual(3)
       expect.soft(clipped, label).toBeFalsy()
     }
   }

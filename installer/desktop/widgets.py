@@ -6,9 +6,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, QThread, Signal
 from PySide6.QtGui import QIcon, QResizeEvent, QTextOption
 from PySide6.QtWidgets import (
+    QApplication,
     QBoxLayout,
     QComboBox,
     QHBoxLayout,
@@ -124,6 +125,110 @@ def row(*items: QWidget) -> QHBoxLayout:
     for widget in items:
         group.addWidget(widget)
     return group
+
+
+class LocalPath(QWidget):
+    """Keep long file names readable while retaining the exact selected path."""
+
+    changed = Signal()
+
+    def __init__(self, name: str, title: str, copy: str, copied: str):
+        super().__init__()
+        self.path: Path | None = None
+        self.entry = edit(name)
+        self.entry.setReadOnly(True)
+        self.entry.setMaxLength(32767)
+        self.entry.installEventFilter(self)
+        self.entry.setAccessibleName(title)
+        self.copy_text = copy
+        self.copied = copied
+        self.copy_button = button(copy, name + "Copy", self.copy_path)
+        self.copy_button.setAccessibleName(copy + " · " + title)
+        self.copy_button.setEnabled(False)
+        layout = row(self.entry, self.copy_button)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setStretch(0, 1)
+        self.setLayout(layout)
+        self.setFocusProxy(self.entry)
+
+    def choose(self, path: Path | None):
+        self.path = path
+        full = str(path) if path else ""
+        self.copy_button.setEnabled(bool(path))
+        self.copy_button.setText(self.copy_text)
+        self.entry.setToolTip(full)
+        self.entry.setAccessibleDescription(full)
+        self.refresh()
+        self.changed.emit()
+
+    def refresh(self):
+        path = self.path
+        name = (path.name or str(path)) if path else ""
+        text = self.entry.fontMetrics().elidedText(
+            name, Qt.TextElideMode.ElideMiddle, max(32, self.entry.width() - 38)
+        )
+        self.entry.setText(str(path) if path and self.entry.hasFocus() else text)
+        self.entry.setCursorPosition(0)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if watched is self.entry and event.type() in (QEvent.Type.FocusIn, QEvent.Type.FocusOut):
+            self.refresh()
+        return super().eventFilter(watched, event)
+
+    def resizeEvent(self, event: QResizeEvent):
+        super().resizeEvent(event)
+        self.refresh()
+
+    def copy_path(self):
+        if self.path:
+            QApplication.clipboard().setText(str(self.path))
+            self.copy_button.setText(self.copied)
+
+
+def grouped_value(value: str) -> str:
+    prefix, separator, code = value.partition(":")
+    if not separator:
+        code = value
+    parts = [code[offset : offset + 4] for offset in range(0, len(code), 4)]
+    split = (len(parts) + 1) // 2
+    if len(parts) <= 8:
+        return (prefix + ": " if separator else "") + " ".join(parts)
+    left = prefix + ": " if separator else ""
+    return left + " ".join(parts[:split]) + "\n" + " " * len(left) + " ".join(parts[split:])
+
+
+class CheckValue(QWidget):
+    """Group a fingerprint visually. Only copy the original ungrouped value."""
+
+    def __init__(self, name: str, copy: str, copied: str):
+        super().__init__()
+        self.value = ""
+        self.copy_text = copy
+        self.copied = copied
+        self.caption = label("", "field")
+        self.copy_button = button(copy, name + "Copy", self.copy_value)
+        self.view = label("", "fingerprint")
+        self.view.setMargin(10)
+        group = QVBoxLayout(self)
+        group.setSpacing(6)
+        group.setContentsMargins(0, 0, 0, 0)
+        header = row(self.caption, self.copy_button)
+        header.setStretch(0, 1)
+        group.addLayout(header)
+        group.addWidget(self.view)
+
+    def show_value(self, caption: str, value: str):
+        self.value = value
+        self.caption.setText(caption)
+        self.view.setText(grouped_value(value))
+        self.view.setAccessibleName(value)
+        self.copy_button.setText(self.copy_text)
+        self.copy_button.setAccessibleName(self.copy_text + " · " + caption)
+        self.show()
+
+    def copy_value(self):
+        QApplication.clipboard().setText(self.value)
+        self.copy_button.setText(self.copied)
 
 
 class CodeView(QPlainTextEdit):

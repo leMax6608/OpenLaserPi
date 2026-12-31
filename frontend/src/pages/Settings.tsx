@@ -17,8 +17,8 @@ import {
   Panel,
   ThemeSelect,
 } from '../components/ui'
-import type { Token, User, Language, Theme } from '../api/types'
-import { Sessions, RoleChange, EditAccount } from '../features/Access'
+import type { Token, User, Language, Theme, Role } from '../api/types'
+import { Sessions, RoleChange, EditAccount, RoleInfo } from '../features/Access'
 import { stamp } from '../utils/format'
 
 export default function Settings() {
@@ -34,7 +34,7 @@ export default function Settings() {
   const [name, setName] = useState('')
   const [days, setDays] = useState(30)
   const [scope, setScope] = useState('read')
-  const [role, setRole] = useState('monitor')
+  const [role, setRole] = useState<Role>('monitor')
   const [device, chooseDevice] = useState(false)
   const [password, setPassword] = useState('')
   useEffect(() => {
@@ -94,13 +94,37 @@ export default function Settings() {
               >
                 {t('save')}
               </Button>
-              {admin && <Button onClick={() => navigate('profiles')}>{t('profiles')}</Button>}
               {admin && (
                 <Button onClick={() => navigate('connections/profile-camera-mqtt')}>
                   {t('connectionsSetup')}
                 </Button>
               )}
             </div>
+            {admin && (
+              <nav className="connection-shortcuts" aria-label={t('setupDirect')}>
+                {(['profile', 'camera', 'mqtt', 'summary'] as const).map((step) => (
+                  <button
+                    type="button"
+                    className="link"
+                    key={step}
+                    onClick={() => navigate('connections/' + step)}
+                  >
+                    {t(
+                      step === 'summary'
+                        ? 'setupReview'
+                        : step === 'camera'
+                          ? 'cameras'
+                          : step === 'mqtt'
+                            ? 'mqtt'
+                            : 'profile',
+                    )}
+                  </button>
+                ))}
+                <Button variant="ghost" onClick={() => navigate('profiles')}>
+                  {t('profiles')}
+                </Button>
+              </nav>
+            )}
             <details>
               <summary>
                 {t('import')} / {t('export')}
@@ -138,7 +162,36 @@ export default function Settings() {
               </div>
             </details>
           </Panel>
-          <Panel title={t('frameStudio')}>
+          <Panel title={t('frameBrowser')}>
+            <svg
+              className="frame-example"
+              viewBox="0 0 280 60"
+              role="img"
+              aria-label={t('frameExample', { level })}
+            >
+              <path
+                d="M12 12 H268 V48 H12Z"
+                stroke="var(--border)"
+                strokeWidth="1"
+                strokeDasharray="4 4"
+                fill="none"
+              />
+              <path
+                d="M12 12 H268 V48 H12Z"
+                stroke={level > 0 ? 'var(--cut)' : 'var(--accent-strong)'}
+                strokeWidth={2 + level / 25}
+                opacity={0.85 + level * 0.0015}
+                fill="none"
+              />
+              <path
+                d="M18 22 V18 H22 M258 18 H262 V22 M262 38 V42 H258 M22 42 H18 V38"
+                fill="none"
+                stroke="var(--muted)"
+              />
+              <text x="140" y="35" textAnchor="middle" fill="var(--text)" fontSize="13">
+                {level} %
+              </text>
+            </svg>
             <Field label={t('frameLevel') + ' · ' + level + ' %'}>
               <input
                 type="range"
@@ -175,7 +228,10 @@ export default function Settings() {
                     <div className="grow">
                       <b>{u.name}</b>
                       <small>
-                        {t(u.role)}
+                        <span className={u.role === 'monitor' ? 'read-access' : undefined}>
+                          {t(u.role)}
+                          {u.role === 'monitor' && ' · ' + t('roleReadOnly')}
+                        </span>
                         {u.nameOnly && ' · ' + t('nameOnly')}
                       </small>
                     </div>
@@ -277,7 +333,7 @@ export default function Settings() {
               {modal === 'users' ? (
                 <>
                   <Field label={t('role')}>
-                    <select value={role} onChange={(e) => setRole(e.target.value)}>
+                    <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
                       {['monitor', 'operator', 'admin'].map((r) => (
                         <option key={r} value={r}>
                           {t(r)}
@@ -285,6 +341,7 @@ export default function Settings() {
                       ))}
                     </select>
                   </Field>
+                  <RoleInfo role={role} nameOnly={device} />
                   <NameOnlyChoice
                     checked={device}
                     change={(v) => {

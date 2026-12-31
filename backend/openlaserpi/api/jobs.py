@@ -12,8 +12,9 @@ from openlaserpi.background import finish
 from openlaserpi.core import Model, check, search_key
 from openlaserpi.database.store import now
 from openlaserpi.gcode.model import Context, Resolution
-from openlaserpi.jobs.catalog import ACTIVE, STATS, Search, board
-from openlaserpi.jobs.library import VISIBLE, safe_name
+from openlaserpi.jobs import moves
+from openlaserpi.jobs.catalog import ACTIVE, STATS, Search, board, comparison
+from openlaserpi.jobs.library import UPLOAD_RESERVE, VISIBLE, safe_name
 from openlaserpi.jobs.processes import settings_page
 from openlaserpi.jobs.review import ExportReview, measured_sheet
 from openlaserpi.jobs.scheduler import COLUMNS, evaluate
@@ -120,6 +121,7 @@ async def files(
         "usage": svc.library.usage(),
         "quota": svc.cfg.quota,
         "maxFile": svc.cfg.max_file,
+        "uploadReserve": UPLOAD_RESERVE,
     }
 
 
@@ -170,6 +172,18 @@ async def upload(request: Request, who: Operator, collision: Literal["reject", "
         return await svc.library.add(name, folder, file.file, who, keep=collision == "keep")
 
 
+@router.post("/files/move/check")
+async def check_move(request: Request, who: Operator, data: moves.Move):
+    svc = request.app.state.service
+    svc.auth.limits.charge("files.move:" + who.id, 120)
+    return list(moves.plan(svc.db, data))
+
+
+@router.post("/files/move/apply")
+async def apply_move(request: Request, who: Operator, data: moves.Move):
+    return {"moved": moves.apply(request.app.state.service.db, data, who.id)}
+
+
 @router.put("/files/{key}")
 async def change(request: Request, who: Operator, key: str, data: Change):
     svc = request.app.state.service
@@ -216,6 +230,52 @@ async def source(
     who.recheck(svc.db)
     verify()
     return result
+
+
+@router.get("/files/{key}/uses")
+async def file_uses(request: Request, who: Reader, key: str, offset: int = 0):
+    check(0 <= offset < 2**31, "invalid")
+    svc = request.app.state.service
+    source, design = svc.library.origin(key)
+    saved = None
+    if project := source.get("projectId"):
+        saved = svc.db.one(
+            "SELECT id,name,revision,olp_digest(data) AS digest FROM records WHERE kind='projects' AND id=?",
+            project,
+        )
+        if saved:
+            saved["same"] = (
+                saved.pop("digest") == source.get("projectDigest", design)
+                and source.get("projectRevision") == saved["revision"]
+            )
+    items = svc.db.all(
+        """SELECT id,name,state,created,json_extract(metadata,'$.fileRevision') revision
+        FROM jobs WHERE file_id=? ORDER BY created DESC,rowid DESC LIMIT 26 OFFSET ?""",
+        key,
+        offset,
+    )
+    return {
+        "saved": saved,
+        "archive": bool(design),
+        "name": source.get("project"),
+        "revision": source.get("projectRevision"),
+        "items": items[:25],
+        "more": len(items) > 25,
+    }
+
+
+@router.get("/files/{key}/design")
+async def file_design(request: Request, who: Reader, key: str):
+    library = request.app.state.service.library
+    _, design = library.origin(key)
+    check(design, "notFound", 404)
+    return Response(
+        library.design(design),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="design-{design[:12]}.openlaserpi.json"'
+        },
+    )
 
 
 @router.get("/files/{key}/download")
@@ -300,6 +360,16 @@ async def queue(request: Request, who: Operator, data: Queue):
 async def detail(request: Request, who: Reader, key: str, includeDesign: bool = True):
     svc = request.app.state.service
     record = svc.jobs.job(key)
+    if record.get("file_id"):
+        record["currentFile"] = svc.db.one(
+            "SELECT name,revision FROM files WHERE id=? AND hash=?",
+            record["file_id"],
+            record["hash"],
+        )
+    if saved := record["metadata"].get("source", {}).get("projectId"):
+        record["currentProject"] = svc.db.one(
+            "SELECT id,name,revision FROM records WHERE kind='projects' AND id=?", saved
+        )
     if includeDesign and record["design_hash"]:
         async with svc.worker:
             body = svc.library.design(record["design_hash"])
@@ -310,6 +380,21 @@ async def detail(request: Request, who: Reader, key: str, includeDesign: bool = 
 
             return await asyncio.to_thread(expand)
     return record
+
+
+@router.get("/jobs/{key}/comparison")
+async def compare_history(request: Request, who: Reader, key: str):
+    svc = request.app.state.service
+    svc.auth.limits.charge("job-comparison:" + who.id, 100)
+    async with svc.worker:
+        who.recheck(svc.db)
+        data = await finish(
+            asyncio.to_thread(
+                comparison, svc.db.root / "state.sqlite", key, svc.cfg.simulation_rate
+            )
+        )
+    who.recheck(svc.db)
+    return data
 
 
 @router.get("/jobs/{key}/design")

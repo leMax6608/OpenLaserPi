@@ -1,9 +1,10 @@
 import { Activity, Unplug, ListChecks, FilePenLine, SlidersHorizontal } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, post, ApiError } from '../../api/http'
 import { useApp } from '../../components/context'
 import { Button, KeyValue, Modal, Notice } from '../../components/ui'
 import { useLang } from '../../locales'
+import { PanelIssue } from './ControlMethod'
 import { Findings } from './Findings'
 import { useInputCheck, type SetupInfo } from './useUsbSetup'
 import { Enrollment } from './Enrollment'
@@ -96,7 +97,7 @@ function MonitorSession({
   prepare: (panel?: boolean) => Promise<void>
 }) {
   const {
-    status: { machine: m },
+    status: { machine: m, instance },
     online,
     navigate,
     studio,
@@ -108,10 +109,33 @@ function MonitorSession({
   const [details, display] = useState<Survey>()
   const [issue, fail] = useState<unknown>()
   const link = m.monitor
+  const [methods, showMethods] = useState<SetupInfo>()
+  const inspectMethods = !!(admin && online && link?.owner && link.recent && !link.enrolled)
+  useEffect(() => {
+    if (!inspectMethods) return
+    const controller = new AbortController()
+    const signal = controller.signal
+    void api<SetupInfo>('/machine/usb/configuration', 'GET', undefined, signal)
+      .then((info) => {
+        if (
+          !signal.aborted &&
+          info.epoch === m.epoch &&
+          info.instance === instance &&
+          info.profileId === m.profileId
+        )
+          showMethods(info)
+      })
+      .catch(() => {
+        if (!signal.aborted) showMethods(undefined)
+      })
+    return () => controller.abort()
+  }, [inspectMethods, instance, m.epoch, m.profileId])
+
   const waitingForKey = issue instanceof ApiError && issue.code === 'usbLocalInput'
   useInputCheck(
     waitingForKey && !!link?.recent && !!link.owner && online && m.connected && !link.stopping,
     (info) => {
+      showMethods(info)
       if (info.keys.length) fail(undefined)
     },
     fail,
@@ -238,9 +262,6 @@ function MonitorSession({
                 <strong>{t('usbSwitchOnly')}</strong>
                 <p>{t('usbWaitForKey')}</p>
                 <small>{t('usbKeySafety')}</small>
-                <Button disabled={busy} onClick={() => void configure(true)}>
-                  {t('usbPanel')}
-                </Button>
               </div>
             ) : (
               issue != null && (
@@ -250,8 +271,14 @@ function MonitorSession({
                 </>
               )
             ))}
+          {canPrepare && <PanelIssue config={methods} />}
           {admin && (
             <div className="row wrap usb-monitor-actions">
+              {canPrepare && methods?.panelAvailable && (
+                <Button disabled={busy} onClick={() => void configure(true)}>
+                  {t('usbPanel')}
+                </Button>
+              )}
               {(waitingForKey || link.enrolled) && (
                 <Button onClick={() => navigate(studio.path)}>{t('usbOpenStudio')}</Button>
               )}

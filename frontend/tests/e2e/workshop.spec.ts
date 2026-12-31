@@ -196,6 +196,10 @@ test('Check four independent camera points, manual correction and German phone r
   expect(data.marks).toHaveLength(4)
   expect(data.maximum).toBeCloseTo(5)
   expect(data.frameTime).toBeGreaterThan(0)
+  expect(data.cameraId).toBe(id)
+  expect(data.checkedAt).toBeGreaterThanOrEqual(data.frameTime)
+  await expect(modal.locator('.offsets-map circle')).toHaveCount(9)
+  await expect(modal.locator('.offset-max')).toHaveCount(1)
   expect(data).not.toHaveProperty('ticket')
   expect(data).not.toHaveProperty('source')
   await btn('Punkte bearbeiten').click()
@@ -256,4 +260,80 @@ test('An already visible Studio overlay never substitutes a reconfigured source'
   await expect(picker).toHaveCount(0)
   await expect(overlay).toHaveCount(0)
   await other.close()
+})
+
+test('View a test chart without saving and explicitly opt in to a simulated source', async ({
+  page,
+}) => {
+  await signed(page)
+  await page.goto('/#/cameras')
+  await page.getByRole('button', { name: 'Try a test image' }).click()
+  const modal = page.getByRole('dialog')
+  await expect(modal.getByRole('img')).toBeVisible()
+  await expect
+    .poll(() => modal.getByRole('img').evaluate((node) => (node as HTMLImageElement).naturalWidth))
+    .toBe(640)
+  expect(await (await page.request.get('/api/cameras')).json()).toEqual([])
+  await modal.getByRole('button', { name: 'Set up simulated camera' }).click()
+  await modal.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.camera-view img')).toBeVisible()
+  await expect(page.getByText(/Test image · /)).toBeVisible()
+  await scan(page)
+})
+
+test('Broker topics copy independently and a connection check does not save settings', async ({
+  page,
+}) => {
+  await signed(page, 'de')
+  await page.setViewportSize({ width: 820, height: 920 })
+  // Isolate both reads and writes from the system clipboard in every engine.
+  await page.addInitScript(() => {
+    let copied = ''
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value: string) => {
+          copied = value
+        },
+        readText: async () => copied,
+      },
+    })
+  })
+  const requests: string[] = []
+  await page.route('**/api/integrations/mqtt/check', async (r) => {
+    requests.push(r.request().method())
+    await r.fulfill({ json: { network: 'ok', tls: 'ok', login: 'rejected' } })
+  })
+  await page.goto('/#/integrations')
+  const topics = page.locator('.broker-topic')
+  await expect(topics).toHaveCount(5)
+  const row = topics.filter({ hasText: 'Statusthema' })
+  await row.getByRole('button').click()
+  await expect(row.getByText('Kopiert · Statusthema')).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    await row.locator('code').textContent(),
+  )
+  await page.locator('input[placeholder="mqtt.local"]').fill('fixture.invalid')
+  await page.getByRole('textbox', { name: 'Benutzername' }).fill('tester')
+  await page.locator('input[type=password]').fill(randomBytes(15).toString('hex'))
+  await page.getByRole('button', { name: 'Verbindung prüfen' }).click()
+  await expect(page.locator('.broker-results')).toContainText('Vom Broker abgelehnt')
+  expect(requests).toEqual(['POST'])
+  expect((await (await page.request.get('/api/integrations/mqtt')).json()).config.host).toBe('')
+  await scan(page)
+  await shot(page, 'mqtt-check')
+  await page.locator('input[placeholder="mqtt.local"]').fill('replacement.invalid')
+  await expect(page.locator('.broker-results')).toHaveCount(0)
+})
+
+test('LightBurn entry explains native projects before accepting a program', async ({ page }) => {
+  await signed(page)
+  await page.goto('/#/files')
+  await page.getByRole('button', { name: 'Exchange with LightBurn' }).click()
+  const modal = page.getByRole('dialog')
+  await expect(modal).toContainText('.lbrn2')
+  const selection = page.waitForEvent('filechooser')
+  await modal.getByRole('button', { name: 'Choose exported G-code' }).click()
+  await (await selection).setFiles('../examples/outline.gcode')
+  await expect(modal.getByRole('heading', { name: 'outline.gcode' })).toBeVisible()
+  expect((await (await page.request.get('/api/jobs')).json()).items).toHaveLength(0)
 })

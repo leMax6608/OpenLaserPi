@@ -141,7 +141,7 @@ export function VersionHistory<T extends { name: string }>({
                 {stamp(current.updated, language)}
               </small>
             </div>
-            <p>{note}</p>
+            <div>{note}</div>
             {stale && <Notice tone="warning">{conflict}</Notice>}
             {!prior ? (
               <Notice>{t('profileNoRecord')}</Notice>

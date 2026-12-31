@@ -17,7 +17,9 @@ def test_http_and_websocket_snapshots_share_one_sequence(client):
 def test_preferences_are_scoped_and_do_not_hide_critical_status(client, setup_data):
     url = "/api/me/dashboard"
     layout = client.get(url).json()
-    assert set(layout) == {"health", "recent", "tools", "camera"}
+    assert set(layout) == {"health", "recent", "tools", "camera", "compactBed"}
+    assert not layout["compactBed"]
+    assert client.put(url, json={**layout, "compactBed": True}).json()["compactBed"]
     assert client.put(url, json={**layout, "state": False}).status_code == 422
     assert client.put(url, json={**layout, "recent": False}).status_code == 200
     assert not client.get(url).json()["recent"]
@@ -44,9 +46,16 @@ def test_health_omits_unsampled_cpu_and_reads_interval_off_loop(tmp_path, monkey
 
 
 def test_queue_and_history_use_independent_windows(client):
+    overview = "/api/me/overview"
+    empty = client.get(overview).json()
+    assert empty["queued"] == 0 and empty["first"] is None
     f = client.post("/api/files", files={"file": ("a.gc", b"G21 G90\nG0 X0 Y0\nM5\n")}).json()
     job = client.post("/api/jobs", json={"file": f["id"]}).json()
     assert client.get("/api/jobs?view=queue").json()["items"][0]["id"] == job["id"]
+    now = client.get(overview).json()
+    assert now["used"] == f["size"] and now["quota"] > now["used"]
+    assert now["queued"] == 1 and now["first"]["id"] == job["id"]
+    assert set(now["first"]) == {"id", "name", "hash", "state"}
     assert client.get("/api/jobs?view=history").json()["items"] == []
     assert client.get("/api/jobs?offset=" + str(2**100)).status_code == 400
     assert client.get("/api/files?limit=0").status_code == 422

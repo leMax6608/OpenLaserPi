@@ -9,15 +9,25 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageDraw
-from pydantic import Field, StrictBool
+from pydantic import Field, StrictBool, StrictInt
 
 from openlaserpi.api import intake
 from openlaserpi.authentication.service import Operator, Reader
 from openlaserpi.background import finish
-from openlaserpi.core import PACKAGE, ROOT, Model, check, compact_json, digest, uid
+from openlaserpi.core import (
+    PACKAGE,
+    ROOT,
+    Model,
+    Problem,
+    check,
+    compact_json,
+    digest,
+    search_key,
+    uid,
+)
 from openlaserpi.database.revisions import Restore
 from openlaserpi.jobs.scheduler import evaluate
-from openlaserpi.materials import library
+from openlaserpi.materials import library, observations
 from openlaserpi.materials.schema import Collection, Process, Recipe
 from openlaserpi.projects.compiler import Compiler, pattern, processed_image
 from openlaserpi.projects.paths import label_outlines, text_paths
@@ -56,8 +66,21 @@ class Review(Model):
     program: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class LabelsEdit(Model):
+    version: StrictInt = Field(ge=0, le=2147483647)
+    revision: StrictInt = Field(ge=1, le=2147483647)
+    pinned: StrictBool
+    tags: list[Annotated[str, Field(min_length=1, max_length=48)]] = Field(max_length=12)
+
+
+class SavedProject(Model):
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    revision: StrictInt = Field(ge=1, le=2147483647)
+
+
 class Build(Model):
     project: Project
+    saved: SavedProject | None = None
     reuse: StrictBool = False
     review: Review | None = None
     material: str = Field(default="", max_length=100)
@@ -94,6 +117,30 @@ async def import_recipes(request: Request, who: Operator, data: Collection):
         if recipe.status == "tested":
             recipe.status = "untested"
     return library.add(request.app.state.service.db, who.id, data.presets)
+
+
+@router.get("/materials/{key}/tests")
+async def material_tests(request: Request, who: Reader, key: str, offset: int = 0):
+    svc: Service = request.app.state.service
+    return observations.journal(svc.db, who.id, key, svc.machine.key, svc.machine.revision, offset)
+
+
+@router.post("/materials/{key}/tests")
+async def material_result(
+    request: Request, who: Operator, key: str, data: observations.Observation
+):
+    svc: Service = request.app.state.service
+    check(
+        (data.profile, data.profileRevision) == (svc.machine.key, svc.machine.revision),
+        "profileRecheck",
+        409,
+    )
+    return observations.record(svc.db, who.id, key, data)
+
+
+@router.delete("/materials/{key}/tests/{identifier}")
+async def forget_material_result(request: Request, who: Operator, key: str, identifier: str):
+    return observations.forget(request.app.state.service.db, who.id, key, identifier)
 
 
 @router.get("/materials/{key}/history")
@@ -174,6 +221,52 @@ async def project_thumbnail(request: Request, who: Reader, key: str, revision: i
         current = svc.db.get("SELECT revision FROM records WHERE kind='projects' AND id=?", key)
         check(current["revision"] == revision, "conflict", 409)
         return response
+
+
+@router.put("/projects/{key}/labels")
+async def label_project(request: Request, who: Operator, key: str, data: LabelsEdit):
+    svc: Service = request.app.state.service
+    db = svc.db
+    check(
+        all(tag.isprintable() and "," not in tag for tag in data.tags)
+        and len({search_key(tag) for tag in data.tags}) == len(data.tags),
+        "projectTags",
+    )
+    with db.atomic():
+        row = db.get(
+            """SELECT r.revision,coalesce(l.version,0) version FROM records r
+             LEFT JOIN project_labels l ON l.project_id=r.id WHERE kind='projects' AND id=?""",
+            key,
+        )
+        check((row["revision"], row["version"]) == (data.revision, data.version), "conflict", 409)
+        tags = compact_json(data.tags)
+        db.reserve(len(tags))
+        db.execute(
+            """INSERT INTO project_labels VALUES(?,?,?,?)
+            ON CONFLICT(project_id) DO UPDATE SET version=excluded.version,tags=excluded.tags,pinned=excluded.pinned""",
+            key,
+            data.version + 1,
+            tags,
+            int(data.pinned),
+        )
+        db.audit(who.id, "project.labels", key)
+    svc.projects.invalidate()
+    return {"version": data.version + 1}
+
+
+@router.get("/projects/{key}/programs")
+async def programs(request: Request, who: Reader, key: str, offset: int = 0):
+    db = request.app.state.service.db
+    check(0 <= offset <= 5000, "invalid")
+    db.get("SELECT 1 FROM records WHERE kind='projects' AND id=?", key)
+    items = db.all(
+        """SELECT id,name,folder,revision,created,json_extract(source,'$.projectRevision') projectRevision
+                    FROM files WHERE json_extract(source,'$.projectId')=?
+                    ORDER BY created DESC,rowid DESC LIMIT 26 OFFSET ?""",
+        key,
+        offset,
+    )
+    return {"items": items[:25], "more": len(items) > 25}
 
 
 @router.get("/projects/{key}")
@@ -432,18 +525,47 @@ async def generate(request: Request, who: Operator, data: Build):
         "material": data.material,
         "project": data.project.name,
     }
+    saved = data.saved
+
+    def validate() -> None:
+        attempt.current(svc)
+        if saved:
+            latest = svc.db.get(
+                "SELECT revision FROM records WHERE kind='projects' AND id=?", saved.id
+            )
+            check(latest["revision"] == saved.revision, "conflict", 409)
+
+    def verify_saved(body: str) -> str:
+        # Legacy defaults may serialize as 0 in a record and 0.0 after a
+        # browser round trip. Compare typed content, keeping both original
+        # digests intact: the saved row and the exact reviewed design.
+        try:
+            original = Project.model_validate_json(body)
+        except ValueError as exc:
+            raise Problem("integrity") from exc
+        check(original == data.project, "conflict", 409)
+        return digest(body)
+
     if data.project.sheet:
         source["sheet"] = data.project.sheet.model_dump()
     filename = data.project.name[:60] + "-" + uid()[:8] + ".gcode"
     async with svc.worker:
         attempt.current(svc)
+        if saved:
+            row = svc.db.get(
+                "SELECT revision,data FROM records WHERE kind='projects' AND id=?", saved.id
+            )
+            check(row["revision"] == saved.revision, "conflict", 409)
+            stamp = await finish(asyncio.to_thread(verify_saved, row["data"]))
+            source.update(projectId=saved.id, projectRevision=saved.revision, projectDigest=stamp)
+            validate()
         file = await svc.library.add(
             filename,
             "",
             io.BytesIO(payload),
             who,
             source,
-            lambda: attempt.current(svc),
+            validate,
             reviewed=(data.review.program, data.review.design)
             if data.reuse and data.review
             else None,

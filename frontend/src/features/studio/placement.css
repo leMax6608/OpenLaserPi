@@ -196,3 +196,24 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.place-preview svg .place-offcut {
+  fill: var(--accent);
+  fill-opacity: 0.12;
+  stroke: var(--accent-strong);
+  stroke-dasharray: 3 5;
+}
+.offcut-summary {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  background: var(--panel);
+  border-radius: 6px;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.offcut-summary ol {
+  margin: 0;
+  padding-left: 1.6em;
+}

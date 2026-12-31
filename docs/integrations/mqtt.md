@@ -7,6 +7,12 @@ This optional publisher starts disabled. An administrator can configure it in **
 3. Check **Connected** and the displayed device ID. In Home Assistant look for an OpenLaserPi device under the MQTT integration. State fields include an explicit simulation flag. There are no command entities. A missing physical measurement remains unavailable.
 4. To remove entities, disable discovery or the connection while still able to reach the broker. The service tries to clear its retained discovery message. Clean up any orphaned discovery topic in the broker if it was offline.
 
+## Check a draft
+
+Choose **Test connection** to try the host, TLS settings and credentials currently in the form. This contacts the broker. A separate clean-session client attempts one login and disconnects without subscribing, publishing or replacing the saved publisher. The result separates network, TLS and login status. A failed earlier step can leave later steps unconfirmed. Saved credentials are usable only for the matching connection. Unencrypted login still requires explicit consent.
+
+A successful login says nothing about publish permissions, delivery or Home Assistant discovery. Save separately to use new settings. Copy the displayed topics for the saved connection when configuring a consumer. Review any unsaved changes before troubleshooting a prefix mismatch.
+
 ## Wire contract
 
 The Paho client uses MQTT 3.1.1 with a clean session and bounded in-flight and queued messages. The configuration is in SQLite. The password file lives at `private/mqtt.json` with mode 0600. The API never returns it. Restrict local access to the data directory and secure system backups containing it. The device identifier is generated once. Avoid running two clones with the same identifier at the same time.

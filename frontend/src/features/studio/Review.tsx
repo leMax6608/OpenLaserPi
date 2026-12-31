@@ -1,3 +1,4 @@
+import { ErrorHelp } from '../../components/ErrorHelp'
 import { frameBrightness } from '../../utils/preferences'
 import { useEffect, useState } from 'react'
 import { useReviewWindow } from '../useReviewWindow'
@@ -17,13 +18,22 @@ import { effective, operationName, pwmTarget } from './model'
 import { ProgramSource } from '../path/ProgramSource'
 import { CutSequence } from './CutSequence'
 
-import { defaultMaterial, inspectDesign, queueProgram, saveProgram, type StudioReport } from './job'
+import {
+  defaultMaterial,
+  inspectDesign,
+  queueProgram,
+  saveProgram,
+  type StudioReport,
+  type SavedSource,
+} from './job'
 
 export function Review({
   project,
   close,
   framing,
+  saved,
 }: {
+  saved?: SavedSource
   project: Design
   close: () => void
   framing: boolean
@@ -98,7 +108,8 @@ export function Review({
       (error.status === 0 || error.status === 409 || error.status === 429 || error.status >= 500))
   const recovery = (
     <Notice tone="error" alert>
-      <span>{error ? describe(error, t) : t('changedPreview')}</span>{' '}
+      <span>{error ? describe(error, t) : t('changedPreview')}</span>
+      <ErrorHelp error={error} fallback="guideOrigins" />{' '}
       {sameTarget &&
         retryable &&
         (ready ? (
@@ -152,7 +163,7 @@ export function Review({
     await action(async () => {
       let asset = file
       if (!asset) {
-        const result = await saveProgram(project, material, preview, reuse)
+        const result = await saveProgram(project, material, preview, reuse, saved)
         if (!current()) return
         asset = result.file
         store(asset)
@@ -207,6 +218,7 @@ export function Review({
                 profile={origin.profile}
                 live={!changed}
                 highlight={selected}
+                sequence={framing ? undefined : preview.cutSequence}
                 source={file ? { kind: 'files', record: file } : undefined}
               />
               {!framing && preview.cutSequence?.length ? (
@@ -214,6 +226,7 @@ export function Review({
                   project={origin.project}
                   steps={preview.cutSequence}
                   index={cutIndex}
+                  disabled={changed || busy}
                   choose={choose}
                   sampled={
                     !!selected &&

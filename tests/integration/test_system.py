@@ -247,3 +247,95 @@ def test_scopes_and_maintenance(client, role):
     assert client.post(BACKUPS).status_code == 403
     assert client.post(BACKUPS + "/import", content=b"x").status_code == 403
     assert client.delete(key).status_code == 403
+
+
+def test_verification_follows_this_archive_and_local_key(client, tmp_path, setup_data):
+    path, info = backup(client)
+
+    def current():
+        return next(item for item in client.get(BACKUPS).json() if item["id"] == info["id"])
+
+    assert "verifiedAt" not in current()
+    report = client.post(path + "/inspect").json()
+    checked = current()
+    assert checked["verifiedAt"] >= report["created"] == checked["archiveCreated"]
+    assert "restoredAt" not in checked
+    source = tmp_path / "backups" / (info["id"] + ".olpb")
+    receipt = source.with_suffix(".verification.json")
+    assert receipt.stat().st_mode & 0o777 == 0o600
+    receipt.write_text("{")
+    assert "verifiedAt" not in current()
+    assert client.post(path + "/restore", json=proof(info, setup_data)).is_success
+    sign_in(client, setup_data)
+    success = current()
+    assert success["restoredAt"] >= checked["verifiedAt"]
+    assert client.post(path + "/inspect").is_success
+    assert current()["restoredAt"] == success["restoredAt"]
+    raw = client.get(path).content
+    imported = client.post(BACKUPS + "/import", content=raw).json()
+    assert imported["archiveCreated"] == report["created"]
+    assert imported["verifiedAt"] >= checked["verifiedAt"]
+    assert "restoredAt" not in imported
+    source.write_bytes(raw[:-6])
+    assert "verifiedAt" not in current()
+    assert "restoredAt" not in current()
+    assert not client.post(path + "/inspect").is_success
+    assert client.delete(path).is_success
+    assert not receipt.exists()
+    (tmp_path / "private" / "recovery.key").unlink()
+    assert all("verifiedAt" not in item for item in client.get(BACKUPS).json())
+
+
+def test_workshop_restore_preserves_labels_observations_and_program_links(client, setup_data):
+    sample = client.get("/api/studio/example").json()
+    design = client.post("/api/projects", json=sample).json()
+    projects = "/api/projects/" + design["id"]
+    labels = {"version": 0, "revision": 1, "tags": ["Series 004", "Dübel"], "pinned": True}
+    assert client.put(projects + "/labels", json=labels).is_success
+    build = client.post(
+        "/api/studio/generate",
+        json={"project": sample, "saved": {"id": design["id"], "revision": 1}},
+    ).json()["file"]
+    job = client.post("/api/jobs", json={"file": build["id"]}).json()
+    material = client.post(
+        "/api/materials",
+        json={
+            "name": "Test series",
+            "personal": True,
+            "version": 1,
+            "category": "Wood",
+            "thickness": 4,
+            "settings": {"operation": "cut", "speed": 400, "power": 0, "profileId": "simulator"},
+        },
+    ).json()
+    tests = "/api/materials/" + material["id"] + "/tests"
+    chart = client.post(
+        "/api/cameras", json={"name": "Test", "provider": "chart", "enabled": True}
+    ).json()
+    capture = client.post("/api/cameras/" + chart["id"] + "/snapshot").json()
+    entry = {
+        "profile": "simulator",
+        "profileRevision": 1,
+        "revision": 1,
+        "note": "Different grain",
+        "cell": "J10",
+        "capture": capture["id"],
+    }
+    assert client.post(tests, json=entry).is_success
+    saved = client.get(tests).json()
+    path, info = backup(client)
+    assert client.post(path + "/inspect").is_success
+    assert client.delete("/api/captures/" + capture["id"]).is_success
+    assert client.get(tests).json()["items"][0]["capture"] is None
+    assert client.delete("/api/studio/projects/" + design["id"] + "?revision=1").is_success
+    assert not client.get("/api/projects").json()
+    assert client.post(path + "/restore", json=proof(info, setup_data)).is_success
+    sign_in(client, setup_data)
+    (row,) = client.get("/api/projects").json()
+    assert row["pinned"] and row["tags"] == labels["tags"] and row["labelVersion"] == 1
+    assert client.get(projects + "/programs").json()["items"][0]["id"] == build["id"]
+    uses = client.get("/api/files/" + build["id"] + "/uses").json()
+    assert uses["saved"]["same"] and uses["items"][0]["id"] == job["id"]
+    assert client.get(tests).json() == saved
+    assert client.get("/api/captures/" + capture["id"]).is_success
+    assert client.get("/api/status").json()["machine"]["state"] == "idle"

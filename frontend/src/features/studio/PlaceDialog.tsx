@@ -17,7 +17,9 @@ import { useApp } from '../../components/context'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { useLang } from '../../locales'
 import { readNumber } from '../../utils/numbers'
-import { type Design, id, round } from './model'
+import { estimateOffcuts } from './offcuts'
+import { OffcutSummary } from './OffcutSummary'
+import { bounds, type Design, id, round } from './model'
 import { localPath, objectTransform } from './drawing'
 import { fitsMachine } from './target'
 import { canPlace, drawingArea } from './workArea'
@@ -158,6 +160,17 @@ export function PlaceDialog({
     Math.abs(plan.dy) < 1e-8 &&
     sameSheet(project.sheet, resultSheet)
   const render = (value: number) => decimal(round(value / scale))
+  const offcuts = useMemo(
+    () =>
+      stock && valid && !plan.issue
+        ? estimateOffcuts(
+            plan.inside,
+            [...others, ...plan.moved].map((shape) => bounds([shape])),
+            series ? gap : 0,
+          )
+        : undefined,
+    [stock, valid, plan, others, series, gap],
+  )
   const zoomSheet = stock && valid
   const target = zoomSheet ? plan.target : bed
   const stage = rect(target)
@@ -181,6 +194,11 @@ export function PlaceDialog({
                 <>
                   {stock && <rect className="place-sheet" {...rect(plan.target)} />}
                   {margin > 0 && <rect className="place-inset" {...rect(plan.inside)} />}
+                  {offcuts?.pieces.map((piece, i) => (
+                    <rect className="place-offcut" key={i} {...rect(piece)}>
+                      <title>{t('offcutPiece', { n: i + 1 })}</title>
+                    </rect>
+                  ))}
                   {others.map((o) => (
                     <path
                       key={o.id}
@@ -317,6 +335,7 @@ export function PlaceDialog({
           ) : (
             project.sheet && <Notice>{t('sheetRemoved')}</Notice>
           )}
+          {offcuts && <OffcutSummary data={offcuts} unit={project.unit} />}
           <div className="place-options">
             <div
               role="group"

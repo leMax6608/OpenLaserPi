@@ -1,3 +1,4 @@
+import { ProfileImpact } from './machine/ProfileImpact'
 import { useState } from 'react'
 import { Download, History } from 'lucide-react'
 import { jsonFile } from '../api/http'
@@ -68,7 +69,12 @@ export function ProfileHistory(props: HistoryProps) {
       {...props}
       kind="profiles"
       title={t('profileVersions')}
-      note={t('profileHistoryNote')}
+      note={
+        <>
+          {t('profileHistoryNote')}
+          <ProfileImpact id={props.id} revision={props.revision} />
+        </>
+      }
       conflict={t('profileChanged')}
       downloadLabel={t('profilePastDownload')}
       blocked={() => (machine.profileId === props.id ? t('error.inUse') : undefined)}

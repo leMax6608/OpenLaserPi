@@ -1,0 +1,12 @@
+{
+  "jogRateTitle": "Quick speeds",
+  "jogTargets": "Work coordinates · current → requested position",
+  "jogHomeHint": "Homing moves the axes to establish the machine reference.",
+  "jogOriginHint": "Set the current position as work zero without moving.",
+  "jogReturnHint": "Move to work zero at {axes}.",
+  "queryState": "Read current status",
+  "queryInfo": "Read firmware information",
+  "querySettings": "Read controller settings",
+  "queryModes": "Read active G-code modes",
+  "queryOffsets": "Read coordinate offsets"
+}

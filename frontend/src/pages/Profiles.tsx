@@ -1,4 +1,5 @@
 import { copiedName } from '../features/studio/projectList'
+import { ProfileReviewList, useProfilePresence } from '../features/machine/ProfileImpact'
 import { EditProfile } from '../features/machine/EditProfile'
 import { selectProfile, canRevise, updateProfile } from '../features/machine/profileActions'
 import { canSelect } from '../features/machine/profileDraft'
@@ -43,6 +44,8 @@ export default function Profiles() {
     action,
     navigate,
   } = useApp()
+  const [review, check] = useState<string>()
+  const [changed, changedProfile] = useState<string>()
   const [versions, compare] = useState<string>()
   const [log, openLog] = useState<{ id: string; start: Observation }>()
   const [simulation, plan] = useState<Entry<Profile>>()
@@ -57,6 +60,16 @@ export default function Profiles() {
   const { items, changing, error, refresh } = useProfileList()
   const list = items ?? []
   const matches = matchProfiles(list, search)
+  const physical = list.some((row) => row.data.protocol !== 'simulator')
+  const presence = useProfilePresence(physical)
+  const selectedReview = list.find((row) => row.id === review)
+  const revised = list.find((row) => row.id === changed)
+  const report = (
+    <div className="row firmware-entry">
+      <FirmwareReport profiles={list} />
+      <small>{t('reportIntro')}</small>
+    </div>
+  )
   const save = (data: Profile) =>
     action(async () => {
       const row = draft?.row
@@ -94,12 +107,36 @@ export default function Profiles() {
                 })
               }
             />
-
-            <FirmwareReport profiles={list} />
           </>
         )}
       </Header>
+      {admin &&
+        items &&
+        (physical ? (
+          report
+        ) : (
+          <details className="firmware-extra">
+            <summary>{t('reportAdvanced')}</summary>
+            {report}
+          </details>
+        ))}
+      {admin && revised && (
+        <div className="row">
+          <small>
+            {revised.name} · {t('profileRevision', { number: revised.revision })}
+          </small>
+          <Button onClick={() => check(revised.id)}>{t('impactReview')}</Button>
+        </div>
+      )}
+      {admin && selectedReview && (
+        <ProfileReviewList
+          id={selectedReview.id}
+          name={selectedReview.name}
+          close={() => check(undefined)}
+        />
+      )}
       <Panel>
+        {presence.refresh}
         {error ? (
           <ProfileReadError error={error} retry={refresh} />
         ) : !items && online ? (
@@ -137,6 +174,7 @@ export default function Profiles() {
                   (row.builtin ? t('builtin') : t('profileRevision', { number: row.revision }))}
               </small>
               <DeviceSummary profile={row.data} />
+              {row.data.protocol !== 'simulator' && presence.status(row.id, row.revision)}
             </div>
             <div className="row small-gap">
               {admin && (
@@ -227,6 +265,15 @@ export default function Profiles() {
                       </Button>
                     )}
                     {!row.builtin && <VersionsButton row={row} open={compare} />}
+                    {!row.builtin && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => check(row.id)}
+                        aria-label={t('impactReview') + ' · ' + row.name}
+                      >
+                        {t('impactReview')}
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       aria-label={t('duplicate') + ' · ' + row.name}
@@ -293,13 +340,18 @@ export default function Profiles() {
           id={versions}
           revision={list.find((row) => row.id === versions)?.revision}
           close={() => compare(undefined)}
-          refresh={refresh}
+          refresh={async () => {
+            changedProfile(versions)
+            await refresh()
+          }}
         />
       )}
       {exporting && <ExportProfile data={exporting} close={() => share(undefined)} />}
       {draft && (
         <EditProfile
           selected={draft.selected ? draft.row : undefined}
+          original={draft.row}
+          revised={changedProfile}
           mode={draft.adding ? 'add' : draft.row ? 'manage' : 'duplicate'}
           goToMachine
           draft={draft.data}

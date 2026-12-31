@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Scan, ZoomIn } from 'lucide-react'
-import { api } from '../../api/http'
+import { useSignTable } from './SignTableFields'
+import { qrRuns } from '../../utils/qr'
+import { ApiError, api } from '../../api/http'
 import type { Entry } from '../../api/types'
 import { useApp } from '../../components/context'
 import { Button, Field, Modal, Notice } from '../../components/ui'
@@ -119,7 +121,7 @@ function ProofMap({
               ))}
             </>
           )}
-          {signs.map(({ frame, label, holes }, i) => (
+          {signs.map(({ frame, label, holes, qr }, i) => (
             <g key={i}>
               <title>{label.value}</title>
               {plan.kind === 'rect' ? (
@@ -142,6 +144,30 @@ function ProofMap({
                   r={hole.width / 2}
                 />
               ))}
+              {qr && (
+                <g
+                  className="sign-qr"
+                  transform={
+                    'translate(' +
+                    qr.x +
+                    ' ' +
+                    (qr.y + qr.height) +
+                    ') scale(' +
+                    qr.width / qr.matrix.length +
+                    ' ' +
+                    -qr.height / qr.matrix.length +
+                    ')'
+                  }
+                >
+                  <rect width={qr.matrix.length} height={qr.matrix.length} fill="white" />
+                  <path
+                    fill="black"
+                    d={qrRuns(qr.matrix)
+                      .map((r) => 'M' + r.x + ' ' + r.y + 'h' + r.width + 'v1h-' + r.width + 'z')
+                      .join('')}
+                  />
+                </g>
+              )}
               <path
                 d={paths[i]}
                 vectorEffect="non-scaling-stroke"
@@ -196,18 +222,28 @@ export function SignDialog({ project, area, stamp, available, text, rows, close,
   const [holes, drill] = useState<SignSpec['holes']>(0)
   const [columns, across] = useState(0)
   const [limit, hit] = useState(false)
-  const { names, current, reload } = useLettering(value, !stale)
+  const csv = useSignTable(machine, rows)
+  const { names, current, reload } = useLettering(
+    csv.enabled ? csv.value : value,
+    !stale && (!csv.enabled || csv.valid),
+  )
   const count = names?.length ?? 0
   const { minX, minY, maxX, maxY } = area
   const material = useVectorMaterial(rows, machine)
   const occupied = useMemo(() => project.objects.map((o) => bounds([o])), [project.objects])
-  const letters = current?.letters
+  const codes = csv.enabled && csv.valid && csv.size !== undefined ? csv.rows : undefined
+  const letters = useMemo(
+    () =>
+      codes ? current?.letters?.map((l, i) => ({ ...l, code: codes[i].code })) : current?.letters,
+    [current, codes],
+  )
   const plan = useMemo(
     () =>
       letters &&
       signPlan(
         {
           kind,
+          qrSize: csv.size,
           holes,
           columns: columns > letters.length ? 0 : columns,
           width: readNumber(values.width),
@@ -220,7 +256,7 @@ export function SignDialog({ project, area, stamp, available, text, rows, close,
         occupied,
         letters,
       ),
-    [values, letters, kind, holes, columns, minX, minY, maxX, maxY, occupied],
+    [values, letters, kind, holes, columns, minX, minY, maxX, maxY, occupied, csv.size],
   )
   const ready = plan && typeof plan !== 'string' && !material.stale && !stale ? plan : undefined
   const numeric = (key: keyof typeof values, label: string) => (
@@ -237,7 +273,7 @@ export function SignDialog({ project, area, stamp, available, text, rows, close,
   )
   function insert() {
     if (!ready) return
-    const result = insertSigns(project, ready, material.settings, t)
+    const result = insertSigns(project, ready, { ...material.settings, raster: csv.raster }, t)
     if (result) apply(result)
     else hit(true)
   }
@@ -248,23 +284,32 @@ export function SignDialog({ project, area, stamp, available, text, rows, close,
           {t('signInvalidated')}
         </Notice>
       ) : (
-        <div className="sign-studio">
+        <div className="sign-studio" onChange={() => hit(false)}>
           <div className="stack small-gap sign-controls">
-            <Field label={t('signNames')} help={t('signNote')}>
-              <textarea
-                autoFocus
-                value={value}
-                rows={4}
-                onChange={(e) => {
-                  write(e.target.value)
-                  hit(false)
-                }}
-                spellCheck={false}
-              />
-            </Field>
+            {csv.controls}
+            {!csv.enabled && (
+              <Field label={t('signNames')} help={t('signNote')}>
+                <textarea
+                  autoFocus
+                  value={value}
+                  rows={4}
+                  onChange={(e) => {
+                    write(e.target.value)
+                    hit(false)
+                  }}
+                  spellCheck={false}
+                />
+              </Field>
+            )}
+            {csv.review(
+              typeof plan === 'string' ? plan : undefined,
+              current?.error instanceof ApiError ? current.error.line : undefined,
+            )}
           </div>
           <div className="sign-proof" aria-live="polite">
-            {!value.trim() ? (
+            {csv.enabled && !csv.valid ? (
+              <div className="sign-empty">{t('csvInspect')}</div>
+            ) : !csv.enabled && !value.trim() ? (
               <div className="sign-empty">{t('signBlank')}</div>
             ) : !names ? (
               <Notice tone="error" alert>
@@ -272,7 +317,10 @@ export function SignDialog({ project, area, stamp, available, text, rows, close,
               </Notice>
             ) : current?.error ? (
               <Notice tone="error" alert>
-                {describe(current.error, t)} <Button onClick={reload}>{t('retry')}</Button>
+                {csv.enabled && current.error instanceof ApiError && current.error.line
+                  ? t('error.' + current.error.code)
+                  : describe(current.error, t)}{' '}
+                <Button onClick={reload}>{t('retry')}</Button>
               </Notice>
             ) : typeof plan === 'string' ? (
               <Notice tone="error" alert>
@@ -346,7 +394,11 @@ export function SignDialog({ project, area, stamp, available, text, rows, close,
         </div>
       )}
       <div className="row sign-foot">
-        {!stale && <small className="grow">{t(holes ? 'signOrder' : 'signOrderPlain')}</small>}
+        {!stale && (
+          <small className="grow">
+            {t(csv.raster ? 'csvOrder' : holes ? 'signOrder' : 'signOrderPlain')}
+          </small>
+        )}
         <Button onClick={close}>{t('cancel')}</Button>
         {stale && available && project === initial.project && (
           <Button

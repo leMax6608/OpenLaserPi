@@ -4,8 +4,25 @@ import type { StudioMemory } from '../features/studio/drafts'
 import type { ReviewWindow } from '../features/useReviewWindow'
 import type { Preparation } from '../features/preparation'
 import type { User, Snapshot } from '../api/types'
-export type JobFilters = { text: string; filter: string; page: number }
+export type JobFilters = {
+  text: string
+  filter: string
+  page: number
+  from?: string
+  until?: string
+  profileId?: string
+}
+export type ReviewSummary = {
+  id: string
+  hash: string
+  epoch: number
+  instance: string
+  expires: number
+  travel: boolean
+}
 export interface AppContextValue {
+  reviewSummary?: ReviewSummary
+  setReviewSummary: (next?: ReviewSummary) => void
   jobFilters: JobFilters | undefined
   setJobFilters: (next?: JobFilters) => void
   path: string

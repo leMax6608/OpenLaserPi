@@ -8,12 +8,19 @@ export interface Frame {
   time: number
 }
 export interface Report {
+  cameraId: string
+  cameraRevision: number
+  profile: string
+  profileRevision: number
+  frameTime: number
+  checkedAt: number
+  bed: Corner
   chart: boolean
   pixels: Corner
   maximum: number
   rms: number
   mmPerPixel: Corner
-  marks: { dx: number; dy: number; distance: number }[]
+  marks: { reference: Corner; observed: Corner; dx: number; dy: number; distance: number }[]
 }
 export interface Draft {
   x: string

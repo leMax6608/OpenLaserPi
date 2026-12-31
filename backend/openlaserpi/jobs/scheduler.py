@@ -138,6 +138,7 @@ class Scheduler:
         source, design_hash = self.library.origin(key)
         meta: dict[str, Any] = {
             "size": item["size"],
+            "fileRevision": item["revision"],
             "source": source,
             "material": material or source.get("material", ""),
             "project": project or source.get("project", ""),

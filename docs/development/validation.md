@@ -2,6 +2,34 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Workshop tools and browser workflows · 2026-12-31
+
+[Workflows](../getting-started/workshop.md) · [API](../api/http.md) · [USB setup](../hardware/usb-control.md) · [Recovery](../installation/recovery.md)
+
+| Environment | Result |
+| --- | --- |
+| macOS arm64, Python 3.12.16 | 1,797 tests passed, including 130 desktop tests. A follow-up run of 39 camera and MQTT cases included two additional TLS cases. The Linux header test ran in the separate ARM64 guest. |
+| Debian Linux 6.12.117 arm64, Python 3.12.16 | All 1,670 non-desktop tests passed across the full run and a nine-case rerun after provisioning the guest shell utilities, installed package path and temporary storage. Isolated RAM disk, loopback, private pseudo-terminals and GCC 14.2.0. |
+| Web client | 333 unit tests passed in 45 files. All 230 Chromium scenarios passed across the suite and focused reruns. Follow-up Firefox and WebKit checks included desktop Studio, CSV correction and material comparison. These compatibility checks do not claim a full pass in those engines. |
+| GRBL 1.1h in the AVR emulator | 10 scenarios passed. The frame finished with zero PWM. All serial links were virtual. |
+| Desktop Setup | Verified German and English summaries for 12 package and dependency choices, readable paths and exact copied values. Exercised the image flow with fixtures. The local Apple silicon developer build passed its offline self-test with the bundled server. |
+| Packaging | Checked 286 server paths, nine exchange schemas and the frontend build from an isolated checkout with an offline, locked dependency installation. |
+
+### Data and recovery
+
+- Upgraded a disposable schema 9 installation from `ad266c1737bf` containing a project, program, job, personal favorite and backup. The old program retained its archived design. It acquired no inferred project link. New exports retained the exact project revision after a numeric default round trip.
+- Added tags and a material observation in schema 10. Restored the pre-migration archive, then the automatically created rescue archive. Verified the recovered records, SQLite integrity and foreign keys. A separate test checks that an edit during export prevents a stale association.
+- Tested conflict resolution for multiple file moves and repeated the checks inside the write transaction. Tested private preset visibility, camera references, filtered history, release notes with missing fields and the invalidation of backup status after local file changes.
+
+### Interaction and performance
+
+- Exercised German and English workflows for direct review, motion-only previews, table import, material comparisons, camera alignment and USB diagnostics. The table fixture kept leading zeroes and generated independent raster settings. A grid search independently checked empty rectangle areas.
+- Verified late, missing and truncated first-run responses, pending reconnects and changed sessions. Checks included a separate read-only observer, an explicitly configured operator and two browsers competing for one simulated USB connection. A missed input deadline stopped one loaded Chromium fixture. It passed in isolation with unchanged watchdog limits. The German Studio toolbar passed its repeat check at 1,024 and 1,180 pixels after the layout adjustment.
+- A scripted MQTT peer on loopback accepted and rejected logins. A matching TLS identity reached the login step. A mismatched address stopped before any MQTT credentials were sent. The check sent no application messages and saved no settings.
+- A zero-output workload of 250,000 blocks completed preflight in 2.636 seconds on the development Mac. The benchmark obtained 28 status responses during this sample. It did not start a job. This is a local observation under concurrent load. Raspberry Pi performance was not measured.
+
+There was no physical USB controller, Pi board, GPIO input, protective device, laser, camera or card writer in these checks. Browser engines ran on a desktop. The results do not qualify hardware, material settings or device-specific touch behavior.
+
 ## Direct browser control across operators · 2026-12-31
 
 Chromium at 820 × 1180 CSS pixels on macOS used a private GRBL pseudo-terminal and simulated installation reviews. An administrator established the reference and framed with output off. A second operator could see the installation but could not submit competing commands. After disconnection, the operator signed in from a fresh browser context, connected, established the reference and ran the virtual job without pairing or repeating setup. Only the current owner saw the pending action. Neither keyboard events nor GPIO contacts were present.

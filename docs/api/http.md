@@ -54,6 +54,28 @@ During serial acquisition, `serialInUse` (409) indicates a busy port or exclusiv
 
 Use status codes and machine-readable error codes. Validation failures generally use 400 or 422. Expect 401 for a lost credential, 403 for a denied operation, 404 for a missing object, 409 for conflicting state or revision, 413 for a size limit, 429 for throttling and 503 during maintenance or some transport failures. An error may include a program line or field identifiers. Map codes through the [English](https://github.com/leMax6608/OpenLaserPi/tree/main/frontend/src/locales/en) or [German](https://github.com/leMax6608/OpenLaserPi/tree/main/frontend/src/locales/de) catalogs. Never retry a state-changing request automatically after an ambiguous response. Read current state and require a new operator decision.
 
+## Workshop records after alpha.1
+
+The following operations work on the local catalogue. The [workshop guide](../getting-started/workshop.md) explains the corresponding controls. On a conflict, read the current data and review again. Requests to list or compare records never issue an approval, create an inspection ticket or connect a controller.
+
+| Route | Request and result |
+| --- | --- |
+| `GET /me/overview` | Session only. Number of queued jobs, oldest waiting record or null, content quota and bytes used. The optional `compactBed` flag in `/me/dashboard` belongs to the account. The preferred landing page stays in browser storage. |
+| `GET /profiles/presence` | Reader session, up to 30 requests per minute. Per-profile revision, port observation, installed setup stage and service enablement. No port paths, device IDs or reusable authorization. Discard results if the profile revision changes. |
+| `GET /profiles/{id}/impact` | Administrator. Summarize related open jobs and presets visible to that administrator before changing the profile. |
+| `PUT /projects/{id}/labels` | Operator. Send drawing `revision`, label `version` from the listing's `labelVersion` (initially 0), `pinned` and `tags`. Up to 12 distinct printable tags of 1–48 characters without commas. Responds with the next label version. The drawing revision stays unchanged. |
+| `GET /projects/{id}/programs` | Reader. The most recent 25 linked library records starting at `offset`, with `more` and originating project revision. |
+| `GET /files/{id}/uses` | Reader. Up to 25 jobs at `offset`, their file revisions, archive availability and the current saved drawing when present. Its `same` flag requires matching revision and content. |
+| `GET /files/{id}/design` | Reader. Download the verified immutable Studio source. A file without an archived design returns 404. |
+| `POST /files/move/check`, `POST /files/move/apply` | Operator. Send a destination `folder` (empty for root) and 1–250 distinct `items` with `id`, `revision` and proposed `name`. Check returns a status per item and suggestions for collisions. Resolve or omit conflicts explicitly. Apply rechecks the entire selection in one transaction. An unresolved conflict moves nothing. |
+| `GET /jobs/{id}/comparison` | Reader. Predecessor summary when available, elapsed median and sample count. See [comparison criteria](#searching-jobs-after-alpha1). |
+| `GET /materials/{id}/tests` | Reader with access to the preset. Returns up to 25 observations starting at `offset`, and recent completed job choices for the current profile revision. |
+| `POST /materials/{id}/tests`, `DELETE /materials/{id}/tests/{testId}` | Operator with access to the preset. Add or remove a manual observation. Supply preset `revision`, selected `profile` ID, `profileRevision` and at least one of `cell`, `note` or `capture`. Optional `job` must reference a completed job for that profile revision. Photos linked to jobs require the corresponding job ID. A journal entry never changes the preset or its test status. |
+| `GET /cameras/example` | Reader. Returns a generated JPEG chart without opening a physical camera or saving a configuration. |
+| `POST /integrations/mqtt/check` | Administrator, six attempts per minute. Same draft fields as the MQTT settings form. Performs a separate [broker check](../integrations/mqtt.md) with no saved configuration change. |
+
+For a saved drawing, `POST /studio/generate` can include `saved` with the project `id` and `revision`. The server compares the typed project with the saved data, retaining the exact design and program digests from preview. It checks the revision again after asynchronous work. Omit the link for unsaved edits. A link identifies the source at generation time. Deleting the editable record does not change the design archived with the program.
+
 ## Supervised USB
 
 This interface is for the local web app on an explicitly enabled Linux installation. A port, profile, successful diagnostic or local key alone is insufficient. Verify the independent physical safety measures first. The factory default stays in simulation. Nothing in this interface installs a trusted configuration, changes firmware or turns a status message into proof that the machine stopped.
@@ -209,6 +231,10 @@ For a simulated jog, `axis` must be supported. Linear `delta` is in millimetres 
 `GET /api/jobs?view=board&limit=50&offset=0` returns a consistent snapshot with `queue` (queued and in progress), `items` (one history page) and `stats`. The offset is a row count in history. This view caps the history page at 100. Rows include file name, material, project and machine, without the archived program or design.
 
 Send a reader request to `POST /api/jobs/search` with the usual account and CSRF headers to filter that same view. For example, `{"text":"beech 4 star","state":"completed","limit":50,"offset":0}` requires every word to occur in the row, ignoring letter case. Search terms are literal. File and job lookup compare canonically equivalent Unicode spellings without modifying the records. Use up to 120 characters. The allowed states are `all` (default), `queued`, `completed`, `aborted`, `failed` and `interrupted`. Page size is 1–100 with a default of 50. Counts include all matches before pagination. Searching leaves the catalogue revision unchanged.
+
+Optional `profileId` selects the exact recorded profile, including a profile that has since been deleted. `createdFrom` is inclusive and `createdBefore` exclusive. Both are integer Unix seconds. Send local midnight and the following local midnight for a calendar day. When both bounds are supplied the end must be later. Counts and pages use all active filters.
+
+For a matching run, `GET /jobs/{id}/comparison` requires the same program hash, profile ID and revision, protocol, material and simulation rate. It excludes the record itself. Only completed positive durations with start and finish times contribute. Without matches, `median` is null. A median is a description of earlier runs, independent of the planner estimate and any start decision.
 
 ## Preparing a job after alpha.1
 

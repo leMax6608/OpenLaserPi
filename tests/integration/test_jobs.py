@@ -1,3 +1,4 @@
+import json
 import secrets
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -5,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from openlaserpi.database.store import Store
+from openlaserpi.jobs.catalog import Search, board, comparison
 
 SIMPLE = b"G21 G90\nM5\nG0 X2 Y2\nM4 S200\nG1 X12 F1200\nM5\n"
 SLOW = b"G21 G90\nG0 X5 Y5\nM4 S100\nG1 X250 F120\nM5\n"
@@ -563,3 +565,78 @@ def test_board_search_filters_before_pagination_without_returning_the_design(cli
         "/api/jobs/search", json={"text": "star", "state": "completed", "offset": 1}
     ).json()
     assert not end["items"] and not end["queue"] and end["stats"]["history"] == 1
+
+
+def test_time_ranges_and_historical_profile_are_applied_before_paging(tmp_path):
+    store = Store(tmp_path)
+    path = tmp_path / "state.sqlite"
+    for i, (state, time_, seconds, profile_id, revision, protocol, rate, material) in enumerate(
+        (
+            ("queued", 100, 0, "lab", 1, "simulator", 40, "Maple"),
+            ("completed", 101, 3, "lab", 1, "simulator", 40, "Maple"),
+            ("completed", 102, 7, "lab", 1, "simulator", 40, "Maple"),
+            ("aborted", 103, 10, "lab", 1, "simulator", 40, "Maple"),
+            ("completed", 104, 4, "lab", 1, "grbl", None, "Maple"),
+            ("completed", 105, 8, "lab", 1, "simulator", 50, "Maple"),
+            ("completed", 106, 20, "lab", 2, "simulator", 40, "Maple"),
+            ("completed", 107, 21, "other", 1, "simulator", 40, "Maple"),
+            ("completed", 108, 22, "lab", 1, "simulator", 40, "Oak"),
+        )
+    ):
+        profile = json.dumps(
+            {
+                "id": profile_id,
+                "revision": revision,
+                "data": {"protocol": protocol, "name": profile_id},
+            }
+        )
+        meta = json.dumps(
+            {
+                "simulationRate": rate,
+                "material": material,
+                "position": [i, 2, 0],
+                "offset": [0, 0, 0],
+            }
+            if i
+            else {"material": material, "repeat": "1"}
+        )
+        store.execute(
+            """INSERT INTO jobs(id,name,file_id,hash,instructions,profile,metadata,state,created,owner,started,finished,duration)
+            VALUES(?, 'part','f','h','h',?,?,?,?, 'user',1,5,?)""",
+            str(i),
+            profile,
+            meta,
+            state,
+            time_,
+            seconds,
+        )
+    store.close()
+    search = Search(
+        text="maple",
+        state="completed",
+        profileId="lab",
+        createdFrom=102,
+        createdBefore=107,
+        limit=1,
+        offset=1,
+    )
+    data = json.loads(board(path, search))
+    assert data["stats"]["total"] == 4 and data["items"][0]["id"] == "5"
+    assert len(data["profiles"]) == 2 and not data["queue"]
+    result = comparison(path, "0", 40)
+    assert result["median"] == 5 and result["samples"] == 2
+    assert result["previous"]["position"] == [1, 2, 0]
+    assert result["previous"]["sameProfile"] and result["previous"]["sameMaterial"]
+    assert comparison(path, "4", 40)["samples"] == 0
+
+
+def test_comparison_endpoint_and_invalid_dates(client):
+    job = queue(client, upload(client))
+    result = client.get(job + "/comparison").json()
+    assert result["simulation"] and not result["samples"] and result["median"] is None
+    assert (
+        client.post("/api/jobs/search", json={"createdFrom": 10, "createdBefore": 9}).status_code
+        >= 400
+    )
+    assert client.post("/api/jobs/search", json={"createdFrom": True}).status_code >= 400
+    assert client.get("/api/jobs/missing/comparison").status_code == 404

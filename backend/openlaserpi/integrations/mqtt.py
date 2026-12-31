@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import ssl
 import threading
 import time
 from ipaddress import ip_address
@@ -13,6 +14,7 @@ from typing import Any
 
 import paho.mqtt.client as mqtt
 from openlaserpi import VERSION
+from openlaserpi.background import finish
 from openlaserpi.configuration.profiles import Language
 from openlaserpi.core import Model, Problem, check, uid
 from openlaserpi.database.store import Store
@@ -249,10 +251,68 @@ class Connection:
             self.connected.clear()
 
 
+def probe(cfg: Broker, password: str) -> dict[str, str]:
+    """One clean-session login. Never use the publisher ID, a will or a subscription."""
+    result = {"network": "unconfirmed", "tls": "pending" if cfg.tls else "off", "login": "pending"}
+    client = mqtt.Client(
+        mqtt.CallbackAPIVersion.VERSION2,
+        client_id="check_" + uid()[:16],
+        clean_session=True,
+        protocol=mqtt.MQTTv311,
+        reconnect_on_failure=False,
+    )
+    client.connect_timeout = 4
+
+    def acknowledge(
+        _client: Any, _userdata: Any, _flags: Any, reason: Any, _properties: Any
+    ) -> None:
+        result["login"] = "rejected" if reason.is_failure else "ok"
+
+    client.on_connect = acknowledge
+    try:
+        # The same client library and certificate policy as the publisher.
+        # Its connect() returns only after TCP and any TLS handshake.
+        client.username_pw_set(cfg.username, password)
+        if cfg.tls:
+            client.tls_set()
+        code = client.connect(cfg.host, cfg.port, keepalive=20)
+        result["network"] = "ok"
+        if cfg.tls:
+            result["tls"] = "ok"
+        until = time.monotonic() + 4
+        while (
+            code == mqtt.MQTT_ERR_SUCCESS
+            and result["login"] == "pending"
+            and time.monotonic() < until
+        ):
+            code = client.loop(timeout=0.25)
+        if result["login"] == "pending":
+            result["login"] = "unconfirmed"
+    except ssl.SSLError:
+        result.update(network="ok", tls="failed")
+    except (TimeoutError, ConnectionResetError):
+        # A timeout during connect() cannot distinguish a slow TCP connection
+        # from a stalled TLS handshake. Do not claim a certificate failure.
+        if result["network"] == "ok":
+            result["login"] = "unconfirmed"
+    except (OSError, ValueError, RuntimeError):
+        if result["network"] == "ok":
+            result["login"] = "unconfirmed"
+        else:
+            result["network"] = "failed"
+    finally:
+        try:
+            client.disconnect()
+        except (OSError, ValueError, RuntimeError):
+            pass
+    return result
+
+
 class Publisher:
     def __init__(self, db: Store):
         self.db = db
         self.lock = asyncio.Lock()
+        self.probing = asyncio.Lock()
         self.file = db.root / "private" / "mqtt.json"
         self.device = db.setting("device") or "olp_" + uid()[:16]
         if not db.setting("device"):
@@ -281,6 +341,19 @@ class Publisher:
             "passwordSet": bool(self.credentials(self.config)),
             "error": self.error or (conn.error if conn else None),
         }
+
+    async def diagnose(self, data: Update) -> dict[str, str]:
+        check(not self.probing.locked(), "transferBusy", 409)
+        cfg = data.config
+        check(not data.clearPassword, "brokerAuth")
+        password = data.password.get_secret_value() or self.credentials(cfg)
+        check(
+            cfg.host and cfg.username and password and "\x00" not in password + cfg.username,
+            "brokerAuth",
+        )
+        check(cfg.tls or data.allowPlaintext, "brokerTls")
+        async with self.probing:
+            return await finish(asyncio.to_thread(probe, cfg, password))
 
     async def activate(self) -> None:
         self.sent = 0

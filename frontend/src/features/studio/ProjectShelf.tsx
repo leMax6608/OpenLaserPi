@@ -6,6 +6,8 @@ import {
   Download,
   FolderOpen,
   ImageOff,
+  Pin,
+  Image,
   PenLine,
   Plus,
   Search,
@@ -57,6 +59,7 @@ export function useProjectList() {
 function ProjectThumbnail({ row }: { row: Summary }) {
   const { t } = useLang()
   const [failed, set] = useState(false)
+  const [loaded, ready] = useState(false)
   if (!row.objects || failed)
     return (
       <span className="project-empty-art">
@@ -65,15 +68,24 @@ function ProjectThumbnail({ row }: { row: Summary }) {
       </span>
     )
   return (
-    <img
-      alt=""
-      width={216}
-      height={144}
-      loading="lazy"
-      decoding="async"
-      src={'/api/projects/' + encodeURIComponent(row.id) + '/thumbnail?revision=' + row.revision}
-      onError={() => set(true)}
-    />
+    <>
+      {!loaded && (
+        <span className="project-empty-art project-art-loading">
+          <Image aria-hidden />
+          {t('projectLoading')}
+        </span>
+      )}
+      <img
+        alt=""
+        onLoad={() => ready(true)}
+        width={216}
+        height={144}
+        loading="lazy"
+        decoding="async"
+        src={'/api/projects/' + encodeURIComponent(row.id) + '/thumbnail?revision=' + row.revision}
+        onError={() => set(true)}
+      />
+    </>
   )
 }
 
@@ -94,12 +106,18 @@ export function ProjectShelf({ listing, drafts, active, controls, pick }: Props)
   } = useApp()
   const { rows, error, reload } = listing
   const [query, search] = useState('')
+  const [tag, tagged] = useState('')
   const [compatible, filter] = useState(false)
   const [alphabetic, order] = useState(false)
   const [requested, choose] = useState(0)
   const viewport = useRef<HTMLDivElement>(null)
   const local = new Set(drafts?.map((item) => item.stored))
   const available = rows ?? []
+  const tags = Array.from(
+    new Map(
+      available.flatMap((row) => row.tags ?? []).map((name) => [searchKey(name), name]),
+    ).values(),
+  ).sort((a, b) => a.localeCompare(b, language))
   const { page, pages, items } = projectPage(
     available,
     m,
@@ -108,13 +126,16 @@ export function ProjectShelf({ listing, drafts, active, controls, pick }: Props)
     compatible,
     alphabetic,
     requested,
+    tag,
   )
   const compact = !controls
-  const recent = compact
-    ? drafts?.filter(
-        (item) => item.stored !== active && searchKey(item.name).includes(searchKey(query.trim())),
-      )
-    : undefined
+  const recent =
+    compact && !tag
+      ? drafts?.filter(
+          (item) =>
+            item.stored !== active && searchKey(item.name).includes(searchKey(query.trim())),
+        )
+      : undefined
   function pageTo(value: number, focus = false) {
     choose(value)
     const panel = viewport.current
@@ -191,6 +212,22 @@ export function ProjectShelf({ listing, drafts, active, controls, pick }: Props)
           <option value="updated">{t('projectNewest')}</option>
           <option value="name">{t('projectNames')}</option>
         </select>
+        {(tag || !!tags.length) && (
+          <select
+            value={tag}
+            aria-label={t('projectTags')}
+            onChange={(event) => {
+              tagged(event.target.value)
+              pageTo(0)
+            }}
+          >
+            <option value="">{t('projectTagsAll')}</option>
+            {tag && !tags.includes(tag) && <option>{tag}</option>}
+            {tags.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        )}
         {(compatible || available.some((row) => !fitsSummary(row, m))) && (
           <label className="project-fits">
             <input
@@ -238,6 +275,7 @@ export function ProjectShelf({ listing, drafts, active, controls, pick }: Props)
                 onClick={() => {
                   search('')
                   filter(false)
+                  tagged('')
                   pageTo(0)
                 }}
               >
@@ -268,6 +306,14 @@ export function ProjectShelf({ listing, drafts, active, controls, pick }: Props)
                       {row.name}
                     </button>
                     <span className="project-meta" id={'summary-' + row.id}>
+                      {row.pinned && (
+                        <small className="project-current">
+                          <Pin size={13} aria-hidden /> {t('projectPinned')}
+                        </small>
+                      )}
+                      {!!row.tags?.length && (
+                        <small className="project-tags">{row.tags.join(' · ')}</small>
+                      )}
                       {open ? (
                         <small className="project-current">{t('projectHere')}</small>
                       ) : draft ? (

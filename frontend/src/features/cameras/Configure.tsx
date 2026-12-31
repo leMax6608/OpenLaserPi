@@ -6,12 +6,20 @@ import { Decimal } from '../../components/Decimal'
 import { useLang } from '../../locales'
 import { cameraConfig } from './model'
 import type { Camera, CameraConfig, Kind } from './model'
-type Props = { cam?: Camera; close: () => void; done: (row: Camera) => Promise<void> }
+type Props = {
+  sample?: boolean
+  cam?: Camera
+  close: () => void
+  done: (row: Camera) => Promise<void>
+}
 
-export function Configure({ cam, close, done }: Props) {
+export function Configure({ sample, cam, close, done }: Props) {
   const { t } = useLang()
   const { action } = useApp()
-  const [draft, set] = useState(cam?.config ?? cameraConfig)
+  const [draft, set] = useState(
+    cam?.config ??
+      (sample ? { ...cameraConfig, name: t('cameraChart'), enabled: true } : cameraConfig),
+  )
   const [busy, wait] = useState(false)
   const patch = (p: Partial<CameraConfig>, reset = false) =>
     set({ ...draft, ...p, calibration: reset ? null : draft.calibration })

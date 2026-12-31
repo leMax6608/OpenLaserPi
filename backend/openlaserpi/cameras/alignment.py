@@ -156,6 +156,8 @@ def discrepancy(item: Observation, marks: list[Mark]):
         "units": "mm",
         "chart": context.chart,
         "frameTime": item.timestamp,
+        "checkedAt": time.time(),
+        "cameraId": context.camera,
         "sourcePixels": item.source,
         "pixels": item.pixels,
         "bed": [width, height],

@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { estimateOffcuts } from './offcuts'
+import { OffcutSummary } from './OffcutSummary'
+import { visibleShapes } from './selection'
+import { useMemo, useState } from 'react'
 import { useApp } from '../../components/context'
 import { Button, Field, Modal, Notice } from '../../components/ui'
 import { useLang } from '../../locales'
 import { readNumber } from '../../utils/numbers'
-import { round, type Design } from './model'
-import { sameSheet, sheetIssue, sheetWarning, withSheet } from './sheet'
+import { bounds, round, type Design } from './model'
+import { sheetArea, sameSheet, sheetIssue, sheetWarning, withSheet } from './sheet'
 import { canPlace, drawingArea } from './workArea'
 import { fitsMachine } from './target'
 
@@ -75,6 +78,17 @@ export function SheetDialog({
     machine.epoch === stamp.epoch
   const issue = fresh ? sheetIssue(sheet, area) : 'error.changedState'
   const next = withSheet(project, sheet)
+  const { width, height, margin } = sheet
+  const estimate = useMemo(
+    () =>
+      !issue && !incomplete
+        ? estimateOffcuts(
+            sheetArea({ width, height, margin }),
+            visibleShapes(project).map((shape) => bounds([shape])),
+          )
+        : undefined,
+    [width, height, margin, issue, incomplete, project],
+  )
   const invalid = !canOperate || !!issue || sameSheet(project.sheet, sheet)
   return (
     <Modal title={t('sheetTitle')} close={close}>
@@ -99,6 +113,7 @@ export function SheetDialog({
         ) : (
           sheetWarning(next, area) && <Notice>{t('error.sheetPaths')}</Notice>
         )}
+        {estimate && <OffcutSummary data={estimate} unit={project.unit} />}
         <small>{t('sheetRemember')}</small>
         {project.sheet && canOperate && (
           <Button

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from openlaserpi.api.usb import panel_issue
 from openlaserpi.core import Config, Problem, digest
 from openlaserpi.database.store import now
 from openlaserpi.main import create_app
@@ -19,6 +20,7 @@ from usb_lab import PORT, PROFILE, SETTINGS, installation
 SCRIPT = Path(__file__).resolve().parents[2] / "deployment/raspberry-pi/usb_setup.py"
 API = "/api/machine/usb/"
 KEY = "f" * 64
+REAL_INSTALLED = commission.installed
 
 
 @pytest.fixture
@@ -1021,7 +1023,9 @@ def test_panel_accepts_different_local_operators_without_pairing(
     viewer = {**login, "name": "observer"}
     assert c.post("/api/users", json={**viewer, "role": "monitor"}).is_success
     assert c.post("/api/login", json=other).is_success
-    assert c.get(API + "configuration").json()["installation"] == record.receipt()
+    operator = c.get(API + "configuration").json()
+    assert operator["installation"] == record.receipt()
+    assert not operator["panelAvailable"] and operator["panelIssue"] is None
     opening = {k: payload[k] for k in ("instance", "epoch", "present", "isolated")}
     proxy = c.post(API + "open", json=opening, headers={"x-forwarded-for": "192.168.10.2"})
     assert proxy.status_code == 403 and proxy.json()["code"] == "usbPanelLocal"
@@ -1033,7 +1037,9 @@ def test_panel_accepts_different_local_operators_without_pairing(
     assert c.post("/api/me/password", json=change).is_success
     assert c.post("/api/login", json={"name": login["name"], "nameOnly": True}).is_success
     config = c.get(API + "configuration").json()
-    assert not config["panelAvailable"] and config["issue"] == "usbPanelLocal"
+    assert (
+        not config["panelAvailable"] and config["issue"] == config["panelIssue"] == "usbPanelLocal"
+    )
     assert c.post(API + "open", json=opening).status_code == 403
 
 
@@ -1048,3 +1054,43 @@ def test_panel_uses_normal_machine_setup_without_pairing(local, monkeypatch, cap
     local.apply(item, 998, False)
     assert "All authenticated local operators" in capsys.readouterr().out
     assert writes == [item.record]
+
+
+def test_local_remove_handles_only_verified_legacy_panel_format(local, monkeypatch, capsys):
+    import json
+
+    original = candidate().record.model_dump()
+    legacy = dict(original, panel="c" * 64, localKey=None)
+    monkeypatch.setattr(commission.sys, "platform", "linux")
+    monkeypatch.setattr(commission, "_trusted", lambda *_: None)
+    monkeypatch.setattr(commission, "installed", REAL_INSTALLED)
+    commission.LOCATION.write_text(json.dumps({**legacy, "localKey": KEY}))
+    with pytest.raises(Problem, match="commissionFile"):
+        local.remove_permission(True)
+    commission.LOCATION.write_text(json.dumps(legacy))
+    with pytest.raises(Problem, match="legacyPanel"):
+        commission.installed()
+    monkeypatch.setattr("builtins.input", lambda _: "")
+    with pytest.raises(Problem, match="safety"):
+        local.remove_permission(True)
+    assert commission.LOCATION.exists()
+    monkeypatch.setattr("builtins.input", lambda _: "REMOVE")
+    local.remove_permission(True)
+    assert not commission.LOCATION.exists()
+    assert "Alte Browser-Einrichtung" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("homing", "limits"), [(False, False), (False, True), (True, False)])
+def test_browser_control_requires_measured_reference(homing, limits):
+    assert panel_issue(True, homing, limits) == "usbPanelHoming"
+    assert panel_issue(False, homing, limits) == "usbPanelLocal"
+
+
+def test_browser_option_available_regardless_of_keyboard(station, monkeypatch):
+    client, _, calls, _ = station
+    for keys in (True, False):
+        config = client.get(API + "configuration").json()
+        assert bool(config["keys"]) is keys
+        assert config["panelAvailable"] and config["panelIssue"] is None
+        monkeypatch.setattr(enrollment, "available_keys", lambda: [])
+    assert not calls

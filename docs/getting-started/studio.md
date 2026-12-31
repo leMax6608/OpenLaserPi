@@ -4,6 +4,8 @@ Use a simulator profile for this walkthrough. USB compilation in the development
 
 ![Simulated coaster with separate line engraving and cut layers](../screenshots/studio.png)
 
+For saved project links, table-driven signs, offcut estimates, observation journals and historical comparisons, see the [workshop workflow](workshop.md).
+
 ## Start on the overview
 
 With an idle simulator and an empty library, select **Create practice project** for an editable zero-power compass. **New project** opens a separate blank drawing. **Continue editing** puts drafts from this tab above recently saved drawings. The same project appears only once if there are unsaved changes in this tab.

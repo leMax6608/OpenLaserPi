@@ -1,8 +1,8 @@
 import { needsSave } from '../features/studio/drafts'
 import { preference, remember } from '../utils/preferences'
 import { useCallback, useEffect, useState } from 'react'
-import { Archive, ShieldCheck, Download, Trash2, RotateCw, Power } from 'lucide-react'
-import { api, post, jsonFile } from '../api/http'
+import { Archive, ShieldCheck, FileSearch, Download, Trash2, RotateCw, Power } from 'lucide-react'
+import { api, post } from '../api/http'
 import { useApp } from '../components/context'
 import {
   Button,
@@ -18,29 +18,16 @@ import {
 import { useLang } from '../locales'
 import { stamp } from '../utils/format'
 
-interface Diagnostics {
-  runtime: {
-    platform: string
-    architecture: string
-    python: string
-    sqlite: string
-    schema: number
-  }
-  storage: {
-    content: { files: number; projects: number; designs: number }
-    usage: number
-    quota: number
-    database: number
-    captures: number
-  }
-  managed: boolean
-}
-interface Copy {
-  id: string
-  size: number
-  created: number
-  sha256: string
-}
+import { CopyValue } from '../components/CopyValue'
+import {
+  versions,
+  archived,
+  type Copy,
+  type Diagnostics,
+  type Impact,
+} from '../features/systemSummary'
+import { ArchiveStatus, DiagnosticPreview, UpdateImpact } from '../features/SystemDetails'
+
 interface Report {
   sha256: string
   app: string
@@ -58,6 +45,7 @@ interface Release {
   notes: string
 }
 interface Check {
+  impact?: Impact | null
   channel: string
   newer: boolean
   latest: Release | null
@@ -76,6 +64,7 @@ export default function System() {
   const { t, language, bytes } = useLang()
   const {
     admin,
+    path,
     user,
     studio,
     navigate,
@@ -85,6 +74,7 @@ export default function System() {
     online,
     action,
   } = useApp()
+  const [preview, setPreview] = useState<Diagnostics>()
   const [diagnostics, setDiagnostics] = useState<Diagnostics>()
   const [copies, setCopies] = useState<Copy[]>([])
   const [busy, setBusy] = useState(false)
@@ -105,6 +95,11 @@ export default function System() {
   useEffect(() => {
     if (admin) void action(refresh)
   }, [action, admin, refresh])
+  const loaded = !!diagnostics
+  useEffect(() => {
+    if (loaded && path === 'system/storage')
+      document.getElementById('storage')?.scrollIntoView({ block: 'start' })
+  }, [loaded, path])
   if (!admin) return <Notice>{t('error.forbidden')}</Notice>
   if (!diagnostics) return <p>{t('loading')}</p>
   const { runtime, storage, managed } = diagnostics
@@ -175,15 +170,14 @@ export default function System() {
     <>
       <Header title={t('sysTitle')} subtitle={t('sysIntro')}>
         <Button
-          onClick={() =>
-            void run(async () => jsonFile(await api('/system'), 'OpenLaserPi-diagnostics'))
-          }
+          onClick={() => void run(async () => setPreview(await api<Diagnostics>('/system')))}
           disabled={busy}
         >
-          <Download />
-          {t('sysExport')}
+          <FileSearch />
+          {t('sysPreviewData')}
         </Button>
       </Header>
+      {preview && <DiagnosticPreview data={preview} close={() => setPreview(undefined)} />}
       {outcome && <Notice tone="info">{t(outcome)}</Notice>}
       {!allowed && !outcome && <Notice>{t('sysBusy')}</Notice>}
       {busy && !plan && <Notice tone="info">{t('sysWorking')}</Notice>}
@@ -212,7 +206,7 @@ export default function System() {
             {copies.map((copy) => (
               <div key={copy.id} className="list-item wrap">
                 <div className="grow">
-                  <strong>{stamp(copy.created, language)}</strong>
+                  <ArchiveStatus copy={copy} />
                   <small>
                     {t(
                       copy.id.startsWith('r')
@@ -228,13 +222,11 @@ export default function System() {
                   <Button
                     disabled={disabled}
                     onClick={() =>
-                      void run(async () =>
-                        setPlan({
-                          copy,
-                          command: 'RESTORE',
-                          report: await post<Report>(base + '/' + copy.id + '/inspect'),
-                        }),
-                      )
+                      void run(async () => {
+                        const report = await post<Report>(base + '/' + copy.id + '/inspect')
+                        setPlan({ copy, command: 'RESTORE', report })
+                        await refresh()
+                      })
                     }
                   >
                     <ShieldCheck />
@@ -294,9 +286,11 @@ export default function System() {
               <Button
                 disabled={busy}
                 onClick={() =>
-                  void run(async () =>
-                    setResult(await post<Check>('/system/releases?channel=' + channel)),
-                  )
+                  void run(async () => {
+                    const next = await post<Check>('/system/releases?channel=' + channel)
+                    await refresh()
+                    setResult(next)
+                  })
                 }
               >
                 {t('sysCheck')}
@@ -313,7 +307,17 @@ export default function System() {
                 <a href={latest.page} target="_blank" rel="noreferrer">
                   {t('sysRead')} · {latest.version} · {bytes(latest.size)}
                 </a>
-                <pre className="release-notes">{latest.notes}</pre>
+                {result?.newer && (
+                  <UpdateImpact
+                    current={host.version}
+                    target={latest.version}
+                    impact={result.impact}
+                    copies={copies}
+                  />
+                )}
+                <pre className="release-notes" tabIndex={0}>
+                  {latest.notes}
+                </pre>
                 {result?.newer && managed && (
                   <Button disabled={disabled} onClick={() => setPlan({ command: 'UPDATE' })}>
                     {t('sysStage')}
@@ -334,24 +338,36 @@ export default function System() {
           </Panel>
         </div>
         <div className="stack">
-          <Panel title={t('sysSummary')}>
-            <KeyValue
-              items={[
-                [t('sysOS'), runtime.platform + ' · ' + runtime.architecture],
-                ['Python', runtime.python],
-                ['SQLite', runtime.sqlite],
-                [t('sysSchema'), runtime.schema],
-                [t('sysFree'), bytes(host.free)],
-                [t('contentQuota'), bytes(storage.usage) + ' / ' + bytes(storage.quota)],
-                [t('sysFiles'), bytes(storage.content.files)],
-                [t('projects'), bytes(storage.content.projects)],
-                [t('archiveDesigns'), bytes(storage.content.designs)],
-                [t('sysDB'), bytes(storage.database)],
-                [t('sysImages'), bytes(storage.captures)],
-              ]}
-            />
-            <small>{t('sysPrivacy')}</small>
-          </Panel>
+          <div id="storage" style={{ scrollMarginTop: 'calc(var(--top) + 32px)' }}>
+            <Panel title={t('sysSummary')}>
+              <KeyValue
+                items={[
+                  [t('sysOS'), runtime.platform + ' · ' + runtime.architecture],
+                  ['Python', runtime.python],
+                  ['SQLite', runtime.sqlite],
+                  [t('sysSchema'), runtime.schema],
+                  [t('diskUsed'), host.disk == null ? t('unavailable') : host.disk + ' %'],
+                  [t('hostFree'), bytes(host.free)],
+                  [t('projectQuota'), bytes(storage.usage) + ' / ' + bytes(storage.quota)],
+                  [t('sysFiles'), bytes(storage.content.files)],
+                  [t('projects'), bytes(storage.content.projects)],
+                  [t('archiveDesigns'), bytes(storage.content.designs)],
+                  [t('sysDB'), bytes(storage.database)],
+                  [t('sysImages'), bytes(storage.captures)],
+                ]}
+              />
+              <small>{t('storageDifference')}</small>
+              <small>{t('sysPrivacy')}</small>
+              <CopyValue
+                value={versions(host, runtime)}
+                label={t('sysVersions')}
+                copyLabel={t('sysCopyVersions')}
+                copiedLabel={t('sysCopiedVersions')}
+                hint={t('sysSelectVersions')}
+                fallbackOnly
+              />
+            </Panel>
+          </div>
           {managed && (
             <Panel title={t('sysService')}>
               <p>{t('sysServiceWarning')}</p>
@@ -400,8 +416,17 @@ export default function System() {
             )}
             {plan.copy && !plan.report && (
               <b>
-                {stamp(plan.copy.created, language)} · {bytes(plan.copy.size)}
+                {stamp(archived(plan.copy) ?? plan.copy.created, language)} ·{' '}
+                {bytes(plan.copy.size)}
               </b>
+            )}
+            {plan.command === 'UPDATE' && latest && (
+              <UpdateImpact
+                current={host.version}
+                target={latest.version}
+                impact={result?.impact}
+                copies={copies}
+              />
             )}
             {(plan.copy || plan.command === 'UPDATE') && (
               <code className="wrap-code">

@@ -69,6 +69,9 @@ test('Review a completed job directly from history without motion or inherited c
     '/api/jobs/' + original.id + '/repeat',
     '/api/jobs/' + fresh.id + '/preflight',
   ])
+  await expect(page.locator('.history-hint')).toContainText('Startposition geändert')
+  await expect(page.locator('.history-hint')).toContainText('Median')
+  await expect(page.locator('.review-ok')).toContainText('Nur Fahrbewegungen')
   await shot(page, 'history-review-de')
   await scan(page)
   await button(page, 'Vorheriger Auftrag').click()
@@ -96,7 +99,7 @@ test('Retry a failed repeat on the new queue entry without creating more copies'
   await expect(button(page, 'Start simulation')).toHaveCount(0)
   const queued = page.url()
   await page.goto('/#/jobs')
-  await button(page, 'Review').click()
+  await button(page, 'Start preflight').click()
   await expect(page).toHaveURL(queued)
   await expect(button(page, 'Start simulation')).toBeDisabled()
   await expect(page.getByText('Previous job')).toBeVisible()
@@ -118,7 +121,7 @@ test('A slow check cannot take the operator away from the machine page', async (
     await route.continue()
   })
   await page.goto('/#/jobs')
-  await button(page, 'Review').click()
+  await button(page, 'Start preflight').click()
   await started
   await page.getByRole('link', { name: 'Machine', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Machine', exact: true })).toBeVisible()

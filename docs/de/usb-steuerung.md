@@ -51,7 +51,7 @@ Erst nach ausdrücklicher lokaler Freigabe und unabhängiger Trennung von Antrie
    Unter **Empfangene Statusfelder** siehst du nach dem optionalen Statustest, welche Angaben in dieser einzelnen Antwort enthalten waren. Bei gemeldetem Vorschub, Drehzahl, aktivem Zubehör oder Eingang zeigt die App auch bei `Idle` eine Warnung. Ein Statuswert beweist keinen sicheren Stillstand. Prüfe Unklarheiten vor Ort.
 
 2. Vergleiche Firmware, Meldungen, Schalter, Referenzfahrt, Schrittweite, Leistungsskala und Arbeitsbereich mit der Anlage. Unter **Controller-Einstellungen** findest du die Vorschubgrenzen und die gemeldete Vollaussteuerung, falls verfügbar. Trage die gemessene Nutzfläche ein. Bei einem noch nicht eingerichteten XY-Profil erscheinen bereits eingegebene Maße zur Kontrolle. Prüfe sie erneut. Eine unpassende Eingabe wird markiert und bleibt zum Korrigieren erhalten. Unter Breite und Höhe steht jeweils die engere Obergrenze. Der Hinweis über den Schaltflächen springt zur nächsten offenen Eingabe und klappt bei Bedarf die Maschinenangaben auf. Alle Bestätigungen bleiben bei dir. Wähle **Dieses Profil ergänzen** für dein leeres Profil oder **Als Kopie speichern**. USB bleibt getrennt. Unklare oder abweichende Werte erfordern eine Prüfung am Gerät. Ändere keine Schutzparameter, um die Prüfung zu bestehen.
-3. Der Tastaturweg benötigt eine geprüfte XY-Referenzfahrt mit Schaltern. Ohne Referenzfahrt ist nur eine fachgerecht eingerichtete, separat rückgemeldete XY-Vorrichtung am Maschinennullpunkt vorgesehen. Das Programm nimmt keinen Startpunkt an.
+3. Die direkte Browsersteuerung und der Tastaturweg benötigen eine geprüfte XY-Referenzfahrt mit Schaltern. Ohne Referenzfahrt ist nur eine fachgerecht eingerichtete, separat rückgemeldete XY-Vorrichtung am Maschinennullpunkt vorgesehen. Das Programm nimmt keinen Startpunkt an.
 
 ![Arbeitsfläche und offene Prüfung an einem virtuellen USB-Gerät](../screenshots/usb-survey-de.png)
 
@@ -61,7 +61,7 @@ Unter **Übersicht** und **Maschine** siehst du, ob der Pi den gespeicherten USB
 
 Fehlt der gespeicherte Anschluss, aktualisiert sich die Liste automatisch. Mit **USB-Schnittstellen suchen** kannst du sie sofort prüfen. Erscheint ein anderes Gerät, vergleiche es vor Ort. Wähle als Administrator **Anderen Anschluss auswählen → Anschluss speichern**. In der neuen Profilversion ändert sich nur der Anschluss. Die bisherige Freigabe geht nicht auf ein anderes Gerät über. Ändert sich die Liste während der Auswahl, prüfe sie erneut.
 
-Prüfe vor Ort den ausgewählten Controller und trenne Motoren und Laser physisch vom Strom. USB kann den Controller neu starten. Lies den Modus neben **Verbinden**. Mit dem Klick bestätigst du diese Bedingungen für genau diese Verbindung.
+Prüfe vor Ort den ausgewählten Controller und trenne Motoren und Laser physisch vom Strom. USB kann den Controller neu starten. Wähle für den Lesemodus **Nur lesend verbinden**. Bei einer eingerichteten Steuerung prüfe den Modus neben **Verbinden**. Mit dem Klick bestätigst du diese Bedingungen für genau diese Verbindung.
 
 - **Nur lesen** benötigt einen erkannten Anschluss in deinem eigenen GRBL-Profil und ein Administratorkonto. Du brauchst weder Koordinaten noch eine Tastatur oder GPIO-Angaben. Halte die Motoren und die Laserquelle stromlos. Die angezeigte Maschinenposition hat einen ungeprüften Nullpunkt.
 - **Nur Bewegung** oder **Bewegung und Laserleistung** erscheinen nach der [lokalen Einrichtung](#3-zuerst-nur-bewegung-prüfen). Der Server prüft die Freigabe und das Gerät erneut. Die Verbindung startet keine Referenzfahrt und keinen Auftrag.
@@ -80,10 +80,10 @@ Erfasse im Profil nur die einzeln geprüften Rückmeldekontakte. Ein gesetztes H
 
 ### Von der Live-Position zur Steuerung
 
-**Verbunden · Nur lesen** bedeutet, dass der Pi aktuelle Antworten vom Controller erhält. Eine Steuerverbindung braucht zusätzlich eine geprüfte Anlage und die lokale Freigabe am Pi. Ein Ein-/Ausschalter allein reicht dafür nicht aus. Lass die unabhängigen Schutzvorrichtungen und den Not-Aus fachkundig prüfen, bevor du die Steuerung einrichtest.
+**Verbunden · Nur lesen** bedeutet, dass der Pi aktuelle Antworten vom Controller erhält. Eine Steuerverbindung braucht eine geprüfte Anlage und eine am Pi eingerichtete Steuerungsart. Ein Ein-/Ausschalter allein reicht dafür nicht aus. Lass die unabhängigen Schutzvorrichtungen und den Not-Aus fachkundig prüfen, bevor du die Steuerung einrichtest.
 
 1. Lass Motoren und Laser physisch vom Strom getrennt. Wähle im vollständigen eigenen GRBL-Profil innerhalb von fünf Minuten nach dem Verbinden **Steuerung einrichten**. Verwende dieselbe Sitzung. Bei Hinweisen auf Funk, PWM oder Referenzfahrt öffne zuerst **Controllerdetails**.
-2. Fehlt bei der Einrichtung über Tastatur der lokale Eingang, bleibt die Position sichtbar. Die App erkennt eine separate USB-Tastatur mit F8 und Esc am Pi und wartet auf deine Auswahl. Eine Tastatur kann die Schutzvorrichtungen nicht überwachen.
+2. Wähle die direkte Browsersteuerung, eine separate Tastatur oder die Rückmeldekontakte der Schutzschaltung passend zur geprüften Anlage. Fehlt bei der Einrichtung über Tastatur der lokale Eingang, bleibt die Position sichtbar. Die App erkennt eine separate USB-Tastatur mit F8 und Esc am Pi und wartet auf deine Auswahl. Eine Tastatur kann die Schutzvorrichtungen nicht überwachen.
 3. Sobald die Prüfung passt, schließt die App die Leseverbindung. Gib die gemessene linke untere Ecke ein. Die angezeigten Bereiche grenzen die möglichen Koordinaten ein. Miss die tatsächliche Lage am Gerät.
 4. Über **Prüfung am Pi vorbereiten** verwendest du die gelesenen Werte einmalig für den Bewegungsentwurf. Weiter geht es mit der [lokalen Prüfung](#3-zuerst-nur-bewegung-prüfen). Bei der späteren Steuerverbindung liest der Pi den Controller erneut aus.
 
@@ -107,10 +107,10 @@ Mit **Details zur Diagnose → USB-Bericht speichern** erhältst du eine kleine 
 
 ## 3. Zuerst nur Bewegung prüfen
 
-Falls du ohne bestehende Leseverbindung beginnst, öffne **Maschine → USB-Steuerung einrichten**. Gib die gemessene linke untere Ecke in Maschinenkoordinaten ein. Wähle unter **Lokale Bestätigung** entweder eine **separate USB-Tastatur direkt am Pi** oder die geprüften, elektrisch getrennten Rückmeldungen der Schutzschaltung. Eine Tastatur meldet nur eine lokale Bedienhandlung. Sie erkennt keinen Not-Aus, Türkontakt oder Laserzustand. Verwende sie nie zur Passworteingabe.
+Falls du ohne bestehende Leseverbindung beginnst, öffne **Maschine → USB-Steuerung einrichten**. Gib die gemessene linke untere Ecke in Maschinenkoordinaten ein. Wähle unter **Steuerungsart** die [direkte Browsersteuerung](#direkte-browsersteuerung-ohne-kopplung), eine **separate USB-Tastatur direkt am Pi** oder die geprüften, elektrisch getrennten Rückmeldungen der Schutzschaltung. Eine Tastatur meldet nur eine lokale Bedienhandlung. Sie erkennt keinen Not-Aus, Türkontakt oder Laserzustand. Verwende sie nie zur Passworteingabe.
 
 - Wähle **Nur Bewegung**. Klicke je nach Einstieg auf **Einrichtung prüfen** oder **Prüfung am Pi vorbereiten**. Ein Administrator muss den angezeigten Befehl innerhalb von 15 Minuten in einem Pi-Terminal prüfen. Vergleiche Gerät, Konfiguration und Einstellungen im Terminal vor jeder Bestätigung. Bei Zweifeln abbrechen.
-- Mit `?` zeigt das Terminal alle Werte. Bei einer separaten Freigabetastatur fordert der Pi dich auf, dort innerhalb von 30 Sekunden F8 zu drücken und loszulassen. Esc bricht ab. Die Prüfung gilt ausschließlich für die Tastatur. Jeder Fahrbefehl braucht eine neue Bestätigung.
+- Mit `?` zeigt das Terminal alle Werte. Bei einer separaten Freigabetastatur fordert der Pi dich auf, dort innerhalb von 30 Sekunden F8 zu drücken und loszulassen. Esc bricht ab. Diese Prüfung gilt ausschließlich für die Tastatur. Im Tastaturbetrieb braucht jeder Fahrbefehl eine neue Bestätigung.
 - Lass die Seite offen. Falls der Browser die Zwischenablage sperrt, markiert **Befehl kopieren** den gesamten Text. Drücke auf dem Mac **⌘C** oder am PC **Strg+C**. Sobald der Pi genau diese Einrichtung bestätigt, erscheint **Verbinden** mit dem freigegebenen Modus. Der Anschluss bleibt geschlossen, bis du das Gerät und seine physische Trennung erneut geprüft und die Verbindung selbst geöffnet hast.
 - Verbinde das eingerichtete Profil bei weiter isolierter Maschine. Prüfe den Controllerbericht. Führe erst nach gesonderter Freigabe den örtlichen Bewegungstest nach Herstelleranweisung durch. Die Laserquelle muss während der gesamten Bewegungsprüfung unabhängig physisch getrennt bleiben.
 - Für jede angeforderte Aktion zuerst die Vorschau prüfen. Bei Tastatur- oder GPIO-Betrieb danach an der separaten Tastatur **F8 drücken und loslassen** oder den geprüften lokalen Taster verwenden. Die Freigabe gilt einmalig für höchstens 15 Sekunden. Erst die bestätigte Schaltfläche in der Sitzung, die die Verbindung geöffnet hat, sendet die Aktion.
@@ -118,7 +118,7 @@ Falls du ohne bestehende Leseverbindung beginnst, öffne **Maschine → USB-Steu
 
 ### Ohne Tastatur arbeiten
 
-Hat die Maschine nur einen Ein-/Ausschalter, kannst du im Dialog **Nur ein Ein-/Ausschalter?** direkt **Verbinden** wählen. Beachte die oben beschriebene Trennung der Energieversorgung. Über **Studio öffnen** kannst du weiterarbeiten, während die Leseverbindung bestehen bleibt. Fehlt eine bereits eingerichtete Tastatur, können Admins in der Übersicht oder unter Maschine **Nur lesend verbinden** wählen. Vor einem Wechsel der Betriebsart die Verbindung trennen. Eine neu angeschlossene Tastatur schaltet die Steuerung nie automatisch frei.
+Hat die Maschine nur einen Ein-/Ausschalter, kannst du im Dialog **Nur ein Ein-/Ausschalter?** direkt **Nur lesend verbinden** wählen. Beachte die oben beschriebene Trennung der Energieversorgung. Über **Studio öffnen** kannst du weiterarbeiten, während die Leseverbindung bestehen bleibt. Fehlt eine bereits eingerichtete Tastatur, können Admins in der Übersicht oder unter Maschine **Nur lesend verbinden** wählen. Vor einem Wechsel der Betriebsart die Verbindung trennen. Eine neu angeschlossene Tastatur schaltet die Steuerung nie automatisch frei.
 
 Sind im Profil alle drei Schutzeingänge angegeben, öffnet sich zuerst das GPIO-Formular. Dieser Weg erfordert eine geprüfte unabhängige Schutzschaltung mit Rückmeldekontakten, einen lokalen Bestätigungstaster und die Einrichtung am Pi. Im Browser kannst du **Stopp** direkt anfordern. Die Anforderung bestätigt keinen Stillstand. Der normale Ein-/Ausschalter liefert dem Pi keine Rückmeldung.
 
@@ -130,7 +130,7 @@ Wähle bei eingeklappter Auswahl **Weitere Eingänge**. Schließe die separate T
 
 ### Direkte Browsersteuerung ohne Kopplung
 
-Für eine Maschine mit geprüfter XY-Referenzfahrt und Endschaltern kannst du unter **Maschine → USB-Steuerung einrichten → Direkt im Browser steuern** den Betrieb ohne F8 oder GPIO einrichten. Danach können alle angemeldeten Bediener und Administratoren im lokalen Werkstattnetz die Maschine mit jedem Browser steuern. Eine Kopplung an ein Gerät oder ein bestimmtes Konto entfällt. Wenn die Auswahlliste bereits sichtbar ist, steht der Eintrag unter **Lokale Bestätigung**. Für die Einrichtung brauchst du Administratorrechte. Die reine Namensanmeldung, API-Tokens und weitergeleitete Anfragen sind gesperrt.
+Für eine Maschine mit geprüfter XY-Referenzfahrt und Endschaltern kannst du unter **Maschine → USB-Steuerung einrichten → Direkt im Browser steuern** den Betrieb ohne F8 oder GPIO einrichten. Danach können alle angemeldeten Bediener und Administratoren im lokalen Werkstattnetz die Maschine mit jedem Browser steuern. Eine Kopplung an ein Gerät oder ein bestimmtes Konto entfällt. Wenn die Auswahlliste bereits sichtbar ist, steht der Eintrag unter **Steuerungsart**. Für die Einrichtung brauchst du Administratorrechte. Die reine Namensanmeldung, API-Tokens und weitergeleitete Anfragen sind gesperrt.
 
 Der Pi erkennt weder Anwesenheit noch Schutzkontakte, Betriebsart oder Not-Aus. Die Maschine muss die nötige Absicherung unabhängig gewährleisten. Schütze das iPad vor fremdem Zugriff und schließe Fernzugriffe aus. Über unverschlüsseltes HTTP können Zugangsdaten mitgelesen werden.
 
@@ -140,11 +140,11 @@ Zum Wechseln des iPads warte bis zum Stillstand und wähle **Trennen**. Melde di
 
 ### Aufträge und Rahmenfahrt
 
-Im Entwicklungsstand führen **Start prüfen** oder **Rahmenfahrt prüfen** zur lokalen Bestätigung. Kontrolliere Datei, Material, Maße und die angezeigte Leistung des konkreten Vorgangs. Bestätige deine Anwesenheit, den freien Arbeitsbereich und die Schutzmaßnahmen im Dialog. Bei Tastatur- oder GPIO-Betrieb sind die Freigabe am Gerät und der abschließende Start eigene Schritte. Wenn du den Tab oder die Seite verlässt, wird die offene Anfrage verworfen. Das gilt auch für die Zurück-Taste. Ein laufender Auftrag wird dadurch nicht angehalten.
+Im Entwicklungsstand führen **Start prüfen** oder **Rahmenfahrt prüfen** zur Prüfung der jeweiligen Aktion. Kontrolliere Datei, Material, Maße und die angezeigte Leistung des konkreten Vorgangs. Bestätige deine Anwesenheit, den freien Arbeitsbereich und die Schutzmaßnahmen im Dialog. Bei Tastatur- oder GPIO-Betrieb sind die Freigabe am Gerät und der abschließende Start eigene Schritte. Wenn du den Tab oder die Seite verlässt, wird die offene Anfrage verworfen. Das gilt auch für die Zurück-Taste. Ein laufender Auftrag wird dadurch nicht angehalten.
 
 Erst nach bestandener, dokumentierter Bewegungs- und Schutzprüfung und ausdrücklicher Freigabe durch die verantwortliche Person kommt die zweite Stufe **Bewegung und Laserleistung** infrage. Trenne die Verbindung im bestätigten Ruhezustand und isoliere die Maschine erneut. Vergleiche die angezeigte linke untere Ecke und die Eingänge aus dem Bewegungstest mit dem Aufbau vor Ort. Eine erneute Eingabe entfällt. Lass dieselbe Konfiguration am Pi gesondert prüfen und bestätigen. Für geänderte Werte ist ein neuer Bewegungstest nötig. Ein geändertes Profil oder eine Störung erfordert eine neue Bewegungsprüfung.
 
-Erstelle unter **Materialien** eigene Werte für Schnitt und Gravur. Wähle die passende Vorlage in Studio, prüfe die Bahnen und wähle **Auftrag vorbereiten**. Prüfe Rahmen, Start und Fortsetzung einzeln. Im gekoppelten Browser bestätigt die jeweilige Schaltfläche die angezeigten Bedingungen. Bleib vor Ort. Keine automatische Fortsetzung oder Abarbeitung der Warteschlange.
+Erstelle unter **Materialien** eigene Werte für Schnitt und Gravur. Wähle die passende Vorlage in Studio, prüfe die Bahnen und wähle **Auftrag vorbereiten**. Prüfe Rahmen, Start und Fortsetzung einzeln. Bei direkter Browsersteuerung bestätigt die jeweilige Schaltfläche die angezeigten Bedingungen. Bleib vor Ort. Keine automatische Fortsetzung oder Abarbeitung der Warteschlange.
 
 **Bei Störung ist der Stillstand unbestätigt.** Nutze die unabhängige Notabschaltung und das örtliche Notfallverfahren. Ein Softwarestopp, Esc an der separaten Tastatur oder ein abgezogenes USB-Kabel beweist keine Abschaltung. Prüfe den Aufbau nach sicherer Trennung. Die Fehlerquittierung bewegt nichts und startet keine Verbindung.
 
@@ -159,3 +159,5 @@ sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py --de key
 Drücke F8 nach Aufforderung auf der zugeordneten Tastatur am Pi. Die Eingabe des Textes „F8“ über SSH genügt nicht. Übersicht und Maschinenseite erkennen die erneuerte Leseberechtigung automatisch. Zum Öffnen der Verbindung wähle anschließend **Verbinden**.
 
 Zum Entfernen der Freigabe nach sicherer Trennung und Schließen der USB-Verbindung verwende `sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py --de remove`. [Sicherung und Wiederherstellung](sicherung.md) übertragen keine lokale Freigabe.
+
+Eine ältere Entwicklungsdatei mit Konto- oder Browserkennung sperrt die Steuerung. Schließe USB und trenne die Maschine sicher von der Energieversorgung. Verwende am Pi den obigen Befehl zum Entfernen, prüfe die Warnung und bestätige nur den veralteten Eintrag mit `REMOVE`. Durchlaufe anschließend beide Einrichtungsstufen erneut. Unbekannte oder beschädigte Dateien bleiben gesperrt und müssen vor Ort geprüft werden.

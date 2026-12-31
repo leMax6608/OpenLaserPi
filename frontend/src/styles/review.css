@@ -233,3 +233,87 @@ dialog.wide:has(> .job-review) {
     flex: 1 1 140px;
   }
 }
+
+.job-brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.job-mini {
+  margin: 0;
+  min-width: 0;
+}
+.job-mini svg {
+  display: block;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  height: clamp(120px, 20vh, 188px);
+  width: 100%;
+}
+.job-mini figcaption {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-top: 3px;
+}
+.job-brief .job-facts {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+.job-preflight .review-ok strong {
+  color: var(--warn);
+}
+.job-menu {
+  min-width: 0;
+}
+.job-menu summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.job-menu[open] .row {
+  margin-top: 8px;
+}
+.job-dates {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.job-filters .job-dates label {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 152px;
+  font-size: 0.84rem;
+}
+.job-dates input {
+  min-width: 0;
+  width: 100%;
+}
+.job-filters select {
+  max-width: 100%;
+}
+.history-hint,
+.history-hint > div {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.repeat-hint {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.job-checked {
+  color: var(--accent-strong);
+}
+@container (max-width: 368px) {
+  .job-brief {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .job-brief .job-facts {
+    display: flex;
+  }
+}

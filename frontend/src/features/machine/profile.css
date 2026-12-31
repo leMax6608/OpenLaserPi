@@ -232,3 +232,37 @@
     gap: 6px;
   }
 }
+
+.profile-impact {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+  margin-block: 5px;
+  font-size: 0.92rem;
+}
+.profile-presence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  margin-top: 5px;
+}
+.profile-presence small {
+  color: var(--text);
+  font-size: 0.87rem;
+  font-weight: 540;
+}
+.firmware-entry small {
+  flex: 1 1 270px;
+  max-width: 70ch;
+}
+.firmware-extra summary {
+  cursor: pointer;
+  color: var(--accent-strong);
+  font-size: 0.95rem;
+  font-weight: 580;
+}
+.firmware-extra .firmware-entry {
+  margin-top: 8px;
+}

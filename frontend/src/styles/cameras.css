@@ -244,3 +244,25 @@
 .camera-overlay small {
   flex-basis: 100%;
 }
+
+.offsets-map {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.offsets-map svg {
+  flex: 1 1 232px;
+  min-width: 0;
+  max-height: 215px;
+  width: 100%;
+}
+.offsets-map > div {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.check-table .offset-max {
+  background: var(--active);
+  font-weight: 650;
+}

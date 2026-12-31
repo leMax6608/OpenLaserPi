@@ -51,5 +51,10 @@
   "cardFirstBoot": "Waiting for OpenLaserPi",
   "cardProvision": "The image installs the server automatically. Check the first boot log on the Pi if the server does not appear. Keep the Pi powered and the laser disconnected.",
   "cardAdvanced": "Switch to manual installation",
-  "cardInstall": "Get Imager"
+  "cardInstall": "Get Imager",
+  "cardProgressCreate": "1/3 Create file   →   Open Imager   →   Find Pi",
+  "cardProgressReady": "✓ File ready   →   2/3 Open Imager   →   Find Pi",
+  "cardProgressSent": "✓ File ready   ·   Imager requested   →   3/3 Find Pi",
+  "cardProgressFind": "✓ File ready   ·   3/3 Find Pi after writing the card",
+  "cardDestination": "New image folder inside {folder}"
 }

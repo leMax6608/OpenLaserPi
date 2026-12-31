@@ -87,6 +87,12 @@ test('Jog distances are one tap, local decimals keep units and selecting a step 
   await units.selectOption('mm/s')
   const speed = page.getByLabel('Geschwindigkeit (mm/s)', { exact: true })
   await expect(speed).toHaveValue('10')
+  await expect(page.locator('.jog-summary')).toHaveText('0,1 mm · 10 mm/s')
+  await expect(page.getByText('Schnellwahl · mm/s')).toBeVisible()
+  await expect(page.locator('.jog-targets')).toContainText('0 → 0,1 mm')
+  await expect(page.locator('.jog-blocked').first().locator('small')).toBeVisible()
+  await expect(go('Zum Nullpunkt')).toHaveAccessibleDescription(/Werkstücknullpunkt X0 Y0/)
+  await expect(page.locator('.console-panel option:checked')).toHaveText('? · Status lesen')
   for (const bad of ['', '0', '3,', '-3,5', '9e2', '100000']) {
     await speed.fill(bad)
     await expect(x).toBeDisabled()

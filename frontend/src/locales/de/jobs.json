@@ -89,7 +89,7 @@
   "frameNext": "Für die erneute Prüfung nach der Rahmenfahrt diese Seite offen lassen.",
   "frameManual": "Rahmenfahrt beendet. Bei dieser Datei ist die Startposition entscheidend. Kontrolliere die Position und prüfe den Auftrag erneut.",
   "jobPeakPwm": "PWM max.",
-  "jobTimeShort": "Dauer ca.",
+  "jobTimeShort": "Geschätzt",
   "reviewClock": "Gültig für {clock}",
   "jobLookup": "Aufträge suchen",
   "jobLookupHint": "Datei, Material, Projekt oder Maschine",

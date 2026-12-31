@@ -29,15 +29,21 @@ export function projectPage(
   compatible: boolean,
   alphabetic: boolean,
   requested: number,
+  tag = '',
 ) {
   const query = searchKey(search.trim())
   const matching = rows.filter(
-    (row) => searchKey(row.name).includes(query) && (!compatible || fitsSummary(row, machine)),
+    (row) =>
+      (!tag || row.tags?.some((value) => searchKey(value) === searchKey(tag))) &&
+      (searchKey(row.name).includes(query) ||
+        row.tags?.some((value) => searchKey(value).includes(query))) &&
+      (!compatible || fitsSummary(row, machine)),
   )
   if (alphabetic) {
     const collator = new Intl.Collator(language, { numeric: true, sensitivity: 'base' })
     matching.sort((a, b) => collator.compare(a.name, b.name))
   }
+  matching.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
   const pages = Math.ceil(matching.length / pageSize)
   const page = Math.max(0, Math.min(pages - 1, requested))
   const items = matching.slice(page * pageSize, (page + 1) * pageSize)

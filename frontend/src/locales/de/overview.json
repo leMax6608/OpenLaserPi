@@ -1,0 +1,18 @@
+{
+  "layoutCompactBed": "Im Leerlauf die Position statt des leeren Rasters zeigen",
+  "layoutStartPage": "Startseite in diesem Browser",
+  "layoutStartHint": "Gilt beim Öffnen ohne direkten Link. Die USB-Verbindung bleibt unverändert.",
+  "overviewWaiting": "{count} vorgemerkt",
+  "overviewCheck": "{name} prüfen",
+  "overviewView": "{name} ansehen",
+  "diskUsed": "Laufwerk belegt",
+  "hostFree": "Auf Host frei",
+  "projectQuota": "Projektkontingent",
+  "storageOverview": "Speicherübersicht",
+  "storageDifference": "Der Hostwert gilt für das gesamte Laufwerk. Das Projektkontingent zählt eindeutige Dateiinhalte, bearbeitbare Projekte und archivierte Entwürfe. Sicherungen und Kamerabilder brauchen zusätzlich freien Platz auf dem Laufwerk.",
+  "spaceContent": "Neue Inhalte · noch {size} im Projektkontingent",
+  "spaceHost": "Neue Inhalte · noch {size} auf dem Host",
+  "spaceHostMissing": "Projektkontingent · noch {size}. Freier Speicher auf dem Host unbekannt.",
+  "spaceFigures": "Je Datei bis {size} · Restkontingent {quota} · Nutzbar auf dem Host {disk}",
+  "spaceDetails": "Schätzung nach Abzug von {reserve} Reserve auf dem Host. Gleiche Inhalte zählen nur einmal. Aufträge können gelöschte Dateien im Speicher behalten."
+}
