@@ -8,17 +8,23 @@ setup:
 build:
 	pnpm --dir frontend build
 
-dev: build
-	uv run --locked openlaserpi
+demo: export OLP_DATA := $(CURDIR)/.local/demo
+demo: export OLP_HOST := 127.0.0.1
+demo: export OLP_SERIAL_CONTROL := 0
+demo: export OLP_SERIAL_DIAGNOSTICS := 0
+demo: export OLP_MANAGED := 0
+
+# Let uv prepare the locked environment, then let the server handle SIGINT
+# directly. A launcher re-raising the signal would hide its actual exit code.
+dev demo: build
+	python_path="$$(uv run --locked python -Ic 'import sys; print(sys.executable)')" && \
+		exec "$$python_path" -I -m openlaserpi.main
 
 firmware-check:
 	uv run --locked python -I -m pytest tests/firmware/check.py -qs
 
 benchmark: build
 	uv run --locked python scripts/benchmark.py
-
-demo: build
-	OLP_DATA="$(CURDIR)/.local/demo" uv run --locked openlaserpi
 
 test:
 	uv run --locked pytest

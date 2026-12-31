@@ -2,13 +2,54 @@
 
 import asyncio
 import os
+import shutil
 import signal
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
 BACKEND = Path(__file__).resolve().parents[2] / "backend"
+
+
+@pytest.mark.skipif(os.name != "posix" or not shutil.which("make"), reason="Needs POSIX make")
+def test_demo_ignores_service_usb_environment_and_preserves_errors(tmp_path):
+    # Probe the launch environment without provisioning a second virtualenv.
+    launcher = tmp_path / "uv"
+    launcher.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD/test runtime"\n')
+    runtime = tmp_path / "test runtime"
+    runtime.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$OLP_HOST" "$OLP_DATA" "$OLP_SERIAL_CONTROL" '
+        '"$OLP_SERIAL_DIAGNOSTICS" "$OLP_MANAGED" "$*"\nexit 17\n'
+    )
+    launcher.chmod(0o700)
+    runtime.chmod(0o700)
+    env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ["PATH"])
+    env.update(
+        OLP_HOST="0.0.0.0",
+        OLP_DATA="/invalid",
+        OLP_SERIAL_CONTROL="1",
+        OLP_SERIAL_DIAGNOSTICS="1",
+        OLP_MANAGED="1",
+    )
+    result = subprocess.run(
+        ["make", "-s", "-o", "build", "-f", BACKEND.parent / "Makefile", "demo"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode != 0
+    assert result.stdout.splitlines()[-6:] == [
+        "127.0.0.1",
+        str(tmp_path.resolve() / ".local/demo"),
+        "0",
+        "0",
+        "0",
+        "-I -m openlaserpi.main",
+    ]
 
 
 @pytest.mark.skipif(os.name != "posix", reason="Uses POSIX SIGINT delivery")

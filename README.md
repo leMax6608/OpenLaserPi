@@ -54,7 +54,7 @@ make setup
 make demo
 ```
 
-Open [127.0.0.1:8787](http://127.0.0.1:8787). Stop the server with Ctrl+C. Your data stays in `.local/demo`.
+Open [127.0.0.1:8787](http://127.0.0.1:8787). The demo binds to loopback and disables serial control and USB diagnostics. Stop the server with Ctrl+C. Your data stays in `.local/demo`.
 
 ## Contributing
 
