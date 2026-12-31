@@ -771,11 +771,125 @@ def test_installed_config_does_not_authorize_a_different_device_at_the_same_path
     assert state["installation"] is None and not calls
 
 
+@pytest.fixture
+def alternate_port(station, monkeypatch):
+    client, _, _, key = station
+    alternate = "/dev/serial/by-id/alternative"
+    devices = [{**PORT, "path": alternate, "description": "Replacement", "serial": "private"}]
+    monkeypatch.setattr("openlaserpi.api.usb.ports", lambda: devices)
+    monkeypatch.setattr("openlaserpi.api.machine.ports", lambda: devices)
+    config = client.get(API + "configuration").json()
+    assert config["portState"] == "missing"
+    assert config["alternatives"] == {
+        "found": 1,
+        "ports": [{"path": alternate, "description": "Replacement"}],
+    }
+    data = {field: config[field] for field in ("instance", "epoch", "generation")}
+    return devices, f"/api/profiles/{key}/selected?revision=1", {**data, "port": alternate}
+
+
+def test_replace_missing_port_only_updates_the_profile_and_invalidates_tickets(
+    station, alternate_port
+):
+    client, payload, calls, key = station
+    _, url, data = alternate_port
+    before = client.get("/api/status").json()["machine"]
+    response = client.put(url, json=data)
+    assert response.status_code == 200
+    after = response.json()["machine"]
+    assert after["profile"] == {**before["profile"], "port": data["port"]}
+    assert after["profileId"] == key and after["revision"] == before["revision"] + 1
+    assert after["state"] == "disconnected" and not after["connected"]
+    assert client.put(url, json=data).json()["code"] == "changedState"
+    config = client.get(API + "configuration").json()
+    assert config["alternatives"] is None and config["stage"] is None
+    assert config["portState"] == "detected"
+    assert client.post(API + "enroll", json=payload).status_code == 409
+    assert not calls
+
+
+@pytest.mark.parametrize(
+    "change", ["unplug", "serial", "duplicate", "returned", "unknown", "spoof"]
+)
+def test_port_selection_rejects_stale_or_unreviewed_paths(station, alternate_port, change):
+    client, _, calls, _ = station
+    devices, url, data = alternate_port
+    if change == "unplug":
+        devices.clear()
+    elif change == "serial":
+        devices[0]["serial"] = "new-serial"
+    elif change == "duplicate":
+        devices.append({**devices[0], "device": "/dev/ttyACM3"})
+    elif change == "returned":
+        devices.append({**PORT, "device": "/dev/ttyACM3", "usb": "42:43:2-1.6"})
+    elif change == "unknown":
+        devices[0]["usb"] = "unknown"
+    else:
+        data["port"] = "/dev/ttyUSB99"
+    assert client.put(url, json=data).json()["code"] == "serialReview"
+    refreshed = client.get(API + "configuration").json()
+    if change in ("duplicate", "unknown", "returned", "unplug"):
+        assert not (refreshed["alternatives"] or {}).get("ports")
+        # A fresh inventory cannot make a missing, ambiguous or stale path eligible.
+        data["generation"] = refreshed["generation"]
+        assert client.put(url, json=data).json()["code"] == "serialReview"
+    machine = client.get("/api/status").json()["machine"]
+    assert machine["revision"] == 1 and machine["profile"]["port"] == PORT["path"]
+    assert not calls
+
+
+def test_missing_port_choices_are_admin_only(station, alternate_port, setup_data):
+    client, _, calls, _ = station
+    _, url, data = alternate_port
+    account = {"name": "operator2", "password": setup_data["password"]}
+    assert client.post("/api/users", json={**account, "role": "operator"}).status_code == 200
+    assert client.post("/api/login", json=account).status_code == 200
+    config = client.get(API + "configuration").json()
+    assert config["portState"] == "missing"
+    assert config["alternatives"] is None and config["generation"] is None
+    assert client.put(url, json=data).status_code == 403
+    assert not calls
+
+
+def test_port_selection_cannot_overwrite_a_concurrent_profile_edit(
+    station, alternate_port, monkeypatch
+):
+    client, _, calls, _ = station
+    devices, url, data = alternate_port
+    scanning, resume = threading.Event(), threading.Event()
+
+    def scan():
+        scanning.set()
+        assert resume.wait(5)
+        return devices
+
+    monkeypatch.setattr("openlaserpi.api.machine.ports", scan)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(client.put, url, json=data)
+        assert scanning.wait(5)
+        try:
+            stamp = {key: data[key] for key in ("instance", "epoch")}
+            edit = {**PROFILE.model_dump(), "name": "Other client"}
+            assert client.put(url, json={**stamp, "profile": edit}).status_code == 200
+        finally:
+            resume.set()
+        assert pending.result().json()["code"] == "changedState"
+    machine = client.get("/api/status").json()["machine"]
+    assert machine["revision"] == 2 and machine["profile"] == edit
+    assert not calls
+
+
 def test_passive_port_check_rejects_repeated_paths_and_ambiguous_usb_locations():
     assert commission.inspect_port("", [PORT]) == ("unselected", None)
     assert commission.inspect_port(PORT["device"], [PORT]) == ("detected", PORT)
     same_path = {**PORT, "device": "/dev/ttyACM6", "usb": "123:456:1-9"}
-    for other in (same_path, {**same_path, "path": "/dev/ttyACM6", "usb": PORT["usb"]}):
+    same_device = {**PORT, "path": "/dev/serial/by-id/alias", "usb": "123:456:1-9"}
+    for other in (
+        same_device,
+        same_path,
+        {**same_path, "path": "/dev/ttyACM6", "usb": PORT["usb"]},
+    ):
         assert commission.inspect_port(PORT["path"], [PORT, other]) == ("ambiguous", None)
+        assert commission.replacement_ports([PORT, other]) == []
         with pytest.raises(Problem, match="serialReview"):
             commission.unique_device(PORT["path"], [PORT, other])

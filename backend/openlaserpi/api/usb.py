@@ -247,6 +247,7 @@ async def configuration(who: Operator, request: Request):
     motion = None
     method = None
     generation = None
+    alternatives = None
     port_state: commission.PortState | None = None
     if svc.cfg.serial_control and m.profile.protocol == "grbl":
         try:
@@ -257,6 +258,11 @@ async def configuration(who: Operator, request: Request):
             if admin:
                 if m.profile.port:
                     generation = m.diagnostics.inventory(found)
+                if port_state == "missing" and m.key not in svc.builtins:
+                    alternatives = {
+                        "found": len(found),
+                        "ports": commission.replacement_ports(found),
+                    }
                 keys = await asyncio.to_thread(enrollment.available_keys)
             current = commission.installed()
             current.bind(m.key, m.revision, m.profile)
@@ -284,6 +290,7 @@ async def configuration(who: Operator, request: Request):
     return {
         "stage": stage,
         "portState": port_state,
+        "alternatives": alternatives,
         "generation": generation,
         "installation": receipt,
         "motion": motion,
@@ -449,7 +456,7 @@ async def inventory(instance: str, epoch: int, who: Administrator, request: Requ
         except Problem:
             exclusions["unsupported"] += 1
             continue
-        if sum(d.get("usb") == device["usb"] or d["path"] == device["path"] for d in devices) != 1:
+        if commission.inspect_port(device["path"], devices)[1] is not device:
             exclusions["duplicate"] += 1
             continue
         eligible.append(

@@ -77,6 +77,8 @@ Administrators receive an opaque `generation` with the USB inventory and `GET /a
 
 The configuration's `portState` is independent of permission to control a machine. It can be `unselected`, `missing`, `ambiguous`, `unsupported`, `detected` or null if unavailable. A detected USB adapter may still have a different identity from the installed record. Check `issue`, `stage` and `installation` together. Only the server can check those bindings again at open. Neither a scan nor hotplug starts a connection.
 
+For an administrator with a missing port on a custom GRBL profile, `alternatives` reports the number of USB serial devices found and a list of eligible paths with descriptions. It is null for all other cases. A scan examines up to 24 choices, checks uniqueness against the full inventory and issues no tickets. Submit a [port-only profile edit](profiles.md) after local identification. Never choose a different device just because the list has one entry.
+
 
 The `installation` receipt covers the review ID, profile binding, stage and hardware settings. It is not the local review code and grants no permissions. The browser checks for a matching receipt only during the visible local confirmation step, refreshes the selected device inventory once on a match and shows a separate, unchecked connection dialog. Missing, stale or mismatched records never open the device.
 

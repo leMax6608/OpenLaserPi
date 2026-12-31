@@ -52,12 +52,14 @@ def create_app(config: Config | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        app.state.shutdown_complete = False
         app.state.service = Service(cfg)
         await app.state.service.mqtt.start()
         try:
             yield
         finally:
             await app.state.service.close()
+            app.state.shutdown_complete = True
 
     app = FastAPI(
         title="OpenLaserPi",
@@ -215,7 +217,18 @@ def run() -> None:
 
     if os.getenv("OLP_MANAGED") == "1":
         app.state.request_exit = request_exit
-    server.run()
+    try:
+        server.run()
+    except KeyboardInterrupt:
+        # Uvicorn replays SIGINT after its graceful shutdown. Only handle that
+        # replay once our own cleanup has succeeded. Keep forced exits visible.
+        if (
+            not server.should_exit
+            or server.force_exit
+            or not getattr(app.state, "shutdown_complete", False)
+        ):
+            raise
+        return
     if restart:
         # EX_TEMPFAIL requests a fresh process via the native systemd service.
         raise SystemExit(75)

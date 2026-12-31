@@ -14,5 +14,10 @@
   "usbReviewPort": "Anschluss prüfen",
   "usbHardwareFeedback": "Schutzeingänge am Pi (GPIO)",
   "usbHardwareFeedbackHint": "Nur tatsächlich angeschlossene Rückmeldekontakte angeben. Ein Ein-/Ausschalter meldet dem Pi keinen Schutzzustand. Angaben im Profil erteilen keine Freigabe.",
-  "usbCheckReportedInputs": "Im Profil stehen drei Schutzeingänge. Prüfe, ob sie am Pi verdrahtet sind. Der Pi erkennt keine separate USB-Tastatur."
+  "usbCheckReportedInputs": "Im Profil stehen drei Schutzeingänge. Prüfe, ob sie am Pi verdrahtet sind. Der Pi erkennt keine separate USB-Tastatur.",
+  "usbNoSerialDevice": "Der Pi erkennt keinen USB-Seriell-Adapter. Prüfe Kabel und Steckplatz. Die Liste aktualisiert sich automatisch.",
+  "usbNoVerifiedPort": "Der Pi erkennt USB-Geräte, kann aber keines eindeutig zuordnen. Prüfe die Adapter vor Ort.",
+  "usbChooseReplacement": "Anderen Anschluss auswählen",
+  "usbReplaceHint": "Vergleiche das Gerät vor Ort. Nur der Anschluss im Profil ändert sich. Die lokale Freigabe muss neu geprüft werden.",
+  "usbReplacePort": "Anschluss speichern"
 }

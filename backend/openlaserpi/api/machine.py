@@ -15,6 +15,7 @@ from openlaserpi.core import Model, Problem, check
 from openlaserpi.database.revisions import Restore
 from openlaserpi.machine.owner import State
 from openlaserpi.machine.travel import TravelTarget
+from openlaserpi.safety import commission
 from openlaserpi.service import Service
 from openlaserpi.transport.readback import status_reply
 from openlaserpi.transport.serial import planned_queries, ports
@@ -58,6 +59,15 @@ class Query(Model):
 
 class ProfileSelection(Model):
     profile: Profile
+    instance: str = Field(min_length=32, max_length=32)
+    epoch: StrictInt = Field(ge=0)
+
+
+class PortSelection(Model):
+    """Replace only a missing port from the current passive inventory."""
+
+    port: str = Field(min_length=1, max_length=250)
+    generation: str = Field(min_length=32, max_length=32)
     instance: str = Field(min_length=32, max_length=32)
     epoch: StrictInt = Field(ge=0)
 
@@ -275,12 +285,9 @@ async def select_new(data: ProfileSelection, who: Administrator, request: Reques
     return svc.snapshot(who)
 
 
-@router.put("/profiles/{key}/selected")
-async def update_selected(
-    key: str, revision: int, data: ProfileSelection, who: Administrator, request: Request
-):
-    """Edit a custom, disconnected physical profile without a round trip through simulation."""
-    svc: Service = request.app.state.service
+def require_editable(
+    svc: Service, key: str, revision: int, data: ProfileSelection | PortSelection
+) -> None:
     machine = svc.machine
     check(not svc.maintenance, "maintenance", 503)
     check(key not in svc.builtins, "builtin", 409)
@@ -294,16 +301,49 @@ async def update_selected(
     )
     machine.require_selectable()
     check(
-        machine.state == State.DISCONNECTED
-        and not machine.profile.simulated
-        and not data.profile.simulated,
+        machine.state == State.DISCONNECTED and not machine.profile.simulated,
         "unsafeState",
         409,
     )
+
+
+@router.put("/profiles/{key}/selected")
+async def update_selected(
+    key: str,
+    revision: int,
+    data: ProfileSelection | PortSelection,
+    who: Administrator,
+    request: Request,
+):
+    """Edit a custom, disconnected physical profile without a round trip through simulation."""
+    svc: Service = request.app.state.service
+    require_editable(svc, key, revision, data)
+    if isinstance(data, PortSelection):
+        check(who.scope == "session", "usbSession", 403)
+        check(
+            svc.cfg.serial_control and svc.machine.profile.protocol == "grbl", "physicalLocked", 403
+        )
+        svc.auth.limits.charge("ports:" + who.id, 30)
+        found = await asyncio.to_thread(ports)
+        who.recheck(svc.db)
+        require_editable(svc, key, revision, data)
+        machine = svc.machine
+        check(svc.db.setting("usbActive") is None, "unsafeState", 409)
+        check(
+            machine.diagnostics.inventory(found) == data.generation
+            and commission.inspect_port(machine.profile.port, found)[0] == "missing"
+            and any(p["path"] == data.port for p in commission.replacement_ports(found)),
+            "serialReview",
+            409,
+        )
+        profile = machine.profile.model_copy(update={"port": data.port})
+    else:
+        profile = data.profile
+        check(not profile.simulated, "unsafeState", 409)
     # The version history and audit are committed atomically. No task switch is
     # allowed before invalidating device tickets, offsets and stale selections.
-    versions.replace(svc.db, key, revision, who.id, data.profile)
-    machine.select(key)
+    versions.replace(svc.db, key, revision, who.id, profile)
+    svc.machine.select(key)
     svc.profiles_revision += 1
     return svc.snapshot(who)
 

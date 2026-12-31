@@ -6,9 +6,10 @@ import { password, signed, shot, scan } from './helpers'
 
 test.use({ usbRig: true })
 const headers = { 'X-OpenLaserPi': '1' }
-async function station(page: Page, lang: 'en' | 'de' = 'en') {
+async function station(page: Page, lang: 'en' | 'de' = 'en', port?: string) {
   await signed(page, lang)
   const data = JSON.parse(await readFile('../tests/fixtures/usb-xy.json', 'utf8'))
+  if (port) data.port = port
   const created = await page.request.post('/api/profiles', { headers, data })
   expect(created.ok()).toBe(true)
   const record = await created.json()
@@ -1345,13 +1346,15 @@ test('Dashboard detects a missing USB port and hotplug never starts a connection
   await scan(page)
   await page.setViewportSize({ width: 360, height: 800 })
   await shot(page, 'port-missing-dashboard-mobile')
-  await page.getByRole('button', { name: 'Anschluss prüfen' }).click()
-  await expect(page.getByText(/Anschluss fehlt/)).toBeVisible()
-  await page.keyboard.press('Escape')
+  await expect(page.getByText(/Der Pi erkennt keinen USB-Seriell-Adapter/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Anschluss speichern' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'USB-Schnittstellen suchen' }).click()
+  await expect(page.getByText(/Der Pi erkennt keinen USB-Seriell-Adapter/)).toBeVisible()
   await page.goto('/#/machine')
   await expect(page.getByText('Gespeicherter USB-Anschluss fehlt')).toBeVisible()
   const enroll = page.getByRole('button', { name: 'USB-Steuerung einrichten' })
-  await expect(enroll).toBeDisabled()
+  await expect(enroll).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'USB-Profil auslesen' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Status prüfen', exact: true })).toHaveCount(0)
   await shot(page, 'port-missing-machine-mobile')
   rig.signal('show-port')
@@ -1363,6 +1366,39 @@ test('Dashboard detects a missing USB port and hotplug never starts a connection
   await scan(page)
   expect(writes).toEqual([])
   expect((await machine()).connected).toBe(false)
+})
+
+test('A missing saved port can be replaced without editing the laser or opening USB', async ({
+  page,
+}) => {
+  const writes: string[] = []
+  page.on('request', (req) => {
+    const path = new URL(req.url()).pathname
+    if (path.startsWith('/api/machine/') && req.method() !== 'GET') writes.push(path)
+  })
+  const machine = await station(page, 'de', '/dev/serial/by-id/previous-adapter')
+  const before = await machine()
+  const selector = page.getByRole('combobox', { name: 'Anderen Anschluss auswählen' })
+  const save = page.getByRole('button', { name: 'Anschluss speichern' })
+  await expect(selector).toHaveValue('')
+  await expect(save).toBeDisabled()
+  await page.goto('/#/dashboard')
+  await expect(selector).toHaveValue('')
+  await page.setViewportSize({ width: 360, height: 800 })
+  const [chosen] = await selector.selectOption({ index: 1 })
+  await expect(save).toBeEnabled()
+  await shot(page, 'port-change-mobile')
+  await scan(page)
+  expect((await machine()).profile).toEqual(before.profile)
+  await save.click()
+  await expect(page.getByText('USB-Adapter erkannt')).toBeVisible()
+  await expect(selector).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Bestätigen und verbinden' })).toHaveCount(0)
+  const after = await machine()
+  expect(after.profile).toEqual({ ...before.profile, port: chosen })
+  expect(after.revision).toBe(before.revision + 1)
+  expect(after.state).toBe('disconnected')
+  expect(writes).toEqual([])
 })
 
 test('A newly attached local keyboard is listed but never selected or approved', async ({

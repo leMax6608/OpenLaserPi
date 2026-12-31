@@ -7,6 +7,7 @@ import { usePortWatch } from './usePortWatch'
 export interface SetupInfo {
   generation: string | null
   portState: 'unselected' | 'missing' | 'ambiguous' | 'unsupported' | 'detected' | null
+  alternatives: { found: number; ports: { path: string; description: string }[] } | null
   stage: 'motion' | 'laser' | null
   issue: string | null
   method: 'key' | 'gpio' | null

@@ -6,7 +6,7 @@ import { useApp } from '../../components/context'
 import { Button, IconButton, KeyValue, Modal, Notice, Panel } from '../../components/ui'
 import { describe, useLang } from '../../locales'
 import { useUsbSetup, type SetupInfo } from './useUsbSetup'
-import { UsbStart, PortSummary, portIssue } from './UsbStart'
+import { UsbStart, PortRepair, PortSummary, portIssue } from './UsbStart'
 import { Enrollment, utility } from './Enrollment'
 import { SettingIssues } from './SettingIssues'
 import { FailedRequest } from './ReadIssue'
@@ -279,6 +279,7 @@ export function UsbPanel() {
   if (!enabled) return null
   const quick = admin && config?.custom && !config.stage && !incomplete
   const portProblem = config && portIssue(config)
+  const missing = quick && portProblem === 'usbPathMissing'
   const inputHint =
     quick && !incomplete && localInputHint(m.profile.capabilities, config.keys.length)
   const inline =
@@ -305,6 +306,7 @@ export function UsbPanel() {
       action={
         check &&
         !inline &&
+        !(missing && config?.alternatives?.ports.length === 0) &&
         !failure && (
           <IconButton
             label={t('usbReload')}
@@ -331,7 +333,9 @@ export function UsbPanel() {
                       : t('usbControlMissing')}
                   </Notice>
                 )}
-                {portProblem ? (
+                {missing ? (
+                  <PortRepair key={config.generation} config={config} reload={reload} />
+                ) : portProblem ? (
                   <small>{t('usbPathHelp')}</small>
                 ) : (
                   inputHint && <small>{t(inputHint)}</small>
@@ -359,7 +363,7 @@ export function UsbPanel() {
                 inline
                 close={close}
               />
-            ) : (
+            ) : missing ? null : (
               <>
                 {!quick && (
                   <div className="usb-overview">

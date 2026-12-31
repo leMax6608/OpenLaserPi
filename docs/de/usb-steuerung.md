@@ -11,7 +11,7 @@ Diese Anleitung gilt für den **experimentellen Server ab 0.1.0-alpha.2**. Die v
 
 Verwende das geprüfte Linux-Serverarchiv mit dem zugehörigen SHA-256-Wert. Bei einem Entwicklungsbuild findest du Archiv und Prüfsummendatei im entpackten GitHub-Actions-Artefakt **server-ubuntu-24.04-arm**. Prüfe zusätzlich den SHA-256-Wert aus der Übergabe. Das Archiv enthält die gebaute Oberfläche. Auf dem Pi brauchst du weder Node.js noch einen Desktop.
 
-Lass den Laser vom Pi getrennt. Bei einem Update sichere Daten und Wiederherstellungsschlüssel und wähle den inaktiven Simulator. Auf einem unterstützten Raspberry Pi OS Lite mit Internetzugang im Verzeichnis mit beiden Dateien ausführen.
+Lass den Laser vom Pi getrennt. Sichere vor einem Update Daten und Wiederherstellungsschlüssel. Die aktuelle Version erlaubt Wartung bei ordnungsgemäß getrennter Maschine. Ältere Versionen können den Wechsel zum ruhenden Simulator verlangen. Auf einem unterstützten Raspberry Pi OS Lite mit Internetzugang im Verzeichnis mit beiden Dateien ausführen.
 
 ```sh
 (
@@ -58,6 +58,8 @@ Erst nach ausdrücklicher lokaler Freigabe und unabhängiger Trennung von Antrie
 ### Gespeicherten Laser verbinden
 
 Unter **Übersicht** und **Maschine** siehst du, ob der Pi den gespeicherten USB-Adapter erkennt. Fehlt der Anschluss, prüfe Kabel und Steckplatz. Die Erkennung öffnet keinen Anschluss. Ein anderes Gerät wird nicht automatisch übernommen.
+
+Fehlt der gespeicherte Anschluss, aktualisiert sich die Liste automatisch. Mit **USB-Schnittstellen suchen** kannst du sie sofort prüfen. Erscheint ein anderes Gerät, vergleiche es vor Ort. Wähle als Administrator **Anderen Anschluss auswählen → Anschluss speichern**. In der neuen Profilversion ändert sich nur der Anschluss. Die bisherige Freigabe geht nicht auf ein anderes Gerät über. Ändert sich die Liste während der Auswahl, prüfe sie erneut.
 
 Bei einem vollständig gespeicherten Profil ohne lokale Freigabe kannst du unter **Maschine → Controller prüfen** einmalig Firmware, Funk und PWM auslesen. Dazu brauchst du keine GPIO-Nummern, Tastatur oder Koordinaten. Mit dem Klick bestätigst du, dass du vor Ort bist und Laser sowie Motoren physisch vom Strom getrennt hast. USB kann den Controller neu starten.
 

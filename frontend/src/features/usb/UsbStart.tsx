@@ -1,8 +1,8 @@
 import { Cable, PlugZap, RefreshCw, SlidersHorizontal, Unplug } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
-import { post } from '../../api/http'
+import { api, post } from '../../api/http'
 import { useApp } from '../../components/context'
-import { Button, IconButton, Notice } from '../../components/ui'
+import { Button, Field, IconButton, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
 import { canRevise } from '../machine/profileActions'
 import { useReviewWindow } from '../useReviewWindow'
@@ -46,6 +46,90 @@ export function PortSummary({ config }: { config: SetupInfo }) {
           </small>
         )}
       </div>
+    </div>
+  )
+}
+
+// The server rechecks the inventory and changes only the saved port. Never
+// preselect a replacement, even if a single USB adapter is present.
+export function PortRepair({ config, reload }: { config: SetupInfo; reload: () => void }) {
+  const {
+    status: { machine: m, instance },
+    admin,
+    online,
+    action,
+  } = useApp()
+  const { t } = useLang()
+  const [path, choose] = useState('')
+  const [busy, working] = useState(false)
+  const hint = useId()
+  const { alternatives, generation } = config
+  if (!admin || !alternatives || !generation || !canRevise(m))
+    return <small>{t('usbPathHelp')}</small>
+  if (!alternatives.ports.length)
+    return (
+      <div className="usb-repair">
+        <p role="status">{t(alternatives.found ? 'usbNoVerifiedPort' : 'usbNoSerialDevice')}</p>
+        <Button onClick={reload} disabled={!online || m.inspection}>
+          <RefreshCw /> {t('setupGetPorts')}
+        </Button>
+      </div>
+    )
+  const ready =
+    online &&
+    !busy &&
+    !m.inspection &&
+    config.instance === instance &&
+    config.epoch === m.epoch &&
+    config.profileId === m.profileId &&
+    alternatives.ports.some((port) => port.path === path)
+  async function save() {
+    if (!ready) return
+    working(true)
+    const saved = await action(
+      () =>
+        api('/profiles/' + m.profileId + '/selected?revision=' + m.revision, 'PUT', {
+          instance,
+          epoch: m.epoch,
+          generation,
+          port: path,
+        }),
+      t('usbPortSaved'),
+    )
+    if (!saved) {
+      choose('')
+      working(false)
+      reload()
+    }
+  }
+  return (
+    <div className="usb-repair">
+      <Field label={t('usbChooseReplacement')}>
+        <select
+          value={path}
+          disabled={busy || m.inspection || !online}
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">{t('surveyChoose')}</option>
+          {alternatives.ports.map((p) => (
+            <option key={p.path} value={p.path}>
+              {p.description ? p.description + ' · ' : ''}
+              {p.path}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {path && <code>{path}</code>}
+      {path && !path.startsWith('/dev/serial/by-id/') && <small>{t('usbPortTemporary')}</small>}
+      <small id={hint}>{t('usbReplaceHint')}</small>
+      <Button
+        variant="primary"
+        aria-describedby={hint}
+        disabled={!ready}
+        onClick={() => void save()}
+      >
+        <Cable /> {t(busy ? 'loading' : 'usbReplacePort')}
+      </Button>
     </div>
   )
 }
@@ -154,12 +238,20 @@ export function UsbOverview() {
         <>
           <div className="usb-overview-line">
             <PortSummary config={config} />
-            <IconButton label={t('usbReload')} disabled={loading || m.inspection} onClick={reload}>
-              <RefreshCw />
-            </IconButton>
+            {(!editable || config.alternatives?.ports.length !== 0) && (
+              <IconButton
+                label={t('usbReload')}
+                disabled={loading || m.inspection}
+                onClick={reload}
+              >
+                <RefreshCw />
+              </IconButton>
+            )}
           </div>
           {m.inspection ? (
             <p role="status">{t(m.observation ? 'usbQuickScope' : 'serialPending')}</p>
+          ) : editable && config.alternatives && issue === 'usbPathMissing' ? (
+            <PortRepair key={config.generation} config={config} reload={reload} />
           ) : config.stage && !issue && !config.issue ? (
             <>
               <strong>{t(config.stage === 'motion' ? 'usbMotion' : 'usbLaser')}</strong>

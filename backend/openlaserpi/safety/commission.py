@@ -168,7 +168,10 @@ def inspect_port(path: str, ports: list[dict[str, str]]) -> tuple[PortState, dic
         usb(chosen)
     except Problem:
         return "unsupported", None
-    if sum(p.get("usb") == chosen["usb"] for p in ports) != 1:
+    if (
+        sum(p.get("usb") == chosen["usb"] or p.get("device") == chosen["device"] for p in ports)
+        != 1
+    ):
         return "ambiguous", None
     return "detected", chosen
 
@@ -178,6 +181,21 @@ def unique_device(path: str, ports: list[dict[str, str]]) -> dict[str, str]:
     if device is None:
         raise Problem("serialReview", 409)
     return device
+
+
+def replacement_ports(ports: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Offer unique USB paths for an explicit profile edit, without issuing tickets."""
+    choices = []
+    for candidate in ports[:24]:
+        path = candidate["path"]
+        if not (
+            path == candidate["device"]
+            or re.fullmatch(r"/dev/serial/by-id/[^./\x00-\x20\x7f][^/\x00-\x20\x7f]{0,231}", path)
+        ):
+            continue
+        if inspect_port(path, ports)[1] is candidate:
+            choices.append({"path": path, "description": candidate.get("description", "")[:120]})
+    return choices
 
 
 def settings_digest(settings: dict[int, float], named: dict[str, str] | None = None) -> str:

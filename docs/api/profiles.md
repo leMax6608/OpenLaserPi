@@ -35,6 +35,8 @@ The machine switcher in the header changes the selection without leaving the cur
 - `POST /api/profiles/{id}/select` accepts `revision`, `instance` and `epoch` as query parameters. If either state parameter is supplied, both must match. Always send all three when selecting from a list.
 - `PUT /api/profiles/{id}/selected?revision=4` accepts the same body as `select-new`. This route applies only to the selected, disconnected custom physical profile. It cannot change a simulation into a physical target or vice versa. A new revision requires a new review. Earlier records stay in history.
 
+For a missing USB port, the same PUT route also accepts a smaller body with exactly `instance`, `epoch`, `generation` and `port`. An administrator session supplies the first three from `GET /api/machine/usb/configuration` and an explicitly selected `alternatives.ports[].path`. The server enumerates again, rechecks the session, profile revision and machine state, and changes only the port. A returned adapter, changed inventory, unsupported path or ambiguous device produces `409 serialReview`. Get a fresh inventory and discard the earlier selection. This edit grants no control rights.
+
 All three return the new status snapshot. They do not open a port. Use the next snapshot after a conflict. An administrator can separately save an inactive draft with `POST /api/profiles`.
 
 ### Local version history after alpha.1

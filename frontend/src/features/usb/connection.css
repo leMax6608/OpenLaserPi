@@ -52,11 +52,29 @@
 .usb-overview-start > .btn {
   justify-self: start;
 }
+.usb-repair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  max-width: 560px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.usb-repair select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.usb-repair .btn {
+  justify-self: start;
+  white-space: normal;
+}
 @media (max-width: 540px) {
   .usb-overview-start {
     gap: 12px;
   }
   .usb-start .btn,
+  .usb-repair .btn,
   .usb-overview-start > .btn {
     width: 100%;
   }

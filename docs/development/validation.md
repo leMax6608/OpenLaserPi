@@ -2,6 +2,12 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Missing USB port and maintenance · 2026-12-31
+
+On macOS arm64 with Python 3.12.16, the full suite before adding the port-only editor passed 1,718 tests. The Linux header and C compiler check was skipped. The maintenance and shutdown checks included the real local simulator process, SIGINT, a failed cleanup, a cleanly disconnected profile and an unresolved USB session. Five upgrade-client cases had assumed the old server's simulator-only maintenance policy. They now exercise the unresolved-session guard on current code. The pinned Alpha 1 installer check still uses that release's policy.
+
+After adding the editor, 167 enrollment, profile history, profile selection and documentation tests and 321 frontend tests passed. The private USB fixture covered device replacement, disappearance, duplicate identifiers, stale inventory, concurrent edits and administrator permissions. Three Chromium scenarios passed in 45.2 seconds, including the two-stage supervised virtual job, unplug and reappearance, and changing only the saved port. The 360 px views passed the overflow checks and were reviewed visually. No device was opened by discovery or by editing a profile. No physical host, local protection or laser was validated.
+
 ## Controller diagnostics through commissioning · 2026-12-31
 
 On macOS arm64 with Python 3.12.16, 338 tests passed across the USB worker, enrollment, readback and HTTP API suites. The production build and all 321 frontend tests passed, including translations and report filtering. ESLint, Prettier on the changed frontend files, Ruff and mypy passed. All 60 documentation checks passed after the new screenshot was added to the 277-path server inventory.

@@ -14,5 +14,10 @@
   "usbReviewPort": "Review port",
   "usbHardwareFeedback": "Safety inputs on the Pi (GPIO)",
   "usbHardwareFeedbackHint": "Only select physically wired feedback contacts. A power switch does not signal a safe state to the Pi. Profile entries cannot authorize control.",
-  "usbCheckReportedInputs": "The profile lists three safety inputs. Check that they are wired to the Pi. The Pi did not detect a dedicated USB keyboard."
+  "usbCheckReportedInputs": "The profile lists three safety inputs. Check that they are wired to the Pi. The Pi did not detect a dedicated USB keyboard.",
+  "usbNoSerialDevice": "The Pi cannot see a USB serial adapter. Check the cable and socket. The list refreshes automatically.",
+  "usbNoVerifiedPort": "The Pi sees USB devices but cannot identify a suitable adapter. Check the adapters on site.",
+  "usbChooseReplacement": "Choose another port",
+  "usbReplaceHint": "Check the device on site. This changes only the port in the profile. Review the local authorization again.",
+  "usbReplacePort": "Save port"
 }

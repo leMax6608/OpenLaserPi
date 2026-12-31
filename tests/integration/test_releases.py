@@ -137,7 +137,12 @@ def test_bad_archive_paths(tmp_path, name, link):
     assert not (tmp_path / "escape").exists()
 
 
-def test_stage_verified_package_and_backup(client, setup_data, monkeypatch, tmp_path):
+@pytest.mark.parametrize("target", ["simulator", "sculpfun-s30"])
+@pytest.mark.usefixtures("example_profiles")
+def test_stage_verified_package_and_backup(client, setup_data, monkeypatch, tmp_path, target):
+    machine = client.post(f"/api/profiles/{target}/select", json={}).json()["machine"]
+    expected = "idle" if target == "simulator" else "disconnected"
+    assert machine["state"] == expected
     body = packaged()
     feed(monkeypatch, body)
     approved = update(setup_data, body)
@@ -154,6 +159,8 @@ def test_stage_verified_package_and_backup(client, setup_data, monkeypatch, tmp_
     files = list((tmp_path / "updates").glob("*.tar.gz"))
     assert len(files) == 1 and files[0].read_bytes() == body
     assert not (tmp_path / "install.sh").exists()
+    assert client.app.state.service.machine.key == target
+    assert client.get("/api/status").json()["machine"]["state"] == expected
 
 
 @pytest.mark.parametrize("case", ["first", "later", "digest", "damaged", "capture"])
@@ -201,8 +208,13 @@ def test_public_upgrade_gate_keeps_the_selected_version(
     loop.open = handle
     request = upgrade.approval(NEXT, digest(program), setup_data["password"])
     assert loop.request("profiles/sculpfun-s30/select", {})["machine"]["state"] == "disconnected"
+    # Alpha 1 blocked any physical profile. The current service allows maintenance
+    # after a clean disconnect, but must reject a persisted, unresolved USB session.
+    db = client.app.state.service.db
+    client.portal.call(db.set, "usbActive", {"profile": "sculpfun-s30", "revision": 1})
     upgrade.expect_blocked(loop, request)
     assert not (tmp_path / "updates").exists() and loop.request("system/backups") == []
+    client.portal.call(db.set, "usbActive", None)
     assert loop.request("profiles/simulator/select", {})["machine"]["state"] == "idle"
     if case == "damaged":
         with pytest.raises(urllib.error.HTTPError):

@@ -33,6 +33,8 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ### Machine control
 
+- Check for a missing USB adapter on Dashboard and Machine. A local administrator can replace the missing path without re-entering dimensions or firmware settings. Recheck the device identity on save.
+- Distinguish a temporary status check from a control session. Offer **Confirm and connect** for a reviewed installation. Report S30 Bluetooth state and PWM conflicts together and allow exporting a limited controller report.
 - Edit a laser directly from the machine picker. Find profiles by model, module or port. Use optional nameplate suggestions and a passive USB list. Preserve measurements across retries and avoid revisions for unchanged profiles.
 - Create a virtual bed for a measured area and copy selected presets for simulation. Compare and restore earlier [profiles](docs/api/profiles.md) and presets. Omit local port names from shared profiles and reset imported test claims.
 - Add supervised control for selected Linux GRBL 1.1 XY configurations and a [version-specific SCULPFUN adapter](docs/hardware/grbl-esp32.md). Require independent physical safeguards, local authorization and verified controller settings. No automatic firmware changes.
@@ -42,6 +44,7 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 
 ### Operations
 
+- Permit maintenance with a cleanly disconnected profile. An unresolved USB session still blocks updates. Exit the local demo cleanly on Ctrl+C after successful shutdown.
 - Show the web interface and native build identifiers in System. Report host uptime in days and distinguish high disk usage from low free space. Reuse unchanged browser assets after an update.
 - [Native rollback](docs/installation/recovery.md#native-rollback) restores encrypted checkpoints including files and captures. The installer preserves a recovery copy of newer work. Restoring resets access, pauses integrations and selects simulation.
 - Check [camera alignment](docs/integrations/cameras.md#calibration) with independent reference marks, export offsets and keep a local [equipment log](docs/hardware/validation.md#using-the-local-log).
