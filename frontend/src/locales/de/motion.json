@@ -5,6 +5,7 @@
   "rotaryLimit": "Die simulierte Drehung ist auf ±360° begrenzt. Die Drehachse verfährt getrennt.",
   "rangeMotion": "Wähle eine Geschwindigkeit von {min} bis {max} {unit}.",
   "unsupportedHome": "Dieses Profil unterstützt keine Referenzfahrt.",
+  "quickSpeeds": "Schnelle Geschwindigkeitswahl",
   "quickSteps": "Schnelle Schrittwahl",
   "workShort": "Werkstück"
 }

@@ -15,6 +15,7 @@ from openlaserpi.safety.gate import Gate
 from openlaserpi.safety.inputs import Edge, Levels
 from openlaserpi.transport import serial
 from openlaserpi.transport.grbl_channel import Channel
+from openlaserpi.transport.local import local_enable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 from usb_lab import PORT, PROFILE, Lab, esp32_peer  # noqa: E402
@@ -176,6 +177,9 @@ class Fixture:
             assert record == self.record and profile.port == PROFILE.port
             record.bind(record.profileId, record.revision, profile)
             lab = self.lab = Lab(record)
+            if record.panel:
+                assert not record.localKey and not record.pins
+                lab._enable = local_enable(record)
             if record.pins:
                 assert profile == GUARDED
                 self.contacts = VirtualContacts()
@@ -206,6 +210,7 @@ class Fixture:
                 and candidate.profile.port == PROFILE.port
                 and (
                     candidate.record.localKey == KEY
+                    or candidate.record.panel
                     or (candidate.record.pins and candidate.profile == GUARDED)
                 )
             )

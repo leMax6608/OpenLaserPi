@@ -154,10 +154,19 @@ export function ReviewedInputs({ config }: { config: SetupInfo }) {
       <KeyValue
         items={[
           [t('usbLower'), number(motion.minX, '', 3) + ' · ' + number(motion.minY, ' mm', 3)],
-          [t('usbInput'), motion.pins ? t('usbGpio') : t('usbKey')],
+          [
+            t('usbInput'),
+            config.method === 'panel'
+              ? t('usbPanelActive')
+              : motion.pins
+                ? t('usbGpio')
+                : t('usbKey'),
+          ],
         ]}
       />
-      {motion.pins ? (
+      {config.method === 'panel' ? (
+        <Notice>{t('usbPanelHint')}</Notice>
+      ) : motion.pins ? (
         <details>
           <summary>{t('usbInputsTitle')}</summary>
           <KeyValue

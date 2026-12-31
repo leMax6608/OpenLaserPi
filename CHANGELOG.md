@@ -34,6 +34,7 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 ### Machine control
 
 - Prepare a motion review from one fresh read-only connection. Keep status visible when a local input is missing. Show compatible corner ranges and recheck hardware on control connection.
+- Use [direct browser control](docs/hardware/usb-control.md#direct-browser-control) for supervised operation without keyboard, GPIO or pairing to a specific browser or operator. Existing installations retain their current input requirements.
 - Check F8 on the assigned Pi keyboard before granting or renewing its temporary read permission. Detect its return after a reboot without automatically reconnecting.
 - Check for a missing USB adapter on Dashboard and Machine. A local administrator can replace the missing path without re-entering dimensions or firmware settings. Recheck the device identity on save.
 - Keep a read-only USB link open across navigation and reloads. Reuse readings for profile review after disconnecting. Show the mode alongside **Connect** and keep motion limited to locally qualified installations. Report S30 Bluetooth state and PWM conflicts together and allow exporting a limited controller report.

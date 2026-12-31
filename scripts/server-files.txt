@@ -75,6 +75,7 @@ backend/openlaserpi/jobs/source.py
 backend/openlaserpi/machine/__init__.py
 backend/openlaserpi/machine/diagnostics.py
 backend/openlaserpi/machine/direct.py
+backend/openlaserpi/machine/hardware_status.py
 backend/openlaserpi/machine/monitor.py
 backend/openlaserpi/machine/operations.py
 backend/openlaserpi/machine/owner.py

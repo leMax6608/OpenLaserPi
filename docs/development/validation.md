@@ -2,6 +2,16 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Direct browser control across operators · 2026-12-31
+
+Chromium at 820 × 1180 CSS pixels on macOS used a private GRBL pseudo-terminal and simulated installation reviews. An administrator established the reference and framed with output off. A second operator could see the installation but could not submit competing commands. After disconnection, the operator signed in from a fresh browser context, connected, established the reference and ran the virtual job without pairing or repeating setup. Only the current owner saw the pending action. Neither keyboard events nor GPIO contacts were present.
+
+API tests cover a missing session, different operators, read-only users, name-only login, proxy headers and mixed input proposals. The installation stores a boolean mode flag and no browser or account identifier. Local network access cannot verify physical presence. No iPad, Safari, Pi, protective device or real laser was tested.
+
+## Tablet jog speed selection
+
+Chromium simulation on macOS arm64 verified that choosing a speed and changing units sent no movement request. The manual panel passed layout checks at 320, 390, 820, 1120 and 1440 CSS pixels. A separate PTY test with synthetic maintained contacts stopped on stale inputs in its first run and passed in isolation. No timing threshold was changed. Actual iPad, GPIO and S30 operation remain unverified.
+
 ## Keyboard-free operation · 2026-12-31
 
 Local macOS arm64, Python 3.12.16 and Chromium. Tests used a private pseudo-terminal and synthetic inputs provided only by the browser test harness.

@@ -42,6 +42,10 @@ class Stamp(Model):
         check(not svc.machine.profile.simulated, "physicalLocked", 403)
 
 
+class PrepareMonitor(Stamp):
+    panel: StrictBool = False
+
+
 class Isolated(Stamp):
     present: StrictBool
     isolated: StrictBool
@@ -67,6 +71,7 @@ class Enrollment(Isolated):
     minX: commission.Coordinate
     minY: commission.Coordinate
     localKey: commission.Fingerprint | None = None
+    panel: StrictBool = False
     pins: commission.Pins | None = None
     stage: Literal["motion", "laser"]
     reviewed: StrictBool
@@ -279,7 +284,9 @@ async def configuration(who: Operator, request: Request):
             current = commission.installed()
             current.bind(m.key, m.revision, m.profile)
             current.device(m.profile, found)
-            method = "key" if current.localKey else "gpio"
+            method = current.method
+            if current.panel:
+                check(who.local_session, "usbPanelLocal", 403)
             if current.localKey:
                 await asyncio.to_thread(local_key.check_access, current.localKey)
             tested = svc.db.setting("usbMotion") == current.binding()
@@ -309,6 +316,10 @@ async def configuration(who: Operator, request: Request):
         "issue": issue,
         "tested": tested,
         "method": method,
+        "panelAvailable": admin
+        and who.local_session
+        and m.profile.capabilities.homing
+        and m.profile.capabilities.limits,
         "custom": m.key not in svc.builtins,
         "keys": keys,
         "profileId": m.key,
@@ -340,9 +351,14 @@ async def enroll(data: Enrollment | Promotion, who: Administrator, request: Requ
     )
     svc.auth.limits.charge("serial:" + who.id, 6)
     review_id = uid()
+    if isinstance(data, Enrollment) and data.panel:
+        check(who.local_session, "usbPanelLocal", 403)
+        check(not data.pins and not data.localKey and data.stage == "motion", "invalid")
     if data.stage == "laser":
         active = commission.installed()
         review_id = active.reviewId
+        if active.panel:
+            check(isinstance(data, Promotion) and who.local_session, "usbPanelLocal", 403)
         active.bind(m.key, m.revision, m.profile)
         check(
             active.stage == "motion" and svc.db.setting("usbMotion") == active.binding(),
@@ -355,6 +371,7 @@ async def enroll(data: Enrollment | Promotion, who: Administrator, request: Requ
                 **data.model_dump(exclude={"motion"}),
                 minX=active.minX,
                 minY=active.minY,
+                panel=active.panel,
                 localKey=active.localKey,
                 pins=active.pins,
             )
@@ -384,6 +401,7 @@ async def enroll(data: Enrollment | Promotion, who: Administrator, request: Requ
             profileDigest=commission.identity(m.profile),
             reference="home" if m.profile.capabilities.homing else "fixture",
             localKey=data.localKey,
+            panel=data.panel,
             pins=data.pins,
             minX=data.minX,
             minY=data.minY,
@@ -548,7 +566,7 @@ async def monitor_report(key: str, who: Administrator, request: Request):
 
 
 @router.post("/monitor/{key}/prepare")
-async def prepare_monitor(key: str, data: Stamp, who: Administrator, request: Request):
+async def prepare_monitor(key: str, data: PrepareMonitor, who: Administrator, request: Request):
     """Turn a recent, verified reading into one motion proposal without reopening USB."""
     svc: Service = request.app.state.service
     data.verify(svc)
@@ -598,7 +616,9 @@ async def prepare_monitor(key: str, data: Stamp, who: Administrator, request: Re
     if info["issue"] not in (None, "physicalLocked"):
         raise Problem(info["issue"], 409)
     caps = m.profile.capabilities
-    if not (caps.door and caps.emergencyStop and caps.localEnable):
+    if data.panel:
+        check(info["panelAvailable"], "usbPanelLocal", 403)
+    elif not (caps.door and caps.emergencyStop and caps.localEnable):
         check(caps.homing and caps.limits, "commissionProfile", 409)
         check(info["keys"], "usbLocalInput", 409)
     check(time.monotonic() < current.review_until, "usbReviewExpired", 409)
@@ -617,6 +637,7 @@ async def prepare_monitor(key: str, data: Stamp, who: Administrator, request: Re
     ticket = m.diagnostics.retain(current, m.epoch, found)
     svc.db.audit(who.id, "usb.monitor.prepare", m.key)
     info["prepared"] = {
+        **({"panel": True} if data.panel else {}),
         "ticket": ticket,
         "limits": limits,
         "expires": now() + int(current.review_until - time.monotonic()),

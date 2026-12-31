@@ -94,6 +94,12 @@ test('Jog distances are one tap, local decimals keep units and selecting a step 
     await expect(go('Zum Nullpunkt')).toBeDisabled()
     await expect(go('Position und Rahmen')).toBeDisabled()
   }
+  const rates = page.getByRole('group', { name: 'Schnelle Geschwindigkeitswahl' })
+  await rates.getByRole('button', { name: '5 mm/s', exact: true }).click()
+  await expect(speed).toHaveValue('5')
+  await units.selectOption('mm/min')
+  await expect(go('300 mm/min')).toHaveAttribute('aria-pressed', 'true')
+  await units.selectOption('mm/s')
   await speed.fill('3,5')
   await expect(x).toBeEnabled()
   await expect(go('X−')).toBeDisabled()

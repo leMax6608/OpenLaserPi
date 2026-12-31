@@ -431,3 +431,16 @@ def test_monitor_without_local_input_stays_live_and_never_uses_an_old_review(rig
     assert c.post(url, json=stamp).json()["code"] == "usbReviewExpired"
     assert state(c)["connected"] and not state(c)["monitor"]["recent"]
     assert opened == [PORT] and lab.peer.events.count("$$") == 1
+
+
+def test_monitor_without_keyboard_can_explicitly_request_panel_review(rig):
+    c, lab, opened = rig
+    request = opening(c)
+    ok(c.post(MONITOR, json=request))
+    live = wait(lambda: connected(c))
+    url = MONITOR + "/" + live["monitor"]["id"] + "/prepare"
+    stamp = dict(instance=request["instance"], epoch=live["epoch"], panel=True)
+    data = ok(c.post(url, json=stamp))
+    assert data["panelAvailable"] and data["prepared"]["panel"]
+    assert not state(c)["connected"] and not state(c)["usb"]["active"]
+    assert opened == [PORT] and lab.peer.events.count("$$") == 1

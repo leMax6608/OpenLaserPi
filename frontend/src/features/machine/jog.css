@@ -86,6 +86,9 @@
   padding-inline: 2px;
   font-variant-numeric: tabular-nums;
 }
+.jog-speeds {
+  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+}
 .jog-rates {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -34,11 +34,16 @@ export function useMonitor(onInstalled?: (info: SetupInfo) => void) {
     },
     [onInstalled],
   )
-  async function prepare() {
+  async function prepare(panel = false) {
     const current = visit()
     if (!current() || !m.monitor || !admin) return
     const path = '/machine/usb/monitor/' + m.monitor.id + '/prepare'
-    const result = await api<SetupInfo>(path, 'POST', { instance, epoch: m.epoch }, current.signal)
+    const result = await api<SetupInfo>(
+      path,
+      'POST',
+      { instance, epoch: m.epoch, ...(panel ? { panel: true } : {}) },
+      current.signal,
+    )
     if (
       current() &&
       result.prepared &&
@@ -88,7 +93,7 @@ function MonitorSession({
   prepare,
 }: {
   review: () => Promise<void>
-  prepare: () => Promise<void>
+  prepare: (panel?: boolean) => Promise<void>
 }) {
   const {
     status: { machine: m },
@@ -127,13 +132,13 @@ function MonitorSession({
     !checks?.length &&
     (link.state === 'Idle' || link.homingLock)
   const canPrepare = eligible && link.owner && link.recent
-  async function configure() {
+  async function configure(panel = false) {
     if (!live || busy || !canPrepare) return
     working(true)
     fail(undefined)
     await action(async () => {
       try {
-        await prepare()
+        await prepare(panel)
       } catch (error) {
         if (
           error instanceof ApiError &&
@@ -233,6 +238,9 @@ function MonitorSession({
                 <strong>{t('usbSwitchOnly')}</strong>
                 <p>{t('usbWaitForKey')}</p>
                 <small>{t('usbKeySafety')}</small>
+                <Button disabled={busy} onClick={() => void configure(true)}>
+                  {t('usbPanel')}
+                </Button>
               </div>
             ) : (
               issue != null && (

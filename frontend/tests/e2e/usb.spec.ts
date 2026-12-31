@@ -1925,6 +1925,7 @@ test('A missing local input leaves the controller readable while waiting for the
   const setup = go('Steuerung einrichten')
   await setup.click()
   await expect(page.getByText(/Ein Ein-.*Ausschalter meldet/)).toBeVisible()
+  await expect(go('Direkt im Browser steuern')).toBeEnabled()
   await expect(setup).toBeDisabled()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await shot(page, 'usb-missing-input-de')
@@ -1987,4 +1988,144 @@ test('Independent feedback permits supervised PTY motion and browser stop withou
   await page.locator('.top').getByRole('button', { name: 'Stopp', exact: true }).click()
   await expect.poll(async () => (await machine()).fault).toBe('abortRequested')
   expect((await machine()).usb.active).toBe(false)
+})
+
+test('Different operators control USB from fresh browsers without pairing or hardware prompts', async ({
+  page,
+  rig,
+  browser,
+}) => {
+  rig.signal('hide-key')
+  await page.setViewportSize({ width: 820, height: 1180 })
+  const machine = await station(page, 'de')
+  let control = page
+  const go = (name: string) => control.getByRole('button', { name, exact: true }).click()
+  const modal = page.getByRole('dialog')
+  const send = async (name: string) => {
+    const modal = control.getByRole('dialog')
+    const button = modal.getByRole('button', { name, exact: true })
+    await expect(button).toBeEnabled()
+    await expect(modal.getByRole('checkbox')).toHaveCount(0)
+    await expect(modal.getByText(/F8|Lokalen Taster/)).toHaveCount(0)
+    const m = (await (await control.request.get('/api/status')).json()).machine
+    if (control !== page) {
+      expect((await machine()).usb).toMatchObject({ owned: false, panelReady: false })
+    }
+    expect(m.usb).toMatchObject({
+      owned: true,
+      method: 'panel',
+      levels: null,
+      confirmed: false,
+      panelReady: true,
+    })
+    expect(m.job).toBeNull()
+    await button.click()
+    await expect(modal).toHaveCount(0)
+  }
+  async function enroll(laser: boolean) {
+    await go('USB-Steuerung einrichten')
+    if (laser) {
+      await modal.getByRole('combobox', { name: /^Modus/ }).selectOption('laser')
+    } else {
+      await go('Direkt im Browser steuern')
+      await modal.getByLabel('Links unten X (mm)').fill('-100')
+      await modal.getByLabel('Links unten Y (mm)').fill('-100')
+    }
+    await expect(modal.getByText(/Alle angemeldeten Bediener und Administratoren/)).toBeVisible()
+    for (const box of await modal.getByRole('checkbox').all()) await box.check()
+    await go('Einrichtung prüfen')
+    await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toBeVisible()
+    rig.signal('approve')
+    await expect(page.getByText(/Der Pi hat diese Einrichtung bestätigt/)).toBeVisible({
+      timeout: 15000,
+    })
+    await go('Verbinden')
+    await expect.poll(async () => (await machine()).state).toBe('unreferenced')
+    await go('Referenzfahrt')
+    await send('Referenz herstellen')
+    await expect.poll(async () => (await machine()).state).toBe('idle')
+  }
+  await enroll(false)
+  const nextOperator = { name: 'ShiftTwo', password }
+  const created = await page.request.post('/api/users', {
+    headers,
+    data: { ...nextOperator, role: 'operator', language: 'de' },
+  })
+  expect(created.ok()).toBe(true)
+  const other = await browser.newContext({ baseURL: rig.address })
+  try {
+    expect((await other.request.post('/api/login', { headers, data: nextOperator })).ok()).toBe(
+      true,
+    )
+    const info = await other.request.get('/api/machine/usb/configuration')
+    const config = await info.json()
+    expect(config).toMatchObject({ stage: 'motion', method: 'panel', issue: null })
+    const status = await (await other.request.get('/api/status')).json()
+    expect(status.machine.usb.owned).toBe(false)
+    const blocked = await other.request.post('/api/machine/usb/plan', {
+      headers,
+      data: { instance: config.instance, epoch: config.epoch, action: 'home' },
+    })
+    expect(blocked.status()).toBe(403)
+    expect((await blocked.json()).code).toBe('usbOwner')
+  } finally {
+    await other.close()
+  }
+  const source = (await readFile('../tests/fixtures/mixed.gcode', 'utf8'))
+    .split('\n')
+    .slice(1)
+    .join('\n')
+  const file = await page.request.post('/api/files', {
+    headers,
+    multipart: { file: { name: 'Tablet.nc', mimeType: 'text/plain', buffer: Buffer.from(source) } },
+  })
+  const job = await page.request.post('/api/jobs', {
+    headers,
+    data: { file: (await file.json()).id },
+  })
+  const id = (await job.json()).id
+  const path = '/#/jobs/' + id
+  await page.goto(path)
+  await go('Vorprüfung')
+  await go('Rahmenfahrt prüfen')
+  await send('Rahmen ohne Laser abfahren')
+  await expect.poll(async () => (await machine()).state).toBe('idle')
+  await page.goto('/#/machine')
+  await go('Trennen')
+  await expect.poll(async () => (await machine()).state).toBe('disconnected')
+  await enroll(true)
+  await go('Trennen')
+  await expect.poll(async () => (await machine()).state).toBe('disconnected')
+  const replacement = await browser.newContext({
+    baseURL: rig.address,
+    viewport: { width: 820, height: 1180 },
+  })
+  try {
+    control = await replacement.newPage()
+    const login = await control.request.post('/api/login', {
+      headers,
+      data: nextOperator,
+    })
+    expect(login.ok()).toBe(true)
+    await control.goto('/#/machine')
+    await go('Verbinden')
+    await expect.poll(async () => (await machine()).state).toBe('unreferenced')
+    await go('Referenzfahrt')
+    await send('Referenz herstellen')
+    await expect.poll(async () => (await machine()).state).toBe('idle')
+    await control.goto(path)
+    await go('Vorprüfung')
+    await go('Start prüfen')
+    await send('USB-Auftrag starten')
+    await expect.poll(async () => (await machine()).usb.phase).toBe('running')
+    rig.signal('release')
+    await expect
+      .poll(async () => (await (await control.request.get('/api/jobs/' + id)).json()).state)
+      .toBe('completed')
+    await control.goto('/#/machine')
+    await go('Trennen')
+    await expect.poll(async () => (await machine()).state).toBe('disconnected')
+  } finally {
+    await replacement.close()
+  }
 })

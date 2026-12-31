@@ -6,7 +6,7 @@ import hmac
 import secrets
 import time
 from collections import OrderedDict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from ipaddress import ip_address, ip_network
 from typing import Annotated, Literal
 
@@ -82,6 +82,7 @@ class Principal:
     key: str
     passwordless: bool = False
     name_only: bool = False
+    local_session: bool = False
 
     def public(self) -> dict[str, str | bool]:
         return {"nameOnly": True} | self._fields() if self.name_only else self._fields()
@@ -359,6 +360,8 @@ class Auth:
         # This optional precondition never grants access or chooses an account.
         expected = request.headers.getlist("x-openlaserpi-account")
         check(not expected or expected == [who.id], "unauthorized", 401)
+        if who.scope == "session" and not who.name_only and direct_local(request):
+            return replace(who, local_session=True)
         return who
 
 

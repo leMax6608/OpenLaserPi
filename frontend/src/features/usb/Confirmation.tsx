@@ -34,15 +34,16 @@ export default function Confirmation({
     !usb.reviewMs ||
     usb.uncertain ||
     usb.requestId !== r.requestId
-  // One explicit acknowledgment covers both conditions for isolated manual
-  // positioning only. Each request still requires its own local hardware input.
+  // With direct browser control the final button acknowledges the displayed conditions.
+  // Hardware-input installations still require a matching local event.
   const positioning =
     !r.emitting &&
     !r.job &&
     !r.jobSummary &&
     ['jog', 'home', 'return', 'origin', 'moveTo', 'dryFrame'].includes(r.action)
-  const checked = present && (positioning || protectedSetup)
-  const confirmed = !stale && usb?.confirmed
+  const panel = usb?.method === 'panel'
+  const checked = panel || (present && (positioning || protectedSetup))
+  const confirmed = !stale && (panel ? usb?.panelReady : usb?.confirmed)
   const onKey = usb?.method === 'key'
   const cancel = () => {
     if (busy) return
@@ -118,30 +119,48 @@ export default function Confirmation({
             <Notice tone={r.emitting ? 'error' : 'warning'}>
               {t(r.emitting ? 'usbEmissionWarning' : 'usbIsolationWarning')}
             </Notice>
-            <label className="check">
-              <input type="checkbox" checked={present} onChange={(e) => here(e.target.checked)} />
-              {t(positioning ? 'usbPositionCheck' : r.job ? 'usbJobPresent' : 'usbPresent')}
-            </label>
-            {!positioning && (
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={protectedSetup}
-                  onChange={(e) => secure(e.target.checked)}
-                />
-                {t(r.emitting ? 'usbLaserProtection' : 'usbMotionProtection')}
-              </label>
+            {panel ? (
+              <p>
+                {t('usbPanelStart')}{' '}
+                {t(positioning ? 'usbPositionCheck' : r.job ? 'usbJobPresent' : 'usbPresent')}{' '}
+                {!positioning && t(r.emitting ? 'usbLaserProtection' : 'usbMotionProtection')}
+              </p>
+            ) : (
+              <>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={present}
+                    onChange={(e) => here(e.target.checked)}
+                  />
+                  {t(positioning ? 'usbPositionCheck' : r.job ? 'usbJobPresent' : 'usbPresent')}
+                </label>
+                {!positioning && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={protectedSetup}
+                      onChange={(e) => secure(e.target.checked)}
+                    />
+                    {t(r.emitting ? 'usbLaserProtection' : 'usbMotionProtection')}
+                  </label>
+                )}
+                <div className={'local-step' + (confirmed ? ' confirmed' : '')} role="status">
+                  {confirmed ? <CheckCircle2 /> : onKey ? <Keyboard /> : <CircleDot />}
+                  <div>
+                    <b>
+                      {t(confirmed ? 'usbConfirmed' : onKey ? 'usbPressKey' : 'usbPressButton')}
+                    </b>
+                    <small>{t(confirmed ? 'usbConfirmExpires' : 'usbGesture')}</small>
+                  </div>
+                </div>
+              </>
             )}
-            <div className={'local-step' + (confirmed ? ' confirmed' : '')} role="status">
-              {confirmed ? <CheckCircle2 /> : onKey ? <Keyboard /> : <CircleDot />}
-              <div>
-                <b>{t(confirmed ? 'usbConfirmed' : onKey ? 'usbPressKey' : 'usbPressButton')}</b>
-                <small>{t(confirmed ? 'usbConfirmExpires' : 'usbGesture')}</small>
-              </div>
-            </div>
             <small className="usb-countdown" aria-live="off">
-              {t(confirmed ? 'usbKeyTime' : 'usbTimeLeft', {
-                seconds: Math.ceil((confirmed ? usb.confirmationMs : usb.reviewMs) / 1000),
+              {t(confirmed && !panel ? 'usbKeyTime' : 'usbTimeLeft', {
+                seconds: Math.ceil(
+                  (confirmed && !panel ? usb.confirmationMs : usb.reviewMs) / 1000,
+                ),
               })}
             </small>
           </>

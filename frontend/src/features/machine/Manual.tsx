@@ -69,6 +69,9 @@ export function Manual({ free, idle, unit, setUnit }: Props) {
     (a, b) => a - b,
   )
   const distances = inches ? [0.01, 0.1, 0.5, 1] : [0.1, 1, 5, 10]
+  const rates = (inches ? [2, 10, 20] : [60, 300, 600])
+    .map((n) => +(n * length).toFixed(6))
+    .filter((n) => n <= maximum)
   const distanceUnit = inches ? 'in' : 'mm'
   const step = plainNumber(+(delta / length).toFixed(6), language)
   const motion = { speed, angularSpeed: rotary ? angularSpeed : 180 }
@@ -179,6 +182,23 @@ export function Manual({ free, idle, unit, setUnit }: Props) {
               </select>
             </Field>
           </div>
+          {rates.length > 0 && (
+            <div className="jog-distances jog-speeds" role="group" aria-label={t('quickSpeeds')}>
+              {rates.map((rate) => (
+                <Button
+                  key={rate}
+                  aria-pressed={speed === rate}
+                  onClick={() => {
+                    typeSpeed(undefined)
+                    feed(rate)
+                  }}
+                >
+                  {plainNumber(+(rate / factor).toFixed(6), language)}{' '}
+                  <span className="visually-hidden">{unit}</span>
+                </Button>
+              ))}
+            </div>
+          )}
           {!validLinear && (
             <small role="alert">
               {t('rangeMotion', {

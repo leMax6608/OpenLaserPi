@@ -242,6 +242,9 @@ def describe_review(candidate: Candidate, device: dict[str, str], de: bool) -> s
 def apply(candidate: Candidate, gid: int, de: bool) -> None:
     profile, record = candidate.profile, candidate.record
     previous = commission.installed() if os.path.lexists(commission.LOCATION) else None
+    if previous and previous.pins and record.panel:
+        # Never silently replace installed guard monitoring with an unmonitored panel.
+        raise Problem("commissionChanged")
     if previous and previous.localKey and previous.localKey != record.localKey:
         print(
             text(
@@ -278,6 +281,14 @@ def apply(candidate: Candidate, gid: int, de: bool) -> None:
                 de,
                 "Motion only. Maintain independent isolation of the laser source.",
                 "Nur Bewegung. Die Laserquelle muss unabhängig abgeschaltet bleiben.",
+            )
+        )
+    if record.panel:
+        print(
+            text(
+                de,
+                "Direct browser control. All authenticated local operators and administrators can request motion and laser jobs without F8 or GPIO. No local presence, guard or emergency stop feedback is available. Verify independent machine safeguards, a restricted network and continuous on-site supervision before approving.",
+                "Direkte Browsersteuerung. Alle im lokalen Netz angemeldeten Bediener und Administratoren können Bewegungen und Laseraufträge ohne F8 oder GPIO auslösen. Keine Rückmeldung zu Anwesenheit, Schutzkontakten oder Not-Aus. Prüfe unabhängige Maschinensicherung, abgeschottetes Netz und durchgehende Aufsicht vor Ort.",
             )
         )
     confirm(de, record.stage.upper(), details)

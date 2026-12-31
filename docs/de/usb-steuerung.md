@@ -113,7 +113,7 @@ Falls du ohne bestehende Leseverbindung beginnst, öffne **Maschine → USB-Steu
 - Mit `?` zeigt das Terminal alle Werte. Bei einer separaten Freigabetastatur fordert der Pi dich auf, dort innerhalb von 30 Sekunden F8 zu drücken und loszulassen. Esc bricht ab. Die Prüfung gilt ausschließlich für die Tastatur. Jeder Fahrbefehl braucht eine neue Bestätigung.
 - Lass die Seite offen. Falls der Browser die Zwischenablage sperrt, markiert **Befehl kopieren** den gesamten Text. Drücke auf dem Mac **⌘C** oder am PC **Strg+C**. Sobald der Pi genau diese Einrichtung bestätigt, erscheint **Verbinden** mit dem freigegebenen Modus. Der Anschluss bleibt geschlossen, bis du das Gerät und seine physische Trennung erneut geprüft und die Verbindung selbst geöffnet hast.
 - Verbinde das eingerichtete Profil bei weiter isolierter Maschine. Prüfe den Controllerbericht. Führe erst nach gesonderter Freigabe den örtlichen Bewegungstest nach Herstelleranweisung durch. Die Laserquelle muss während der gesamten Bewegungsprüfung unabhängig physisch getrennt bleiben.
-- Für jede angeforderte Aktion zuerst die Vorschau prüfen. Danach an der separaten Tastatur **F8 drücken und loslassen** oder den geprüften lokalen Taster verwenden. Die Freigabe gilt einmalig für höchstens 15 Sekunden. Erst die bestätigte Schaltfläche in der Sitzung, die die Verbindung geöffnet hat, sendet die Aktion.
+- Für jede angeforderte Aktion zuerst die Vorschau prüfen. Bei Tastatur- oder GPIO-Betrieb danach an der separaten Tastatur **F8 drücken und loslassen** oder den geprüften lokalen Taster verwenden. Die Freigabe gilt einmalig für höchstens 15 Sekunden. Erst die bestätigte Schaltfläche in der Sitzung, die die Verbindung geöffnet hat, sendet die Aktion.
 - Prüfe Referenz, Richtung, gemessene Wege, Nullpunkt, Freiräume und **Position und Rahmen** bei getrennter Quelle. Eine erfolgreich abgeschlossene Rahmenfahrt ist Voraussetzung für die nächste Stufe. Die örtliche Prüfung von Schutzfunktionen und Fehlerfällen bleibt zusätzlich nötig.
 
 ### Ohne Tastatur arbeiten
@@ -128,17 +128,29 @@ Wähle bei eingeklappter Auswahl **Weitere Eingänge**. Schließe die separate T
 
 ## 4. Beaufsichtigter Betrieb
 
-Im Entwicklungsstand führen **Start prüfen** oder **Rahmenfahrt prüfen** zur lokalen Bestätigung. Kontrolliere Datei, Material, Maße und die angezeigte Leistung des konkreten Vorgangs. Bestätige deine Anwesenheit, den freien Arbeitsbereich und die Schutzmaßnahmen im Dialog. Die Freigabe am Gerät und der abschließende Start sind eigene Schritte. Wenn du den Tab oder die Seite verlässt, wird die offene Anfrage verworfen. Das gilt auch für die Zurück-Taste. Ein laufender Auftrag wird dadurch nicht angehalten.
+### Direkte Browsersteuerung ohne Kopplung
+
+Für eine Maschine mit geprüfter XY-Referenzfahrt und Endschaltern kannst du unter **Maschine → USB-Steuerung einrichten → Direkt im Browser steuern** den Betrieb ohne F8 oder GPIO einrichten. Danach können alle angemeldeten Bediener und Administratoren im lokalen Werkstattnetz die Maschine mit jedem Browser steuern. Eine Kopplung an ein Gerät oder ein bestimmtes Konto entfällt. Wenn die Auswahlliste bereits sichtbar ist, steht der Eintrag unter **Lokale Bestätigung**. Für die Einrichtung brauchst du Administratorrechte. Die reine Namensanmeldung, API-Tokens und weitergeleitete Anfragen sind gesperrt.
+
+Der Pi erkennt weder Anwesenheit noch Schutzkontakte, Betriebsart oder Not-Aus. Die Maschine muss die nötige Absicherung unabhängig gewährleisten. Schütze das iPad vor fremdem Zugriff und schließe Fernzugriffe aus. Über unverschlüsseltes HTTP können Zugangsdaten mitgelesen werden.
+
+Die beiden bestehenden Prüfstufen für Bewegung und Laserleistung bleiben erhalten. Nach der Einrichtung löst die letzte Schaltfläche die angezeigte Aktion direkt aus. Vergewissere dich vor dem Tippen, dass die angezeigten Bedingungen erfüllt sind.
+
+Zum Wechseln des iPads warte bis zum Stillstand und wähle **Trennen**. Melde dich auf dem neuen Gerät als Bediener oder Administrator an, wähle **Verbinden** und führe die Referenzfahrt durch. Eine erneute Einrichtung am Pi entfällt. Offene Aktionen werden nicht übertragen. Bestehende Einrichtungen für F8 oder GPIO bleiben unverändert. Eine ältere Entwicklungsversion mit Browser- oder Kontokennung erfordert eine neue Einrichtung. Geht das iPad verloren, sichere die Maschine vor Ort und widerrufe die Einrichtung am Pi.
+
+### Aufträge und Rahmenfahrt
+
+Im Entwicklungsstand führen **Start prüfen** oder **Rahmenfahrt prüfen** zur lokalen Bestätigung. Kontrolliere Datei, Material, Maße und die angezeigte Leistung des konkreten Vorgangs. Bestätige deine Anwesenheit, den freien Arbeitsbereich und die Schutzmaßnahmen im Dialog. Bei Tastatur- oder GPIO-Betrieb sind die Freigabe am Gerät und der abschließende Start eigene Schritte. Wenn du den Tab oder die Seite verlässt, wird die offene Anfrage verworfen. Das gilt auch für die Zurück-Taste. Ein laufender Auftrag wird dadurch nicht angehalten.
 
 Erst nach bestandener, dokumentierter Bewegungs- und Schutzprüfung und ausdrücklicher Freigabe durch die verantwortliche Person kommt die zweite Stufe **Bewegung und Laserleistung** infrage. Trenne die Verbindung im bestätigten Ruhezustand und isoliere die Maschine erneut. Vergleiche die angezeigte linke untere Ecke und die Eingänge aus dem Bewegungstest mit dem Aufbau vor Ort. Eine erneute Eingabe entfällt. Lass dieselbe Konfiguration am Pi gesondert prüfen und bestätigen. Für geänderte Werte ist ein neuer Bewegungstest nötig. Ein geändertes Profil oder eine Störung erfordert eine neue Bewegungsprüfung.
 
-Erstelle unter **Materialien** eigene Werte für Schnitt und Gravur. Wähle die passende Vorlage in Studio, prüfe die Bahnen und wähle **Auftrag vorbereiten**. Für Rahmen, Start und Fortsetzung gelten jeweils eine eigene Prüfung und lokale Bestätigung. Bleib vor Ort. Keine automatische Fortsetzung oder Abarbeitung der Warteschlange.
+Erstelle unter **Materialien** eigene Werte für Schnitt und Gravur. Wähle die passende Vorlage in Studio, prüfe die Bahnen und wähle **Auftrag vorbereiten**. Prüfe Rahmen, Start und Fortsetzung einzeln. Im gekoppelten Browser bestätigt die jeweilige Schaltfläche die angezeigten Bedingungen. Bleib vor Ort. Keine automatische Fortsetzung oder Abarbeitung der Warteschlange.
 
 **Bei Störung ist der Stillstand unbestätigt.** Nutze die unabhängige Notabschaltung und das örtliche Notfallverfahren. Ein Softwarestopp, Esc an der separaten Tastatur oder ein abgezogenes USB-Kabel beweist keine Abschaltung. Prüfe den Aufbau nach sicherer Trennung. Die Fehlerquittierung bewegt nichts und startet keine Verbindung.
 
 ## Wartung
 
-Nach einem Neustart des Pi oder erneutem Anstecken der Tastatur muss ein Administrator bei getrennter Maschine das Gerät prüfen und den vorübergehenden Lesezugriff erneuern. Der Dienst benötigt keinen Zugriff auf alle Eingabegeräte.
+Bei Tastaturbetrieb muss ein Administrator nach einem Neustart des Pi oder erneutem Anstecken der Tastatur bei getrennter Maschine das Gerät prüfen und den vorübergehenden Lesezugriff erneuern. Der Dienst benötigt keinen Zugriff auf alle Eingabegeräte.
 
 ```sh
 sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py --de key

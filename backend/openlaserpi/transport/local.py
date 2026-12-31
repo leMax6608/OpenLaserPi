@@ -1,4 +1,4 @@
-"""Linux-only acquisition of one enrolled serial device and one local input."""
+"""Linux-only acquisition of one enrolled device and its reviewed control method."""
 
 import os
 import stat
@@ -11,13 +11,15 @@ import serial
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import check
 from openlaserpi.safety.commission import Installation, installed, unique_device
-from openlaserpi.safety.gate import Gate, LocalEnable
+from openlaserpi.safety.gate import Gate, LocalEnable, Panel
 from openlaserpi.safety.inputs import Lines
 from openlaserpi.safety.local_key import Keyboard, LocalKey
 from openlaserpi.transport.serial import acquiring_port, ports
 
 
 def local_enable(record: Installation) -> LocalEnable:
+    if record.panel:
+        return Panel(record.stage)
     if record.pins:
         lines = Lines(record.pins)
         try:

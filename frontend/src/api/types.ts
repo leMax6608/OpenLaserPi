@@ -112,11 +112,12 @@ export interface UsbStatus {
   sampleMs: number | null
   steps: [number, number] | null
   reviewMs: number
+  panelReady?: boolean
   confirmationMs: number
   enabled: boolean
   active: boolean
   stage: 'motion' | 'laser' | null
-  method: 'key' | 'gpio' | null
+  method: 'key' | 'gpio' | 'panel' | null
   reference: 'home' | 'fixture' | null
   phase: string | null
   controller: string | null

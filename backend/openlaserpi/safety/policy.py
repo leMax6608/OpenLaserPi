@@ -32,7 +32,7 @@ class Policy:
         emitting: bool = False,
     ) -> None:
         # The worker independently verifies the installation, live controller
-        # and a fresh local input at the last possible point before dispatch.
+        # and the enrolled control method again immediately before dispatch.
         check(record and profile.protocol == "grbl", "physicalLocked", 403)
         assert record
         allowed = {

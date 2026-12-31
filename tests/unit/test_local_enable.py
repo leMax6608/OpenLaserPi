@@ -406,3 +406,36 @@ def test_keyboard_access_probe_only_uses_metadata(monkeypatch, tmp_path, case, e
         else:
             local_key.check_access("approved")
     assert accesses == ([("/dev/input/event1", os.R_OK)] if case in {"ok", "no-acl"} else [])
+
+
+def test_panel_requires_stage_freshness_and_single_use(source):
+    from openlaserpi.transport.local import local_enable
+
+    with pytest.raises(ValidationError):
+        Installation.model_validate({**FILE, "panel": True})
+    with pytest.raises(ValidationError):
+        Installation.model_validate({**FILE, "localKey": None, "panel": "b" * 64})
+    record = Installation.model_validate({**FILE, "localKey": None, "panel": True})
+    assert record.method == "panel"
+    assert record.binding() != Installation.model_validate(FILE).binding()
+    assert "panel" not in Installation.model_validate(FILE).model_dump()
+    panel = local_enable(record)
+    assert isinstance(panel, gate.Panel)
+    assert panel.levels is None
+    review = source.now
+    panel.connected = True
+    assert not panel.valid(review)
+    source.now += 1
+    panel.poll()
+    assert panel.valid(review)
+    with pytest.raises(Problem, match="isolateFirst"):
+        panel.consume("laser", review, 0)
+    panel.consume("motion", review, 0)
+    with pytest.raises(Problem, match="usbReviewExpired"):
+        panel.consume("motion", review, 0)
+    stale = source.now
+    source.now += gate.REVIEW_NS
+    assert not panel.valid(stale)
+    with pytest.raises(Problem, match="localStale"):
+        panel.poll()
+    assert not panel.connected

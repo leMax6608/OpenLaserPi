@@ -986,3 +986,65 @@ def test_local_summary_keeps_full_escaped_values_available(local, monkeypatch, c
     local.confirm(True, "MOTION", details)
     expanded = capsys.readouterr().out
     assert "settingsDigest" in expanded and chr(27) not in expanded
+
+
+def test_panel_accepts_different_local_operators_without_pairing(
+    station, monkeypatch, tmp_path, setup_data
+):
+    c, payload, calls, _ = station
+    data = {**payload, "panel": True, "localKey": None}
+    assert c.post(API + "enroll", json={**payload, "panel": True}).status_code == 400
+    assert (
+        c.post(API + "enroll", headers={"forwarded": "for=192.168.10.2"}, json=data).status_code
+        == 403
+    )
+    assert not calls
+    response = c.post(API + "enroll", json=data)
+    assert response.status_code == 200
+    assert "olp_panel" not in c.cookies
+    record = enrollment.Candidate.model_validate_json(
+        (tmp_path / "private" / enrollment.PENDING).read_bytes()
+    ).record
+    assert record.panel is True and "panelId" not in response.json()
+    assert c.get(API + "configuration").json()["stage"] is None
+    monkeypatch.setattr(commission, "installed", lambda: record)
+    assert c.get(API + "configuration").json()["method"] == "panel"
+    c.cookies.clear()
+    assert c.get(API + "configuration").status_code == 401
+    login = {k: setup_data[k] for k in ("name", "password")}
+    assert c.post("/api/login", json=login).is_success
+    assert c.get(API + "configuration").json()["installation"] == record.receipt()
+    forwarded = c.get(API + "configuration", headers={"x-forwarded-for": "192.168.10.2"})
+    assert forwarded.json()["issue"] == "usbPanelLocal"
+    other = {**login, "name": "other"}
+    assert c.post("/api/users", json={**other, "role": "operator"}).is_success
+    viewer = {**login, "name": "observer"}
+    assert c.post("/api/users", json={**viewer, "role": "monitor"}).is_success
+    assert c.post("/api/login", json=other).is_success
+    assert c.get(API + "configuration").json()["installation"] == record.receipt()
+    opening = {k: payload[k] for k in ("instance", "epoch", "present", "isolated")}
+    proxy = c.post(API + "open", json=opening, headers={"x-forwarded-for": "192.168.10.2"})
+    assert proxy.status_code == 403 and proxy.json()["code"] == "usbPanelLocal"
+    assert c.post("/api/login", json=viewer).is_success
+    assert c.post(API + "open", json=opening).status_code == 403
+
+    assert c.post("/api/login", json=login).is_success
+    change = {"password": login["password"], "nameOnly": True}
+    assert c.post("/api/me/password", json=change).is_success
+    assert c.post("/api/login", json={"name": login["name"], "nameOnly": True}).is_success
+    config = c.get(API + "configuration").json()
+    assert not config["panelAvailable"] and config["issue"] == "usbPanelLocal"
+    assert c.post(API + "open", json=opening).status_code == 403
+
+
+def test_panel_uses_normal_machine_setup_without_pairing(local, monkeypatch, capsys):
+    item = candidate()
+    item.record = item.record.model_copy(update={"panel": True, "localKey": None})
+    item.verify()
+    writes = []
+    monkeypatch.setattr(local, "write_record", lambda record, gid: writes.append(record))
+    words = iter(("MOTION",))
+    monkeypatch.setattr("builtins.input", lambda _: next(words))
+    local.apply(item, 998, False)
+    assert "All authenticated local operators" in capsys.readouterr().out
+    assert writes == [item.record]

@@ -57,11 +57,12 @@ export function Enrollment({
   } = useApp()
   const { t, language, number, decimal: display } = useLang()
   const [stage, setStage] = useState<'motion' | 'laser'>('motion')
-  const [key, select] = useState('')
+  const [key, select] = useState(config.prepared?.panel ? 'panel' : '')
+  const panel = key === 'panel' && config.panelAvailable
   const fixture = !m.profile.capabilities.homing
   const { door, emergencyStop, localEnable } = m.profile.capabilities
   const reviewedInputs = door && emergencyStop && localEnable
-  const [gpio, setGpio] = useState(fixture || (reviewedInputs && config.method !== 'key'))
+  const [gpio, setGpio] = useState(fixture || (reviewedInputs && config.method !== 'key' && !panel))
   const [showInputs, expand] = useState(
     !!config.method || !!config.keys.length || reviewedInputs || !!config.prepared,
   )
@@ -107,7 +108,11 @@ export function Enrollment({
     config.tested &&
     !!config.installation &&
     !!previous &&
-    (previous.pins ? reviewedInputs : keys.some((k) => k.id === previous.key))
+    (config.method === 'panel'
+      ? config.panelAvailable
+      : previous.pins
+        ? reviewedInputs
+        : keys.some((k) => k.id === previous.key))
   const ready =
     allowed &&
     reviewed &&
@@ -115,7 +120,9 @@ export function Enrollment({
     (promoting
       ? tested
       : valid &&
-        (gpio ? reviewedInputs && !!pinCheck.values : !!key && keys.some((k) => k.id === key)))
+        (gpio
+          ? reviewedInputs && !!pinCheck.values
+          : panel || (!!key && keys.some((k) => k.id === key))))
   const reset = useCallback(() => {
     review(false)
     isolate(false)
@@ -130,7 +137,8 @@ export function Enrollment({
   }, [issue, pending])
   // Enumerate only while the operator is waiting for a keyboard. A fresh
   // result cannot select a device or accept an earlier confirmation.
-  const waitForKey = showInputs && allowed && !file && !gpio && !promoting && !keys.length && !issue
+  const waitForKey =
+    showInputs && allowed && !file && !gpio && !panel && !promoting && !keys.length && !issue
   useEffect(() => {
     if (!waitForKey) return
     const controller = new AbortController()
@@ -260,7 +268,7 @@ export function Enrollment({
           : {
               minX: decimal(x),
               minY: decimal(y),
-              ...(gpio ? { pins: pinCheck.values } : { localKey: key }),
+              ...(gpio ? { pins: pinCheck.values } : panel ? { panel: true } : { localKey: key }),
             }),
       })
       if (
@@ -316,6 +324,17 @@ export function Enrollment({
               >
                 {t('usbOpenStudio')}
               </Button>
+              {config.panelAvailable && (
+                <Button
+                  onClick={() => {
+                    select('panel')
+                    expand(true)
+                    reset()
+                  }}
+                >
+                  {t('usbPanel')}
+                </Button>
+              )}
               <Button onClick={() => expand(true)}>{t('usbMoreInputs')}</Button>
             </div>
           </>
@@ -356,7 +375,9 @@ export function Enrollment({
                   {t('usbLocalInstall')}
                 </h3>
                 <p>{t('usbLocalSteps')}</p>
-                {(promoting ? previous?.key : !gpio) && <small>{t('usbLocalKeyTest')}</small>}
+                {(promoting ? previous?.key : !gpio && !panel) && (
+                  <small>{t('usbLocalKeyTest')}</small>
+                )}
                 <LocalCommand value={command} />
                 <LocalInstallation
                   config={config}
@@ -477,7 +498,7 @@ export function Enrollment({
                     <Field label={t('usbInput')}>
                       <select
                         data-survey="keyboard"
-                        aria-describedby={gpio ? undefined : 'usb-key-privacy'}
+                        aria-describedby={gpio || panel ? undefined : 'usb-key-privacy'}
                         disabled={fixture || pending}
                         value={gpio ? 'gpio' : key}
                         onChange={(e) => {
@@ -497,10 +518,11 @@ export function Enrollment({
                             ))}
                           </>
                         )}
+                        {config.panelAvailable && <option value="panel">{t('usbPanel')}</option>}
                         <option value="gpio">{t('usbGpio')}</option>
                       </select>
                     </Field>
-                    {!gpio && (
+                    {!gpio && !panel && (
                       <Button
                         disabled={!allowed}
                         aria-label={t('usbRescanKeyboard')}
@@ -513,7 +535,9 @@ export function Enrollment({
                       </Button>
                     )}
                   </div>
-                  {gpio ? (
+                  {panel ? (
+                    <Notice tone="warning">{t('usbPanelHint')}</Notice>
+                  ) : gpio ? (
                     <>
                       {!reviewedInputs && (
                         <div tabIndex={-1} data-survey="feedback">

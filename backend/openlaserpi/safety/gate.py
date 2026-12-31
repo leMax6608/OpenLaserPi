@@ -4,13 +4,14 @@ import time
 from dataclasses import astuple
 from typing import Literal, Protocol
 
-from openlaserpi.core import check
+from openlaserpi.core import Problem, check
 from openlaserpi.safety.inputs import Inputs, Levels
 
 MAX_GAP_NS = 250_000_000
 MIN_PRESS_NS = 75_000_000
 MAX_PRESS_NS = 5_000_000_000
 VALID_NS = 15_000_000_000
+REVIEW_NS = 60_000_000_000
 
 Mode = Literal["motion", "laser"]
 
@@ -27,6 +28,56 @@ class LocalEnable(Protocol):
     def expires(self, after: int) -> int: ...
     def consume(self, mode: Mode, after: int, generation: int) -> None: ...
     def close(self) -> None: ...
+
+
+class Panel:
+    """One-use browser intents for a separately commissioned control station.
+
+    No GPIO or keyboard is observed. Never publish physical feedback or claim
+    operator presence. Each request expires and can be consumed only once.
+    """
+
+    levels: Levels | None = None
+
+    def __init__(self, stage: Mode):
+        self.stage = stage
+        self.connected = False
+        self.referenced = False
+        self.generation = 0
+        self.stamp = time.monotonic_ns()
+        self.consumed = 0
+        self.closed = False
+
+    def poll(self, active: Mode | None = None) -> None:
+        now = time.monotonic_ns()
+        if self.closed or not 0 <= now - self.stamp <= MAX_GAP_NS:
+            self.close()
+            raise Problem("localStale", 503)
+        self.stamp = now
+        if active == "laser":
+            check(self.stage == "laser" and self.referenced, "isolateFirst", 409)
+
+    def valid(self, after: int) -> bool:
+        now = time.monotonic_ns()
+        return (
+            self.connected
+            and not self.closed
+            and self.consumed < after < self.stamp
+            and 0 <= now - self.stamp <= MAX_GAP_NS
+            and now - after < REVIEW_NS
+        )
+
+    def expires(self, after: int) -> int:
+        return after + REVIEW_NS if self.valid(after) else 0
+
+    def consume(self, mode: Mode, after: int, generation: int) -> None:
+        self.poll(mode)
+        check(self.valid(after) and generation == self.generation, "usbReviewExpired", 409)
+        self.consumed = after
+
+    def close(self) -> None:
+        self.closed = True
+        self.connected = False
 
 
 class Gate:

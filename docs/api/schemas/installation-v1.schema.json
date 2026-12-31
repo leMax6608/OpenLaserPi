@@ -101,6 +101,11 @@
       "title": "Miny",
       "type": "number"
     },
+    "panel": {
+      "default": false,
+      "title": "Panel",
+      "type": "boolean"
+    },
     "pins": {
       "anyOf": [
         {

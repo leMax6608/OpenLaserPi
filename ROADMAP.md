@@ -2,6 +2,10 @@
 
 A check means there is an implementation and recorded software evidence. See the [validation matrix](docs/development/validation.md) before relying on any target.
 
+### Product requirement · Local USB operation
+
+The target workflow is direct USB control from a supervised, machine-mounted touchscreen using the equipment the operator already owns. The product requirements no longer prescribe purchasing additional hardware. This goal does not establish that a specific installation is safe or change the current control policy.
+
 ### A · Foundation
 - [x] Installed server and UI build identifiers with an explicit stale tab reload option
 - [x] Opt-in username-only accounts on a direct local connection, including explicit conversion from an existing paired session

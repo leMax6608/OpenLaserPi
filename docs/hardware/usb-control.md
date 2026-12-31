@@ -69,7 +69,17 @@ Follow the [physical validation checklist](validation.md) with a qualified local
 
 With only the machine power switch, use **Connect** in the read-only panel. This requires the isolation described above. **Open Studio** keeps the live session on the server. If a previously registered keyboard is unavailable, an administrator can use **Connect read-only** on Dashboard or Machine. Disconnect before switching modes. Plugging in a keyboard never promotes a live session to control.
 
-When the profile lists all three safety inputs, the setup dialog offers the GPIO form first. This path requires verified independent protection, physical feedback contacts, a local confirmation button and installation approval on the Pi. The browser requests operations and can request **Stop** directly. A software stop cannot confirm that motion or emission has stopped. A manual power switch supplies no status to the Pi.
+When the profile lists all three safety inputs, the setup dialog offers the GPIO form first. The GPIO option requires verified independent protection, physical feedback contacts, a local confirmation button and installation approval on the Pi. The browser requests operations and can request **Stop** directly. A software stop cannot confirm that motion or emission has stopped. A manual power switch supplies no status to the Pi.
+
+### Direct browser control
+
+Under **Machine → Set up USB control → Control directly in the browser**, an administrator can configure supervised operation without F8 or GPIO. All operators and administrators can then use their own sign-in from any local browser. There is no separate device or account pairing. It requires a verified XY homing setup with limits, a direct local network connection and a password or trusted browser account. Name-only accounts, API tokens, forwarded requests and configured proxy origins cannot use it. If the keyboard list is visible, choose direct browser control under **Local confirmation**.
+
+Use this only where the machine independently enforces the required protections. The Pi has no safety feedback or physical presence check in this mode. Keep the tablet attended and the network isolated. Plain HTTP exposes credentials to interception. Exclude remote access and use protected transport.
+
+An administrator must review the specific installation in each of the two stages below. The motion test and output-off frame still apply. During operation, inspect the displayed checks and program. The final action button acknowledges the checks and issues the command immediately. No separate button or keyboard is needed. A completed job never starts another one.
+
+To switch browsers, wait for the machine to be idle, disconnect USB and sign in as an operator or administrator on the new device. Connect again and establish the reference. This needs no further installation review. A second session cannot inherit the open connection or a pending action. If a tablet is lost, isolate the machine and revoke the local record using the [local access procedure](#local-access-lifecycle). Existing keyboard and GPIO installations keep their input requirements. Older development builds with a browser or account fingerprint require a fresh setup.
 
 ### Optional dedicated keyboard
 
@@ -83,7 +93,7 @@ The Pi shows a short review. Type `?` for the complete settings before deciding.
 
 Leave the review page open. **Copy command** selects the text if direct copying is unavailable. The page checks for the exact local installation. It also offers a manual refresh. A matching installation returns to the **Connect** button with its reviewed mode. Nothing has connected yet. Verify the profile, stage, isolation and actual hardware again before opening a link.
 
-An authorized motion test requires a separate on-site procedure with the emission source independently isolated throughout. Check the reference, directions, actual travel, fixture clearances, work zero and output-off frame. For each action inspect the request, press and release F8 on the designated keyboard or use the verified local button, then confirm the reviewed action in the session that opened the connection. A local press expires after 15 seconds and cannot initiate movement on its own.
+An authorized motion test requires a separate on-site procedure with the emission source independently isolated throughout. Check the reference, directions, actual travel, fixture clearances, work zero and output-off frame. On keyboard or GPIO installations inspect each request, press and release F8 on the designated keyboard or use the verified local button, then confirm the reviewed action in the session that opened the connection. A local press expires after 15 seconds and cannot initiate movement on its own.
 
 ### If an identification query fails
 
@@ -95,7 +105,7 @@ A completed isolated frame is only one prerequisite. Independently verify all pr
 
 Use [Studio](../getting-started/studio.md) or an [accepted exported program](../configuration/gcode.md). Verify material settings and clearance, then review the entire program. Each frame, start and authorized normal resume needs its own request and local authorization. A job never starts the next queued file. Remain physically present throughout.
 
-**Review start** and **Review frame** open a local confirmation. Compare the job name, material, size and peak PWM with the workpiece. For a frame, check the approach and the zero output target. Confirm presence, the work area and protections here, then use the independent local input and the final button. Leaving the tab or navigating to another view, including with Back, dismisses a pending request. Returning requires a fresh review. Navigation cannot stop a submitted operation.
+**Review start** and **Review frame** open a local confirmation. Compare the job name, material, size and peak PWM with the workpiece. For a frame, check the approach and the zero output target. Confirm presence, the work area and protections here, then use the enrolled method and the final button. Leaving the tab or navigating to another view, including with Back, dismisses a pending request. Returning requires a fresh review. Navigation cannot stop a submitted operation.
 
 ![Local start request using a virtual USB fixture](../screenshots/usb-review.png)
 

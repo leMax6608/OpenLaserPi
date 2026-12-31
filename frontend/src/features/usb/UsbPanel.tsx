@@ -155,7 +155,16 @@ function Active() {
                   t('machinePosition'),
                   usb.raw ? usb.raw.map((n) => number(n, '', 3)).join(' · ') + ' mm' : '—',
                 ],
-                [t('usbInput'), t(usb.method === 'gpio' ? 'usbGpio' : 'usbKey')],
+                [
+                  t('usbInput'),
+                  t(
+                    usb.method === 'panel'
+                      ? 'usbPanelActive'
+                      : usb.method === 'gpio'
+                        ? 'usbGpio'
+                        : 'usbKey',
+                  ),
+                ],
               ]}
             />
             {levels ? (
@@ -176,7 +185,7 @@ function Active() {
                 ))}
               </div>
             ) : (
-              <small>{t('usbNoSensing')}</small>
+              <small>{t(usb.method === 'panel' ? 'usbPanelHint' : 'usbNoSensing')}</small>
             )}
             {!usb.owned && canOperate && <Notice tone="info">{t('usbOtherOwner')}</Notice>}
             {reference && usb.owned && (
@@ -363,11 +372,13 @@ export function UsbPanel() {
                       {config.stage && (
                         <small>
                           {t(
-                            config.stage === 'laser'
-                              ? 'usbLaserReview'
-                              : config.tested
-                                ? 'usbReviewed'
-                                : 'usbCheckMotion',
+                            config.method === 'panel'
+                              ? 'usbPanelHint'
+                              : config.stage === 'laser'
+                                ? 'usbLaserReview'
+                                : config.tested
+                                  ? 'usbReviewed'
+                                  : 'usbCheckMotion',
                           )}
                         </small>
                       )}

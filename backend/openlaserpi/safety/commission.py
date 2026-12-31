@@ -68,6 +68,8 @@ class Installation(Fixed):
     settingsDigest: Fingerprint
     pins: Pins | None = None
     localKey: Fingerprint | None = None
+    # Keep existing hardware receipts and motion bindings byte-for-byte stable.
+    panel: bool = Field(default=False, exclude_if=lambda value: not value)
     reference: Literal["home", "fixture"]
     # Machine coordinates of the lower left of the reviewed rectangular envelope.
     minX: Coordinate
@@ -75,8 +77,10 @@ class Installation(Fixed):
 
     @model_validator(mode="after")
     def consistent(self):
-        if (self.pins is None) == (self.localKey is None):
-            raise ValueError("Choose exactly one monitored local input")
+        if sum((self.pins is not None, self.localKey is not None, self.panel)) != 1:
+            raise ValueError("Choose exactly one control method")
+        if self.panel and self.reference != "home":
+            raise ValueError("Browser control requires verified XY homing")
         if (self.reference == "fixture") != bool(self.pins and self.pins.datum is not None):
             raise ValueError("A fixed XY registration requires a separate datum input")
         if self.reference == "fixture" and (self.minX or self.minY):
@@ -122,6 +126,12 @@ class Installation(Fixed):
         chosen = unique_device(profile.port, ports)
         check(self.usbDigest == usb(chosen), "serialReview", 409)
         return chosen
+
+    @property
+    def method(self) -> Literal["key", "gpio", "panel"]:
+        if self.panel:
+            return "panel"
+        return "key" if self.localKey else "gpio"
 
     def receipt(self) -> str:
         """Identify the exact local record, including the reviewed stage."""

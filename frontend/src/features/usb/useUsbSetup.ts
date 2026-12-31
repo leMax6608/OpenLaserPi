@@ -5,7 +5,9 @@ import { needsProfile } from './survey'
 import { usePortWatch } from './usePortWatch'
 
 export interface SetupInfo {
+  panelAvailable?: boolean
   prepared?: {
+    panel?: boolean
     ticket: string
     limits: [[number, number], [number, number]] | null
     expires: number
@@ -15,7 +17,7 @@ export interface SetupInfo {
   alternatives: { found: number; ports: { path: string; description: string }[] } | null
   stage: 'motion' | 'laser' | null
   issue: string | null
-  method: 'key' | 'gpio' | null
+  method: 'key' | 'gpio' | 'panel' | null
   custom: boolean
   installation: string | null
   motion: {

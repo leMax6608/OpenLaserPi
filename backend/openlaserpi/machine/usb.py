@@ -22,7 +22,7 @@ from openlaserpi.core import Problem, check
 from openlaserpi.gcode.model import Context, Point, Resolution
 from openlaserpi.machine.operations import Operation, Permit
 from openlaserpi.safety.commission import Installation, installed, lease
-from openlaserpi.safety.gate import LocalEnable, Mode
+from openlaserpi.safety.gate import LocalEnable, Mode, Panel
 from openlaserpi.safety.inputs import Levels
 from openlaserpi.transport.grbl_channel import INTERVAL, STALE, Channel, SerialLink, Transfer
 from openlaserpi.transport.local import Hardware
@@ -218,7 +218,7 @@ class Controller:
                 )
                 assert self.active
                 self.rig.unchanged(force=True)
-                self.gate.consume(self.active, permission.requested, permission.generation)
+                self.consume(self.active, permission)
                 self.wire.signal(RESUME)
                 self.transition("resuming")
                 self.progressed = now
@@ -385,6 +385,10 @@ class Controller:
 
         self._record(snapshot)
 
+    def consume(self, mode: Mode, permission: Permit) -> None:
+        check(self.record.panel == isinstance(self.gate, Panel), "changedState", 409)
+        self.gate.consume(mode, permission.requested, permission.generation)
+
     def permit(self, op: Operation) -> None:
         check(op.context == self.ctx and (self.ctx or op.kind == "home"), "changedState", 409)
         check(not self.air or op.kind == "air" and not op.air, "airActive", 409)
@@ -392,7 +396,7 @@ class Controller:
             self.transition("validating")
             op.verify(self.tick)
         self.verify_idle()
-        self.gate.consume(op.mode, op.permission.requested, op.permission.generation)
+        self.consume(op.mode, op.permission)
         self.active = op.mode
         self.progressed = time.monotonic()
 
