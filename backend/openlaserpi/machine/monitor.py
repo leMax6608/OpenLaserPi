@@ -47,6 +47,7 @@ class Monitor:
         self.device = device.copy()
         # A long-lived position stream must not renew old settings evidence.
         self.review_until = time.monotonic() + 300
+        self.enrolled = False
         self.homing_lock = False
         self._checks: tuple[str, ...] = ()
         self.stop = threading.Event()
@@ -191,6 +192,7 @@ class Monitor:
                 checks=self._checks,
                 owner=bool(viewer and self.owner == viewer),
                 recent=time.monotonic() < self.review_until,
+                enrolled=self.enrolled,
                 homingLock=self.homing_lock,
                 firmware=evidence.firmware,
                 state=report.state,

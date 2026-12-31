@@ -93,6 +93,8 @@ function MonitorSession({
   const {
     status: { machine: m },
     online,
+    navigate,
+    studio,
     admin,
     action,
   } = useApp()
@@ -117,6 +119,7 @@ function MonitorSession({
   const complete = !m.profileBuiltin && canCompleteFromRead(m.profile)
   const checks = link.checks?.map((check) => t('usbReview.' + check))
   const eligible =
+    !link.enrolled &&
     admin &&
     !m.profileBuiltin &&
     !needsProfile(m.profile) &&
@@ -220,13 +223,14 @@ function MonitorSession({
             </div>
           )}
           <small>{t(canPrepare ? 'usbMonitorSetupHint' : 'usbMonitorHelp')}</small>
+          {admin && link.enrolled && <small>{t('usbReadEnrolled')}</small>}
           {eligible && !canPrepare && (
             <small>{t(link.owner ? 'usbMonitorExpired' : 'error.usbOwner')}</small>
           )}
           {canPrepare &&
             (waitingForKey ? (
               <div className="usb-checks" role="status">
-                <strong>{t('error.usbLocalInput')}</strong>
+                <strong>{t('usbSwitchOnly')}</strong>
                 <p>{t('usbWaitForKey')}</p>
                 <small>{t('usbKeySafety')}</small>
               </div>
@@ -240,6 +244,9 @@ function MonitorSession({
             ))}
           {admin && (
             <div className="row wrap usb-monitor-actions">
+              {(waitingForKey || link.enrolled) && (
+                <Button onClick={() => navigate(studio.path)}>{t('usbOpenStudio')}</Button>
+              )}
               {canPrepare && (
                 <Button
                   variant="primary"

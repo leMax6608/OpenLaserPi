@@ -19,7 +19,7 @@
   "surveyRadioOn": "Bluetooth configured and the controller reports an active radio. Client connections are unknown.",
   "surveyRadioUnknown": "Bluetooth configured. The controller has not confirmed that its radio is off.",
   "surveyDriverValue": "Supported by the driver: {value}",
-  "usbDedicatedKey": "The Pi detected no dedicated USB keyboard for local confirmation. It cannot replace guarding or an emergency stop.",
+  "usbDedicatedKey": "USB monitoring and Studio work without a keyboard on the Pi. A power switch alone cannot enable control.",
   "usbVerifyLimits": "Homing requires verified limit switches. Check the physical installation.",
   "controllerDownload": "Save controller report",
   "controllerExport": "Export Bluetooth and PWM",

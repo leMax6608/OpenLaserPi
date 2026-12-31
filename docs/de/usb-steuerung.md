@@ -116,9 +116,15 @@ Falls du ohne bestehende Leseverbindung beginnst, öffne **Maschine → USB-Steu
 - Für jede angeforderte Aktion zuerst die Vorschau prüfen. Danach an der separaten Tastatur **F8 drücken und loslassen** oder den geprüften lokalen Taster verwenden. Die Freigabe gilt einmalig für höchstens 15 Sekunden. Erst die bestätigte Schaltfläche in der Sitzung, die die Verbindung geöffnet hat, sendet die Aktion.
 - Prüfe Referenz, Richtung, gemessene Wege, Nullpunkt, Freiräume und **Position und Rahmen** bei getrennter Quelle. Eine erfolgreich abgeschlossene Rahmenfahrt ist Voraussetzung für die nächste Stufe. Die örtliche Prüfung von Schutzfunktionen und Fehlerfällen bleibt zusätzlich nötig.
 
-### Tastatur nachträglich anschließen
+### Ohne Tastatur arbeiten
 
-Falls die separate Tastatur fehlt, schließe sie am Pi an. Im geöffneten Formular aktualisiert sich die Liste automatisch, solange sie leer ist. Mit **Angeschlossene Tastaturen suchen** kannst du sie auch sofort aktualisieren. Bei einem Wechsel verwendest du das Aktualisieren-Symbol neben dem Gerät. Die Suche liest die Liste der Eingabegeräte. Der serielle Anschluss bleibt geschlossen. Die Koordinaten bleiben im Formular erhalten. Vergleiche den berechneten Bereich beider Achsen mit der Maschine, wähle die Tastatur neu aus und prüfe die Schutzmaßnahmen erneut. Bei einer geänderten Konfiguration musst du die Maske neu öffnen.
+Hat die Maschine nur einen Ein-/Ausschalter, kannst du im Dialog **Nur ein Ein-/Ausschalter?** direkt **Verbinden** wählen. Beachte die oben beschriebene Trennung der Energieversorgung. Über **Studio öffnen** kannst du weiterarbeiten, während die Leseverbindung bestehen bleibt. Fehlt eine bereits eingerichtete Tastatur, können Admins in der Übersicht oder unter Maschine **Nur lesend verbinden** wählen. Vor einem Wechsel der Betriebsart die Verbindung trennen. Eine neu angeschlossene Tastatur schaltet die Steuerung nie automatisch frei.
+
+Sind im Profil alle drei Schutzeingänge angegeben, öffnet sich zuerst das GPIO-Formular. Dieser Weg erfordert eine geprüfte unabhängige Schutzschaltung mit Rückmeldekontakten, einen lokalen Bestätigungstaster und die Einrichtung am Pi. Im Browser kannst du **Stopp** direkt anfordern. Die Anforderung bestätigt keinen Stillstand. Der normale Ein-/Ausschalter liefert dem Pi keine Rückmeldung.
+
+### Optionale Tastatur nachträglich anschließen
+
+Wähle bei eingeklappter Auswahl **Weitere Eingänge**. Schließe die separate Tastatur am Pi an. Im geöffneten Formular aktualisiert sich die Liste automatisch, solange sie leer ist. Mit **Angeschlossene Tastaturen suchen** kannst du sie auch sofort aktualisieren. Bei einem Wechsel verwendest du das Aktualisieren-Symbol neben dem Gerät. Die Suche liest die Liste der Eingabegeräte. Der serielle Anschluss bleibt geschlossen. Die Koordinaten bleiben im Formular erhalten. Vergleiche den berechneten Bereich beider Achsen mit der Maschine, wähle die Tastatur neu aus und prüfe die Schutzmaßnahmen erneut. Bei einer geänderten Konfiguration musst du die Maske neu öffnen.
 
 ## 4. Beaufsichtigter Betrieb
 

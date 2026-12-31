@@ -1,7 +1,7 @@
 {
   "usbChooseKeyboard": "USB-Tastatur auswählen",
   "usbRescanKeyboard": "USB-Tastaturen neu suchen",
-  "usbKeyboardMissing": "Schließe eine separate USB-Tastatur am Pi an. Die Liste aktualisiert sich automatisch.",
+  "usbKeyboardMissing": "Keine separate Tastatur erkannt. Die Liste aktualisiert sich automatisch.",
   "usbKeyNothing": "Keine Tastatur gefunden. Prüfe den Anschluss am Pi.",
   "usbRefreshNote": "Liste aktualisiert. Prüfe die Tastatur und wähle sie neu aus.",
   "usbMeasureX": "Linke untere Ecke X prüfen",

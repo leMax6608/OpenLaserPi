@@ -3,6 +3,7 @@ import { useReviewWindow } from '../useReviewWindow'
 import { LocalCommand, LocalInstallation, ReviewedInputs, utility } from './LocalInstallation'
 import { ReviewJump } from './ReviewJump'
 import { ReadIssue } from './ReadIssue'
+import { UsbStart } from './UsbStart'
 import { PinFields } from './PinFields'
 import { emptyWiring, offsets } from './pinForm'
 import { RefreshCw, Terminal } from 'lucide-react'
@@ -50,13 +51,20 @@ export function Enrollment({
   const {
     status: { machine: m, time, instance },
     action,
+    navigate,
+    studio,
     online,
   } = useApp()
   const { t, language, number, decimal: display } = useLang()
   const [stage, setStage] = useState<'motion' | 'laser'>('motion')
   const [key, select] = useState('')
-  const [gpio, setGpio] = useState(!m.profile.capabilities.homing)
   const fixture = !m.profile.capabilities.homing
+  const { door, emergencyStop, localEnable } = m.profile.capabilities
+  const reviewedInputs = door && emergencyStop && localEnable
+  const [gpio, setGpio] = useState(fixture || (reviewedInputs && config.method !== 'key'))
+  const [showInputs, expand] = useState(
+    !!config.method || !!config.keys.length || reviewedInputs || !!config.prepared,
+  )
   const [pins, change] = useState(emptyWiring)
   const pinCheck = offsets(pins, fixture)
   const [x, minX] = useState(fixture ? '0' : '')
@@ -92,8 +100,6 @@ export function Enrollment({
     validCoordinate(x, 0) &&
     validCoordinate(y, 1) &&
     (!fixture || (decimal(x) === 0 && decimal(y) === 0))
-  const { door, emergencyStop, localEnable } = m.profile.capabilities
-  const reviewedInputs = door && emergencyStop && localEnable
   const promoting = stage === 'laser'
   const previous = config.motion
   const tested =
@@ -124,7 +130,7 @@ export function Enrollment({
   }, [issue, pending])
   // Enumerate only while the operator is waiting for a keyboard. A fresh
   // result cannot select a device or accept an earlier confirmation.
-  const waitForKey = allowed && !file && !gpio && !promoting && !keys.length && !issue
+  const waitForKey = showInputs && allowed && !file && !gpio && !promoting && !keys.length && !issue
   useEffect(() => {
     if (!waitForKey) return
     const controller = new AbortController()
@@ -295,6 +301,24 @@ export function Enrollment({
               </Button>
             </div>
           </div>
+        ) : !showInputs ? (
+          <>
+            <strong>{t('usbSwitchOnly')}</strong>
+            <p>{t('usbWaitForKey')}</p>
+            <small>{t('usbKeySafety')}</small>
+            <UsbStart config={config} reload={close} monitor />
+            <div className="row wrap">
+              <Button
+                onClick={() => {
+                  close()
+                  navigate(studio.path)
+                }}
+              >
+                {t('usbOpenStudio')}
+              </Button>
+              <Button onClick={() => expand(true)}>{t('usbMoreInputs')}</Button>
+            </div>
+          </>
         ) : file ? (
           <>
             <Notice tone={inTime ? 'ok' : 'warning'}>

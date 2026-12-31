@@ -2,6 +2,14 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Keyboard-free operation · 2026-12-31
+
+Local macOS arm64, Python 3.12.16 and Chromium. Tests used a private pseudo-terminal and synthetic inputs provided only by the browser test harness.
+
+- The simulated GPIO installation used the production input gate. A browser request for a reference move remained disabled until a separate input edge sequence arrived. The virtual machine reached idle and the browser stop produced an abort fault without a keyboard.
+- A missing enrolled keyboard allowed a separate read-only session, including navigation to Studio. No control connection opened. A newly discovered keyboard was never selected automatically.
+- No physical GPIO, emergency stop, power switch, USB controller, laser or Raspberry Pi was tested. The browser has no endpoint for generating input edges.
+
 ## Local input and motion review · 2026-12-31
 
 On macOS arm64 with Python 3.12.16 and Chromium, a private pseudo-terminal modeled GRBL and the S30 build. All local input and root installation events came from fixtures. No physical serial port, evdev device or laser was used.

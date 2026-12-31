@@ -232,7 +232,7 @@ export function UsbStart({
           onClick={(event) => void connect(event.currentTarget.value)}
         >
           <PlugZap aria-hidden />
-          {t(busy ? 'connecting' : 'connect')}
+          {t(busy ? 'connecting' : monitor && needsKey(config) ? 'usbConnectRead' : 'connect')}
         </Button>
         {children}
       </div>
@@ -293,7 +293,12 @@ export function UsbOverview() {
           ) : editable && config.alternatives && issue === 'usbPathMissing' ? (
             <PortRepair key={config.generation} config={config} reload={reload} />
           ) : needsKey(config) ? (
-            <KeyRecovery config={config} admin={admin} />
+            <>
+              {admin && config.custom && !issue && config.generation && (
+                <UsbStart config={config} reload={reload} monitor />
+              )}
+              <KeyRecovery config={config} admin={admin} />
+            </>
           ) : config.stage && !issue && !config.issue ? (
             <UsbStart config={config} reload={reload} />
           ) : admin && config.custom && !config.stage && !issue && config.generation ? (

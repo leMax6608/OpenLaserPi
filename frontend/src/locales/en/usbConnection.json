@@ -36,7 +36,7 @@
   "usbKeyReplace": "Changed the keyboard or port?",
   "usbLocalKeyTest": "When prompted on the Pi, briefly press and release F8 on the assigned keyboard. This check cannot move the machine.",
   "error.usbLocalInput": "Control requires a local confirmation input on the Pi.",
-  "usbKeySafety": "A power switch gives the Pi no feedback. A qualified person must verify the independent emergency stop and guards on site.",
-  "usbWaitForKey": "Connect a dedicated USB keyboard with F8 and Esc to the Pi. The app detects it automatically.",
+  "usbKeySafety": "A power switch gives the Pi no feedback. Control requires a verified independent emergency stop, guards and local enable on site.",
+  "usbWaitForKey": "Read position and settings over USB and prepare projects in Studio without a keyboard on the Pi.",
   "usbMonitorSetupHint": "Keep motors and laser isolated from power. Setup closes the read-only connection."
 }

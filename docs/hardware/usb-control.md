@@ -65,9 +65,15 @@ Follow the [physical validation checklist](validation.md) with a qualified local
 3. **Set up USB control** requires a measured lower-left corner in machine coordinates. Use a dedicated keyboard physically attached to the Pi with verified XY homing and switches, or professionally designed isolated guard feedback. A machine without homing needs a separately sensed XY fixture at machine zero. Never assume a datum or bypass an interlock.
 4. The keyboard only verifies a local action. It cannot detect a cover, laser state or emergency stop. Never type passwords on this device. The service receives temporary read access to that specific keyboard. For isolated GPIO feedback enter the chip, label and individual line offsets from the reviewed wiring. Duplicate offsets are rejected. See the [input contract](../architecture/0004-local-enable.md) and [schema](../api/schemas/installation-v1.schema.json).
 
-### If a keyboard is missing
+### Working without a keyboard
 
-The setup form displays the range calculated from the measured corner and profile size. Compare both ends of each axis to the machine. Use **Local confirmation** to choose a dedicated keyboard connected to the Pi and choose **Refresh USB keyboards** in the form. It lists local inputs without sending a serial command. The measured corner stays in the dialog. Select the device and review the physical checks again. Changes to the active configuration require reopening the form.
+With only the machine power switch, use **Connect** in the read-only panel. This requires the isolation described above. **Open Studio** keeps the live session on the server. If a previously registered keyboard is unavailable, an administrator can use **Connect read-only** on Dashboard or Machine. Disconnect before switching modes. Plugging in a keyboard never promotes a live session to control.
+
+When the profile lists all three safety inputs, the setup dialog offers the GPIO form first. This path requires verified independent protection, physical feedback contacts, a local confirmation button and installation approval on the Pi. The browser requests operations and can request **Stop** directly. A software stop cannot confirm that motion or emission has stopped. A manual power switch supplies no status to the Pi.
+
+### Optional dedicated keyboard
+
+If the input form is collapsed, choose **More input options**. The setup form displays the range calculated from the measured corner and profile size. Compare both ends of each axis to the machine. Use **Local confirmation** to choose a dedicated keyboard connected to the Pi and choose **Refresh USB keyboards** in the form. It lists local inputs without sending a serial command. The measured corner stays in the dialog. Select the device and review the physical checks again. Changes to the active configuration require reopening the form.
 
 ## Qualify motion with emission physically disabled
 

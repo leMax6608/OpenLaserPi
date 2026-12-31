@@ -11,7 +11,7 @@ from openlaserpi.configuration.profiles import Baud, Profile
 from openlaserpi.controllers.qualification import Evidence
 from openlaserpi.core import Problem, check, compact_json, digest, uid
 from openlaserpi.machine.monitor import Monitor
-from openlaserpi.safety import enrollment
+from openlaserpi.safety import commission, enrollment
 from openlaserpi.transport.observation import Observation
 from openlaserpi.transport.serial import probe
 
@@ -101,6 +101,13 @@ class Diagnostics:
         machine.epoch += 1
         self.monitor_error = None
         self.monitor = Monitor(self._generation, who.key, review.device)
+        # Presentation only. A monitor can never become a control session.
+        try:
+            commission.installed().bind(machine.key, machine.revision, machine.profile)
+        except Problem:
+            pass
+        else:
+            self.monitor.enrolled = True
         self.pending = asyncio.create_task(self.monitor.run(machine, who, review.device))
         self.pending.add_done_callback(self._finished)
 

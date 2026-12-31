@@ -141,6 +141,7 @@ export interface Machine {
     state?: 'Idle' | 'Alarm'
     owner?: boolean
     recent?: boolean
+    enrolled?: boolean
     homingLock?: boolean
     checks?: ('bluetooth' | 'radio' | 'pwm' | 'homing' | 'settings')[]
     units?: 'mm' | 'in'

@@ -13,7 +13,7 @@
   "usbReviewPort": "Anschluss prüfen",
   "usbHardwareFeedback": "Schutzeingänge am Pi (GPIO)",
   "usbHardwareFeedbackHint": "Nur tatsächlich angeschlossene Rückmeldekontakte angeben. Ein Ein-/Ausschalter meldet dem Pi keinen Schutzzustand. Angaben im Profil erteilen keine Freigabe.",
-  "usbCheckReportedInputs": "Im Profil stehen drei Schutzeingänge. Prüfe, ob sie am Pi verdrahtet sind. Der Pi erkennt keine separate USB-Tastatur.",
+  "usbCheckReportedInputs": "Für die Schutzschaltung im Profil brauchst du keine Tastatur. Prüfe die Eingänge am Pi vor Ort.",
   "usbNoSerialDevice": "Der Pi erkennt keinen USB-Seriell-Adapter. Prüfe Kabel und Steckplatz. Die Liste aktualisiert sich automatisch.",
   "usbNoVerifiedPort": "Der Pi erkennt USB-Geräte, kann aber keines eindeutig zuordnen. Prüfe die Adapter vor Ort.",
   "usbChooseReplacement": "Anderen Anschluss auswählen",
@@ -22,7 +22,7 @@
   "monitoring": "Verbunden · Nur lesen",
   "disconnecting": "Wird getrennt",
   "usbReadMode": "Nur lesen · Position und Einstellungen",
-  "usbMonitorConsent": "Mit „Verbinden“ bestätige ich vor Ort, dass Motoren und Laser stromlos bleiben. USB kann den Controller neu starten.",
+  "usbMonitorConsent": "Beim Verbinden bestätige ich vor Ort, dass Motoren und Laser stromlos bleiben. USB kann den Controller neu starten.",
   "usbMonitorOrigin": "Ungeprüfter Nullpunkt",
   "usbMonitorHelp": "Motoren und Laser stromlos lassen.",
   "usbMonitorDetails": "Controllerdetails",
@@ -47,5 +47,11 @@
   "usbCornerLimits": "Mögliche Lage der gemessenen Ecke laut Controller",
   "usbCornerError": "Die gemessene Ecke passt nicht zu Arbeitsfläche und Controller. Prüfe die Messung und das Profil.",
   "usbPrepareRecord": "Prüfung am Pi vorbereiten",
-  "usbFinishProfile": "Profil ergänzen"
+  "usbFinishProfile": "Profil ergänzen",
+  "usbSwitchOnly": "Nur ein Ein-/Ausschalter?",
+  "usbConnectRead": "Nur lesend verbinden",
+  "usbReadEnrolled": "Bereits eingerichtet. Für die Steuerung die Leseverbindung trennen und die lokale Freigabe prüfen.",
+  "usbOpenStudio": "Studio öffnen",
+  "usbMoreInputs": "Weitere Eingänge",
+  "usbStopping": "Stopp angefordert. Stillstand ist noch unbestätigt."
 }

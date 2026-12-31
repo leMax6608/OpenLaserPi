@@ -6,10 +6,12 @@ import { password, signed, shot, scan } from './helpers'
 
 test.use({ usbRig: true })
 const headers = { 'X-OpenLaserPi': '1' }
-async function station(page: Page, lang: 'en' | 'de' = 'en', port?: string) {
+async function station(page: Page, lang: 'en' | 'de' = 'en', port?: string, guarded = false) {
   await signed(page, lang)
   const data = JSON.parse(await readFile('../tests/fixtures/usb-xy.json', 'utf8'))
   if (port) data.port = port
+  if (guarded)
+    Object.assign(data.capabilities, { door: true, emergencyStop: true, localEnable: true })
   const created = await page.request.post('/api/profiles', { headers, data })
   expect(created.ok()).toBe(true)
   const record = await created.json()
@@ -1428,6 +1430,9 @@ test('A newly attached local keyboard is listed but never selected or approved',
   })
   await page.getByRole('button', { name: 'USB-Steuerung einrichten' }).click()
   const modal = page.getByRole('dialog')
+  await expect(modal.getByText('Nur ein Ein-/Ausschalter?')).toBeVisible()
+  await expect(modal.getByRole('checkbox')).toHaveCount(0)
+  await modal.getByRole('button', { name: 'Weitere Eingänge' }).click()
   const device = modal.getByRole('combobox', { name: 'Lokale Bestätigung', exact: true })
   await expect(device.locator('option')).toHaveCount(2)
   await expect(device.locator('option[value="gpio"]')).toHaveCount(1)
@@ -1866,6 +1871,20 @@ test('A commissioned keyboard recovers after a restart without another enrollmen
   await page.goto('/#/dashboard')
   await expect(page.getByText('Freigabetastatur fehlt')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Verbinden', exact: true })).toHaveCount(0)
+  await go('Nur lesend verbinden')
+  await expect(page.getByText(/Bereits eingerichtet/)).toBeVisible({ timeout: 10000 })
+  expect((await machine()).state).toBe('monitoring')
+  expect((await machine()).usb.active).toBe(false)
+  await expect(page.getByRole('button', { name: 'Steuerung einrichten' })).toHaveCount(0)
+  await go('Studio öffnen')
+  await expect(page).toHaveURL(/workspace/)
+  await page.goto('/#/machine')
+  await expect(page.getByText(/Bereits eingerichtet/)).toBeVisible()
+  await go('Trennen')
+  await expect.poll(async () => (await machine()).state).toBe('disconnected')
+  expect(history.some((path) => path.endsWith('/open'))).toBe(false)
+  history.length = 0
+  await page.goto('/#/dashboard')
   rig.signal('key-denied')
   await expect(page.getByText('Zugriff auf Freigabetastatur erneuern')).toBeVisible({
     timeout: 12500,
@@ -1890,12 +1909,17 @@ test('A missing local input leaves the controller readable while waiting for the
   page,
   rig,
 }) => {
+  rig.signal('hide-key')
   const machine = await station(page, 'de')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/#/dashboard')
-  rig.signal('hide-key')
   const go = (name: string) => page.getByRole('button', { name, exact: true })
-  await go('Verbinden').click()
+  await go('USB-Steuerung einrichten').click()
+  const choice = page.getByRole('dialog')
+  await expect(choice.getByText('Nur ein Ein-/Ausschalter?')).toBeVisible()
+  await shot(page, 'usb-switch-de')
+  await choice.getByRole('button', { name: 'Verbinden', exact: true }).click()
+  await expect(choice).toHaveCount(0)
+  await page.goto('/#/dashboard')
   await expect(page.locator('.top .state')).toHaveText('Verbunden · Nur lesen', { timeout: 10000 })
   const link = (await machine()).monitor
   const setup = go('Steuerung einrichten')
@@ -1915,4 +1939,52 @@ test('A missing local input leaves the controller readable while waiting for the
   await expect(modal.getByRole('checkbox').first()).not.toBeChecked()
   await go('Abbrechen').click()
   expect((await machine()).state).toBe('disconnected')
+})
+
+test('Independent feedback permits supervised PTY motion and browser stop without a keyboard', async ({
+  page,
+  rig,
+}) => {
+  rig.signal('hide-key')
+  const machine = await station(page, 'de', undefined, true)
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const modal = page.getByRole('dialog')
+  await go('USB-Steuerung einrichten')
+  await expect(modal.getByRole('combobox', { name: /^Lokale Bestätigung/ })).toHaveValue('gpio')
+  await modal.getByLabel('Links unten X (mm)').fill('-100')
+  await modal.getByLabel('Links unten Y (mm)').fill('-100')
+  for (const [field, value] of Object.entries({
+    chip: 'gpiochip0',
+    label: 'virtual',
+    protection: '1',
+    enable: '2',
+    isolated: '3',
+    armed: '4',
+    confirm: '5',
+  })) {
+    await modal.locator('[data-survey="' + field + '"]').fill(value)
+  }
+  for (const box of await modal.getByRole('checkbox').all()) await box.check()
+  await go('Einrichtung prüfen')
+  await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toBeVisible()
+  rig.signal('approve')
+  await expect(page.getByText(/Der Pi hat diese Einrichtung bestätigt/)).toBeVisible({
+    timeout: 15000,
+  })
+  await go('Verbinden')
+  await expect.poll(async () => (await machine()).state).toBe('unreferenced')
+  rig.signal('gpio-enable')
+  await expect.poll(async () => (await machine()).usb.levels?.enable).toBe(true)
+  await go('Referenzfahrt')
+  await modal.getByRole('checkbox').check()
+  await expect(modal.getByText('Lokalen Taster drücken und loslassen')).toBeVisible()
+  const submit = modal.getByRole('button', { name: 'Referenz herstellen', exact: true })
+  await expect(modal.getByText(/F8/)).toHaveCount(0)
+  await expect(submit).toBeDisabled()
+  rig.signal('gpio-press')
+  await submit.click()
+  await expect.poll(async () => (await machine()).state).toBe('idle')
+  await page.locator('.top').getByRole('button', { name: 'Stopp', exact: true }).click()
+  await expect.poll(async () => (await machine()).fault).toBe('abortRequested')
+  expect((await machine()).usb.active).toBe(false)
 })

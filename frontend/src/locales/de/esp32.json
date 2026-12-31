@@ -19,7 +19,7 @@
   "surveyRadioOn": "Bluetooth ist eingestellt und der Controller meldet aktiven Funk. Ob ein Gerät verbunden ist, bleibt unbekannt.",
   "surveyRadioUnknown": "Bluetooth ist eingestellt. Der Controller bestätigt nicht, dass der Funk aus ist.",
   "surveyDriverValue": "Vom Treiber unterstützt: {value}",
-  "usbDedicatedKey": "Der Pi erkennt keine separate USB-Tastatur für die lokale Bestätigung. Sie ersetzt weder Schutzvorrichtungen noch Not-Aus.",
+  "usbDedicatedKey": "USB-Lesen und Studio funktionieren ohne Tastatur am Pi. Ein Ein-/Ausschalter allein gibt die Steuerung nicht frei.",
   "usbVerifyLimits": "Für die Referenzfahrt müssen die Endschalter geprüft sein. Prüfe den Aufbau vor Ort.",
   "controllerDownload": "Controllerbericht speichern",
   "controllerExport": "Bluetooth und PWM exportieren",

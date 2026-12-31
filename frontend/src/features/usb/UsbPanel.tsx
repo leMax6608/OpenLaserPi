@@ -139,7 +139,11 @@ function Active() {
           <Notice tone="error" alert>
             {t('usbUncertain')}
           </Notice>
-        ) : closing || m.state === 'connecting' ? (
+        ) : closing ? (
+          <Notice tone="warning" alert>
+            {t('usbStopping')}
+          </Notice>
+        ) : m.state === 'connecting' ? (
           <Notice tone="info">{t(m.state)}</Notice>
         ) : (
           <>
@@ -325,6 +329,7 @@ export function UsbPanel() {
                     <PortRepair key={config.generation} config={config} reload={reload} />
                   ) : needsKey(config) ? (
                     <>
+                      {monitor && <UsbStart config={config} reload={reload} monitor />}
                       <KeyRecovery config={config} admin={admin} />
                       {admin && (
                         <details className="usb-optional">

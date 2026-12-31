@@ -1,14 +1,18 @@
 """Control only an internal terminal pair through Playwright's private stdin pipe."""
 
 import sys
+import time
 from contextlib import contextmanager
 from pathlib import Path
+from queue import Empty, SimpleQueue
 from unittest.mock import patch
 
 from browser_serial import peer
 from openlaserpi.core import Problem
 from openlaserpi.machine import monitor, usb
 from openlaserpi.safety import commission, enrollment
+from openlaserpi.safety.gate import Gate
+from openlaserpi.safety.inputs import Edge, Levels
 from openlaserpi.transport import serial
 from openlaserpi.transport.grbl_channel import Channel
 
@@ -17,6 +21,46 @@ from usb_lab import PORT, PROFILE, Lab, esp32_peer  # noqa: E402
 
 KEY = "f" * 64
 DEVICES = [{**PORT, "description": "Virtual USB test device"}]
+
+
+GUARDED = PROFILE.model_copy(
+    update={
+        "capabilities": PROFILE.capabilities.model_copy(
+            update={"door": True, "localEnable": True, "emergencyStop": True}
+        )
+    }
+)
+
+
+class VirtualContacts:
+    """Private PTY fixture. Deliver edges on the worker's monotonic clock."""
+
+    def __init__(self):
+        self.pending = SimpleQueue()
+        self.enabled = False
+        self.release = 0
+
+    def sample(self):
+        now = time.monotonic_ns()
+        edges = []
+        if self.release and now >= self.release:
+            self.release = 0
+            edges.append(Edge(4, False, now))
+        else:
+            try:
+                line = self.pending.get_nowait()
+            except Empty:
+                line = None
+            if line == b"gpio-enable":
+                self.enabled = True
+                edges.append(Edge(1, True, now))
+            elif line == b"gpio-press":
+                self.release = now + 120_000_000
+                edges.append(Edge(4, True, now))
+        return Levels(True, self.enabled, True, False, bool(self.release)), tuple(edges)
+
+    def close(self):
+        self.pending = None
 
 
 class Fixture:
@@ -91,7 +135,7 @@ class Fixture:
             if profile.model == "S30":
                 self.esp32(lab.peer)
             else:
-                assert profile == PROFILE
+                assert profile in (PROFILE, GUARDED)
             if self.conflicts:
                 lab.peer.settings.update({23: 9, 31: 1, 32: 0, 121: 0})
             channel = Channel(lab.link, lambda: None, lambda _: None)
@@ -132,10 +176,14 @@ class Fixture:
             assert record == self.record and profile.port == PROFILE.port
             record.bind(record.profileId, record.revision, profile)
             lab = self.lab = Lab(record)
+            if record.pins:
+                assert profile == GUARDED
+                self.contacts = VirtualContacts()
+                lab._enable = Gate(self.contacts, record.stage)
             if profile.model == "S30":
                 self.esp32(lab.peer)
             else:
-                assert profile == PROFILE
+                assert profile in (PROFILE, GUARDED)
                 lab.peer.skip = "G1X7Y6F600S300"
             if self.bad_query:
                 lab.peer.overrides["?"] = ["<Idle|MPos:12,45|FS:0,0>"]
@@ -156,7 +204,10 @@ class Fixture:
             assert (
                 self.lab is None
                 and candidate.profile.port == PROFILE.port
-                and candidate.record.localKey == KEY
+                and (
+                    candidate.record.localKey == KEY
+                    or (candidate.record.pins and candidate.profile == GUARDED)
+                )
             )
             candidate.verify()
             self.record = candidate.record
@@ -174,6 +225,9 @@ class Fixture:
             self.radio_conflict = True
         elif line == b"settings-conflict":
             self.conflicts = True
+        elif line in (b"gpio-enable", b"gpio-press"):
+            assert self.lab and self.record.pins and not self.keyboard
+            self.contacts.pending.put(line)
         elif line == b"confirm":
             self.lab.keys.click()
         elif line == b"spindle":

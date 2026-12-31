@@ -9,6 +9,8 @@ type Input = (
     | 'settings-conflict'
     | 'radio-conflict'
     | 'locked-controller'
+    | 'gpio-enable'
+    | 'gpio-press'
     | 'key-lost'
     | 'key-denied'
     | 'key-ready'

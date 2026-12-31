@@ -13,7 +13,7 @@
   "usbReviewPort": "Review port",
   "usbHardwareFeedback": "Safety inputs on the Pi (GPIO)",
   "usbHardwareFeedbackHint": "Only select physically wired feedback contacts. A power switch does not signal a safe state to the Pi. Profile entries cannot authorize control.",
-  "usbCheckReportedInputs": "The profile lists three safety inputs. Check that they are wired to the Pi. The Pi did not detect a dedicated USB keyboard.",
+  "usbCheckReportedInputs": "The safety circuit listed in the profile needs no keyboard. Verify the inputs on the Pi on site.",
   "usbNoSerialDevice": "The Pi cannot see a USB serial adapter. Check the cable and socket. The list refreshes automatically.",
   "usbNoVerifiedPort": "The Pi sees USB devices but cannot identify a suitable adapter. Check the adapters on site.",
   "usbChooseReplacement": "Choose another port",
@@ -22,7 +22,7 @@
   "monitoring": "Connected · Read only",
   "disconnecting": "Disconnecting",
   "usbReadMode": "Read only · Position and settings",
-  "usbMonitorConsent": "By choosing Connect I confirm I am on site and the motors and laser will stay physically isolated from power. USB may reset the controller.",
+  "usbMonitorConsent": "By connecting I confirm I am on site and the motors and laser will stay physically isolated from power. USB may reset the controller.",
   "usbMonitorOrigin": "Unverified origin",
   "usbMonitorHelp": "Keep the motors and laser isolated from power.",
   "usbMonitorDetails": "Controller details",
@@ -47,5 +47,11 @@
   "usbCornerLimits": "Possible positions of the measured corner according to the controller",
   "usbCornerError": "The measured corner does not fit the work area and controller limits. Check the measurement and profile.",
   "usbPrepareRecord": "Prepare local review",
-  "usbFinishProfile": "Complete profile"
+  "usbFinishProfile": "Complete profile",
+  "usbSwitchOnly": "Only a power switch?",
+  "usbConnectRead": "Connect read-only",
+  "usbReadEnrolled": "Already set up. Disconnect monitoring and check local enable before connecting for control.",
+  "usbOpenStudio": "Open Studio",
+  "usbMoreInputs": "More input options",
+  "usbStopping": "Stop requested. Standstill is still unconfirmed."
 }
