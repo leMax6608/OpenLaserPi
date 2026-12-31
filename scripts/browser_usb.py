@@ -28,6 +28,8 @@ class Fixture:
         self.radio_conflict = False
         self.locked = False
         self.attached = True
+        self.key_issue = None
+        self.keyboard = True
         self.lab = None
 
     def inventory(self):
@@ -53,6 +55,16 @@ class Fixture:
         finally:
             lab.dispose()
             self.lab = None
+
+    def available_keys(self):
+        if not self.keyboard:
+            return []
+        return [{"id": KEY, "event": "event-test", "name": "Virtual F8 test input"}]
+
+    def check_key(self, fingerprint):
+        assert fingerprint == KEY
+        if self.key_issue:
+            raise Problem(self.key_issue, 409)
 
     def installed(self):
         if self.record is None:
@@ -151,6 +163,11 @@ class Fixture:
         elif line in (b"hide-port", b"show-port"):
             assert self.lab is None
             self.attached = line == b"show-port"
+        elif line in (b"key-lost", b"key-denied", b"key-ready"):
+            assert self.lab is None and self.record
+            self.key_issue = {b"key-lost": "keyUnavailable", b"key-denied": "keyAccess"}.get(line)
+        elif line in (b"hide-key", b"show-key"):
+            self.keyboard = line == b"show-key"
         elif line == b"locked-controller":
             self.locked = True
         elif line == b"radio-conflict":
@@ -196,12 +213,8 @@ def laboratory(root):
         patch("openlaserpi.transport.serial.ports", return_value=[]),
         patch("openlaserpi.transport.local.attach", side_effect=AssertionError),
         patch.object(commission, "installed", fixture.installed),
-        patch.object(
-            enrollment,
-            "available_keys",
-            return_value=[{"id": KEY, "event": "event-test", "name": "Virtual F8 test input"}],
-        ),
-        patch.object(enrollment.local_key, "check_access", return_value=None),
+        patch.object(enrollment, "available_keys", fixture.available_keys),
+        patch.object(enrollment.local_key, "check_access", fixture.check_key),
         patch.object(enrollment, "measure", fixture.measure),
         patch.object(monitor, "acquire", fixture.monitor_link),
         patch.object(monitor, "ports", fixture.inventory),

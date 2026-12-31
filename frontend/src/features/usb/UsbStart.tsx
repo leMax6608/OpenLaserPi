@@ -6,7 +6,8 @@ import { Button, Field, IconButton, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
 import { canRevise } from '../machine/profileActions'
 import { useReviewWindow } from '../useReviewWindow'
-import { type SetupInfo, useUsbSetup } from './useUsbSetup'
+import { KeyRecovery } from './LocalInstallation'
+import { type SetupInfo, needsKey, useUsbSetup } from './useUsbSetup'
 import { savedDevice } from './savedDevice'
 import { ReadIssue } from './ReadIssue'
 import './connection.css'
@@ -291,6 +292,8 @@ export function UsbOverview() {
             <p role="status">{t(m.observation ? 'usbQuickScope' : 'serialPending')}</p>
           ) : editable && config.alternatives && issue === 'usbPathMissing' ? (
             <PortRepair key={config.generation} config={config} reload={reload} />
+          ) : needsKey(config) ? (
+            <KeyRecovery config={config} admin={admin} />
           ) : config.stage && !issue && !config.issue ? (
             <UsbStart config={config} reload={reload} />
           ) : admin && config.custom && !config.stage && !issue && config.generation ? (

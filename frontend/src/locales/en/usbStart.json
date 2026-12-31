@@ -24,7 +24,7 @@
   "usbReadMode": "Read only · Position and settings",
   "usbMonitorConsent": "By choosing Connect I confirm I am on site and the motors and laser will stay physically isolated from power. USB may reset the controller.",
   "usbMonitorOrigin": "Unverified origin",
-  "usbMonitorHelp": "Keep the motors and laser isolated from power. Disconnect before setup.",
+  "usbMonitorHelp": "Keep the motors and laser isolated from power.",
   "usbMonitorDetails": "Controller details",
   "usbMonitorReadAtOpen": "Settings read when the connection opened. The USB port stays open.",
   "usbSingleChecks": "USB diagnostics",
@@ -39,5 +39,13 @@
   "usbReview.settings": "Settings",
   "usbReview.bluetooth": "Bluetooth",
   "usbReview.pwm": "PWM",
-  "usbMonitorAlarm": "Alarm · Read only"
+  "usbMonitorAlarm": "Alarm · Read only",
+  "usbMonitorSetup": "Set up control",
+  "usbMonitorExpired": "These readings have expired. Reconnect for a fresh check.",
+  "usbMonitorHoming": "The controller has requested homing since startup. This read-only connection will not move the machine.",
+  "usbUsingReadings": "USB disconnected. Readings available until {time}. The Pi verifies the machine again before control.",
+  "usbCornerLimits": "Possible positions of the measured corner according to the controller",
+  "usbCornerError": "The measured corner does not fit the work area and controller limits. Check the measurement and profile.",
+  "usbPrepareRecord": "Prepare local review",
+  "usbFinishProfile": "Complete profile"
 }

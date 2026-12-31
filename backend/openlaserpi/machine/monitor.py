@@ -40,9 +40,14 @@ def acquire(profile: Profile, expected: dict[str, str]) -> Iterator[SerialLink]:
 class Monitor:
     """The worker owns the descriptor. The event loop owns the session and database."""
 
-    def __init__(self, generation: str) -> None:
+    def __init__(self, generation: str, owner: str, device: dict[str, str]) -> None:
         self.key = uid()
         self.generation = generation
+        self.owner = owner
+        self.device = device.copy()
+        # A long-lived position stream must not renew old settings evidence.
+        self.review_until = time.monotonic() + 300
+        self.homing_lock = False
         self._checks: tuple[str, ...] = ()
         self.stop = threading.Event()
         self._lock = threading.Lock()
@@ -102,6 +107,7 @@ class Monitor:
                 try:
                     self._pulse()
                     evidence = wire.identify(air_setting="survey", settle=settle, monitor=True)
+                    self.homing_lock = wire.lock_notice
                     check(evidence.settings.get(13) in (0, 1), "reportIncomplete")
                     self._checks = self._findings(evidence)
                     self._record(evidence, evidence.report)
@@ -172,7 +178,7 @@ class Monitor:
             assert self._evidence is not None
             return self._evidence
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self, viewer: str = "") -> dict[str, Any]:
         with self._lock:
             report, evidence, count = self._latest, self._evidence, self._count
             age = time.monotonic() - self._taken
@@ -183,6 +189,9 @@ class Monitor:
             data.update(
                 age=round(age, 2),
                 checks=self._checks,
+                owner=bool(viewer and self.owner == viewer),
+                recent=time.monotonic() < self.review_until,
+                homingLock=self.homing_lock,
                 firmware=evidence.firmware,
                 state=report.state,
                 units="in" if evidence.settings[13] else "mm",

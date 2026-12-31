@@ -1,6 +1,6 @@
 {
   "error.localStale": "Die Überwachung der lokalen Eingänge war zu lange unterbrochen. Prüfe den Pi auf Überlastung und die Maschine vor Ort, bevor du dich neu verbindest.",
-  "error.keyAccess": "Die zugeordnete Tastatur ist angeschlossen. Erneuere die Leseberechtigung am Pi und aktualisiere danach die Prüfung.",
+  "error.keyAccess": "Die richtige Tastatur ist angeschlossen. Halte Motoren und Laser stromlos. Erneuere die Leseberechtigung am Pi.",
   "error.usbSessionEnded": "Die Steuersitzung ist beendet. Der Server hat einen Softwarestopp angefordert. Prüfe die Maschine vor Ort.",
   "usbOtherOwner": "Eine andere Sitzung steuert diese USB-Verbindung. Du kannst pausieren, stoppen oder die Verbindung im Leerlauf trennen.",
   "usbJobTooLong": "Dieser Auftrag dauert voraussichtlich länger als deine Sitzung. Bei Ablauf fordert der Server einen Softwarestopp an. Trenne die Verbindung im Leerlauf und melde dich vor dem Start neu an. Teile lange Aufträge auf.",
@@ -28,5 +28,15 @@
   "setting.100": "X-Schritte pro mm",
   "setting.101": "Y-Schritte pro mm",
   "setting.120": "X-Beschleunigung (mm/s²)",
-  "setting.121": "Y-Beschleunigung (mm/s²)"
+  "setting.121": "Y-Beschleunigung (mm/s²)",
+  "usbKeyReconnect": "Freigabetastatur fehlt",
+  "usbKeyReconnectHint": "Die Einrichtung ist gespeichert. Schließe die zugeordnete Tastatur am selben USB-Anschluss des Pi an und lass alle Tasten los.",
+  "usbKeyRestoreAccess": "Zugriff auf Freigabetastatur erneuern",
+  "usbKeyAutoRefresh": "Die App prüft die Tastatur automatisch. Die Maschine bleibt getrennt, bis du auf „Verbinden“ drückst.",
+  "usbKeyReplace": "Tastatur oder Anschluss gewechselt?",
+  "usbLocalKeyTest": "Drücke bei der Aufforderung am Pi kurz F8 auf der zugeordneten Tastatur und lass die Taste los. Diese Prüfung startet keine Bewegung.",
+  "error.usbLocalInput": "Für die Steuerung fehlt eine lokale Bestätigung am Pi.",
+  "usbKeySafety": "Ein Ein-/Ausschalter meldet dem Pi keinen Zustand. Unabhängiger Not-Aus und Schutzvorrichtungen müssen vor Ort geprüft sein.",
+  "usbWaitForKey": "Schließe eine separate USB-Tastatur mit F8 und Esc am Pi an. Die App erkennt sie automatisch.",
+  "usbMonitorSetupHint": "Motoren und Laser stromlos lassen. Zur Einrichtung wird die Leseverbindung beendet."
 }

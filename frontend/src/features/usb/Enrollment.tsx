@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReviewWindow } from '../useReviewWindow'
-import { LocalCommand, LocalInstallation, ReviewedInputs } from './LocalInstallation'
+import { LocalCommand, LocalInstallation, ReviewedInputs, utility } from './LocalInstallation'
 import { ReviewJump } from './ReviewJump'
 import { ReadIssue } from './ReadIssue'
 import { PinFields } from './PinFields'
@@ -25,7 +25,6 @@ interface Proposal {
   origin: number[]
   position: number[]
 }
-export const utility = 'sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py'
 
 function sameSetup(a: SetupInfo, b: SetupInfo) {
   return (
@@ -71,7 +70,10 @@ export function Enrollment({
   const keys = found ?? config.keys
   const pending = sending || refreshing
   const [file, prepared] = useState<Proposal>()
+  const source = config.prepared
+  const expired = !!source && !file && !sending && time >= source.expires
   const changed =
+    expired ||
     outdated ||
     !online ||
     instance !== config.instance ||
@@ -81,9 +83,15 @@ export function Enrollment({
   const allowed = !changed && !pending && !m.inspection
   const decimal = (s: string) =>
     /^-?\d{1,4}([,.]\d{1,3})?$/.test(s) ? Number(s.replace(',', '.')) : NaN
-  const validCoordinate = (v: string) => Math.abs(decimal(v)) <= 5000
+  const validCoordinate = (v: string, axis: number) => {
+    const n = decimal(v)
+    const range = source?.limits?.[axis]
+    return Math.abs(n) <= 5000 && (!range || (n >= range[0] && n <= range[1]))
+  }
   const valid =
-    validCoordinate(x) && validCoordinate(y) && (!fixture || (decimal(x) === 0 && decimal(y) === 0))
+    validCoordinate(x, 0) &&
+    validCoordinate(y, 1) &&
+    (!fixture || (decimal(x) === 0 && decimal(y) === 0))
   const { door, emergencyStop, localEnable } = m.profile.capabilities
   const reviewedInputs = door && emergencyStop && localEnable
   const promoting = stage === 'laser'
@@ -180,8 +188,8 @@ export function Enrollment({
     if (promoting) {
       if (!tested) return { field: 'stage', label: t('usbCheckPrevious') }
     } else {
-      if (!validCoordinate(x)) return { field: 'minX', label: t('usbMeasureX') }
-      if (!validCoordinate(y)) return { field: 'minY', label: t('usbMeasureY') }
+      if (!validCoordinate(x, 0)) return { field: 'minX', label: t('usbMeasureX') }
+      if (!validCoordinate(y, 1)) return { field: 'minY', label: t('usbMeasureY') }
       if (gpio) {
         if (!reviewedInputs) return { field: 'feedback', label: t('usbCheckWiring') }
         const invalid = Object.keys(pinCheck.errors)[0]
@@ -219,9 +227,11 @@ export function Enrollment({
     fail(undefined)
     working(true)
     try {
-      const { ticket, generation } = await api<{ ticket: string | null; generation: string }>(
-        '/machine/ports?epoch=' + m.epoch,
-      )
+      const { ticket, generation } = source
+        ? { ticket: source.ticket, generation: config.generation }
+        : await api<{ ticket: string | null; generation: string }>(
+            '/machine/ports?epoch=' + m.epoch,
+          )
       // Do not turn a late, passive inventory response into a controller read
       // after the operator has left, even if they returned to the same URL.
       if (!current()) return
@@ -238,6 +248,7 @@ export function Enrollment({
         isolated,
         present: true,
         ticket,
+        ...(source ? { measured: true } : {}),
         ...(promoting
           ? { motion: config.installation }
           : {
@@ -272,13 +283,13 @@ export function Enrollment({
       <div className="stack usb-setup usb-enroll">
         {changed ? (
           <Notice alert tone="error">
-            {t('error.changedState')}
+            {t(expired ? 'usbMonitorExpired' : 'error.changedState')}
           </Notice>
-        ) : issue instanceof ApiError && issue.controllerCheck ? (
+        ) : (issue instanceof ApiError && issue.controllerCheck) || (source && issue != null) ? (
           <div className="stack small-gap">
             <ReadIssue error={issue} />
             <div className="row between">
-              <Button onClick={() => fail(undefined)}>{t('back')}</Button>
+              {!source && <Button onClick={() => fail(undefined)}>{t('back')}</Button>}
               <Button variant="primary" onClick={close}>
                 {t('close')}
               </Button>
@@ -321,6 +332,7 @@ export function Enrollment({
                   {t('usbLocalInstall')}
                 </h3>
                 <p>{t('usbLocalSteps')}</p>
+                {(promoting ? previous?.key : !gpio) && <small>{t('usbLocalKeyTest')}</small>}
                 <LocalCommand value={command} />
                 <LocalInstallation
                   config={config}
@@ -362,12 +374,28 @@ export function Enrollment({
                   </select>
                 </Field>
               )}
+              {source && (
+                <div role="status" className="usb-prepared">
+                  {t('usbUsingReadings', { time: stamp(source.expires, language) })}
+                </div>
+              )}
               <Notice>{t(stage === 'laser' ? 'usbPromote' : 'usbFirstStage')}</Notice>
               {promoting ? (
                 <ReviewedInputs config={config} />
               ) : (
                 <>
                   <small>{t(fixture ? 'usbFixtureHint' : 'usbCoordinatesHint')}</small>
+                  {source?.limits && !fixture && (
+                    <div className="enroll-envelope" id="usb-corner-limits">
+                      <small>{t('usbCornerLimits')}</small>
+                      {source.limits.map(([low, high], index) => (
+                        <span key={index}>
+                          {'XY'[index]} {number(low, '', 3)}
+                          {low === high ? '' : ' … ' + number(high, '', 3)} mm
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <div className="survey-measures">
                     <Field label={t('usbMinX')}>
                       <input
@@ -376,11 +404,14 @@ export function Enrollment({
                         data-survey="minX"
                         value={x}
                         readOnly={fixture}
+                        aria-describedby={
+                          source?.limits && !fixture ? 'usb-corner-limits' : undefined
+                        }
                         onChange={(e) => {
                           minX(e.target.value)
                           reset()
                         }}
-                        aria-invalid={x !== '' && !validCoordinate(x)}
+                        aria-invalid={x !== '' && !validCoordinate(x, 0)}
                       />
                     </Field>
                     <Field label={t('usbMinY')}>
@@ -390,19 +421,22 @@ export function Enrollment({
                         data-survey="minY"
                         value={y}
                         readOnly={fixture}
+                        aria-describedby={
+                          source?.limits && !fixture ? 'usb-corner-limits' : undefined
+                        }
                         onChange={(e) => {
                           minY(e.target.value)
                           reset()
                         }}
-                        aria-invalid={y !== '' && !validCoordinate(y)}
+                        aria-invalid={y !== '' && !validCoordinate(y, 1)}
                       />
                     </Field>
                   </div>
                   {fixture ? (
                     <small>{t('usbFixedOrigin')}</small>
-                  ) : (x && !validCoordinate(x)) || (y && !validCoordinate(y)) ? (
+                  ) : (x && !validCoordinate(x, 0)) || (y && !validCoordinate(y, 1)) ? (
                     <Notice tone="error" alert>
-                      {t('usbCoordinateRange')}
+                      {t(source?.limits ? 'usbCornerError' : 'usbCoordinateRange')}
                     </Notice>
                   ) : null}
                   {envelope && (
@@ -489,11 +523,13 @@ export function Enrollment({
                   )}
                 </>
               )}
-              <details>
-                <summary>{t('usbReadList')}</summary>
-                <p>{t('usbOnlyReads')}</p>
-                <code>? $I $N $$ $G $# ?</code> <small>{t('usbEspChecked')}</small>
-              </details>
+              {!source && (
+                <details>
+                  <summary>{t('usbReadList')}</summary>
+                  <p>{t('usbOnlyReads')}</p>
+                  <code>? $I $N $$ $G $# ?</code> <small>{t('usbEspChecked')}</small>
+                </details>
+              )}
               <label className="check">
                 <input
                   type="checkbox"
@@ -543,7 +579,7 @@ export function Enrollment({
                   {t('cancel')}
                 </Button>
                 <Button disabled={!ready} variant="primary" onClick={() => void action(send)}>
-                  {t(sending ? 'loading' : 'usbMeasure')}
+                  {t(sending ? 'loading' : source ? 'usbPrepareRecord' : 'usbMeasure')}
                 </Button>
               </div>
             </div>

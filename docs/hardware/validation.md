@@ -48,6 +48,7 @@ Leave the machine physically disconnected.
 
 Requires explicit local approval, independent isolation and a physically present qualified supervisor. Do not connect any other sender.
 
+- [ ] With outputs independently isolated, check the selected local input on the host. For keyboard installations, check F8 press and release on the selected node, Esc cancellation, timeout, unrelated keyboard rejection and permission loss after unplug and reboot. Verify that renewing the ACL cannot open USB or confirm a machine action.
 - [ ] Confirm the identified controller supports the selected read-only protocol and exact baud configuration. Compare the USB identity and selected profile locally before opening.
 - [ ] Follow the [diagnostic transaction](controllers.md#diagnostic-transaction). Inspect the response for resets, alarms, pins and unexpected state. On uncertainty, end testing and record the result. Never clear a protection or force the controller into idle to obtain a report.
 - [ ] Compare firmware identity with the installed board. Cross-check selected reporting units, coordinates and offsets. For verified GRBL, compare reported limits, homing, spindle scale, laser mode, maximum rates and travel with the exact manual and the installed machine. Do not write firmware settings.

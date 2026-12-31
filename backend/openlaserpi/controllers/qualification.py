@@ -150,6 +150,31 @@ def validate_settings(settings: dict[int, float], profile: Profile) -> None:
         raise SettingProblem(failures)
 
 
+def installation_ranges(
+    settings: dict[int, float], profile: Profile, named: dict[str, str]
+) -> list[tuple[float, float]] | None:
+    """Possible lower corners for the measured bed. Never choose a physical datum."""
+    validate_settings(settings, profile)
+    esp = profile.firmware == esp32.BUILD
+    if esp:
+        esp32.validate(named, settings, air=profile.capabilities.air)
+    else:
+        check(not named, "espReport", 409)
+    if not settings[20] and not (esp and settings[22]):
+        return None
+    result = []
+    for axis, span in enumerate((profile.width, profile.height)):
+        assert span is not None
+        if esp:
+            low, high, home = esp32.travel(settings, named, axis)
+            # The post-homing position must also lie on the measured bed.
+            bounds = (max(low, home - span), min(high - span, home))
+        else:
+            bounds = (-settings[130 + axis], -span)
+        result.append(bounds)
+    return result
+
+
 def verified_window(
     settings: dict[int, float],
     record: Installation,

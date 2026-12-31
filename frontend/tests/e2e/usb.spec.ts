@@ -1770,3 +1770,149 @@ test('A pre-existing GRBL alarm stays prominent across views and does not unlock
   await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled()
   expect((await machine()).connected).toBe(false)
 })
+
+test('S30 setup starts with one connection, then needs a verified installation and local edge', async ({
+  page,
+  rig,
+}) => {
+  await surveyS30(page)
+  const modal = page.getByRole('dialog')
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const machine = async () => (await (await page.request.get('/api/status')).json()).machine
+  const paths: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/machine/') && request.method() === 'POST') paths.push(path)
+  })
+  await go('Verbinden')
+  await expect(page.locator('.top .state')).toHaveText('Verbunden · Nur lesen', { timeout: 10000 })
+  const link = (await machine()).monitor
+  await page.setViewportSize({ width: 1330, height: 840 })
+  await shot(page, 'usb-prepare-connected')
+  await go('Steuerung einrichten')
+  await expect(modal.getByText(/USB getrennt. Messwerte/)).toBeVisible()
+  expect((await machine()).connected).toBe(false)
+  const minX = modal.getByLabel('Links unten X (mm)')
+  await expect(minX).toHaveValue('')
+  await minX.fill('1')
+  await modal.getByLabel('Links unten Y (mm)').fill('0')
+  await expect(minX).toHaveAttribute('aria-invalid', 'true')
+  await expect(modal.getByText(/Die gemessene Ecke passt/)).toBeVisible()
+  await minX.fill('0')
+  await expect(minX).toHaveAttribute('aria-invalid', 'false')
+  await modal.getByRole('combobox', { name: /^Lokale Bestätigung/ }).selectOption({ index: 1 })
+  const submit = modal.getByRole('button', { name: 'Prüfung am Pi vorbereiten' })
+  await expect(submit).toBeDisabled()
+  await page.setViewportSize({ width: 375, height: 790 })
+  await shot(page, 'usb-prepare-phone')
+  expect(await modal.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+  await scan(page)
+  await page.setViewportSize({ width: 1330, height: 900 })
+  await shot(page, 'usb-prepare-desktop')
+  for (const box of await modal.getByRole('checkbox').all()) await box.check()
+  const proposal = page.waitForRequest((req) => req.url().endsWith('/machine/usb/enroll'))
+  await submit.click()
+  expect((await proposal).postDataJSON()).toMatchObject({ measured: true, stage: 'motion' })
+  await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toBeVisible()
+  expect(paths).toEqual([
+    '/api/machine/usb/monitor',
+    '/api/machine/usb/monitor/' + link.id + '/prepare',
+    '/api/machine/usb/enroll',
+  ])
+  expect((await machine()).usb.active).toBe(false)
+  rig.signal('approve')
+  await expect(page.getByText(/Der Pi hat diese Einrichtung bestätigt/)).toBeVisible({
+    timeout: 15000,
+  })
+  expect((await machine()).connected).toBe(false)
+  await go('Verbinden')
+  await expect.poll(async () => (await machine()).state).toBe('unreferenced')
+  await go('Referenzfahrt')
+  await modal.getByRole('checkbox').check()
+  await expect(modal.getByText('F8 am Pi drücken und loslassen')).toBeVisible()
+  const motion = modal.getByRole('button', { name: 'Referenz herstellen' })
+  await expect(motion).toBeDisabled()
+  rig.signal('confirm')
+  await motion.click()
+  await expect.poll(async () => (await machine()).state).toBe('idle')
+  await go('Trennen')
+  await expect.poll(async () => (await machine()).state).toBe('disconnected')
+})
+
+test('A commissioned keyboard recovers after a restart without another enrollment or connection', async ({
+  page,
+  rig,
+}) => {
+  const machine = await station(page, 'de')
+  const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const modal = page.getByRole('dialog')
+  await go('USB-Steuerung einrichten')
+  await modal.getByLabel('Links unten X (mm)').fill('-100')
+  await modal.getByLabel('Links unten Y (mm)').fill('-100')
+  await modal.getByRole('combobox', { name: /^Lokale Bestätigung/ }).selectOption({ index: 1 })
+  for (const box of await modal.getByRole('checkbox').all()) await box.check()
+  await go('Einrichtung prüfen')
+  await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toBeVisible()
+  rig.signal('approve')
+  await expect(page.getByText(/Der Pi hat diese Einrichtung bestätigt/)).toBeVisible({
+    timeout: 15000,
+  })
+  const history: string[] = []
+  page.on('request', (req) => {
+    const path = new URL(req.url()).pathname
+    if (path.startsWith('/api/machine/') && req.method() !== 'GET') history.push(path)
+  })
+  rig.signal('key-lost')
+  await page.goto('/#/dashboard')
+  await expect(page.getByText('Freigabetastatur fehlt')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Verbinden', exact: true })).toHaveCount(0)
+  rig.signal('key-denied')
+  await expect(page.getByText('Zugriff auf Freigabetastatur erneuern')).toBeVisible({
+    timeout: 12500,
+  })
+  await expect(page.getByLabel('Lokaler Einrichtungsbefehl')).toHaveValue(
+    /^sudo .*usb_setup\.py --de key$/,
+  )
+  await page.setViewportSize({ width: 390, height: 844 })
+  await shot(page, 'usb-restore-dashboard')
+  await page.goto('/#/machine')
+  await expect(page.getByText('Zugriff auf Freigabetastatur erneuern')).toBeVisible()
+  await scan(page)
+  rig.signal('key-ready')
+  await expect(page.getByRole('button', { name: 'Verbinden', exact: true })).toBeEnabled({
+    timeout: 12500,
+  })
+  expect((await machine()).connected).toBe(false)
+  expect(history).toEqual([])
+})
+
+test('A missing local input leaves the controller readable while waiting for the keyboard', async ({
+  page,
+  rig,
+}) => {
+  const machine = await station(page, 'de')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#/dashboard')
+  rig.signal('hide-key')
+  const go = (name: string) => page.getByRole('button', { name, exact: true })
+  await go('Verbinden').click()
+  await expect(page.locator('.top .state')).toHaveText('Verbunden · Nur lesen', { timeout: 10000 })
+  const link = (await machine()).monitor
+  const setup = go('Steuerung einrichten')
+  await setup.click()
+  await expect(page.getByText(/Ein Ein-.*Ausschalter meldet/)).toBeVisible()
+  await expect(setup).toBeDisabled()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await shot(page, 'usb-missing-input-de')
+  await scan(page)
+  rig.signal('show-key')
+  await expect(setup).toBeEnabled({ timeout: 11000 })
+  expect((await machine()).monitor.id).toBe(link.id)
+  expect((await machine()).usb.active).toBe(false)
+  await setup.click()
+  const modal = page.getByRole('dialog')
+  await expect(modal.getByRole('combobox', { name: /^Lokale Bestätigung/ })).toHaveValue('')
+  await expect(modal.getByRole('checkbox').first()).not.toBeChecked()
+  await go('Abbrechen').click()
+  expect((await machine()).state).toBe('disconnected')
+})

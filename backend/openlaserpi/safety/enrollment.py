@@ -9,7 +9,7 @@ from typing import Any
 from pydantic import Field, StrictInt
 
 from openlaserpi.configuration.profiles import Profile
-from openlaserpi.controllers.qualification import verified_window
+from openlaserpi.controllers.qualification import Evidence, verified_window
 from openlaserpi.core import Model, Problem, check, digest
 from openlaserpi.safety import commission, local_key
 from openlaserpi.safety.commission import Installation, settings_digest
@@ -109,6 +109,11 @@ def measure(
         raise Problem("linkLost", 503) from exc
     if status_only:
         return {"state": status, "shape": shape}
+    return measured_values(found, fingerprint)
+
+
+def measured_values(found: Evidence, fingerprint: str) -> dict[str, Any]:
+    """Only controller evidence obtained by our own serial worker can form a proposal."""
     return {
         "firmware": found.firmware,
         "settings": found.settings,

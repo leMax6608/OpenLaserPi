@@ -9,6 +9,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 BASE = Path("/opt/openlaserpi/current")
@@ -53,7 +54,35 @@ def pending(code: str, uid: int) -> Candidate:
     return candidate
 
 
-def assign_key(key: str, *, remove: bool = False) -> None:
+def check_keyboard(key: str, selected: os.stat_result, de: bool) -> None:
+    """Prove a complete F8 press on the exact node before granting read access."""
+    print(
+        text(
+            de,
+            "Keep motors and laser isolated. To approve this keyboard, press and release F8 on it within 30 seconds. Esc cancels.",
+            "Motoren und Laser stromlos lassen. Zum Bestätigen innerhalb von 30 Sekunden F8 auf dieser Tastatur drücken und loslassen. Esc bricht ab.",
+        ),
+        flush=True,
+    )
+    reader = local_key.Keyboard(key)
+    # This listener is private to the terminal. It never shares events or a
+    # confirmation with a machine session. The serial lease stays locked.
+    listener = local_key.LocalKey(reader, "motion")
+    try:
+        check(os.path.samestat(selected, os.fstat(reader.fd)), "keyUnavailable")
+        listener.connected = True
+        start = time.monotonic_ns()
+        while time.monotonic_ns() - start < 30_000_000_000:
+            listener.poll()
+            if listener.valid(start):
+                return
+            time.sleep(0.02)
+        raise Problem("keyTimeout")
+    finally:
+        listener.close()
+
+
+def assign_key(key: str, *, remove: bool = False, de: bool = False) -> None:
     """Grant a volatile read ACL on just this event node. No general input access."""
     selected = local_key.devices().get(key)
     if not selected:
@@ -68,6 +97,13 @@ def assign_key(key: str, *, remove: bool = False) -> None:
             and local_key.identify(selected) == key,
             "keyUnavailable",
         )
+        if not remove:
+            check_keyboard(key, info, de)
+            check(
+                local_key.devices().get(key) == selected
+                and os.path.samestat(info, os.lstat("/dev/input/" + selected.name)),
+                "keyUnavailable",
+            )
         options = ["-x", "u:openlaserpi"] if remove else ["-m", "u:openlaserpi:r"]
         subprocess.run(
             ["/usr/bin/setfacl", *options, f"/proc/self/fd/{fd}"],
@@ -103,13 +139,21 @@ def text(de: bool, en: str, german: str) -> str:
     return german if de else en
 
 
-def confirm(de: bool, word: str) -> None:
+def confirm(de: bool, word: str, details: str = "") -> None:
     message = text(
         de,
         "Type {word} to confirm or press Enter to cancel. ",
         "Zum Bestätigen {word} eingeben. Eingabe ohne Text bricht ab. ",
     )
-    check(input(message.format(word=word)) == word, "safety")
+    if details:
+        message += text(de, "Type ? for all values. ", "Alle Werte mit ? anzeigen. ")
+    while True:
+        response = input(message.format(word=word))
+        if details and response == "?":
+            print(details)
+            continue
+        check(response == word, "safety")
+        return
 
 
 def display_key(key: str, de: bool) -> None:
@@ -144,6 +188,57 @@ def remove_permission(de: bool) -> None:
     commission.LOCATION.unlink()
 
 
+def describe_review(candidate: Candidate, device: dict[str, str], de: bool) -> str:
+    """Keep the physical checks visible and escape every untrusted terminal value."""
+    profile, record = candidate.profile, candidate.record
+    settings, named = candidate.settings, candidate.named
+    # The local installation helper verifies the proposal before showing it.
+    check(profile.width and profile.height, "commissionProfile")
+    print(text(de, "OpenLaserPi · Check this machine", "OpenLaserPi · Maschine prüfen"))
+    print(f"{profile.name!r} · {profile.module!r} · GRBL {profile.firmware!r}")
+    print(f"USB    {ascii(device['device'])} · {profile.baud} baud · {record.usbDigest[:12]}")
+    print(
+        text(de, "Bed   ", "Fläche"),
+        f"X {record.minX:g} … {record.minX + profile.width:g} mm",
+        f"· Y {record.minY:g} … {record.minY + profile.height:g} mm",
+    )
+    reference = (
+        text(de, "Homing", "Referenzfahrt")
+        if record.reference == "home"
+        else text(de, "Fixed datum", "Fester Bezugspunkt")
+    )
+    print(
+        f"{reference} · $20={settings[20]:g} · $21={settings[21]:g} · $23={settings[23]:g} · $27={settings[27]:g}"
+    )
+    print(
+        f"XY     {settings[130]:g} × {settings[131]:g} mm · {settings[110]:g} / {settings[111]:g} mm/min · S0 … {settings[30]:g}"
+    )
+    if named:
+        print(
+            text(de, "Radio ", "Funk  "),
+            ascii(named["Radio/Mode"]),
+            ascii(named.get("Radio/State", "")),
+            "· PWM",
+            ascii(named["Spindle/PWM/Frequency"]),
+            "Hz",
+            "· Air",
+            ascii(named.get("Air", "-")),
+        )
+    if record.pins:
+        print("GPIO  ", json.dumps(record.pins.model_dump(exclude_none=True), ensure_ascii=True))
+    return json.dumps(
+        {
+            "profile": profile.model_dump(exclude={"notes"}),
+            "usb": device["device"],
+            "review": record.model_dump(exclude_none=True),
+            "settings": settings,
+            "named": named,
+        },
+        indent=2,
+        ensure_ascii=True,
+    )
+
+
 def apply(candidate: Candidate, gid: int, de: bool) -> None:
     profile, record = candidate.profile, candidate.record
     previous = commission.installed() if os.path.lexists(commission.LOCATION) else None
@@ -159,28 +254,7 @@ def apply(candidate: Candidate, gid: int, de: bool) -> None:
         )
         raise Problem("keyUnavailable")
     device = record.device(profile, ports())
-    print(
-        text(
-            de,
-            "Review the machine and the measured configuration.",
-            "Prüfe Maschine und gemessene Konfiguration.",
-        )
-    )
-    # ASCII escaping prevents untrusted controller or profile strings from
-    # issuing terminal control sequences.
-    print(
-        json.dumps(
-            {
-                "profile": profile.model_dump(exclude={"notes"}),
-                "usb": device["device"],
-                "review": record.model_dump(exclude_none=True),
-                "settings": candidate.settings,
-                "named": candidate.named,
-            },
-            indent=2,
-            ensure_ascii=True,
-        )
-    )
+    details = describe_review(candidate, device, de)
     if record.localKey:
         display_key(record.localKey, de)
     print(
@@ -206,15 +280,19 @@ def apply(candidate: Candidate, gid: int, de: bool) -> None:
                 "Nur Bewegung. Die Laserquelle muss unabhängig abgeschaltet bleiben.",
             )
         )
-    confirm(de, record.stage.upper())
+    confirm(de, record.stage.upper(), details)
     candidate.verify()
     check(record.device(profile, ports()) == device, "serialReview")
+    granted = False
     try:
         if record.localKey:
-            assign_key(record.localKey)
+            assign_key(record.localKey, de=de)
+            granted = True
+            candidate.verify()
+            check(record.device(profile, ports()) == device, "serialReview")
         write_record(record, gid)
     except (OSError, ValueError, Problem, subprocess.SubprocessError):
-        if record.localKey and not (previous and previous.localKey):
+        if granted and record.localKey and not (previous and previous.localKey):
             if record.localKey in local_key.devices():
                 assign_key(record.localKey, remove=True)
         raise
@@ -248,19 +326,29 @@ def main() -> None:
                 if not key:
                     raise Problem("keyUnavailable")
                 display_key(key, de)
-                confirm(de, "F8")
-                assign_key(key)
+                assign_key(key, de=de)
             else:
                 apply(pending(args.request, account.pw_uid), account.pw_gid, de)
         print(
             text(
                 de,
-                "Local configuration saved. No machine commands sent. Refresh the machine page.",
-                "Lokale Konfiguration gespeichert. Keine Maschinenbefehle gesendet. Lade die Maschinenseite neu.",
+                "Local configuration saved. No machine commands sent. Return to the machine page.",
+                "Lokale Konfiguration gespeichert. Keine Maschinenbefehle gesendet. Zurück zur Maschinenseite.",
             )
         )
     except (OSError, ValueError, KeyError, Problem, EOFError, subprocess.SubprocessError) as exc:
         code = exc.code if isinstance(exc, Problem) else type(exc).__name__
+        if code in ("keyTimeout", "localStop", "keyLost", "keyUnavailable", "localStale"):
+            print(
+                text(
+                    de,
+                    "Keyboard check cancelled or incomplete. Verify the dedicated keyboard and its USB port. Release all keys before retrying.",
+                    "Tastaturprüfung abgebrochen oder unvollständig. Prüfe die separate Tastatur und den USB-Anschluss. Lass vor dem nächsten Versuch alle Tasten los.",
+                ),
+                f"({code})",
+                file=sys.stderr,
+            )
+            raise SystemExit(1) from None
         print(
             text(
                 de,

@@ -6,6 +6,27 @@ import { Button, KeyValue, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
 import type { SetupInfo } from './useUsbSetup'
 
+export const utility = 'sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py'
+
+export function KeyRecovery({ config, admin }: { config: SetupInfo; admin: boolean }) {
+  const { t, language } = useLang()
+  const missing = config.issue === 'keyUnavailable'
+  return (
+    <div className="stack small-gap">
+      <strong>{t(missing ? 'usbKeyReconnect' : 'usbKeyRestoreAccess')}</strong>
+      <p role="status">{t(missing ? 'usbKeyReconnectHint' : 'error.keyAccess')}</p>
+      {!missing &&
+        (admin ? (
+          <LocalCommand value={utility + (language === 'de' ? ' --de key' : ' key')} />
+        ) : (
+          <small>{t('usbAskAdmin')}</small>
+        ))}
+      {admin && !missing && <small>{t('usbLocalKeyTest')}</small>}
+      <small>{t('usbKeyAutoRefresh')}</small>
+    </div>
+  )
+}
+
 type Installed = { installation: string | null }
 
 export function LocalCommand({ value }: { value: string }) {

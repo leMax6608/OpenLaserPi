@@ -17,6 +17,8 @@ A check means there is an implementation and recorded software evidence. See the
 - [x] Filter jobs across history pages, keep the query during review and remove a reviewed queue entry without starting work.
 - [x] Show numeric errors for isolated queries and identify rejected ESP32 extension names without storing device text
 - [x] Keep a session-owned GRBL monitor open across page changes, reuse its report after disconnect and show the selected control mode before opening
+- [x] Reuse fresh identification for a single motion proposal, check measured corner ranges and detect input access returning in the browser fixture
+- [ ] Validate the dedicated keyboard read ACL, F8 and Esc on Linux at a qualified installation, including an unplug and a Pi reboot
 - [x] Guide USB profile and local input review with field-level feedback and passive keyboard refresh
 - [x] Machine profiles, read-only USB inspection, simulated controls and interlocks
 - [x] Add and select custom profiles in one step, revise disconnected lasers and complete an empty profile from a reviewed survey

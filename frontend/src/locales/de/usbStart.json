@@ -24,7 +24,7 @@
   "usbReadMode": "Nur lesen · Position und Einstellungen",
   "usbMonitorConsent": "Mit „Verbinden“ bestätige ich vor Ort, dass Motoren und Laser stromlos bleiben. USB kann den Controller neu starten.",
   "usbMonitorOrigin": "Ungeprüfter Nullpunkt",
-  "usbMonitorHelp": "Motoren und Laser stromlos lassen. Zur Einrichtung zuerst trennen.",
+  "usbMonitorHelp": "Motoren und Laser stromlos lassen.",
   "usbMonitorDetails": "Controllerdetails",
   "usbMonitorReadAtOpen": "Beim Verbinden ausgelesene Einstellungen. Der USB-Anschluss bleibt geöffnet.",
   "usbSingleChecks": "USB-Diagnose",
@@ -39,5 +39,13 @@
   "usbReview.settings": "Einstellungen",
   "usbReview.bluetooth": "Bluetooth",
   "usbReview.pwm": "PWM",
-  "usbMonitorAlarm": "Alarm · Nur lesen"
+  "usbMonitorAlarm": "Alarm · Nur lesen",
+  "usbMonitorSetup": "Steuerung einrichten",
+  "usbMonitorExpired": "Die Messwerte sind abgelaufen. Verbinde das Gerät für eine neue Prüfung erneut.",
+  "usbMonitorHoming": "Der Controller wartet seit dem Start auf die Referenzfahrt. Die Leseverbindung startet keine Bewegung.",
+  "usbUsingReadings": "USB getrennt. Messwerte bis {time} verfügbar. Beim Verbinden zur Steuerung prüft der Pi das Gerät erneut.",
+  "usbCornerLimits": "Mögliche Lage der gemessenen Ecke laut Controller",
+  "usbCornerError": "Die gemessene Ecke passt nicht zu Arbeitsfläche und Controller. Prüfe die Messung und das Profil.",
+  "usbPrepareRecord": "Prüfung am Pi vorbereiten",
+  "usbFinishProfile": "Profil ergänzen"
 }

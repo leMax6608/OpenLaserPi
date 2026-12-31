@@ -78,6 +78,17 @@ Für eine kurze Einzelprüfung stehen unter **Maschine → USB-Diagnose** die Fu
 
 Erfasse im Profil nur die einzeln geprüften Rückmeldekontakte. Ein gesetztes Häkchen weist keine Verdrahtung nach und gibt die Steuerung nicht frei.
 
+### Von der Live-Position zur Steuerung
+
+**Verbunden · Nur lesen** bedeutet, dass der Pi aktuelle Antworten vom Controller erhält. Eine Steuerverbindung braucht zusätzlich eine geprüfte Anlage und die lokale Freigabe am Pi. Ein Ein-/Ausschalter allein reicht dafür nicht aus. Lass die unabhängigen Schutzvorrichtungen und den Not-Aus fachkundig prüfen, bevor du die Steuerung einrichtest.
+
+1. Lass Motoren und Laser physisch vom Strom getrennt. Wähle im vollständigen eigenen GRBL-Profil innerhalb von fünf Minuten nach dem Verbinden **Steuerung einrichten**. Verwende dieselbe Sitzung. Bei Hinweisen auf Funk, PWM oder Referenzfahrt öffne zuerst **Controllerdetails**.
+2. Fehlt bei der Einrichtung über Tastatur der lokale Eingang, bleibt die Position sichtbar. Die App erkennt eine separate USB-Tastatur mit F8 und Esc am Pi und wartet auf deine Auswahl. Eine Tastatur kann die Schutzvorrichtungen nicht überwachen.
+3. Sobald die Prüfung passt, schließt die App die Leseverbindung. Gib die gemessene linke untere Ecke ein. Die angezeigten Bereiche grenzen die möglichen Koordinaten ein. Miss die tatsächliche Lage am Gerät.
+4. Über **Prüfung am Pi vorbereiten** verwendest du die gelesenen Werte einmalig für den Bewegungsentwurf. Weiter geht es mit der [lokalen Prüfung](#3-zuerst-nur-bewegung-prüfen). Bei der späteren Steuerverbindung liest der Pi den Controller erneut aus.
+
+![Einrichtung aus der Live-Position eines virtuellen S30](../screenshots/usb-prepare-de.png)
+
 ### Wenn die USB-Prüfung scheitert
 
 Bei belegtem Anschluss prüfe vor Ort, ob CNCjs, LightBurn oder ein anderes Programm das Gerät verwendet. Gib den Anschluss erst nach sicherem Stillstand frei. Bei fehlenden Rechten prüfe das Dienstkonto und seine serielle Gruppe. Bei einem verschwundenen Anschluss überprüfe die Verbindung am Pi und aktualisiere die Liste.
@@ -96,9 +107,10 @@ Mit **Details zur Diagnose → USB-Bericht speichern** erhältst du eine kleine 
 
 ## 3. Zuerst nur Bewegung prüfen
 
-Öffne **Maschine → USB-Steuerung einrichten**. Gib die gemessene linke untere Ecke in Maschinenkoordinaten ein. Wähle unter **Lokale Bestätigung** entweder eine **separate USB-Tastatur direkt am Pi** oder die geprüften, elektrisch getrennten Rückmeldungen der Schutzschaltung. Eine Tastatur meldet nur eine lokale Bedienhandlung. Sie erkennt keinen Not-Aus, Türkontakt oder Laserzustand. Verwende sie nie zur Passworteingabe.
+Falls du ohne bestehende Leseverbindung beginnst, öffne **Maschine → USB-Steuerung einrichten**. Gib die gemessene linke untere Ecke in Maschinenkoordinaten ein. Wähle unter **Lokale Bestätigung** entweder eine **separate USB-Tastatur direkt am Pi** oder die geprüften, elektrisch getrennten Rückmeldungen der Schutzschaltung. Eine Tastatur meldet nur eine lokale Bedienhandlung. Sie erkennt keinen Not-Aus, Türkontakt oder Laserzustand. Verwende sie nie zur Passworteingabe.
 
-- Wähle **Nur Bewegung**. Klicke **Einrichtung prüfen**. Ein Administrator muss den angezeigten Befehl innerhalb von 15 Minuten in einem Pi-Terminal prüfen. Vergleiche Gerät, Konfiguration und Einstellungen im Terminal vor jeder Bestätigung. Bei Zweifeln abbrechen.
+- Wähle **Nur Bewegung**. Klicke je nach Einstieg auf **Einrichtung prüfen** oder **Prüfung am Pi vorbereiten**. Ein Administrator muss den angezeigten Befehl innerhalb von 15 Minuten in einem Pi-Terminal prüfen. Vergleiche Gerät, Konfiguration und Einstellungen im Terminal vor jeder Bestätigung. Bei Zweifeln abbrechen.
+- Mit `?` zeigt das Terminal alle Werte. Bei einer separaten Freigabetastatur fordert der Pi dich auf, dort innerhalb von 30 Sekunden F8 zu drücken und loszulassen. Esc bricht ab. Die Prüfung gilt ausschließlich für die Tastatur. Jeder Fahrbefehl braucht eine neue Bestätigung.
 - Lass die Seite offen. Falls der Browser die Zwischenablage sperrt, markiert **Befehl kopieren** den gesamten Text. Drücke auf dem Mac **⌘C** oder am PC **Strg+C**. Sobald der Pi genau diese Einrichtung bestätigt, erscheint **Verbinden** mit dem freigegebenen Modus. Der Anschluss bleibt geschlossen, bis du das Gerät und seine physische Trennung erneut geprüft und die Verbindung selbst geöffnet hast.
 - Verbinde das eingerichtete Profil bei weiter isolierter Maschine. Prüfe den Controllerbericht. Führe erst nach gesonderter Freigabe den örtlichen Bewegungstest nach Herstelleranweisung durch. Die Laserquelle muss während der gesamten Bewegungsprüfung unabhängig physisch getrennt bleiben.
 - Für jede angeforderte Aktion zuerst die Vorschau prüfen. Danach an der separaten Tastatur **F8 drücken und loslassen** oder den geprüften lokalen Taster verwenden. Die Freigabe gilt einmalig für höchstens 15 Sekunden. Erst die bestätigte Schaltfläche in der Sitzung, die die Verbindung geöffnet hat, sendet die Aktion.
@@ -125,5 +137,7 @@ Nach einem Neustart des Pi oder erneutem Anstecken der Tastatur muss ein Adminis
 ```sh
 sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py --de key
 ```
+
+Drücke F8 nach Aufforderung auf der zugeordneten Tastatur am Pi. Die Eingabe des Textes „F8“ über SSH genügt nicht. Übersicht und Maschinenseite erkennen die erneuerte Leseberechtigung automatisch. Zum Öffnen der Verbindung wähle anschließend **Verbinden**.
 
 Zum Entfernen der Freigabe nach sicherer Trennung und Schließen der USB-Verbindung verwende `sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py --de remove`. [Sicherung und Wiederherstellung](sicherung.md) übertragen keine lokale Freigabe.

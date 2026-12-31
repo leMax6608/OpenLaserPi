@@ -1,6 +1,7 @@
 """The persistent, read-only GRBL session owns only a disposable terminal pair."""
 
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 
@@ -10,7 +11,7 @@ from openlaserpi.core import Config, Problem
 from openlaserpi.machine import monitor
 from openlaserpi.main import create_app
 from openlaserpi.safety import commission, enrollment
-from usb_lab import PORT, PROFILE, Lab, esp32_peer, wait
+from usb_lab import ESP_PROFILE, PORT, PROFILE, Lab, esp32_peer, wait
 
 API = "/api/machine/usb/"
 MONITOR = API + "monitor"
@@ -41,7 +42,8 @@ def connected(c):
 
 
 @pytest.fixture
-def rig(tmp_path, monkeypatch, setup_data):
+def rig(tmp_path, monkeypatch, setup_data, request):
+    selected = getattr(request, "param", PROFILE)
     lab = Lab()
     opened = []
     released = threading.Event()
@@ -49,7 +51,7 @@ def rig(tmp_path, monkeypatch, setup_data):
 
     @contextmanager
     def acquire(profile, expected):
-        assert expected == PORT and profile == PROFILE and not opened
+        assert expected == PORT and profile == selected and not opened
         opened.append(expected)
         try:
             yield lab.link
@@ -77,7 +79,7 @@ def rig(tmp_path, monkeypatch, setup_data):
     try:
         with TestClient(create_app(cfg), headers={"x-openlaserpi": "1"}) as c:
             ok(c.post("/api/setup", json=setup_data))
-            row = ok(c.post("/api/profiles", json=PROFILE.model_dump()))
+            row = ok(c.post("/api/profiles", json=selected.model_dump()))
             ok(c.post("/api/profiles/" + row["id"] + "/select"))
             yield c, lab, opened
     finally:
@@ -257,6 +259,10 @@ def test_existing_alarm_without_banner_is_visible_only_for_monitoring(rig):
         "present": True,
     }
     assert c.post(API + "open", json=stamp).status_code == 409
+    route = MONITOR + "/" + live["monitor"]["id"] + "/prepare"
+    error = c.post(route, json={"instance": stamp["instance"], "epoch": stamp["epoch"]})
+    assert error.status_code == 409 and error.json()["code"] == "alarm"
+    assert state(c)["connected"]
     lab.peer.state = "Idle"
     wait(lambda: not state(c)["inspection"])
     assert state(c)["monitorError"]["code"] == "unexpectedActivity"
@@ -278,6 +284,150 @@ def test_monitor_endpoints_reject_bearer_tokens_even_for_an_administrator(rig):
     assert c.get(url, headers=headers).status_code == 403
     assert c.delete(url, headers=headers).status_code == 403
     assert c.post(url + "/review", json=stamp, headers=headers).status_code == 403
+    assert c.post(url + "/prepare", json=stamp, headers=headers).status_code == 403
     assert state(c)["connected"] and opened == [PORT]
     ok(c.delete(url))
     assert lab.released.wait(3)
+
+
+def motion_prepare(c, monkeypatch):
+    local = "f" * 64
+    monkeypatch.setattr(
+        enrollment, "available_keys", lambda: [{"id": local, "name": "Virtual", "event": "event1"}]
+    )
+    request = opening(c)
+    ok(c.post(MONITOR, json=request))
+    live = wait(lambda: connected(c))
+    route = MONITOR + "/" + live["monitor"]["id"] + "/prepare"
+    stamp = {"instance": request["instance"], "epoch": live["epoch"]}
+    info = ok(c.post(route, json=stamp))
+    assert info["epoch"] == live["epoch"] + 1 and not info["stage"]
+    assert c.post(route, json=stamp).status_code == 409
+    assert "prepared" not in ok(c.get(API + "configuration"))
+    return info["prepared"], dict(
+        request,
+        epoch=info["epoch"],
+        ticket=info["prepared"]["ticket"],
+        measured=True,
+        stage="motion",
+        reviewed=True,
+        minX=-100,
+        minY=-100,
+        localKey=local,
+    )
+
+
+def test_motion_proposal_uses_one_read_and_never_approves_control(rig, monkeypatch):
+    c, lab, opened = rig
+    draft, data = motion_prepare(c, monkeypatch)
+    assert draft["limits"] == [[-100, -100], [-100, -100]]
+    assert time.time() < draft["expires"] <= time.time() + 300
+    assert lab.released.is_set() and not state(c)["connected"]
+    assert c.post(API + "enroll", json=dict(data, stage="laser")).json()["code"] == "motionReview"
+    assert c.post(API + "enroll", json=dict(data, reviewed=False)).json()["code"] == "isolateFirst"
+    saved = ok(c.post(API + "enroll", json=data))
+    assert saved["stage"] == "motion" and saved["settings"]["30"] == 1000
+    assert c.post(API + "enroll", json=data).json()["code"] == "serialReview"
+    assert not ok(c.get(API + "configuration"))["stage"]
+    link = {k: data[k] for k in ("instance", "epoch", "present", "isolated")}
+    assert c.post(API + "open", json=link).status_code == 403
+    assert not state(c)["usb"]["active"]
+    assert opened == [PORT] and lab.peer.events.count("$$") == 1
+    assert set(lab.peer.events) == {"?", "$$", "$N", "$G", "$#", "$I"}
+
+
+@pytest.mark.parametrize(
+    "reason", ["reuse", "swapped", "window", "expired", "other-session", "profile"]
+)
+def test_passive_proposal_cannot_be_repurposed(rig, monkeypatch, reason):
+    c, lab, opened = rig
+    _, data = motion_prepare(c, monkeypatch)
+    if reason == "reuse":
+        data["measured"] = False
+    if reason == "swapped":
+        monkeypatch.setattr("openlaserpi.api.usb.ports", lambda: [dict(PORT, serial="other")])
+    if reason == "window":
+        data["minX"] += 1
+    if reason == "profile":
+        ok(c.post("/api/profiles/simulator/select"))
+    if reason in ("expired", "other-session"):
+        from dataclasses import replace
+
+        def expire():
+            reviews = c.app.state.service.machine.diagnostics.reviews
+            ticket = data["ticket"]
+            edits = {"expires": 0} if reason == "expired" else {"session": "different"}
+            reviews[ticket] = replace(reviews[ticket], **edits)
+
+        c.portal.call(expire)
+    failed = c.post(API + "enroll", json=data)
+    assert failed.status_code == 409, failed.text
+    if reason not in ("window", "profile"):
+        assert failed.json()["code"] == "serialReview"
+    assert not (c.app.state.service.cfg.root / "private" / enrollment.PENDING).exists()
+    assert opened == [PORT] and lab.peer.events.count("$$") == 1
+
+
+@pytest.mark.parametrize("rig", [ESP_PROFILE], indirect=True)
+@pytest.mark.parametrize(
+    "fields,code",
+    [
+        ({"Radio/Mode": "BT", "Radio/State": "ON"}, "espRadio"),
+        ({"Spindle/PWM/Frequency": "5000.000"}, "espScale"),
+    ],
+)
+def test_s30_conflicts_remain_connected_before_setup(rig, fields, code):
+    c, lab, opened = rig
+    esp32_peer(lab.peer, fields)
+    request = opening(c)
+    ok(c.post(MONITOR, json=request))
+    live = wait(lambda: connected(c))
+    url = MONITOR + "/" + live["monitor"]["id"]
+    result = c.post(url + "/prepare", json=dict(instance=request["instance"], epoch=live["epoch"]))
+    assert result.status_code == 409 and result.json()["code"] == code
+    assert state(c)["connected"] and opened == [PORT]
+    assert lab.peer.events.count("$$") == 1
+    ok(c.delete(url))
+
+
+@pytest.mark.parametrize(
+    "rig",
+    [
+        ESP_PROFILE.model_copy(
+            update={"capabilities": ESP_PROFILE.capabilities.model_copy(update={"air": False})}
+        )
+    ],
+    indirect=True,
+)
+def test_supported_s30_review_uses_homing_bounds_and_omits_unused_air(rig, monkeypatch):
+    c, lab, opened = rig
+    esp32_peer(lab.peer, {"Radio/Mode": "BT", "Radio/State": "OFF"})
+    draft, data = motion_prepare(c, monkeypatch)
+    assert draft["limits"] == [[-2, 0], [-2, 0]]
+    saved = ok(c.post(API + "enroll", json=dict(data, minX=0, minY=0)))
+    assert saved["named"]["Radio/State"] == "OFF" and "Air" not in saved["named"]
+    assert opened == [PORT] and lab.peer.events.count("[Radio/State]") == 1
+
+
+def test_monitor_without_local_input_stays_live_and_never_uses_an_old_review(rig, monkeypatch):
+    c, lab, opened = rig
+    request = opening(c)
+    ok(c.post(MONITOR, json=request))
+    live = wait(lambda: connected(c))
+    url = MONITOR + "/" + live["monitor"]["id"] + "/prepare"
+    stamp = dict(instance=request["instance"], epoch=live["epoch"])
+    assert c.post(url, json=stamp).json()["code"] == "usbLocalInput"
+    frame = state(c)
+    assert frame["connected"] and frame["monitor"]["id"] == live["monitor"]["id"]
+    assert not frame["usb"]["active"]
+    monkeypatch.setattr(
+        enrollment,
+        "available_keys",
+        lambda: [{"id": "f" * 64, "event": "event1", "name": "Virtual"}],
+    )
+    c.portal.call(
+        lambda: setattr(c.app.state.service.machine.diagnostics.monitor, "review_until", 0)
+    )
+    assert c.post(url, json=stamp).json()["code"] == "usbReviewExpired"
+    assert state(c)["connected"] and not state(c)["monitor"]["recent"]
+    assert opened == [PORT] and lab.peer.events.count("$$") == 1

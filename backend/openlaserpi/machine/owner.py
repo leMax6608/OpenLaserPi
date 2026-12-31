@@ -221,7 +221,7 @@ class Machine:
             "job": self.run.public(self.cfg.simulation_rate) if self.run else None,
             "rate": self.cfg.simulation_rate if live else None,
             **(self.usb.snapshot(viewer) if not self.profile.simulated else {}),
-            **(self.diagnostics.monitor.snapshot() if self.diagnostics.monitor else {}),
+            **(self.diagnostics.monitor.snapshot(viewer) if self.diagnostics.monitor else {}),
             **(
                 {"monitorError": self.diagnostics.monitor_error}
                 if self.diagnostics.monitor_error and viewer

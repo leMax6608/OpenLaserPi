@@ -25,6 +25,17 @@ Check the selected device and mode. Only choose **Connect** when present at the 
 
 Switching pages and refreshing a browser preserve a live server session while the login is valid. **Disconnect** releases the port. A missing or stale report cannot show a current position. If the connection ends unexpectedly, inspect the machine locally. See [controller diagnostics](controllers.md).
 
+### From read-only to supervised control
+
+Once a qualified person has verified independent protection, an administrator with a complete, personal GRBL profile can choose **Set up control** directly on the live position panel. Use the original session within five minutes of connecting. Keep the motors and laser isolated. If the panel lists Bluetooth, power or homing restrictions, open **Controller details** first.
+
+- A missing local input leaves live position visible. For a homing machine using a dedicated USB keyboard, attach it directly to the Pi. Detection never selects it. A power switch cannot confirm a local action.
+- A successful check closes the status link. Enter the independently measured lower-left corner. The two ranges, when available, show what the controller limits and post-homing position allow. Never copy a limit as a measurement.
+- Choose **Prepare local review**. The Pi reuses the saved readings for this motion proposal only. Changing device, login, profile or machine state invalidates the proposal. Closing the form cannot move the machine.
+- Follow the [local review](#qualify-motion-with-emission-physically-disabled). After installation the ordinary **Connect** button opens control in the approved mode. It repeats identification before any action can be requested.
+
+[See the setup view on a virtual S30](../screenshots/usb-prepare-de.png) · [Deutsch](../de/usb-steuerung.md)
+
 ## Install on the Pi
 
 Start with a [native systemd host](../installation/linux.md) and leave the machine disconnected. Before updating, back up your data and recovery key. The current service accepts a cleanly disconnected laser profile. Older builds may require the idle simulator. From the extracted **server-ubuntu-24.04-arm** development artifact, compare the archive SHA-256 with the independently supplied digest. On a supported online host run the following in a fresh directory containing both files.
@@ -60,7 +71,9 @@ The setup form displays the range calculated from the measured corner and profil
 
 ## Qualify motion with emission physically disabled
 
-Select **Motion only** and **Check setup**. Within 15 minutes a local administrator must review the exact command, device and configuration on the Pi. Decline any discrepancy. The server cannot install its own authorization. Opening USB after enrollment performs fresh checks. Boot, discovery and reconnect never schedule motion.
+Select **Motion only** and **Check setup** or **Prepare local review** when using existing readings. Within 15 minutes a local administrator must review the exact command, device and configuration on the Pi. Decline any discrepancy. The server cannot install its own authorization. Opening USB after enrollment performs fresh checks. Boot, discovery and reconnect never schedule motion.
+
+The Pi shows a short review. Type `?` for the complete settings before deciding. If using a dedicated keyboard, press and release F8 on that keyboard within 30 seconds when requested. Esc cancels. The helper checks the same Linux input node before granting temporary read access. An SSH keystroke or the text “F8” cannot pass the test. The event is discarded before the server may open USB.
 
 Leave the review page open. **Copy command** selects the text if direct copying is unavailable. The page checks for the exact local installation. It also offers a manual refresh. A matching installation returns to the **Connect** button with its reviewed mode. Nothing has connected yet. Verify the profile, stage, isolation and actual hardware again before opening a link.
 
@@ -84,4 +97,4 @@ Use [Studio](../getting-started/studio.md) or an [accepted exported program](../
 
 ## Local access lifecycle
 
-After a reboot or keyboard reconnection, review the exact device with the machine isolated and the control connection closed. A local administrator can renew temporary read permission with `sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py key`. Never add the service to the system input group. Revoke the configuration with `sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py remove` after closing the connection and isolating the machine. Backups exclude local hardware authority.
+After a reboot or keyboard reconnection, review the exact device with the machine isolated and the control connection closed. A local administrator can renew temporary read permission with `sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py key`. Use the same physical F8 check when prompted. Dashboard and Machine check for the assigned device and renewed access automatically. They never reconnect or issue controller commands in response. Never add the service to the system input group. Revoke the configuration with `sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py remove` after closing the connection and isolating the machine. Backups exclude local hardware authority.

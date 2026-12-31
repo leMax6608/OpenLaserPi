@@ -139,6 +139,9 @@ export interface Machine {
     samples: number
     age?: number
     state?: 'Idle' | 'Alarm'
+    owner?: boolean
+    recent?: boolean
+    homingLock?: boolean
     checks?: ('bluetooth' | 'radio' | 'pwm' | 'homing' | 'settings')[]
     units?: 'mm' | 'in'
     firmware?: string

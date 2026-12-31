@@ -6,6 +6,7 @@ import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -55,7 +56,9 @@ def test_key_grant_is_rolled_back_if_record_cannot_be_saved(local, monkeypatch):
     monkeypatch.setattr(local, "display_key", lambda *_args: None)
     monkeypatch.setattr(local.local_key, "devices", lambda: {KEY: Path("virtual")})
     monkeypatch.setattr("builtins.input", lambda _prompt: "MOTION")
-    monkeypatch.setattr(local, "assign_key", lambda key, remove=False: log.append((key, remove)))
+    monkeypatch.setattr(
+        local, "assign_key", lambda key, remove=False, **kw: log.append((key, remove))
+    )
 
     def fail_write(*_args):
         raise OSError("read-only storage")
@@ -104,7 +107,7 @@ def test_review_is_a_private_single_file_and_cli_rechecks_before_install(local, 
     assert not commission.LOCATION.exists()
     calls = []
     monkeypatch.setattr(local, "display_key", lambda k, de: calls.append(("view", k, de)))
-    monkeypatch.setattr(local, "assign_key", lambda k: calls.append(("access", k)))
+    monkeypatch.setattr(local, "assign_key", lambda k, de: calls.append(("access", k, de)))
     monkeypatch.setattr(
         local, "write_record", lambda record, gid: calls.append(("write", record, gid))
     )
@@ -115,7 +118,7 @@ def test_review_is_a_private_single_file_and_cli_rechecks_before_install(local, 
     calls.clear()
     monkeypatch.setattr("builtins.input", lambda _prompt: stage.upper())
     local.apply(item, 998, False)
-    assert calls == [("view", KEY, False), ("access", KEY), ("write", item.record, 998)]
+    assert calls == [("view", KEY, False), ("access", KEY, False), ("write", item.record, 998)]
 
 
 @pytest.mark.parametrize(
@@ -893,3 +896,93 @@ def test_passive_port_check_rejects_repeated_paths_and_ambiguous_usb_locations()
         assert commission.replacement_ports([PORT, other]) == []
         with pytest.raises(Problem, match="serialReview"):
             commission.unique_device(PORT["path"], [PORT, other])
+
+
+@pytest.mark.parametrize(
+    "event,problem",
+    [
+        ("correct", None),
+        ("wrong-device", "keyUnavailable"),
+        ("release-only", "keyLost"),
+        ("timeout", "keyTimeout"),
+        ("esc", "localStop"),
+        ("held", "keyTimeout"),
+        ("too-short", "keyTimeout"),
+        ("stale", "keyLost"),
+    ],
+)
+def test_local_input_review_requires_a_real_press_from_the_same_node(
+    local, monkeypatch, tmp_path, event, problem
+):
+    start = 1_000_000_000
+    ticks = [start]
+
+    def advance(delay):
+        ticks[0] += int(delay * 1_000_000_000)
+
+    clock = SimpleNamespace(monotonic_ns=lambda: ticks[0], sleep=advance)
+    monkeypatch.setattr(local, "time", clock)
+    monkeypatch.setattr(local.local_key, "time", clock)
+
+    class Reader:
+        def __init__(self):
+            self.node = (tmp_path / "virtual-input").open("w+b")
+            self.fd = self.node.fileno()
+            self.reads = 0
+
+        def events(self):
+            self.reads += 1
+            if self.reads == 2 and event != "timeout":
+                code = 1 if event == "esc" else 66
+                return local.local_key.EVENT.pack(
+                    1, -1 if event == "stale" else 20000, 1, code, int(event != "release-only")
+                )
+            if self.reads == 7 and event not in ("held", "timeout"):
+                return local.local_key.EVENT.pack(
+                    1, 21000 if event == "too-short" else 120000, 1, 66, 0
+                )
+            return b""
+
+        def close(self):
+            self.node.close()
+
+    reader = Reader()
+    monkeypatch.setattr(local.local_key, "Keyboard", lambda k: reader)
+    node = tmp_path.stat() if event == "wrong-device" else os.fstat(reader.fd)
+    if problem:
+        with pytest.raises(Problem, match=problem):
+            local.check_keyboard(KEY, node, True)
+    else:
+        local.check_keyboard(KEY, node, False)
+    assert reader.node.closed
+
+
+def test_local_keyboard_failure_cannot_create_or_revoke_permissions(local, monkeypatch):
+    operations = []
+    monkeypatch.setattr(local, "display_key", lambda *args: None)
+    monkeypatch.setattr(local.local_key, "devices", lambda: {KEY: Path("virtual")})
+    monkeypatch.setattr("builtins.input", lambda _prompt: "MOTION")
+
+    def denied(key, *, de=False, remove=False):
+        operations.append((key, de, remove))
+        raise Problem("keyTimeout")
+
+    monkeypatch.setattr(local, "assign_key", denied)
+    with pytest.raises(Problem, match="keyTimeout"):
+        local.apply(candidate(), 998, True)
+    assert operations == [(KEY, True, False)]
+    assert not commission.LOCATION.exists()
+
+
+def test_local_summary_keeps_full_escaped_values_available(local, monkeypatch, capsys):
+    item = candidate()
+    details = local.describe_review(item, dict(PORT, device="usb\n\x1b[2J"), True)
+    summary = capsys.readouterr().out
+    assert "Maschine prüfen" in summary and "X -100 … 0 mm" in summary
+    assert "S0 … 1000" in summary and "settingsDigest" not in summary
+    assert r"\x1b" in summary and chr(27) not in summary
+    responses = iter(("?", "MOTION"))
+    monkeypatch.setattr("builtins.input", lambda _prompt: next(responses))
+    local.confirm(True, "MOTION", details)
+    expanded = capsys.readouterr().out
+    assert "settingsDigest" in expanded and chr(27) not in expanded

@@ -1,6 +1,6 @@
 {
   "error.localStale": "Local input monitoring missed its deadline. Check the Pi for overload and verify the machine in person before reconnecting.",
-  "error.keyAccess": "The dedicated keyboard is connected. Renew its read permission on the Pi, then refresh this check.",
+  "error.keyAccess": "The assigned keyboard is connected. Keep motors and laser isolated from power. Renew read access on the Pi.",
   "error.usbSessionEnded": "The controlling session ended. A software stop was requested. Check the machine in person.",
   "usbOtherOwner": "Another session controls this USB connection. You can pause, stop or disconnect it when idle.",
   "usbJobTooLong": "This job is estimated to outlast your session. Expiry requests a software stop. Disconnect while idle and sign in again before starting. Split long jobs.",
@@ -28,5 +28,15 @@
   "setting.100": "X steps per mm",
   "setting.101": "Y steps per mm",
   "setting.120": "X acceleration (mm/s²)",
-  "setting.121": "Y acceleration (mm/s²)"
+  "setting.121": "Y acceleration (mm/s²)",
+  "usbKeyReconnect": "Local keyboard missing",
+  "usbKeyReconnectHint": "Your setup is saved. Reconnect the assigned keyboard to the same USB port on the Pi and release all keys.",
+  "usbKeyRestoreAccess": "Restore keyboard access",
+  "usbKeyAutoRefresh": "Keyboard status updates automatically. The machine stays disconnected until you choose Connect.",
+  "usbKeyReplace": "Changed the keyboard or port?",
+  "usbLocalKeyTest": "When prompted on the Pi, briefly press and release F8 on the assigned keyboard. This check cannot move the machine.",
+  "error.usbLocalInput": "Control requires a local confirmation input on the Pi.",
+  "usbKeySafety": "A power switch gives the Pi no feedback. A qualified person must verify the independent emergency stop and guards on site.",
+  "usbWaitForKey": "Connect a dedicated USB keyboard with F8 and Esc to the Pi. The app detects it automatically.",
+  "usbMonitorSetupHint": "Keep motors and laser isolated from power. Setup closes the read-only connection."
 }

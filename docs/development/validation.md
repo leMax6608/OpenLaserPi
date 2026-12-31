@@ -2,6 +2,17 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Local input and motion review · 2026-12-31
+
+On macOS arm64 with Python 3.12.16 and Chromium, a private pseudo-terminal modeled GRBL and the S30 build. All local input and root installation events came from fixtures. No physical serial port, evdev device or laser was used.
+
+- A fresh monitor supplied one set of readings for a motion proposal. Tests rejected an unrelated session, a stale ticket, a different device, an invalid corner, alarm without a startup lock and attempts to reuse a proposal for an open or laser approval. Active radio and unsupported power settings kept live status available.
+- The combined serial and input run passed 486 of 487 cases. One setup exceeded the local polling limit during identification while browser tests ran. The worker stopped with `localStale` before the intended configuration change. That case and a deliberate input stall passed in a focused rerun with the original 250 ms guard. Keep the guard and measure latency on each target host.
+- The local helper tests covered F8, Esc, the wrong input node, stale, held and too-short presses, missing release, timeout and rollback. The suite also passed 321 frontend tests, 60 documentation checks and `make check`.
+- The [setup view](../screenshots/usb-prepare-de.png) uses test measurements. Desktop and mobile views were inspected. All 32 Chromium scenarios in the USB and laser setup suites passed. The browser verified a virtual reference move after separate local approval and input confirmation, detection of a missing keyboard and return of the assigned input without an automatic connection.
+
+Still untested on a real host are Linux evdev access, input filtering, read permission renewal, reboot behavior, hardwired protection, the device-specific USB startup and all physical operations. See [hardware validation](../hardware/validation.md).
+
 ## Persistent GRBL connection · 2026-12-31
 
 Tested on macOS arm64 with Python 3.12.16 and local Chromium using disposable pseudo-terminals. No physical USB device, safety circuit or laser was opened. The Pi served the previous frontend bundle and was not updated.

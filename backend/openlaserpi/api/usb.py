@@ -1,6 +1,8 @@
 """High-level USB intents. The HTTP process can neither mint a local edge nor send text."""
 
 import asyncio
+import time
+from dataclasses import replace
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request
@@ -10,7 +12,12 @@ from openlaserpi.authentication.service import Administrator, Operator
 from openlaserpi.configuration.profiles import Baud
 from openlaserpi.configuration.simulations import source
 from openlaserpi.controllers import esp32
-from openlaserpi.controllers.qualification import REQUIRED, SettingProblem, validate_limits
+from openlaserpi.controllers.qualification import (
+    REQUIRED,
+    SettingProblem,
+    installation_ranges,
+    validate_limits,
+)
 from openlaserpi.core import Model, Problem, check, uid
 from openlaserpi.database.store import now
 from openlaserpi.machine.travel import TravelTarget
@@ -56,6 +63,7 @@ class Survey(Isolated):
 
 class Enrollment(Isolated):
     ticket: str = Field(max_length=32, repr=False)
+    measured: StrictBool = False
     minX: commission.Coordinate
     minY: commission.Coordinate
     localKey: commission.Fingerprint | None = None
@@ -324,7 +332,12 @@ async def enroll(data: Enrollment | Promotion, who: Administrator, request: Requ
         403,
     )
     check(data.isolated and data.present and data.reviewed, "isolateFirst", 409)
-    check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
+    survey_ready(svc, data)
+    check(
+        not isinstance(data, Enrollment) or not data.measured or data.stage == "motion",
+        "motionReview",
+        409,
+    )
     svc.auth.limits.charge("serial:" + who.id, 6)
     review_id = uid()
     if data.stage == "laser":
@@ -359,8 +372,7 @@ async def enroll(data: Enrollment | Promotion, who: Administrator, request: Requ
         keys = await asyncio.to_thread(enrollment.available_keys)
         check(any(k["id"] == data.localKey for k in keys), "keyUnavailable", 409)
     who.recheck(svc.db)
-    data.verify(svc)
-    check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
+    survey_ready(svc, data)
     try:
         # Fail before accessing the device on a malformed/incomplete local profile.
         review = commission.Installation(
@@ -381,12 +393,24 @@ async def enroll(data: Enrollment | Promotion, who: Administrator, request: Requ
         review.bind(m.key, m.revision, m.profile)
     except ValidationError as exc:
         raise Problem("commissionProfile", 409) from exc
-    svc.db.audit(who.id, "usb.measure", m.key)
-    task = m.diagnostics.begin(data.ticket, who.key, m.epoch, m.profile, qualify=True)
-    evidence = await asyncio.shield(task)
+    if data.measured:
+        devices = await asyncio.to_thread(ports)
+        who.recheck(svc.db)
+        survey_ready(svc, data)
+        m.diagnostics.inventory(devices)
+        saved = m.diagnostics.consume(data.ticket, who.key, m.epoch, survey=False, measured=True)
+        check(
+            commission.unique_device(m.profile.port, devices) == saved.device, "serialReview", 409
+        )
+        assert saved.measured is not None
+        evidence = enrollment.measured_values(saved.measured, commission.usb(saved.device))
+        svc.db.audit(who.id, "usb.measure.reuse", m.key)
+    else:
+        svc.db.audit(who.id, "usb.measure", m.key)
+        task = m.diagnostics.begin(data.ticket, who.key, m.epoch, m.profile, qualify=True)
+        evidence = await asyncio.shield(task)
     who.recheck(svc.db)
-    data.verify(svc)
-    check(not m.busy and m.state == State.DISCONNECTED, "unsafeState", 409)
+    survey_ready(svc, data)
     check(evidence["firmware"] == m.profile.firmware, "firmware", 409)
     proposed = commission.Installation.model_validate(
         {
@@ -435,6 +459,7 @@ def survey_ready(svc: Service, stamp: Stamp) -> None:
         403,
     )
     check(not m.busy and not m.fault and m.state == State.DISCONNECTED, "unsafeState", 409)
+    check(svc.db.setting("usbActive") is None, "unsafeState", 409)
 
 
 @router.get("/inventory")
@@ -486,7 +511,6 @@ async def open_monitor(data: OpenMonitor, who: Administrator, request: Request):
     svc: Service = request.app.state.service
     survey_ready(svc, data)
     check(data.present and data.isolated, "isolateFirst", 409)
-    check(svc.db.setting("usbActive") is None, "unsafeState", 409)
     svc.auth.limits.charge("serial:" + who.id, 6)
     svc.machine.diagnostics.connect(svc.machine, who, data.ticket)
     return svc.snapshot(who)
@@ -521,6 +545,83 @@ async def monitor_report(key: str, who: Administrator, request: Request):
             "named": found.named,
         }
     )
+
+
+@router.post("/monitor/{key}/prepare")
+async def prepare_monitor(key: str, data: Stamp, who: Administrator, request: Request):
+    """Turn a recent, verified reading into one motion proposal without reopening USB."""
+    svc: Service = request.app.state.service
+    data.verify(svc)
+    m = svc.machine
+    current, task = m.diagnostics.monitor, m.diagnostics.pending
+    if not current or key != current.key or not task:
+        raise Problem("inspectionEnded", 409)
+    check(current.owner == who.key, "usbOwner", 403)
+    check(
+        svc.cfg.serial_enabled
+        and svc.cfg.serial_control
+        and m.key not in svc.builtins
+        and m.profile.protocol == "grbl",
+        "physicalLocked",
+        403,
+    )
+    check(
+        not m.fault and m.state == State.DISCONNECTED and svc.db.setting("usbActive") is None,
+        "unsafeState",
+        409,
+    )
+    found = current.readings()
+    check(time.monotonic() < current.review_until, "usbReviewExpired", 409)
+    check(found.report.state == "Idle" or current.homing_lock, "alarm", 409)
+    check(found.firmware == m.profile.firmware, "firmware", 409)
+    # A monitoring survey also queries optional accessories. The control
+    # channel never polls Air on a profile without that capability.
+    if not m.profile.capabilities.air and "Air" in found.named:
+        found = replace(found, named={k: v for k, v in found.named.items() if k != "Air"})
+    try:
+        limits = installation_ranges(found.settings, m.profile, found.named)
+    except Problem as exc:
+        detail = esp32.rejection(exc.code, found.firmware, found.settings, found.named)
+        if detail:
+            exc.context["controllerCheck"] = detail
+        raise
+    # Do not drop a working status link to show a form that cannot be used.
+    info = await configuration(who, request)
+    data.verify(svc)
+    current.readings()
+    check(
+        info["portState"] == "detected" and current.generation == info["generation"],
+        "serialReview",
+        409,
+    )
+    check(not info["stage"] and not info["method"], "changedState", 409)
+    if info["issue"] not in (None, "physicalLocked"):
+        raise Problem(info["issue"], 409)
+    caps = m.profile.capabilities
+    if not (caps.door and caps.emergencyStop and caps.localEnable):
+        check(caps.homing and caps.limits, "commissionProfile", 409)
+        check(info["keys"], "usbLocalInput", 409)
+    check(time.monotonic() < current.review_until, "usbReviewExpired", 409)
+    current.stop.set()
+    result = await asyncio.shield(task)
+    check(result["ok"], "inspectionEnded", 409)
+    closed = Stamp(instance=data.instance, epoch=data.epoch + 1)
+    who.recheck(svc.db)
+    survey_ready(svc, closed)
+    devices = await asyncio.to_thread(ports)
+    who.recheck(svc.db)
+    survey_ready(svc, closed)
+    m.diagnostics.inventory(devices)
+    check(commission.unique_device(m.profile.port, devices) == current.device, "serialReview", 409)
+    info["epoch"] = closed.epoch
+    ticket = m.diagnostics.retain(current, m.epoch, found)
+    svc.db.audit(who.id, "usb.monitor.prepare", m.key)
+    info["prepared"] = {
+        "ticket": ticket,
+        "limits": limits,
+        "expires": now() + int(current.review_until - time.monotonic()),
+    }
+    return info
 
 
 @router.post("/monitor/{key}/review")

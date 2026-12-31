@@ -1,10 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useEffectEvent } from 'react'
 import { api, ApiError } from '../../api/http'
 import { useApp } from '../../components/context'
 import { needsProfile } from './survey'
 import { usePortWatch } from './usePortWatch'
 
 export interface SetupInfo {
+  prepared?: {
+    ticket: string
+    limits: [[number, number], [number, number]] | null
+    expires: number
+  }
   generation: string | null
   portState: 'unselected' | 'missing' | 'ambiguous' | 'unsupported' | 'detected' | null
   alternatives: { found: number; ports: { path: string; description: string }[] } | null
@@ -24,6 +29,72 @@ export interface SetupInfo {
   profileId: string
   epoch: number
   instance: string
+}
+
+export function needsKey(config?: SetupInfo) {
+  return (
+    config?.method === 'key' && (config.issue === 'keyAccess' || config.issue === 'keyUnavailable')
+  )
+}
+
+// The visible setup can wait for an input to appear. This loop cannot
+// select a device, authorize a proposal or start a connection.
+export function useInputCheck(
+  active: boolean,
+  update: (info: SetupInfo) => void,
+  error: (e: unknown) => void,
+) {
+  const {
+    status: { instance, machine: m },
+  } = useApp()
+  const receive = useEffectEvent(update)
+  const report = useEffectEvent(error)
+  useEffect(() => {
+    if (!active) return
+    const controller = new AbortController()
+    const { signal } = controller
+    let timer: number
+    let pending = false
+    async function checkInput() {
+      if (pending || signal.aborted) return
+      clearTimeout(timer)
+      if (!document.hidden && !document.querySelector('dialog[open]')) {
+        pending = true
+        try {
+          const info = await api<SetupInfo>(
+            '/machine/usb/configuration',
+            'GET',
+            undefined,
+            AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+          )
+          if (signal.aborted) return
+          if (
+            info.instance !== instance ||
+            info.epoch !== m.epoch ||
+            info.profileId !== m.profileId
+          )
+            throw new ApiError('changedState', 409)
+          receive(info)
+        } catch (error) {
+          if (!signal.aborted) report(error)
+          return
+        } finally {
+          pending = false
+        }
+      }
+      timer = window.setTimeout(checkInput, 6000)
+    }
+    const visible = () => {
+      if (!document.hidden) void checkInput()
+    }
+    document.addEventListener('visibilitychange', visible)
+    timer = window.setTimeout(checkInput, 4500)
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [active, m.profileId, m.epoch, instance])
 }
 
 // This hook only enumerates devices. No endpoint here opens the serial port.
@@ -76,8 +147,16 @@ export function useUsbSetup(suspended = false, overview = false) {
       })
     return () => controller.abort()
   }, [check, m.profileId, m.epoch, instance, request])
+  // An input arriving after boot or a local ACL renewal never changes
+  // the serial inventory. Follow only the unresolved, installed input.
+  const followKey = needsKey(config) && !suspended && !m.inspection && !loading
+  useInputCheck(followKey, display, (error) => {
+    display(undefined)
+    fail(error)
+  })
   usePortWatch(
     check &&
+      !followKey &&
       admin &&
       !suspended &&
       !loading &&

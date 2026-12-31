@@ -1,11 +1,15 @@
-import { Activity, Unplug, ListChecks, FilePenLine } from 'lucide-react'
-import { useState } from 'react'
-import { api, post } from '../../api/http'
+import { Activity, Unplug, ListChecks, FilePenLine, SlidersHorizontal } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { api, post, ApiError } from '../../api/http'
 import { useApp } from '../../components/context'
 import { Button, KeyValue, Modal, Notice } from '../../components/ui'
 import { useLang } from '../../locales'
 import { Findings } from './Findings'
-import { canCompleteFromRead, type Survey } from './survey'
+import { useInputCheck, type SetupInfo } from './useUsbSetup'
+import { Enrollment } from './Enrollment'
+import { SettingIssues } from './SettingIssues'
+import { ReadIssue } from './ReadIssue'
+import { canCompleteFromRead, needsProfile, type Survey } from './survey'
 import { useReviewWindow } from '../useReviewWindow'
 import { ProfileSurvey, type CompletedSurvey } from './ProfileSurvey'
 import './connection.css'
@@ -14,7 +18,7 @@ type Proposal = CompletedSurvey & { instance: string; epoch: number }
 
 // Keep the review in the parent across the disconnect transition. It must
 // never follow a different session, profile or machine epoch.
-export function useMonitor() {
+export function useMonitor(onInstalled?: (info: SetupInfo) => void) {
   const {
     status: { machine: m, instance },
     action,
@@ -22,6 +26,28 @@ export function useMonitor() {
   } = useApp()
   const visit = useReviewWindow()
   const [proposal, set] = useState<Proposal>()
+  const [setup, change] = useState<SetupInfo>()
+  const installed = useCallback(
+    (info: SetupInfo) => {
+      change(undefined)
+      onInstalled?.(info)
+    },
+    [onInstalled],
+  )
+  async function prepare() {
+    const current = visit()
+    if (!current() || !m.monitor || !admin) return
+    const path = '/machine/usb/monitor/' + m.monitor.id + '/prepare'
+    const result = await api<SetupInfo>(path, 'POST', { instance, epoch: m.epoch }, current.signal)
+    if (
+      current() &&
+      result.prepared &&
+      result.profileId === m.profileId &&
+      result.epoch === m.epoch + 1 &&
+      result.instance === instance
+    )
+      change(result)
+  }
   async function review() {
     const current = visit()
     if (!current() || !m.monitor || !admin) return
@@ -34,7 +60,18 @@ export function useMonitor() {
       if (current()) set({ ...result, instance })
     })
   }
-  if (m.monitor) return <MonitorSession key={m.monitor.id} review={review} />
+  if (m.monitor) return <MonitorSession key={m.monitor.id} review={review} prepare={prepare} />
+  if (
+    admin &&
+    setup?.instance === instance &&
+    setup.epoch === m.epoch &&
+    setup.profileId === m.profileId &&
+    !m.fault &&
+    !m.inspection &&
+    !m.usb?.active
+  ) {
+    return <Enrollment config={setup} close={() => change(undefined)} installed={installed} />
+  }
   if (
     admin &&
     proposal?.instance === instance &&
@@ -46,7 +83,13 @@ export function useMonitor() {
   return null
 }
 
-function MonitorSession({ review }: { review: () => Promise<void> }) {
+function MonitorSession({
+  review,
+  prepare,
+}: {
+  review: () => Promise<void>
+  prepare: () => Promise<void>
+}) {
   const {
     status: { machine: m },
     online,
@@ -56,7 +99,16 @@ function MonitorSession({ review }: { review: () => Promise<void> }) {
   const { t, number } = useLang()
   const [busy, working] = useState(false)
   const [details, display] = useState<Survey>()
+  const [issue, fail] = useState<unknown>()
   const link = m.monitor
+  const waitingForKey = issue instanceof ApiError && issue.code === 'usbLocalInput'
+  useInputCheck(
+    waitingForKey && !!link?.recent && !!link.owner && online && m.connected && !link.stopping,
+    (info) => {
+      if (info.keys.length) fail(undefined)
+    },
+    fail,
+  )
   if (!link) return null
   const path = '/machine/usb/monitor/' + link.id
   const live =
@@ -64,6 +116,32 @@ function MonitorSession({ review }: { review: () => Promise<void> }) {
   const mismatch = !!(live && m.profile.firmware && link.firmware !== m.profile.firmware)
   const complete = !m.profileBuiltin && canCompleteFromRead(m.profile)
   const checks = link.checks?.map((check) => t('usbReview.' + check))
+  const eligible =
+    admin &&
+    !m.profileBuiltin &&
+    !needsProfile(m.profile) &&
+    !mismatch &&
+    !checks?.length &&
+    (link.state === 'Idle' || link.homingLock)
+  const canPrepare = eligible && link.owner && link.recent
+  async function configure() {
+    if (!live || busy || !canPrepare) return
+    working(true)
+    fail(undefined)
+    await action(async () => {
+      try {
+        await prepare()
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          (error.controllerCheck || error.settingIssues || error.code === 'usbLocalInput')
+        )
+          fail(error)
+        else throw error
+      }
+    })
+    working(false)
+  }
   async function finish() {
     if (!live || busy) return
     working(true)
@@ -109,7 +187,7 @@ function MonitorSession({ review }: { review: () => Promise<void> }) {
         <>
           {link.state === 'Alarm' && (
             <Notice tone="error" alert>
-              {t('error.alarm')}
+              {t(link.homingLock ? 'usbMonitorHoming' : 'error.alarm')}
             </Notice>
           )}
           {mismatch && (
@@ -141,12 +219,52 @@ function MonitorSession({ review }: { review: () => Promise<void> }) {
               {t('usbMonitorChecks')} · {checks.join(' / ')}
             </div>
           )}
-          <small>{t('usbMonitorHelp')}</small>
+          <small>{t(canPrepare ? 'usbMonitorSetupHint' : 'usbMonitorHelp')}</small>
+          {eligible && !canPrepare && (
+            <small>{t(link.owner ? 'usbMonitorExpired' : 'error.usbOwner')}</small>
+          )}
+          {canPrepare &&
+            (waitingForKey ? (
+              <div className="usb-checks" role="status">
+                <strong>{t('error.usbLocalInput')}</strong>
+                <p>{t('usbWaitForKey')}</p>
+                <small>{t('usbKeySafety')}</small>
+              </div>
+            ) : (
+              issue != null && (
+                <>
+                  <ReadIssue error={issue} />
+                  {issue instanceof ApiError && <SettingIssues issues={issue.settingIssues} />}
+                </>
+              )
+            ))}
           {admin && (
-            <Button className="usb-monitor-details" disabled={busy} onClick={() => void inspect()}>
-              <ListChecks />
-              {t('usbMonitorDetails')}
-            </Button>
+            <div className="row wrap usb-monitor-actions">
+              {canPrepare && (
+                <Button
+                  variant="primary"
+                  disabled={busy || waitingForKey}
+                  onClick={() => void configure()}
+                >
+                  <SlidersHorizontal />
+                  {t('usbMonitorSetup')}
+                </Button>
+              )}
+              {complete && !mismatch && !details && (
+                <Button disabled={busy} onClick={() => void finish()}>
+                  <FilePenLine />
+                  {t('usbFinishProfile')}
+                </Button>
+              )}
+              <Button
+                className="usb-monitor-details"
+                disabled={busy}
+                onClick={() => void inspect()}
+              >
+                <ListChecks />
+                {t('usbMonitorDetails')}
+              </Button>
+            </div>
           )}
           {details && (
             <Modal title={t('usbMonitorDetails')} close={() => display(undefined)} wide>

@@ -7,9 +7,10 @@ import { post } from '../../api/http'
 import { useApp } from '../../components/context'
 import { Button, IconButton, KeyValue, Modal, Notice, Panel } from '../../components/ui'
 import { describe, useLang } from '../../locales'
-import { useUsbSetup, type SetupInfo } from './useUsbSetup'
+import { needsKey, useUsbSetup, type SetupInfo } from './useUsbSetup'
 import { UsbDisconnect, UsbStart, PortRepair, PortSummary, portIssue } from './UsbStart'
-import { Enrollment, utility } from './Enrollment'
+import { Enrollment } from './Enrollment'
+import { KeyRecovery, LocalCommand, utility } from './LocalInstallation'
 import { SettingIssues } from './SettingIssues'
 import { FailedRequest } from './ReadIssue'
 import { ControllerFindings } from './ControllerFindings'
@@ -209,10 +210,9 @@ export function UsbPanel() {
   } = useApp()
   const { t, language } = useLang()
   const usb = m.usb
-  const reader = useMonitor()
   const [dialog, open] = useState<'recover' | 'setup' | 'survey'>()
   const { config, loading, failure, check, incomplete, enabled, active, display, reload } =
-    useUsbSetup(!!dialog || !!reader)
+    useUsbSetup(!!dialog)
   const [confirmed, markConfirmed] = useState<string | null>(null)
   useEffect(() => {
     open(undefined)
@@ -227,6 +227,7 @@ export function UsbPanel() {
     },
     [display],
   )
+  const reader = useMonitor(installed)
   const close = () => open(undefined)
   if (active) return <Active />
   if (reader)
@@ -322,6 +323,17 @@ export function UsbPanel() {
                   <PortSummary config={config} />
                   {missing ? (
                     <PortRepair key={config.generation} config={config} reload={reload} />
+                  ) : needsKey(config) ? (
+                    <>
+                      <KeyRecovery config={config} admin={admin} />
+                      {admin && (
+                        <details className="usb-optional">
+                          <summary>{t('usbKeyReplace')}</summary>
+                          <p>{t('usbAclHelp')}</p>
+                          {setupButton}
+                        </details>
+                      )}
+                    </>
                   ) : config.stage || monitor ? (
                     <>
                       {confirmed && confirmed === config.installation && (
@@ -387,14 +399,11 @@ export function UsbPanel() {
                   )}
                 </>
               )}
-              {config.method === 'key' && admin && (
-                <details open={config.issue === 'keyAccess' || undefined}>
+              {config.method === 'key' && admin && !needsKey(config) && (
+                <details>
                   <summary>{t('usbRestoreKey')}</summary>
                   <p>{t('usbAclHelp')}</p>
-                  <pre>
-                    {utility}
-                    {language === 'de' ? ' --de' : ''} key
-                  </pre>
+                  <LocalCommand value={utility + (language === 'de' ? ' --de key' : ' key')} />
                 </details>
               )}
               {!inline && dialog === 'survey' && <ProfileSurvey close={close} />}

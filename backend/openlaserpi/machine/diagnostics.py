@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from openlaserpi.authentication.service import Principal
 from openlaserpi.configuration.profiles import Baud, Profile
+from openlaserpi.controllers.qualification import Evidence
 from openlaserpi.core import Problem, check, compact_json, digest, uid
 from openlaserpi.machine.monitor import Monitor
 from openlaserpi.safety import enrollment
@@ -25,6 +26,7 @@ class Review:
     expires: float
     device: dict[str, str]
     survey: bool
+    measured: Evidence | None = None
 
 
 class Diagnostics:
@@ -60,12 +62,26 @@ class Diagnostics:
             self.reviews.popitem(last=False)
         return key
 
-    def consume(self, ticket: str, session: str, epoch: int, *, survey: bool) -> Review:
+    def retain(self, link: Monitor, epoch: int, data: Evidence) -> str:
+        """One short-lived motion proposal. This identifier cannot authorize serial I/O."""
+        check(not self.busy and link.generation == self._generation, "serialReview", 409)
+        check(time.monotonic() < link.review_until, "usbReviewExpired", 409)
+        ticket = uid()
+        self.reviews.clear()
+        self.reviews[ticket] = Review(
+            link.owner, epoch, link.review_until, link.device.copy(), False, data
+        )
+        return ticket
+
+    def consume(
+        self, ticket: str, session: str, epoch: int, *, survey: bool, measured: bool = False
+    ) -> Review:
         check(not self.busy, "unsafeState", 409)
         review = self.reviews.pop(ticket, None)
         if (
             not review
             or review.survey != survey
+            or (review.measured is not None) != measured
             or review.session != session
             or review.epoch != epoch
             or time.monotonic() >= review.expires
@@ -84,7 +100,7 @@ class Diagnostics:
         machine.db.audit(who.id, "usb.monitor", machine.key)
         machine.epoch += 1
         self.monitor_error = None
-        self.monitor = Monitor(self._generation)
+        self.monitor = Monitor(self._generation, who.key, review.device)
         self.pending = asyncio.create_task(self.monitor.run(machine, who, review.device))
         self.pending.add_done_callback(self._finished)
 
