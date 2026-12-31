@@ -2,6 +2,16 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Persistent GRBL connection · 2026-12-31
+
+Tested on macOS arm64 with Python 3.12.16 and local Chromium using disposable pseudo-terminals. No physical USB device, safety circuit or laser was opened. The Pi served the previous frontend bundle and was not updated.
+
+- A single **Connect** opened one saved device across views, reloads and more than 31 status samples. The isolated monitor accepted no commands from clients. The tests checked the serial transcript, single-use tickets, competing tabs, token denial, logout, device replacement, dropped links, reset, alarms, motion, door and timeout. A pre-existing stationary alarm stayed visible with no unlock command.
+- An incomplete profile used one controller read. The server closed the port and required the same device list before returning a proposal. A separate save updated only the selected profile. S30 fixtures covered Bluetooth and power conflicts, local enrollment, reference, positioning and a supervised Studio job.
+- All 426 selected backend integration cases passed (USB, serial, profile selection and history). One documentation link initially failed because the new screenshot was missing from the package inventory. After regenerating the inventory all 60 documentation cases passed. The archive smoke test loaded the SPA and health check, created a disposable German setup and verified simulator startup with both serial flags off. `make check` passed.
+- All 321 frontend tests passed. The USB and inventory browser suites covered 27 distinct scenarios across runs. One outdated navigation assertion failed in the first 26-case run. The updated diagnostic flow passed in the 11-case follow-up. The four final connection cases included an additional alarm scenario. Screens were reviewed in desktop and phone layouts in both languages.
+- The [mobile read-only view](../screenshots/usb-monitor-de.png) shows an isolated test controller. Neither the recorded module rating nor the protocol fixture verifies real optical power or an installed safety circuit.
+
 ## Missing USB port and maintenance · 2026-12-31
 
 On macOS arm64 with Python 3.12.16, the full suite before adding the port-only editor passed 1,718 tests. The Linux header and C compiler check was skipped. The maintenance and shutdown checks included the real local simulator process, SIGINT, a failed cleanup, a cleanly disconnected profile and an unresolved USB session. Five upgrade-client cases had assumed the old server's simulator-only maintenance policy. They now exercise the unresolved-session guard on current code. The pinned Alpha 1 installer check still uses that release's policy.

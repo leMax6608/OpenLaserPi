@@ -120,3 +120,102 @@
 .quick-actions small {
   text-align: center;
 }
+.usb-start-message,
+.usb-monitor,
+.usb-live-coordinates {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.usb-start-message {
+  gap: 5px;
+  max-width: 65ch;
+}
+.usb-monitor {
+  overflow-wrap: anywhere;
+}
+.usb-monitor .usb-monitor-details {
+  justify-self: start;
+}
+.usb-live-coordinates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  padding-block: 14px;
+}
+.usb-live-coordinates > div {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.usb-live-coordinates b {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(16px, 1.65vw, 22px);
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.usb-optional > summary {
+  width: fit-content;
+}
+.usb-optional[open] > summary {
+  margin-bottom: 12px;
+}
+@media (max-width: 540px) {
+  .usb-start > .row,
+  .usb-start > .row > .btn {
+    width: 100%;
+  }
+  .usb-monitor .usb-monitor-details {
+    justify-self: stretch;
+  }
+}
+
+.usb-monitor-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.usb-checks {
+  color: var(--warn);
+  font-weight: 600;
+}
+.usb-speed {
+  white-space: nowrap;
+}
+.usb-port-summary small {
+  line-height: 1.55;
+}
+.usb-port-summary small > span:first-child {
+  font-family: ui-monospace, monospace;
+  font-size: 0.94em;
+}
+.usb-monitor {
+  container: monitor / inline-size;
+}
+@container monitor (min-width: 620px) {
+  .usb-monitor > .kv {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    padding-block: 4px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .usb-monitor > .kv > div {
+    border: 0;
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 0;
+    gap: 6px;
+  }
+  .usb-monitor > .kv dd {
+    margin: 0;
+    text-align: left;
+  }
+}
+.usb-optional > .usb-extra {
+  margin-top: 12px;
+}
+.usb-setup .usb-port-summary {
+  margin-bottom: 4px;
+}

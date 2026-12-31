@@ -1,6 +1,6 @@
 import { usePortWatch } from './usb/usePortWatch'
 import { useReviewWindow } from './useReviewWindow'
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { RefreshCw, PlugZap } from 'lucide-react'
 import { api } from '../api/http'
 import { PortSetup } from './usb/PortSetup'
@@ -127,7 +127,27 @@ function Snapshot({ result }: { result: Report }) {
   )
 }
 
-export function Inspection() {
+export function Inspection({ children }: { children?: ReactNode }) {
+  const { t } = useLang()
+  const {
+    status: { machine: m },
+  } = useApp()
+  const [expanded, setExpanded] = useState(false)
+  if (!children) return <AdvancedInspection />
+  return (
+    <details
+      className="usb-optional"
+      open={expanded || !!m.observation}
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      <summary>{t('usbSingleChecks')}</summary>
+      {children}
+      <AdvancedInspection />
+    </details>
+  )
+}
+
+function AdvancedInspection() {
   const { t } = useLang()
   const {
     status: { machine: m, instance },

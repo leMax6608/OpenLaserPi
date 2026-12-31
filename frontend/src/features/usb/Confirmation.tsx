@@ -34,6 +34,14 @@ export default function Confirmation({
     !usb.reviewMs ||
     usb.uncertain ||
     usb.requestId !== r.requestId
+  // One explicit acknowledgment covers both conditions for isolated manual
+  // positioning only. Each request still requires its own local hardware input.
+  const positioning =
+    !r.emitting &&
+    !r.job &&
+    !r.jobSummary &&
+    ['jog', 'home', 'return', 'origin', 'moveTo', 'dryFrame'].includes(r.action)
+  const checked = present && (positioning || protectedSetup)
   const confirmed = !stale && usb?.confirmed
   const onKey = usb?.method === 'key'
   const cancel = () => {
@@ -58,7 +66,7 @@ export default function Confirmation({
     return () => stillHere.signal.removeEventListener('abort', leave)
   }, [busy, close, r])
   async function submit() {
-    if (!r.stillHere() || !present || !protectedSetup || !confirmed || busy) return
+    if (!r.stillHere() || !checked || !confirmed || busy) return
     working(true)
     if (await action(() => execute(r))) close()
     else working(false)
@@ -112,16 +120,18 @@ export default function Confirmation({
             </Notice>
             <label className="check">
               <input type="checkbox" checked={present} onChange={(e) => here(e.target.checked)} />
-              {t(r.job ? 'usbJobPresent' : 'usbPresent')}
+              {t(positioning ? 'usbPositionCheck' : r.job ? 'usbJobPresent' : 'usbPresent')}
             </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={protectedSetup}
-                onChange={(e) => secure(e.target.checked)}
-              />
-              {t(r.emitting ? 'usbLaserProtection' : 'usbMotionProtection')}
-            </label>
+            {!positioning && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={protectedSetup}
+                  onChange={(e) => secure(e.target.checked)}
+                />
+                {t(r.emitting ? 'usbLaserProtection' : 'usbMotionProtection')}
+              </label>
+            )}
             <div className={'local-step' + (confirmed ? ' confirmed' : '')} role="status">
               {confirmed ? <CheckCircle2 /> : onKey ? <Keyboard /> : <CircleDot />}
               <div>
@@ -142,7 +152,7 @@ export default function Confirmation({
           </Button>
           <Button
             variant={r.emitting ? 'stop' : 'primary'}
-            disabled={!present || !protectedSetup || !confirmed || busy}
+            disabled={!checked || !confirmed || busy}
             onClick={() => void submit()}
           >
             {r.emitting && <ShieldAlert />}

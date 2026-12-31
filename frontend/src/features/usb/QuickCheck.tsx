@@ -7,7 +7,8 @@ import { useLang } from '../../locales'
 import type { Discovery } from '../Inspection'
 import { useReviewWindow } from '../useReviewWindow'
 import { Findings } from './Findings'
-import type { Inventory, Survey } from './survey'
+import type { Survey } from './survey'
+import { savedDevice } from './savedDevice'
 import { ProfileSurvey, type CompletedSurvey } from './ProfileSurvey'
 import { ReadIssue } from './ReadIssue'
 
@@ -46,30 +47,21 @@ export function QuickCheck({ generation }: { generation: string | null }) {
         const signal = AbortSignal.any([visit.signal, AbortSignal.timeout(45000)])
         if (kind === 'controller') {
           const stamp = { instance, epoch: m.epoch }
-          const query = new URLSearchParams({ instance, epoch: String(m.epoch) })
-          const inventory = await api<Inventory>(
-            '/machine/usb/inventory?' + query,
-            'GET',
-            undefined,
-            signal,
-          )
+          const { inventory, ticket } = await savedDevice(stamp, generation, signal)
           if (!visit()) return
-          const saved = inventory.ports.filter((port) => port.saved === true)
-          if (inventory.generation !== generation || saved.length !== 1 || !saved[0]?.ticket)
-            throw new ApiError('serialReview', 409)
           const report = await api<Survey>(
             '/machine/usb/survey',
             'POST',
             {
               ...stamp,
-              ticket: saved[0].ticket,
+              ticket,
               baud: m.profile.baud,
               present: true,
               isolated,
             },
             signal,
           )
-          if (visit()) display({ report, inventory, ticket: saved[0].ticket })
+          if (visit()) display({ report, inventory, ticket })
           return
         }
         const review = await api<Discovery>(

@@ -448,6 +448,7 @@
   background: currentColor;
 }
 .state.idle,
+.state.monitoring,
 .state.running {
   color: var(--green);
 }

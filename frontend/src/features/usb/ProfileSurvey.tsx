@@ -15,7 +15,7 @@ import type { Stamp } from './review'
 import './usb.css'
 import { SurveyResult } from './SurveyResult'
 
-// Only used to review a copy of the exact result already requested by the user.
+// Only used to review the exact result already requested by the user.
 // The ticket has been consumed and is never submitted for a second read.
 export type CompletedSurvey = { report: Survey; inventory: Inventory; ticket: string }
 export function ProfileSurvey({

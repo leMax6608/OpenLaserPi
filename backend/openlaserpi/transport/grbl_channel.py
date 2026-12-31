@@ -364,12 +364,22 @@ class Channel:
         settle: float = 2.0,
         air: bool = False,
         air_setting: Literal["required", "survey", "skip"] = "required",
+        monitor: bool = False,
     ) -> Evidence:
         """Read-only transaction while external protection is active."""
+        check(
+            not monitor or (air_setting == "survey" and not air and not self.stoppable),
+            "unsafeState",
+            409,
+        )
         self._boot(settle)
         self.phase = "usbFirstStatus"
         before = self.status()
-        initial = stationary(before, alarm=self.lock_notice, air=air)
+        # A board that stayed powered across USB disconnect may already
+        # report Alarm without repeating its boot message. Only a read-only
+        # monitor may observe that state. It never establishes a homing lock.
+        observe_alarm = self.lock_notice or (monitor and before.state == "Alarm")
+        initial = stationary(before, alarm=observe_alarm, air=air)
         if self.readback:
             self.readback.answered_query()
         self.phase = "usbBuildReply"
@@ -401,7 +411,7 @@ class Channel:
                 middle = self.status()
                 check(
                     middle.state == before.state
-                    and stationary(middle, alarm=self.lock_notice, air=air) == initial,
+                    and stationary(middle, alarm=observe_alarm, air=air) == initial,
                     "positionChange",
                     409,
                 )
@@ -418,7 +428,7 @@ class Channel:
         report = self.status()
         check(
             before.state == report.state
-            and stationary(report, alarm=self.lock_notice, air=air) == initial,
+            and stationary(report, alarm=observe_alarm, air=air) == initial,
             "positionChange",
             409,
         )

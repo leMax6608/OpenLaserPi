@@ -31,6 +31,7 @@ With the laser disconnected, create a local administrator account and keep **Sim
 - Save your own **Cut** and **Engrave** settings for each [material and thickness](docs/getting-started/studio.md#material-workflow), then reuse them on individual layers.
 - Preview G-code, including [compatible LightBurn exports](docs/integrations/lightburn.md), and check bounds before each job.
 - Inspect planned moves and original G-code, monitor a job and review its history.
+- Read live GRBL status over USB and [complete a saved profile](docs/hardware/usb-control.md#connecting-a-saved-laser) from one connection.
 - Connect a [GRBL 1.1 XY controller](docs/hardware/usb-control.md) on an approved Linux installation with independent protection and local supervision.
 - Add a [camera](docs/integrations/cameras.md) or monitor the server with [Home Assistant](docs/integrations/mqtt.md).
 

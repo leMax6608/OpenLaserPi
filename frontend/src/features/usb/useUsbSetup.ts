@@ -83,7 +83,7 @@ export function useUsbSetup(suspended = false, overview = false) {
       !loading &&
       !m.inspection &&
       !!config?.generation &&
-      (!incomplete || !!config.stage || overview),
+      (!incomplete || !!config.stage || overview || config.portState === 'detected'),
     (list) => {
       if (config?.generation !== list.generation) refresh((n) => n + 1)
     },

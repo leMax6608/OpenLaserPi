@@ -334,23 +334,19 @@ export function Enrollment({
         ) : (
           <div className="survey-result enroll-review">
             <div className="survey-content stack">
-              {!promoting && <small>{t('usbEnrollIntro')}</small>}
-              <div className="enroll-machine">
+              <details className="enroll-machine">
+                <summary>
+                  {m.profile.name} · {m.profile.width ? display(m.profile.width) : '—'} ×{' '}
+                  {m.profile.height ? display(m.profile.height) : '—'} mm
+                </summary>
                 <KeyValue
                   items={[
-                    [t('profile'), m.profile.name],
                     [t('firmware'), m.profile.firmware || '—'],
                     [t('port'), m.profile.port || '—'],
-                    [
-                      t('usbArea'),
-                      (m.profile.width ? display(m.profile.width) : '—') +
-                        ' × ' +
-                        (m.profile.height ? display(m.profile.height) : '—') +
-                        ' mm',
-                    ],
                   ]}
                 />
-              </div>
+                {!promoting && <small>{t('usbEnrollIntro')}</small>}
+              </details>
               {config.stage === 'motion' && config.tested && (
                 <Field label={t('mode')}>
                   <select
@@ -371,7 +367,6 @@ export function Enrollment({
                 <ReviewedInputs config={config} />
               ) : (
                 <>
-                  <h3>{t('usbLower')}</h3>
                   <small>{t(fixture ? 'usbFixtureHint' : 'usbCoordinatesHint')}</small>
                   <div className="survey-measures">
                     <Field label={t('usbMinX')}>
@@ -420,19 +415,46 @@ export function Enrollment({
                       ))}
                     </div>
                   )}
-                  <Field label={t('usbInput')}>
-                    <select
-                      disabled={fixture || pending}
-                      value={gpio ? 'gpio' : 'key'}
-                      onChange={(e) => {
-                        setGpio(e.target.value === 'gpio')
-                        reset()
-                      }}
-                    >
-                      <option value="key">{t('usbKey')}</option>
-                      <option value="gpio">{t('usbGpio')}</option>
-                    </select>
-                  </Field>
+                  <div className="enroll-key">
+                    <Field label={t('usbInput')}>
+                      <select
+                        data-survey="keyboard"
+                        aria-describedby={gpio ? undefined : 'usb-key-privacy'}
+                        disabled={fixture || pending}
+                        value={gpio ? 'gpio' : key}
+                        onChange={(e) => {
+                          const value = e.target.value
+                          setGpio(value === 'gpio')
+                          select(value === 'gpio' ? '' : value)
+                          reset()
+                        }}
+                      >
+                        {!fixture && (
+                          <>
+                            <option value="">{t(keys.length ? 'usbChooseKey' : 'usbNoKey')}</option>
+                            {keys.map((k) => (
+                              <option key={k.id} value={k.id}>
+                                F8 · {k.name} · {k.event} · {k.id.slice(0, 8)}
+                              </option>
+                            ))}
+                          </>
+                        )}
+                        <option value="gpio">{t('usbGpio')}</option>
+                      </select>
+                    </Field>
+                    {!gpio && (
+                      <Button
+                        disabled={!allowed}
+                        aria-label={t('usbRescanKeyboard')}
+                        title={t('usbRescanKeyboard')}
+                        data-survey="rescan"
+                        onClick={() => void refreshKeys()}
+                      >
+                        <RefreshCw />
+                        <span>{t('usbRescanKeyboard')}</span>
+                      </Button>
+                    )}
+                  </div>
                   {gpio ? (
                     <>
                       {!reviewedInputs && (
@@ -452,58 +474,26 @@ export function Enrollment({
                     </>
                   ) : (
                     <>
-                      <div className="enroll-key">
-                        <Field label={t('usbKey')}>
-                          <select
-                            data-survey="keyboard"
-                            aria-describedby="usb-key-privacy"
-                            disabled={pending}
-                            value={key}
-                            onChange={(e) => {
-                              select(e.target.value)
-                              reset()
-                            }}
-                          >
-                            <option value="">{t(keys.length ? 'usbChooseKey' : 'usbNoKey')}</option>
-                            {keys.map((k) => (
-                              <option key={k.id} value={k.id}>
-                                {k.name} · {k.event} · {k.id.slice(0, 8)}
-                              </option>
-                            ))}
-                          </select>
-                        </Field>
-                        <Button
-                          disabled={!allowed}
-                          aria-label={t('usbRescanKeyboard')}
-                          title={t('usbRescanKeyboard')}
-                          data-survey="rescan"
-                          onClick={() => void refreshKeys()}
-                        >
-                          <RefreshCw />
-                          <span>{t('usbRescanKeyboard')}</span>
-                        </Button>
-                      </div>
                       {found && !refreshing && !issue && (
                         <small role="status">
                           {t(found.length ? 'usbRefreshNote' : 'usbKeyNothing')}
                         </small>
                       )}
-                      {!keys.length && !issue && !refreshing && (
+                      {!keys.length && !found && !issue && !refreshing && (
                         <small>{t('usbKeyboardMissing')}</small>
                       )}
-                      <small id="usb-key-privacy">{t('usbKeyPrivacy')}</small>
-                      <small>{t('usbNoSensing')}</small>
+                      <small id="usb-key-privacy">
+                        {t('usbKeyPrivacy')} {t('usbNoSensing')}
+                      </small>
                     </>
                   )}
                 </>
               )}
-              <div className="stack small-gap">
-                <small>{t('usbOnlyReads')}</small>
-                <details>
-                  <summary>{t('usbReadList')}</summary>
-                  <code>? $I $N $$ $G $# ?</code> <small>{t('usbEspChecked')}</small>
-                </details>
-              </div>
+              <details>
+                <summary>{t('usbReadList')}</summary>
+                <p>{t('usbOnlyReads')}</p>
+                <code>? $I $N $$ $G $# ?</code> <small>{t('usbEspChecked')}</small>
+              </details>
               <label className="check">
                 <input
                   type="checkbox"

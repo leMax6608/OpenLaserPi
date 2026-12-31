@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from browser_serial import peer
 from openlaserpi.core import Problem
-from openlaserpi.machine import usb
+from openlaserpi.machine import monitor, usb
 from openlaserpi.safety import commission, enrollment
 from openlaserpi.transport import serial
 from openlaserpi.transport.grbl_channel import Channel
@@ -26,11 +26,33 @@ class Fixture:
         self.bad_query = False
         self.conflicts = False
         self.radio_conflict = False
+        self.locked = False
         self.attached = True
         self.lab = None
 
     def inventory(self):
         return DEVICES if self.attached else []
+
+    @contextmanager
+    def monitor_link(self, profile, expected):
+        assert self.lab is None and expected == DEVICES[0] and profile.port == PROFILE.port
+        lab = self.lab = Lab()
+        try:
+            if profile.model == "S30":
+                self.esp32(lab.peer)
+            if self.locked:
+                lab.peer.state = "Alarm"
+            yield lab.link
+            assert all(
+                cmd in ("?", "$G", "$I", "$#", "$N", "$$")
+                or cmd.startswith("[")
+                and cmd.endswith("]")
+                and "=" not in cmd
+                for cmd in lab.peer.events
+            )
+        finally:
+            lab.dispose()
+            self.lab = None
 
     def installed(self):
         if self.record is None:
@@ -129,6 +151,8 @@ class Fixture:
         elif line in (b"hide-port", b"show-port"):
             assert self.lab is None
             self.attached = line == b"show-port"
+        elif line == b"locked-controller":
+            self.locked = True
         elif line == b"radio-conflict":
             self.radio_conflict = True
         elif line == b"settings-conflict":
@@ -179,6 +203,8 @@ def laboratory(root):
         ),
         patch.object(enrollment.local_key, "check_access", return_value=None),
         patch.object(enrollment, "measure", fixture.measure),
+        patch.object(monitor, "acquire", fixture.monitor_link),
+        patch.object(monitor, "ports", fixture.inventory),
         patch.object(usb, "run_usb", fixture.run),
     ):
         yield fixture

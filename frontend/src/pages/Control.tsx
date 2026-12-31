@@ -12,7 +12,6 @@ import { EditProfile } from '../features/machine/EditProfile'
 import { newLaser } from '../features/newLaser'
 import { canRevise } from '../features/machine/profileActions'
 import { canSelect } from '../features/machine/profileDraft'
-import { Inspection } from '../features/Inspection'
 import { manualAccess } from '../features/machine/manualAccess'
 import { Manual } from '../features/machine/Manual'
 
@@ -70,10 +69,6 @@ export default function Control() {
         />
       )}
       {!m.simulation && <UsbPanel />}
-      {!m.simulation
-        ? !m.usb?.active &&
-          !m.fault && <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
-        : null}
       {(m.simulation || (m.usb?.active && m.connected && m.state !== 'unreferenced')) && (
         <div className="two-col control-layout">
           <div className="stack">

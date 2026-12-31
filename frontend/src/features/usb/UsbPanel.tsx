@@ -1,12 +1,14 @@
+import { useMonitor } from './Monitor'
+import { Inspection } from '../Inspection'
 import { QuickCheck } from './QuickCheck'
 import { useState, useEffect, useCallback } from 'react'
-import { Cable, Check, Home, PowerOff, RefreshCw, SlidersHorizontal, Unplug } from 'lucide-react'
+import { Cable, Check, Home, PowerOff, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { post } from '../../api/http'
 import { useApp } from '../../components/context'
 import { Button, IconButton, KeyValue, Modal, Notice, Panel } from '../../components/ui'
 import { describe, useLang } from '../../locales'
 import { useUsbSetup, type SetupInfo } from './useUsbSetup'
-import { UsbStart, PortRepair, PortSummary, portIssue } from './UsbStart'
+import { UsbDisconnect, UsbStart, PortRepair, PortSummary, portIssue } from './UsbStart'
 import { Enrollment, utility } from './Enrollment'
 import { SettingIssues } from './SettingIssues'
 import { FailedRequest } from './ReadIssue'
@@ -23,17 +25,7 @@ function recoveryText(phase?: string) {
   return phase === 'opening' ? 'usbOpenRecovery' : 'usbRecoverHint'
 }
 
-function Begin({
-  recover,
-  close,
-  config,
-  installed,
-}: {
-  recover: boolean
-  close: () => void
-  config?: SetupInfo
-  installed?: boolean
-}) {
+function Recovery({ close }: { close: () => void }) {
   const {
     status: { machine: m, instance },
     action,
@@ -41,16 +33,10 @@ function Begin({
   } = useApp()
   const { t } = useLang()
   const [stamp] = useState({ epoch: m.epoch, instance })
-  const [installation] = useState(config?.installation)
   const [isolated, isolate] = useState(false)
   const visit = useReviewWindow(isolate)
   const [busy, working] = useState(false)
-  const fresh =
-    online &&
-    !m.inspection &&
-    m.epoch === stamp.epoch &&
-    stamp.instance === instance &&
-    (recover || (!!installation && installation === config?.installation))
+  const fresh = online && !m.inspection && m.epoch === stamp.epoch && stamp.instance === instance
   const send = async () => {
     const current = visit()
     if (!fresh || busy || !isolated || !current()) return
@@ -58,9 +44,8 @@ function Begin({
     working(true)
     if (
       await action(() =>
-        post('/machine/usb/' + (recover ? 'recover' : 'open'), {
+        post('/machine/usb/recover', {
           ...stamp,
-          ...(!recover && { installation }),
           isolated,
           present: true,
         }),
@@ -71,7 +56,6 @@ function Begin({
   }
   const content = (
     <div className="stack">
-      {installed && fresh && <Notice tone="ok">{t('usbLocalConfirmed')}</Notice>}
       <KeyValue
         items={[
           [t('profile'), m.profile.name],
@@ -79,8 +63,7 @@ function Begin({
           [t('firmware'), m.profile.firmware],
         ]}
       />
-      {config?.stage && <strong>{t(config.stage === 'motion' ? 'usbMotion' : 'usbLaser')}</strong>}
-      <Notice>{t(recover ? recoveryText(m.usb?.incident?.phase) : 'usbOpenHint')}</Notice>
+      <Notice>{t(recoveryText(m.usb?.incident?.phase))}</Notice>
       {!fresh && (
         <Notice tone="error" alert>
           {t('error.changedState')}
@@ -104,14 +87,14 @@ function Begin({
           disabled={!fresh || !isolated || busy}
           onClick={() => void send()}
         >
-          {t(recover ? 'usbAcknowledge' : 'usbReadAndOpen')}
+          {t('usbAcknowledge')}
         </Button>
       </div>
     </div>
   )
   return (
     <Modal
-      title={t(recover ? 'usbRecover' : 'usbOpen')}
+      title={t('usbRecover')}
       close={() => {
         if (!busy) close()
       }}
@@ -123,8 +106,7 @@ function Begin({
 
 function Active() {
   const {
-    status: { machine: m, instance },
-    action,
+    status: { machine: m },
     control,
     admin,
     canOperate,
@@ -146,15 +128,7 @@ function Active() {
           <div className="row">
             <UsbTrace />
             {admin && <ConnectionReport />}
-            <Button
-              disabled={!idle}
-              onClick={() =>
-                void action(() => post('/machine/usb/close', { instance, epoch: m.epoch }))
-              }
-            >
-              <Unplug />
-              {t('disconnect')}
-            </Button>
+            <UsbDisconnect />
           </div>
         )
       }
@@ -235,21 +209,32 @@ export function UsbPanel() {
   } = useApp()
   const { t, language } = useLang()
   const usb = m.usb
-  const [dialog, open] = useState<'recover' | 'setup' | 'survey' | 'installed'>()
+  const reader = useMonitor()
+  const [dialog, open] = useState<'recover' | 'setup' | 'survey'>()
   const { config, loading, failure, check, incomplete, enabled, active, display, reload } =
-    useUsbSetup(!!dialog)
-  const step = config?.stage ? 2 : incomplete ? 0 : 1
-  useEffect(() => open(undefined), [m.profileId, m.epoch, instance, check])
+    useUsbSetup(!!dialog || !!reader)
+  const [confirmed, markConfirmed] = useState<string | null>(null)
+  useEffect(() => {
+    open(undefined)
+    markConfirmed(null)
+  }, [m.profileId, m.epoch, instance, check])
   // Live status updates must not keep restarting the local receipt timer.
   const installed = useCallback(
     (info: SetupInfo) => {
       display(info)
-      open('installed')
+      markConfirmed(info.installation)
+      open(undefined)
     },
     [display],
   )
   const close = () => open(undefined)
   if (active) return <Active />
+  if (reader)
+    return (
+      <Panel className="usb-setup" title={t('profileSerial')}>
+        {reader}
+      </Panel>
+    )
   if (m.fault)
     return (
       <Panel
@@ -273,209 +258,165 @@ export function UsbPanel() {
         {canOperate && usb?.controllerCheck != null && (
           <ControllerFindings report={usb.controllerCheck} />
         )}
-        {dialog === 'recover' && <Begin recover close={close} />}
+        {dialog === 'recover' && <Recovery close={close} />}
       </Panel>
     )
-  if (!enabled) return null
-  const quick = admin && config?.custom && !config.stage && !incomplete
+  const diagnostics = <Inspection key={m.profileId + '-' + m.epoch + '-' + online} />
+  if (!enabled) return diagnostics
   const portProblem = config && portIssue(config)
-  const missing = quick && portProblem === 'usbPathMissing'
-  const inputHint =
-    quick && !incomplete && localInputHint(m.profile.capabilities, config.keys.length)
-  const inline =
-    !quick && admin && check && step === 0 && config?.custom && m.state === 'disconnected'
-  const surveyButton = admin && config && !config.stage && (
-    <Button
-      variant={!quick && step === 0 ? 'primary' : 'secondary'}
-      disabled={!check || m.inspection || loading}
-      onClick={() => open('survey')}
-    >
-      <Cable />
-      {t('surveyTitle')}
-    </Button>
-  )
+  const monitor = admin && config?.custom && !config.stage && !portProblem && !!config.generation
+  const inline = admin && check && incomplete && config?.custom && !config.stage && !monitor
+  const missing = config?.alternatives && portProblem === 'usbPathMissing' && !inline
+  const inputHint = monitor && localInputHint(m.profile.capabilities, config.keys.length)
+  const setupButton =
+    admin &&
+    config?.custom &&
+    (incomplete ? (
+      <Button disabled={!check || m.inspection || loading} onClick={() => open('survey')}>
+        <SlidersHorizontal />
+        {t('surveyTitle')}
+      </Button>
+    ) : (
+      <Button
+        title={portProblem ? t(portProblem) : t('usbSetupHelp')}
+        disabled={!check || m.inspection || loading || incomplete || !!portProblem}
+        onClick={() => open('setup')}
+      >
+        <SlidersHorizontal />
+        {t('usbEnroll')}
+      </Button>
+    ))
   return (
-    <Panel
-      className="usb-setup"
-      title={
-        <span className="usb-heading">
-          <Cable />
-          {t('usbMode')}
-        </span>
-      }
-      action={
-        check &&
-        !inline &&
-        !(missing && config?.alternatives?.ports.length === 0) &&
-        !failure && (
-          <IconButton
-            label={t('usbReload')}
-            disabled={loading || m.inspection}
-            onClick={() => reload()}
-          >
-            <RefreshCw />
-          </IconButton>
-        )
-      }
-    >
-      <div className="stack small-gap">
-        {!canOperate ? (
-          <p>{t('readOnly')}</p>
-        ) : config ? (
-          <>
-            {quick ? (
-              <>
-                <PortSummary config={config} />
-                {!portProblem && (
-                  <Notice>
-                    {config.issue && config.issue !== 'physicalLocked'
-                      ? t('error.' + config.issue)
-                      : t('usbControlMissing')}
-                  </Notice>
-                )}
-                {missing ? (
-                  <PortRepair key={config.generation} config={config} reload={reload} />
-                ) : portProblem ? (
-                  <small>{t('usbPathHelp')}</small>
-                ) : (
-                  inputHint && <small>{t(inputHint)}</small>
-                )}
-                {!portProblem && (
-                  <QuickCheck
-                    generation={config.generation}
-                    key={[instance, m.profileId, m.epoch, config.generation].join(':')}
-                  />
-                )}
-              </>
-            ) : (
-              <ol className="usb-progress" aria-live="polite" aria-label={t('usbCheckSteps')}>
-                {['usbStepRead', 'usbStepReview', 'usbStepConnect'].map((key, i) => (
-                  <li key={key} aria-current={i === step ? 'step' : undefined}>
-                    <span>{i + 1}</span>
-                    {t(key)}
-                  </li>
-                ))}
-              </ol>
-            )}
-            {inline ? (
-              <ProfileSurvey
-                key={[instance, m.epoch, m.profileId, m.revision].join(':')}
-                inline
-                close={close}
-              />
-            ) : missing ? null : (
-              <>
-                {!quick && (
-                  <div className="usb-overview">
-                    <KeyValue
-                      items={[
-                        [t('profile'), m.profile.name],
-                        [
-                          t('mode'),
-                          config.stage
-                            ? t(config.stage === 'laser' ? 'usbLaser' : 'usbMotion')
-                            : t('usbNotSet'),
-                        ],
-                        [t('port'), m.profile.port || '—'],
-                      ]}
-                    />
-                  </div>
-                )}
-                {config.stage ? (
-                  <Notice tone="info">
-                    {t(
-                      config.stage === 'laser'
-                        ? 'usbLaserReview'
-                        : config.tested
-                          ? 'usbReviewed'
-                          : 'usbCheckMotion',
-                    )}
-                  </Notice>
-                ) : (
-                  !quick && (
-                    <p>
-                      {t(
-                        !config.custom
-                          ? 'usbNeedCopy'
-                          : config.issue && config.issue !== 'physicalLocked'
-                            ? 'error.' + config.issue
-                            : incomplete
-                              ? 'usbReadFirst'
-                              : 'usbPrepareNext',
+    <>
+      <Panel
+        className="usb-setup"
+        title={t('profileSerial')}
+        action={
+          check &&
+          !inline &&
+          !(missing && config?.alternatives?.ports.length === 0) &&
+          !failure && (
+            <IconButton
+              label={t('usbReload')}
+              disabled={loading || m.inspection}
+              onClick={() => reload()}
+            >
+              <RefreshCw />
+            </IconButton>
+          )
+        }
+      >
+        <div className="stack small-gap">
+          {!canOperate ? (
+            <p>{t('readOnly')}</p>
+          ) : config ? (
+            <>
+              {inline ? (
+                <ProfileSurvey
+                  key={[instance, m.epoch, m.profileId, m.revision].join(':')}
+                  inline
+                  close={close}
+                />
+              ) : (
+                <>
+                  <PortSummary config={config} />
+                  {missing ? (
+                    <PortRepair key={config.generation} config={config} reload={reload} />
+                  ) : config.stage || monitor ? (
+                    <>
+                      {confirmed && confirmed === config.installation && (
+                        <div className="usb-heading" role="status">
+                          <Check size={16} />
+                          {t('usbLocalConfirmed')}
+                        </div>
                       )}
-                    </p>
-                  )
-                )}
-                {config.stage && !dialog && (
-                  <UsbStart key={config.installation} config={config} reload={reload} />
-                )}
-                <div className="row">
-                  {step === 0 && surveyButton}
-                  {admin &&
-                    (config.custom ? (
-                      <Button
-                        variant={step === 1 && !portProblem ? 'primary' : 'secondary'}
-                        title={
-                          portProblem
-                            ? t(portProblem)
-                            : incomplete
-                              ? t('usbReadFirst')
-                              : t('usbSetupHelp')
-                        }
-                        disabled={!check || m.inspection || loading || incomplete || !!portProblem}
-                        onClick={() => open('setup')}
-                      >
-                        <SlidersHorizontal />
-                        {t('usbEnroll')}
-                      </Button>
-                    ) : (
+                      {config.issue && config.issue !== 'physicalLocked' && (
+                        <Notice>{t('error.' + config.issue)}</Notice>
+                      )}
+                      {!dialog && (
+                        <UsbStart
+                          key={config.installation ?? config.generation}
+                          config={config}
+                          reload={reload}
+                          monitor={!!monitor}
+                        >
+                          {setupButton}
+                        </UsbStart>
+                      )}
+                      {config.stage && (
+                        <small>
+                          {t(
+                            config.stage === 'laser'
+                              ? 'usbLaserReview'
+                              : config.tested
+                                ? 'usbReviewed'
+                                : 'usbCheckMotion',
+                          )}
+                        </small>
+                      )}
+                      {monitor && (
+                        <Inspection
+                          key={[instance, m.profileId, m.epoch, config.generation].join(':')}
+                        >
+                          {inputHint && <p>{t(inputHint)}</p>}
+                          <QuickCheck generation={config.generation} />
+                        </Inspection>
+                      )}
+                    </>
+                  ) : !admin ? (
+                    <small>{t('usbAskAdmin')}</small>
+                  ) : !config.custom ? (
+                    <>
+                      <p>{t('usbNeedCopy')}</p>
                       <Button onClick={() => navigate('connections')}>
                         <SlidersHorizontal />
                         {t('configureCopy')}
                       </Button>
-                    ))}
-                  {step !== 0 && (!quick || portProblem) && surveyButton}
-                  {!admin && !config.stage && <small>{t('usbAskAdmin')}</small>}
-                </div>
-              </>
-            )}
-            {config.method === 'key' && admin && (
-              <details open={config.issue === 'keyAccess' || undefined}>
-                <summary>{t('usbRestoreKey')}</summary>
-                <p>{t('usbAclHelp')}</p>
-                <pre>
-                  {utility}
-                  {language === 'de' ? ' --de' : ''} key
-                </pre>
-              </details>
-            )}
-            {!inline && dialog === 'survey' && <ProfileSurvey close={close} />}
-            {dialog === 'setup' && (
-              <Enrollment config={config} close={close} installed={installed} />
-            )}
-            {dialog === 'installed' && (
-              <Begin config={config} recover={false} installed close={close} />
-            )}
-            {config.stage && (
-              <small className="usb-heading">
-                <Check size={16} />
-                {t('usbNotConnected')}
-              </small>
-            )}
-          </>
-        ) : failure && online ? (
-          <Notice tone="warning" alert>
-            <div className="row wrap">
-              {t('usbConfigFailed')} {describe(failure, t)}
-              <Button disabled={!check || m.inspection} onClick={() => reload()}>
-                <RefreshCw /> {t('retry')}
-              </Button>
-            </div>
-          </Notice>
-        ) : (
-          <p role="status">{t(online ? 'loading' : 'offline')}</p>
-        )}
-      </div>
-    </Panel>
+                    </>
+                  ) : (
+                    <>
+                      <p>{t(portProblem ? 'usbPathHelp' : 'usbReadFirst')}</p>
+                      <Button
+                        disabled={!check || m.inspection || loading}
+                        onClick={() => open('survey')}
+                      >
+                        <Cable />
+                        {t('surveyTitle')}
+                      </Button>
+                    </>
+                  )}
+                </>
+              )}
+              {config.method === 'key' && admin && (
+                <details open={config.issue === 'keyAccess' || undefined}>
+                  <summary>{t('usbRestoreKey')}</summary>
+                  <p>{t('usbAclHelp')}</p>
+                  <pre>
+                    {utility}
+                    {language === 'de' ? ' --de' : ''} key
+                  </pre>
+                </details>
+              )}
+              {!inline && dialog === 'survey' && <ProfileSurvey close={close} />}
+              {dialog === 'setup' && (
+                <Enrollment config={config} close={close} installed={installed} />
+              )}
+            </>
+          ) : failure && online ? (
+            <Notice tone="warning" alert>
+              <div className="row wrap">
+                {t('usbConfigFailed')} {describe(failure, t)}
+                <Button disabled={!check || m.inspection} onClick={() => reload()}>
+                  <RefreshCw /> {t('retry')}
+                </Button>
+              </div>
+            </Notice>
+          ) : (
+            <p role="status">{t(online ? 'loading' : 'offline')}</p>
+          )}
+        </div>
+      </Panel>
+      {!monitor && diagnostics}
+    </>
   )
 }

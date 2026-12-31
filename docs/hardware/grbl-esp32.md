@@ -10,9 +10,11 @@ Saving does not write controller settings, enable motion or establish a live con
 
 ## Check a saved controller
 
-For a complete custom profile with a unique USB adapter and no local installation, an administrator can use **Machine → Check controller** after physically isolating both the laser and motors. The button confirms presence and isolation for one read. Opening USB can reset the controller. No keyboard, GPIO mapping, coordinate entry or profile duplication is required for this check.
+For an isolated controller, [Connect in read-only mode](usb-control.md#connecting-a-saved-laser) keeps the port open and shows any detected Bluetooth or PWM conflicts above **Controller details**. The details come from the original identification transaction. **Disconnect and complete profile** reuses them after rechecking the device list. Sharing or updating a profile never changes firmware settings.
 
-The port closes after the check. **Review a profile copy** reuses the measured values without reading the controller again. Saving a copy still requires a fresh device list and manual review. **Check status** is a separate, temporary observation. **Confirm and connect** is available for a locally commissioned machine. The [supervised control guide](usb-control.md) covers the separate checks for motion and laser output.
+For a complete custom profile with a unique USB adapter and no local installation, an administrator can use **Machine → USB diagnostics → Check controller** after physically isolating both the laser and motors. The button confirms presence and isolation for one read. Opening USB can reset the controller. No keyboard, GPIO mapping, coordinate entry or profile duplication is required for this check.
+
+The port closes after the check. **Review a profile copy** reuses the measured values without reading the controller again. Saving a copy still requires a fresh device list and manual review. **Check status** is a separate, temporary observation. For a locally commissioned machine **Connect** opens a control session in the displayed mode. The [supervised control guide](usb-control.md) covers the separate checks for motion and laser output.
 
 A blocked review presents radio and power conflicts together. **Save controller report** exports a [restricted JSON snapshot](../api/http.md#controller-failures-and-the-usb-log). The reported and supported values are diagnostic information. Have a qualified person check the actual board, driver and module before making any changes. OpenLaserPi never writes these settings.
 
@@ -24,7 +26,7 @@ A blocked review presents radio and power conflicts together. **Save controller 
 2. The public [SculpFun machine definition](https://github.com/Sculpfun-design/S30-Series-Software-Firmware/blob/3275a7a939b59818e2109ca3b9a32032b5d30a85/Grbl_Esp32/src/Machines/SculpFun.h#L18-L48) has default travel settings of **400 × 410 mm**. The settings actually reported by any specific board can be different.
 3. **Your usable area** depends on the frame, module, switches, fixtures and coordinate system. Verify this area independently. Leave room for clamps and protective equipment.
 
-On an isolated, approved installation with USB control enabled, **Machine** shows device selection directly for an incomplete custom profile. Choose **Read controller** after confirming isolation. The report shows the controller data separately from the label and the measured area. The measured fields start empty. A profile for a standard frame requires dimensions within both the reported limits and the selected frame. Other frames require their own documented measurements. Complete a new custom profile in place or save a separate copy. Either choice leaves the machine disconnected.
+On an isolated, approved installation with USB control enabled, **Machine** shows device selection when a custom profile has no saved port. For an incomplete profile with a detected port, open **Read USB profile** for a one-time survey. Choose **Read controller** after confirming isolation. The report shows the controller data separately from the label and the measured area. The measured fields start empty. A profile for a standard frame requires dimensions within both the reported limits and the selected frame. Other frames require their own documented measurements. Complete a new custom profile in place or save a separate copy. Either choice leaves the machine disconnected.
 
 ![German profile review on a virtual USB device showing different controller and standard-frame dimensions](../screenshots/usb-survey-de.png)
 

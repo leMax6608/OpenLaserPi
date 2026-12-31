@@ -4,13 +4,18 @@ import asyncio
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from openlaserpi.authentication.service import Principal
 from openlaserpi.configuration.profiles import Baud, Profile
 from openlaserpi.core import Problem, check, compact_json, digest, uid
+from openlaserpi.machine.monitor import Monitor
 from openlaserpi.safety import enrollment
 from openlaserpi.transport.observation import Observation
 from openlaserpi.transport.serial import probe
+
+if TYPE_CHECKING:
+    from openlaserpi.machine.owner import Machine
 
 
 @dataclass(frozen=True)
@@ -28,11 +33,13 @@ class Diagnostics:
         self._inventory = ""
         self._generation = ""
         self.observation: Observation | None = None
+        self.monitor: Monitor | None = None
+        self.monitor_error: dict[str, Any] | None = None
         self.pending: asyncio.Task[dict[str, Any]] | None = None
 
     @property
     def busy(self) -> bool:
-        return bool(self.pending and not self.pending.done())
+        return self.monitor is not None or bool(self.pending and not self.pending.done())
 
     def inventory(self, devices: list[dict[str, str]]) -> str:
         """Invalidate outstanding reviews after an observed USB topology change."""
@@ -53,6 +60,34 @@ class Diagnostics:
             self.reviews.popitem(last=False)
         return key
 
+    def consume(self, ticket: str, session: str, epoch: int, *, survey: bool) -> Review:
+        check(not self.busy, "unsafeState", 409)
+        review = self.reviews.pop(ticket, None)
+        if (
+            not review
+            or review.survey != survey
+            or review.session != session
+            or review.epoch != epoch
+            or time.monotonic() >= review.expires
+        ):
+            raise Problem("serialReview", 409)
+        self.reviews.clear()
+        return review
+
+    def connect(self, machine: "Machine", who: Principal, ticket: str) -> None:
+        review = self.consume(ticket, who.key, machine.epoch, survey=True)
+        check(
+            machine.profile.port in (review.device["path"], review.device["device"]),
+            "serialReview",
+            409,
+        )
+        machine.db.audit(who.id, "usb.monitor", machine.key)
+        machine.epoch += 1
+        self.monitor_error = None
+        self.monitor = Monitor(self._generation)
+        self.pending = asyncio.create_task(self.monitor.run(machine, who, review.device))
+        self.pending.add_done_callback(self._finished)
+
     def begin(
         self,
         ticket: str,
@@ -65,17 +100,8 @@ class Diagnostics:
         survey_baud: Baud | None = None,
         status_only: bool = False,
     ) -> asyncio.Task[dict[str, Any]]:
-        check(not self.busy, "unsafeState", 409)
-        review = self.reviews.pop(ticket, None)
-        if (
-            not review
-            or review.survey != (survey_baud is not None)
-            or review.session != session
-            or review.epoch != epoch
-            or time.monotonic() >= review.expires
-        ):
-            raise Problem("serialReview", 409)
-        self.reviews.clear()
+        review = self.consume(ticket, session, epoch, survey=survey_baud is not None)
+        self.monitor_error = None
         # The owning task must survive a disconnected HTTP client until the port closes.
         if qualify or survey_baud is not None:
             if survey_baud is not None:
@@ -115,6 +141,7 @@ class Diagnostics:
         if self.pending is task:
             self.pending = None
             self.observation = None
+            self.monitor = None
 
     def cancel(self, key: str) -> None:
         current = self.observation
@@ -123,6 +150,8 @@ class Diagnostics:
         current.stop.set()
 
     async def close(self) -> None:
+        if self.monitor:
+            self.monitor.stop.set()
         if self.observation:
             self.observation.stop.set()
         if self.pending:

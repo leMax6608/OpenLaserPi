@@ -124,6 +124,7 @@ class Machine:
         self.state = State.DISCONNECTED
         self.epoch += 1
         self.diagnostics.reviews.clear()
+        self.diagnostics.monitor_error = None
         self.log.clear()
         if profile.simulated:
             self.connect()
@@ -220,6 +221,12 @@ class Machine:
             "job": self.run.public(self.cfg.simulation_rate) if self.run else None,
             "rate": self.cfg.simulation_rate if live else None,
             **(self.usb.snapshot(viewer) if not self.profile.simulated else {}),
+            **(self.diagnostics.monitor.snapshot() if self.diagnostics.monitor else {}),
+            **(
+                {"monitorError": self.diagnostics.monitor_error}
+                if self.diagnostics.monitor_error and viewer
+                else {}
+            ),
         }
 
     def log_line(self, command: str, reply: str) -> None:

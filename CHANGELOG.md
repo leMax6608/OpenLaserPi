@@ -34,7 +34,7 @@ OpenLaserPi follows [semantic versioning](https://semver.org/). [Back up your da
 ### Machine control
 
 - Check for a missing USB adapter on Dashboard and Machine. A local administrator can replace the missing path without re-entering dimensions or firmware settings. Recheck the device identity on save.
-- Distinguish a temporary status check from a control session. Offer **Confirm and connect** for a reviewed installation. Report S30 Bluetooth state and PWM conflicts together and allow exporting a limited controller report.
+- Keep a read-only USB link open across navigation and reloads. Reuse readings for profile review after disconnecting. Show the mode alongside **Connect** and keep motion limited to locally qualified installations. Report S30 Bluetooth state and PWM conflicts together and allow exporting a limited controller report.
 - Edit a laser directly from the machine picker. Find profiles by model, module or port. Use optional nameplate suggestions and a passive USB list. Preserve measurements across retries and avoid revisions for unchanged profiles.
 - Create a virtual bed for a measured area and copy selected presets for simulation. Compare and restore earlier [profiles](docs/api/profiles.md) and presets. Omit local port names from shared profiles and reset imported test claims.
 - Add supervised control for selected Linux GRBL 1.1 XY configurations and a [version-specific SCULPFUN adapter](docs/hardware/grbl-esp32.md). Require independent physical safeguards, local authorization and verified controller settings. No automatic firmware changes.

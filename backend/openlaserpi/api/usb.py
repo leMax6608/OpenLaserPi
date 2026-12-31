@@ -1,7 +1,7 @@
 """High-level USB intents. The HTTP process can neither mint a local edge nor send text."""
 
 import asyncio
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import Field, StrictBool, StrictInt, ValidationError
@@ -42,6 +42,10 @@ class Isolated(Stamp):
 
 class OpenLink(Isolated):
     installation: commission.Fingerprint | None = None
+
+
+class OpenMonitor(Isolated):
+    ticket: str = Field(min_length=32, max_length=32, repr=False)
 
 
 class Survey(Isolated):
@@ -476,6 +480,82 @@ async def inventory(instance: str, epoch: int, who: Administrator, request: Requ
     }
 
 
+@router.post("/monitor")
+async def open_monitor(data: OpenMonitor, who: Administrator, request: Request):
+    """Keep the saved device open for status only, independently of page navigation."""
+    svc: Service = request.app.state.service
+    survey_ready(svc, data)
+    check(data.present and data.isolated, "isolateFirst", 409)
+    check(svc.db.setting("usbActive") is None, "unsafeState", 409)
+    svc.auth.limits.charge("serial:" + who.id, 6)
+    svc.machine.diagnostics.connect(svc.machine, who, data.ticket)
+    return svc.snapshot(who)
+
+
+@router.delete("/monitor/{key}")
+async def close_monitor(key: str, who: Administrator, request: Request):
+    svc: Service = request.app.state.service
+    current = svc.machine.diagnostics.monitor
+    if not current or key != current.key:
+        raise Problem("inspectionEnded", 409)
+    current.stop.set()
+    svc.db.audit(who.id, "usb.monitor.close", svc.machine.key)
+    return svc.snapshot(who)
+
+
+@router.get("/monitor/{key}")
+async def monitor_report(key: str, who: Administrator, request: Request):
+    """Use the verified replies from this connection without a second serial transaction."""
+    svc: Service = request.app.state.service
+    current = svc.machine.diagnostics.monitor
+    if not current or key != current.key:
+        raise Problem("inspectionEnded", 409)
+    found = current.readings()
+    return survey_result(
+        {
+            "settings": found.settings,
+            "firmware": found.firmware,
+            "state": found.report.state,
+            "position": found.report.machine,
+            "origin": found.origin,
+            "named": found.named,
+        }
+    )
+
+
+@router.post("/monitor/{key}/review")
+async def review_monitor(key: str, data: Stamp, who: Administrator, request: Request):
+    """Close the verified link before returning an editable, unsaved profile proposal."""
+    svc: Service = request.app.state.service
+    data.verify(svc)
+    machine = svc.machine
+    current, task = machine.diagnostics.monitor, machine.diagnostics.pending
+    if not current or key != current.key or not task:
+        raise Problem("inspectionEnded", 409)
+    report = await monitor_report(key, who, request)
+    check(not report["issue"], "usbSettings", 409)
+    current.stop.set()
+    svc.db.audit(who.id, "usb.monitor.review", machine.key)
+    result = await asyncio.shield(task)
+    who.recheck(svc.db)
+    check(result["ok"], "inspectionEnded", 409)
+    # A clean close advances the epoch exactly once. Inventory rechecks this
+    # after enumeration and never opens a serial port.
+    devices = await inventory(data.instance, data.epoch + 1, who, request)
+    selected = [port for port in devices["ports"] if port["saved"]]
+    check(len(selected) == 1 and current.generation == devices["generation"], "serialReview", 409)
+    # The proposal uses the same data shape as a completed one-shot survey.
+    # Retire all permits before returning it, including the selected identifier.
+    ticket = selected[0]["ticket"]
+    machine.diagnostics.consume(ticket, who.key, machine.epoch, survey=True)
+    return {
+        "epoch": machine.epoch,
+        "report": report,
+        "inventory": devices,
+        "ticket": ticket,
+    }
+
+
 @router.post("/survey")
 async def survey(data: Survey, who: Administrator, request: Request):
     """Measure without selecting a profile, opening a session or creating a local review."""
@@ -504,6 +584,10 @@ async def survey(data: Survey, who: Administrator, request: Request):
     svc.db.audit(who.id, event, target)
     if data.statusOnly:
         return status_reply(found)
+    return survey_result(found)
+
+
+def survey_result(found: dict[str, Any]) -> dict[str, Any]:
     settings = found["settings"]
     named = found.get("named", {})
     issue = None

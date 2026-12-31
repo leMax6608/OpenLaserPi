@@ -23,11 +23,13 @@ export function MachineState() {
         !m.usb.uncertain &&
         t('usbConnectedLabel') + ' · '}
       {t(
-        online && m.observation
-          ? 'watchShort'
-          : online && m.inspection && state === 'disconnected'
-            ? 'controllerReading'
-            : state,
+        online && m.monitor && state === 'alarm'
+          ? 'usbMonitorAlarm'
+          : online && m.observation
+            ? 'watchShort'
+            : online && m.inspection && state === 'disconnected'
+              ? 'controllerReading'
+              : state,
       )}
     </span>
   )

@@ -32,7 +32,9 @@ export const machineMode = (m: Machine) =>
   m.simulation
     ? 'simulation'
     : m.usb?.enabled && m.profile.protocol === 'grbl'
-      ? 'usbMode'
+      ? m.usb.active
+        ? 'usbMode'
+        : 'profileSerial'
       : 'diagnostics'
 export const readyForWork = (m: Machine) =>
   m.connected &&

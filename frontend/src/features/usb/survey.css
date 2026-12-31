@@ -261,3 +261,16 @@ dialog .stack.survey-content {
   font-weight: 550;
   white-space: nowrap;
 }
+
+.enroll-machine summary {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.enroll-key select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.enroll-review .survey-content {
+  gap: 12px;
+}

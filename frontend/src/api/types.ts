@@ -133,6 +133,21 @@ export interface UsbStatus {
   feedLimit: number | null
 }
 export interface Machine {
+  monitor?: {
+    id: string
+    stopping: boolean
+    samples: number
+    age?: number
+    state?: 'Idle' | 'Alarm'
+    checks?: ('bluetooth' | 'radio' | 'pwm' | 'homing' | 'settings')[]
+    units?: 'mm' | 'in'
+    firmware?: string
+    machine?: number[]
+    work?: number[] | null
+    feed?: number
+    spindle?: number
+  }
+  monitorError?: { code: string; usb?: unknown }
   completedFrame?: string | null
   profileBuiltin?: boolean
   profileDigest: string

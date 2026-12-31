@@ -1,12 +1,14 @@
 import { Cable, PlugZap, RefreshCw, SlidersHorizontal, Unplug } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
-import { api, post } from '../../api/http'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { api, ApiError, post } from '../../api/http'
 import { useApp } from '../../components/context'
 import { Button, Field, IconButton, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
 import { canRevise } from '../machine/profileActions'
 import { useReviewWindow } from '../useReviewWindow'
 import { type SetupInfo, useUsbSetup } from './useUsbSetup'
+import { savedDevice } from './savedDevice'
+import { ReadIssue } from './ReadIssue'
 import './connection.css'
 
 export function portIssue(config: SetupInfo) {
@@ -42,7 +44,10 @@ export function PortSummary({ config }: { config: SetupInfo }) {
         <strong>{t(issue ?? 'usbPathFound')}</strong>
         {profile.port && (
           <small>
-            {profile.port} · {profile.baud} {t('usbBaudUnit')}
+            <span>{profile.port}</span> ·{' '}
+            <span className="usb-speed">
+              {profile.baud} {t('usbBaudUnit')}
+            </span>
           </small>
         )}
       </div>
@@ -134,13 +139,35 @@ export function PortRepair({ config, reload }: { config: SetupInfo; reload: () =
   )
 }
 
-// An explicit on-site acknowledgment opens only the reviewed installation.
-// Control intents (including homing) require their own local authorization.
-export function UsbStart({ config, reload }: { config: SetupInfo; reload: () => void }) {
+function MonitorIssue({ code, usb }: { code: string; usb?: unknown }) {
+  const { t } = useLang()
+  const [issue] = useState(() => new ApiError(code, 409, undefined, usb))
+  return (
+    <div>
+      <strong>{t('usbMonitorEnded')}</strong>
+      <ReadIssue error={issue} />
+    </div>
+  )
+}
+
+// The action is fixed before the click. Failure never retries, changes
+// connection mode, or chooses a different device.
+export function UsbStart({
+  config,
+  reload,
+  monitor = false,
+  children,
+}: {
+  config: SetupInfo
+  reload: () => void
+  monitor?: boolean
+  children?: ReactNode
+}) {
   const {
     status: { machine: m, instance },
     action,
     online,
+    admin,
     canOperate,
   } = useApp()
   const { t } = useLang()
@@ -157,45 +184,57 @@ export function UsbStart({ config, reload }: { config: SetupInfo; reload: () => 
     !m.usb?.active &&
     m.state === 'disconnected' &&
     !portIssue(config) &&
-    config.stage &&
-    !config.issue &&
     config.instance === instance &&
     config.profileId === m.profileId &&
     config.epoch === m.epoch &&
-    config.installation &&
-    /^[a-f0-9]{64}$/.test(config.installation)
-  async function confirmAndConnect(confirmation: string) {
+    (monitor
+      ? admin && !config.stage && !!config.generation
+      : !!config.stage &&
+        !config.issue &&
+        !!config.installation &&
+        /^[a-f0-9]{64}$/.test(config.installation))
+  async function connect(confirmation: string) {
     const confirmed = confirmation === 'present-and-isolated'
     const current = review()
     if (!confirmed || !ready || pending.current || !current()) return
     pending.current = true
     working(true)
-    const opened = await action(() =>
-      post('/machine/usb/open', {
-        instance,
-        epoch: m.epoch,
-        installation: config.installation,
-        present: confirmed,
-        isolated: confirmed,
-      }),
-    )
+    const stamp = { instance, epoch: m.epoch }
+    const consent = { ...stamp, present: confirmed, isolated: confirmed }
+    const opened = await action(async () => {
+      if (!monitor)
+        return post('/machine/usb/open', { ...consent, installation: config.installation })
+      const signal = AbortSignal.any([current.signal, AbortSignal.timeout(10000)])
+      const { ticket } = await savedDevice(stamp, config.generation, signal)
+      if (!current() || signal.aborted) return
+      return post('/machine/usb/monitor', { ...consent, ticket })
+    })
     if (!opened && current()) reload()
     pending.current = false
     working(false)
   }
   return (
     <div className="usb-start">
-      <p id={label}>{t('usbConnectConsent')}</p>
-      <Button
-        variant="primary"
-        aria-describedby={label}
-        disabled={!ready || busy}
-        value="present-and-isolated"
-        onClick={(event) => void confirmAndConnect(event.currentTarget.value)}
-      >
-        <PlugZap aria-hidden />
-        {t(busy ? 'connecting' : 'usbConfirmConnect')}
-      </Button>
+      {m.monitorError && <MonitorIssue key={m.epoch} {...m.monitorError} />}
+      <div id={label} className="usb-start-message">
+        <strong>
+          {t(monitor ? 'usbReadMode' : config.stage === 'motion' ? 'usbMotion' : 'usbLaser')}
+        </strong>
+        <small>{t(monitor ? 'usbMonitorConsent' : 'usbConnectConsent')}</small>
+      </div>
+      <div className="row">
+        <Button
+          variant="primary"
+          aria-describedby={label}
+          disabled={!ready || busy}
+          value="present-and-isolated"
+          onClick={(event) => void connect(event.currentTarget.value)}
+        >
+          <PlugZap aria-hidden />
+          {t(busy ? 'connecting' : 'connect')}
+        </Button>
+        {children}
+      </div>
     </div>
   )
 }
@@ -253,10 +292,9 @@ export function UsbOverview() {
           ) : editable && config.alternatives && issue === 'usbPathMissing' ? (
             <PortRepair key={config.generation} config={config} reload={reload} />
           ) : config.stage && !issue && !config.issue ? (
-            <>
-              <strong>{t(config.stage === 'motion' ? 'usbMotion' : 'usbLaser')}</strong>
-              <UsbStart config={config} reload={reload} />
-            </>
+            <UsbStart config={config} reload={reload} />
+          ) : admin && config.custom && !config.stage && !issue && config.generation ? (
+            <UsbStart config={config} reload={reload} monitor />
           ) : (
             <>
               <p>{t(nextStep(config, admin, incomplete))}</p>
@@ -269,5 +307,36 @@ export function UsbOverview() {
         </>
       )}
     </div>
+  )
+}
+
+export function UsbDisconnect() {
+  const {
+    status: { machine: m, instance },
+    online,
+    canOperate,
+    action,
+  } = useApp()
+  const { t } = useLang()
+  const [busy, working] = useState(false)
+  if (!canOperate || !m.usb?.active) return null
+  const idle =
+    online &&
+    m.connected &&
+    !m.job &&
+    !m.air &&
+    !m.usb.uncertain &&
+    (m.state === 'idle' || m.state === 'unreferenced')
+  async function disconnect() {
+    if (!idle || busy) return
+    working(true)
+    await action(() => post('/machine/usb/close', { instance, epoch: m.epoch }))
+    working(false)
+  }
+  return (
+    <Button disabled={!idle || busy} onClick={() => void disconnect()}>
+      <Unplug />
+      {t('disconnect')}
+    </Button>
   )
 }

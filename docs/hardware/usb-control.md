@@ -7,17 +7,23 @@
 > [!WARNING]
 > No physical machine has been qualified. A power switch alone cannot establish emergency stop or interlock behavior. Keep the system in simulation until a qualified local person has approved the independent protections and procedures for this exact installation.
 
-## Connecting after local setup
+## Connecting a saved laser
 
 **Dashboard** and **Machine** show whether the Pi detects the saved USB adapter. No port opens when a device appears. If it is missing, verify the cable and socket. If the device changed, review the binding locally. The app will not substitute a different device.
 
 If a saved port is missing, the administrator can choose **Search for USB ports** or wait for the list to refresh. Check the adapter at the machine. To correct a saved path, choose **Choose another port → Save port**. This creates a profile revision with only the port changed. A cable swap during review discards the selection when detected. No new controller is selected automatically and the previous local authorization does not transfer.
 
-For a previously reviewed installation, check the selected controller and physically isolate the motors and laser from power. Choose **Confirm and connect** only when you are at the machine and these conditions hold. Opening USB can reset a controller. The server verifies the installation and controller before reporting a connection. Switching to Dashboard preserves this session. A connected controller may still require an explicit reference operation. Reopening the browser never initiates a connection.
+Check the selected device and mode. Only choose **Connect** when present at the machine with the motors and laser independently isolated from power. Opening USB can reset a controller. The app remembers the port and baud rate. It does not retain consent or reopen a device on its own.
 
-New setups require a separate confirmation after the Pi accepts the installation. The setup dialog refreshes the list while waiting for a keyboard. It never selects a keyboard for you. Select only independently wired inputs that you have actually verified. A profile flag cannot establish feedback or authorize a command.
+| Mode shown before connecting | What to expect |
+| --- | --- |
+| Read only | An administrator can connect using just the saved GRBL port. No GPIO, keyboard, firmware entry or measured coordinates are needed. Keep both energy sources isolated. The controller position has an unverified origin. |
+| Motion only | A matching local installation is required. The server verifies the device and controller. Establish a reference separately before positioning. Laser output is blocked. |
+| Motion and laser output | The installation also needs the reviewed emission stage. Connecting never starts a job or authorizes laser output. |
 
-Without a matching installation, **Check status** only performs a temporary read. Leaving the view cancels it. It cannot authorize control. See [controller diagnostics](controllers.md).
+**Controller details** shows the settings read when the connection opened. A read-only session can close and reuse this report for a profile review. Saving still requires explicit confirmation. Existing jobs keep their original profile. To run a short check instead, use **Machine → USB diagnostics → Check status**. Only this temporary observation ends on navigation or after 30 seconds.
+
+Switching pages and refreshing a browser preserve a live server session while the login is valid. **Disconnect** releases the port. A missing or stale report cannot show a current position. If the connection ends unexpectedly, inspect the machine locally. See [controller diagnostics](controllers.md).
 
 ## Install on the Pi
 
@@ -50,13 +56,13 @@ Follow the [physical validation checklist](validation.md) with a qualified local
 
 ### If a keyboard is missing
 
-The setup form displays the range calculated from the measured corner and profile size. Compare both ends of each axis to the machine. Connect a dedicated keyboard to the Pi and choose **Refresh USB keyboards** in the form. It lists local inputs without sending a serial command. The measured corner stays in the dialog. Select the device and review the physical checks again. Changes to the active configuration require reopening the form.
+The setup form displays the range calculated from the measured corner and profile size. Compare both ends of each axis to the machine. Use **Local confirmation** to choose a dedicated keyboard connected to the Pi and choose **Refresh USB keyboards** in the form. It lists local inputs without sending a serial command. The measured corner stays in the dialog. Select the device and review the physical checks again. Changes to the active configuration require reopening the form.
 
 ## Qualify motion with emission physically disabled
 
-Select **Motion only** and **Read and prepare local review**. Within 15 minutes a local administrator must review the exact command, device and configuration on the Pi. Decline any discrepancy. The server cannot install its own authorization. Opening USB after enrollment performs fresh checks. Boot, discovery and reconnect never schedule motion.
+Select **Motion only** and **Check setup**. Within 15 minutes a local administrator must review the exact command, device and configuration on the Pi. Decline any discrepancy. The server cannot install its own authorization. Opening USB after enrollment performs fresh checks. Boot, discovery and reconnect never schedule motion.
 
-Leave the review page open. **Copy command** selects the text if direct copying is unavailable. The page checks for the exact local installation. It also offers a manual refresh. A matching installation displays a new connection dialog with an unchecked isolation confirmation. Nothing has connected yet. Verify the profile, stage, isolation and actual hardware again before opening a link.
+Leave the review page open. **Copy command** selects the text if direct copying is unavailable. The page checks for the exact local installation. It also offers a manual refresh. A matching installation returns to the **Connect** button with its reviewed mode. Nothing has connected yet. Verify the profile, stage, isolation and actual hardware again before opening a link.
 
 An authorized motion test requires a separate on-site procedure with the emission source independently isolated throughout. Check the reference, directions, actual travel, fixture clearances, work zero and output-off frame. For each action inspect the request, press and release F8 on the designated keyboard or use the verified local button, then confirm the reviewed action in the session that opened the connection. A local press expires after 15 seconds and cannot initiate movement on its own.
 

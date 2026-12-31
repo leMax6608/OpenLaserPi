@@ -1,4 +1,5 @@
-import { UsbOverview } from '../features/usb/UsbStart'
+import { useMonitor } from '../features/usb/Monitor'
+import { UsbDisconnect, UsbOverview } from '../features/usb/UsbStart'
 import { canRevise } from '../features/machine/profileActions'
 import { Customize } from '../features/DashboardLayout'
 import type { Layout } from '../features/DashboardLayout'
@@ -180,6 +181,7 @@ export function Bed() {
   )
 }
 function LiveBed() {
+  const monitor = useMonitor()
   const {
     status: { machine: m },
   } = useApp()
@@ -200,6 +202,7 @@ function LiveBed() {
     }
   }, [key])
   if (m.usb?.enabled && !m.simulation && m.profile.protocol === 'grbl' && !m.fault && !key) {
+    if (monitor) return monitor
     if (canOperate && !m.usb.active && m.state === 'disconnected') return <UsbOverview />
     if (m.usb.active && !m.position)
       return (
@@ -253,7 +256,7 @@ export default function Dashboard() {
     m.usb?.enabled &&
     !m.usb.active &&
     !m.fault &&
-    m.state === 'disconnected'
+    (m.state === 'disconnected' || !!m.monitor)
   function open(files: File[]) {
     if (!accepts || busy) return
     const first = files[0]
@@ -300,10 +303,14 @@ export default function Dashboard() {
             ? m.profile.width + ' × ' + m.profile.height + ' mm'
             : t('unknown')}
         </small>
-        <Button variant="ghost" onClick={quickLaser ? chooseLaser : () => navigate('machine')}>
-          {t(quickLaser ? (m.simulation ? 'chooseLaser' : 'profileRevise') : 'control')}
-          <ArrowUpRight />
-        </Button>
+        {m.usb?.active && !m.job ? (
+          <UsbDisconnect />
+        ) : m.monitor ? null : (
+          <Button variant="ghost" onClick={quickLaser ? chooseLaser : () => navigate('machine')}>
+            {t(quickLaser ? (m.simulation ? 'chooseLaser' : 'profileRevise') : 'control')}
+            <ArrowUpRight />
+          </Button>
+        )}
       </div>
     </Panel>
   )
@@ -312,7 +319,7 @@ export default function Dashboard() {
       <Header
         title={t('dashboard')}
         subtitle={
-          awaitingUsb && !m.inspection
+          !!m.monitor || (awaitingUsb && !m.inspection)
             ? undefined
             : t(
                 m.simulation

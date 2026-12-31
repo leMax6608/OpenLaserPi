@@ -75,6 +75,7 @@ backend/openlaserpi/jobs/source.py
 backend/openlaserpi/machine/__init__.py
 backend/openlaserpi/machine/diagnostics.py
 backend/openlaserpi/machine/direct.py
+backend/openlaserpi/machine/monitor.py
 backend/openlaserpi/machine/operations.py
 backend/openlaserpi/machine/owner.py
 backend/openlaserpi/machine/travel.py
@@ -236,6 +237,7 @@ docs/screenshots/studio.png
 docs/screenshots/target-copy-de.png
 docs/screenshots/travel-de.png
 docs/screenshots/usb-fault-de.png
+docs/screenshots/usb-monitor-de.png
 docs/screenshots/usb-review.png
 docs/screenshots/usb-settings-de.png
 docs/screenshots/usb-survey-de.png

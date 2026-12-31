@@ -8,6 +8,7 @@ type Input = (
     | 'approve'
     | 'settings-conflict'
     | 'radio-conflict'
+    | 'locked-controller'
     | 'hide-port'
     | 'show-port'
     | 'approve-bad-query'

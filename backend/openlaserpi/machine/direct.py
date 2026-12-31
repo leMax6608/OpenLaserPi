@@ -105,6 +105,7 @@ class Direct:
             # A crash after this commit is an unresolved physical session.
             m.db.set("usbActive", {"profile": m.key, "revision": m.revision})
         m.diagnostics.reviews.clear()
+        m.diagnostics.monitor_error = None
         m.state = State.CONNECTING
         m.epoch += 1
         self.owner, self.record, self.box = who.key, record, box
