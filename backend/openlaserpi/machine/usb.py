@@ -109,6 +109,7 @@ class Mailbox:
         self.incident: Incident | None = None
         self.readback: dict[str, Any] | None = None
         self.setting_issues: dict[str, list[int]] | None = None
+        self.controller_check: esp32.Rejection | None = None
         self.trace: Trace | None = None
 
 
@@ -121,6 +122,7 @@ class Controller:
         self.wire = Channel(rig.link, self.pulse, self.observe)
         self.wire.before_line = self.before_line
         self.failed_query: Readback | None = None
+        self.rejected: Evidence | None = None
         self.box.trace = self.wire.trace
         self.phase = "opening"
         self.last: Report | None = None
@@ -354,9 +356,16 @@ class Controller:
         finally:
             self.wire.readback = None
 
+    def _resolve(self, snapshot: Evidence) -> Resolution:
+        try:
+            return snapshot.resolution(self.record, self.profile)
+        except Problem:
+            self.rejected = snapshot
+            raise
+
     def open(self, settle: float) -> None:
         snapshot = self.identify(settle)
-        self.resolution = snapshot.resolution(self.record, self.profile)
+        self.resolution = self._resolve(snapshot)
         self.origin = snapshot.origin
         self.reference = stationary(snapshot.report, alarm=self.wire.lock_notice)
         self.expected_home = snapshot.expected_home(self.reference)
@@ -369,8 +378,7 @@ class Controller:
         self.rig.unchanged(force=True)
         snapshot = self.identify(settle=0, air=self.air)
         check(
-            snapshot.resolution(self.record, self.profile) == self.resolution
-            and snapshot.origin == self.origin,
+            self._resolve(snapshot) == self.resolution and snapshot.origin == self.origin,
             "commissionChanged",
             409,
         )
@@ -530,6 +538,11 @@ def serve(
     except Problem as exc:
         box.failure = exc.code
         controller.wire.stop()
+        # Do not delay the stop or reuse a previous successful report.
+        if rejected := controller.rejected:
+            box.controller_check = esp32.rejection(
+                exc.code, rejected.firmware, rejected.settings, rejected.named
+            )
         if isinstance(exc, SettingProblem):
             box.setting_issues = exc.failures
         if controller.failed_query:

@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import type { Profile } from '../src/api/types'
 import {
   connectionOnly,
+  localInputHint,
+  radioStatus,
   canCompleteFromRead,
   labelFor,
   draftProfile,
@@ -25,11 +27,32 @@ const point: Measurements = {
   height: '385',
   axes: true,
   limits: true,
-  feedback: false,
+  localEnable: false,
+  emergencyStop: false,
+  door: false,
   air: false,
 }
 
 describe('guided GRBL profile', () => {
+  it.each(['door', 'localEnable', 'emergencyStop'] as const)(
+    'records %s independently',
+    (field) => {
+      const { profile } = draftProfile(
+        reading,
+        labelFor(original, frame),
+        { ...point, [field]: true },
+        '/dev/test',
+        115200,
+        frame,
+      )
+      expect(profile.capabilities).toMatchObject({
+        door: false,
+        emergencyStop: false,
+        localEnable: false,
+        [field]: true,
+      })
+    },
+  )
   it('uses the controller scale, selected label and independent measurements', () => {
     const label = labelFor(original, frame)
     const result = draftProfile(reading, label, point, '/dev/test', 115200, frame)
@@ -210,4 +233,22 @@ it('saves only the USB link when the device is readable but control is blocked',
   expect(
     connectionOnly(profile, { ...report, issue: 'usbSettings' }, '/dev/test', 115200),
   ).toBeUndefined()
+})
+
+it('distinguishes a stored Bluetooth mode from a live radio report', () => {
+  const bt = { 'Radio/Mode': 'BT' }
+  expect(radioStatus(bt)).toBe('surveyRadioUnknown')
+  expect(radioStatus({ ...bt, 'Radio/State': 'OFF' })).toBe('surveyRadioOff')
+  expect(radioStatus({ ...bt, 'Radio/State': 'ON' })).toBe('surveyRadioOn')
+  expect(radioStatus({ ...bt, 'Radio/State': 'off' })).toBe('surveyRadioUnknown')
+})
+it('only suggests the keyboard route with homing and switches', () => {
+  const inputs = { homing: true, limits: true } as Profile['capabilities']
+  expect(localInputHint(inputs, 0)).toBe('usbDedicatedKey')
+  expect(localInputHint(inputs, 1)).toBeUndefined()
+  const declared = { ...inputs, door: true, emergencyStop: true, localEnable: true }
+  expect(localInputHint(declared, 0)).toBe('usbCheckReportedInputs')
+  expect(localInputHint(declared, 1)).toBeUndefined()
+  expect(localInputHint({ ...inputs, homing: false }, 1)).toBe('usbPinFeedback')
+  expect(localInputHint({ ...inputs, limits: false }, 1)).toBe('usbVerifyLimits')
 })

@@ -24,7 +24,6 @@
   "surveyVerifyHome": "Ich habe die XY-Schalter geprüft und bestätigt, dass die Referenzfahrt nur diese beiden Achsen nutzt.",
   "surveyVerifyLimits": "Ich habe die montierten Endschalter geprüft.",
   "surveyAir": "Ich habe die Luftzufuhr über M8/M9 an diesem Controller geprüft.",
-  "surveyFeedback": "Der Pi erhält unabhängige Rückmeldungen von Schutzkontakt, Not-Aus und lokaler Freigabe über GPIO.",
   "surveyNoHome": "Die Referenzfahrt ist aus. Der Netzschalter kann keine Position bestätigen. Für die direkte Steuerung benötigt diese Konfiguration einen separat erfassten XY-Anschlag.",
   "surveySave": "Als Kopie speichern",
   "surveyNext": "Die Kopie wird ausgewählt. USB bleibt getrennt und die Firmware unverändert.",

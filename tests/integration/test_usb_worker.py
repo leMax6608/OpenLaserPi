@@ -473,7 +473,10 @@ def test_esp32_model_checks_named_settings_and_positive_bed_before_motion(end):
     ],
 )
 def test_esp32_never_trusts_a_matching_digest_alone(name, value, code):
-    with compatibility({name: value}) as s:
+    changes = {name: value}
+    if name == "Radio/Mode" and value == "BT":
+        changes["Radio/State"] = "ON"
+    with compatibility(changes) as s:
         s.fault(code, stop=False)
         assert not any(line.startswith(("G", "M", "$H", "$X")) for line in s.peer.events)
 
@@ -651,3 +654,51 @@ def test_long_comment_only_gaps_continue_servicing_status_and_allow_abort(monkey
         s.box.abort.set()
         s.fault("abortRequested")
         assert "G1X3Y3F600S0" not in s.peer.events
+
+
+def test_bluetooth_requires_a_fresh_off_reply_before_each_action():
+    with compatibility({"Radio/Mode": "BT", "Radio/State": "OFF"}) as s:
+        s.await_state(lambda v: v.phase == "reference")
+        assert s.peer.events.count("[Radio/State]") == 1
+        s.peer.overrides["[Radio/State]"] = ["ON", "ok"]
+        s.box.commands.put_nowait(manual("home", s.confirm(), None))
+        s.fault("commissionChanged")
+        assert s.peer.events.count("[Radio/State]") == 2
+        report = s.box.controller_check
+        assert report and report["named"]["Radio/State"] == "ON"
+        assert set(report["settings"]) == {30, 31, 32}
+        assert "X/Home/Mpos" not in report["named"] and "Air" not in report["named"]
+        assert not any("=" in x or x.startswith(("G", "M", "$H")) for x in s.peer.events)
+
+
+@pytest.mark.parametrize(
+    ("reply", "code"),
+    [
+        (["ok"], "espReport"),
+        (["OFF", "ON", "ok"], "badFrame"),
+        (["off", "ok"], "espReport"),
+        (["$Radio/State=OFF", "ok"], "espReport"),
+    ],
+)
+def test_bluetooth_rejects_ambiguous_radio_state(reply, code):
+    with compatibility(
+        {"Radio/Mode": "BT"}, prepare=lambda p: p.overrides.update({"[Radio/State]": reply})
+    ) as s:
+        s.fault(code, stop=False)
+        assert not any("=" in x or x.startswith(("G", "M", "$H")) for x in s.peer.events)
+
+
+def test_bluetooth_off_does_not_override_power_checks():
+    with compatibility({"Radio/Mode": "BT", "Radio/State": "OFF", "Spindle/PWM/Invert": "On"}) as s:
+        s.fault("espScale", stop=False)
+        assert "$H" not in s.peer.events
+
+
+def test_verified_bluetooth_off_allows_supervised_motion_on_the_virtual_controller():
+    with compatibility({"Radio/Mode": "BT", "Radio/State": "OFF"}) as s:
+        s.await_state(lambda v: v.phase == "reference")
+        assert "$H" not in s.peer.events
+        assert s.perform("home").phase == "idle"
+        assert s.peer.events.count("[Radio/State]") == 2
+        assert s.peer.events.count("$H") == 1
+        assert not any("=" in x for x in s.peer.events)

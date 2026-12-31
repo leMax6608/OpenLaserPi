@@ -97,5 +97,6 @@
   "usbSelectionHint": "Befehl markiert. Wähle „Kopieren“ oder drücke Strg+C bzw. ⌘C.",
   "usbReadList": "Welche Abfragen werden gesendet?",
   "usbOpenFailed": "USB-Verbindung fehlgeschlagen",
-  "usbOpenRecovery": "Trenne die Maschine physisch von der Energieversorgung und kläre die Ursache vor Ort. Beim Quittieren bleibt die Verbindung geschlossen. Prüfe vor dem Lasereinsatz erneut die Bewegungsfreigabe und fahre den Rahmen bei getrennter Laserquelle ab."
+  "usbOpenRecovery": "Trenne die Maschine physisch von der Energieversorgung und kläre die Ursache vor Ort. Beim Quittieren bleibt die Verbindung geschlossen. Prüfe vor dem Lasereinsatz erneut die Bewegungsfreigabe und fahre den Rahmen bei getrennter Laserquelle ab.",
+  "usbTimeoutCause": "Der Controller hat nicht rechtzeitig geantwortet."
 }

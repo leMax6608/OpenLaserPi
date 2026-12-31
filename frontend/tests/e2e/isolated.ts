@@ -7,6 +7,9 @@ type Input = (
   signal:
     | 'approve'
     | 'settings-conflict'
+    | 'radio-conflict'
+    | 'hide-port'
+    | 'show-port'
     | 'approve-bad-query'
     | 'confirm'
     | 'release'

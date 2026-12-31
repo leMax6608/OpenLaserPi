@@ -4,7 +4,7 @@ import { RefreshCw } from 'lucide-react'
 import { api, ApiError } from '../../api/http'
 import { Button, KeyValue, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
-import type { SetupInfo } from './Enrollment'
+import type { SetupInfo } from './useUsbSetup'
 
 type Installed = { installation: string | null }
 

@@ -271,6 +271,7 @@ export function EditProfile({
               .join(' · ')}
           </small>
         </summary>
+        <small>{t('usbHardwareFeedbackHint')}</small>
         <div className="form-grid">
           {equipment.map((k) => (
             <label key={k} className="check">

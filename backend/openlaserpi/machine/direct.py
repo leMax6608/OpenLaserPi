@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
 from openlaserpi.authentication.service import Principal
+from openlaserpi.controllers import esp32
 from openlaserpi.core import Problem, check, uid
 from openlaserpi.gcode.model import Context
 from openlaserpi.machine import usb
@@ -61,6 +62,7 @@ class Direct:
         self.incident: usb.Incident | None = None
         self.readback: dict[str, Any] | None = None
         self.setting_issues: dict[str, list[int]] | None = None
+        self.controller_check: esp32.Rejection | None = None
         self.previous_trace: Trace | None = None
         self.checkpoint = lambda: None
 
@@ -110,6 +112,7 @@ class Direct:
         self.incident = None
         self.readback = None
         self.setting_issues = None
+        self.controller_check = None
         self.previous_trace = None
         self.expires = expiration
         self.target = self.generation = 0
@@ -157,6 +160,7 @@ class Direct:
         self.incident = None
         self.readback = None
         self.setting_issues = None
+        self.controller_check = None
         self.previous_trace = None
         m.state = State.DISCONNECTED
         m.fault = None
@@ -502,6 +506,9 @@ class Direct:
         self.setting_issues = (
             self.box.setting_issues if error and self.box and self.box.failure == error else None
         )
+        self.controller_check = (
+            self.box.controller_check if error and self.box and self.box.failure == error else None
+        )
         self.previous_trace = self.box.trace if error and self.box else None
         if m.run and self.incident:
             # Final counts can be newer than the last rate-limited live snapshot.
@@ -587,6 +594,7 @@ class Direct:
                 "incident": asdict(self.incident) if self.incident and m.fault else None,
                 "readback": self.readback if viewer and m.fault else None,
                 "settingIssues": self.setting_issues if viewer and m.fault else None,
+                "controllerCheck": self.controller_check if viewer and m.fault else None,
                 "sessionSeconds": max(0, self.expires - int(time.time())) if owned else None,
                 "sampleMs": max(0, int((time.monotonic() - view.captured) * 1000))
                 if view and fresh

@@ -71,6 +71,7 @@ test('Supervised USB via a private PTY, two enrollment stages and a confirmed jo
     await button('Home axes').click()
     await confirm('Establish reference')
     await expect.poll(async () => (await machine()).state).toBe('idle')
+    await expect(page.locator('.top .state')).toHaveText('USB connected · Idle')
     await expect(button('X+')).toBeEnabled()
   }
   const confirm = async (name: string) => {
@@ -94,6 +95,27 @@ test('Supervised USB via a private PTY, two enrollment stages and a confirmed jo
     await expect(modal).toHaveCount(0)
   }
   await enroll(false)
+  await button('Disconnect').click()
+  const reconnect = button('Confirm and connect')
+  await expect(reconnect).toHaveAccessibleDescription(/physically isolated the motors and laser/)
+  await expect(reconnect).toBeEnabled()
+  await page.goto('/#/dashboard')
+  await expect(reconnect).toBeEnabled()
+  expect((await machine()).connected).toBe(false)
+  await shot(page, 'commissioned-dashboard')
+  await scan(page)
+  const opening = page.waitForResponse((r) => r.url().endsWith('/machine/usb/open'))
+  await reconnect.click()
+  expect((await opening).ok()).toBe(true)
+  await expect.poll(async () => (await machine()).state).toBe('unreferenced')
+  await page.goto('/#/dashboard')
+  await expect(page.getByText('USB connected · Reference required').first()).toBeVisible()
+  expect((await machine()).connected).toBe(true)
+  await page.goto('/#/machine')
+  await button('Home axes').click()
+  await confirm('Establish reference')
+  await expect.poll(async () => (await machine()).state).toBe('idle')
+  await expect(button('X+')).toBeEnabled()
   await button('Controller readings').click()
   const filter = modal.getByRole('searchbox')
   await expect(modal.getByText('1.1h.20190825')).toBeVisible()
@@ -1288,7 +1310,8 @@ test('One click opens a status session without enrollment or motion', async ({ p
     if (req.method() === 'POST' && req.url().includes('/machine/'))
       requests.push(new URL(req.url()).pathname)
   })
-  const connect = page.getByRole('button', { name: 'Verbinden', exact: true })
+  await expect(page.getByRole('button', { name: 'Verbinden', exact: true })).toHaveCount(0)
+  const connect = page.getByRole('button', { name: 'Status prüfen', exact: true })
   await expect(connect).toBeEnabled()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(requests).toEqual([])
@@ -1301,4 +1324,232 @@ test('One click opens a status session without enrollment or motion', async ({ p
   await page.getByRole('button', { name: 'Beobachtung beenden' }).click()
   await expect(page.getByText('Statusabfrage beendet. USB getrennt.')).toBeVisible()
   await expect(connect).toBeEnabled()
+})
+
+test('Dashboard detects a missing USB port and hotplug never starts a connection', async ({
+  page,
+  rig,
+}) => {
+  const writes: string[] = []
+  page.on('request', (req) => {
+    const path = new URL(req.url()).pathname
+    if (path.startsWith('/api/machine/') && req.method() !== 'GET') writes.push(path)
+  })
+  const machine = await station(page, 'de')
+  await expect(page.getByText('USB-Adapter erkannt')).toBeVisible()
+  rig.signal('hide-port')
+  await page.goto('/#/dashboard')
+  await expect(page.getByText('Gespeicherter USB-Anschluss fehlt')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bestätigen und verbinden' })).toHaveCount(0)
+  await shot(page, 'port-missing-dashboard')
+  await scan(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await shot(page, 'port-missing-dashboard-mobile')
+  await page.getByRole('button', { name: 'Anschluss prüfen' }).click()
+  await expect(page.getByText(/Anschluss fehlt/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.goto('/#/machine')
+  await expect(page.getByText('Gespeicherter USB-Anschluss fehlt')).toBeVisible()
+  const enroll = page.getByRole('button', { name: 'USB-Steuerung einrichten' })
+  await expect(enroll).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Status prüfen', exact: true })).toHaveCount(0)
+  await shot(page, 'port-missing-machine-mobile')
+  rig.signal('show-port')
+  await expect(page.getByText('USB-Adapter erkannt')).toBeVisible({ timeout: 11500 })
+  await expect(enroll).toBeEnabled()
+  await shot(page, 'port-found-machine-mobile')
+  await page.setViewportSize({ width: 1300, height: 860 })
+  await shot(page, 'port-found-machine')
+  await scan(page)
+  expect(writes).toEqual([])
+  expect((await machine()).connected).toBe(false)
+})
+
+test('A newly attached local keyboard is listed but never selected or approved', async ({
+  page,
+}) => {
+  await page.route(
+    '**/api/machine/usb/configuration',
+    async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...(await response.json()), keys: [] } })
+    },
+    { times: 1 },
+  )
+  const machine = await station(page, 'de')
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET' && r.url().includes('/machine/')) writes.push(r.url())
+  })
+  await page.getByRole('button', { name: 'USB-Steuerung einrichten' }).click()
+  const modal = page.getByRole('dialog')
+  const device = modal.getByRole('combobox', { name: 'Separate USB-Tastatur', exact: true })
+  await expect(device.locator('option')).toHaveCount(1)
+  await expect(modal.getByText(/Liste aktualisiert sich automatisch/)).toBeVisible()
+  const x = modal.getByLabel('Links unten X (mm)')
+  await x.fill('-90')
+  await modal.getByRole('checkbox').first().check()
+  await expect(device.locator('option')).toHaveCount(2, { timeout: 11000 })
+  await expect(x).toHaveValue('-90')
+  await expect(device).toHaveValue('')
+  await expect(modal.getByRole('checkbox').first()).not.toBeChecked()
+  expect((await machine()).connected).toBe(false)
+  expect(writes).toEqual([])
+})
+
+test('A replacement between reviewing the USB port and clicking cannot initiate a read', async ({
+  page,
+}) => {
+  const machine = await station(page, 'de')
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET' && r.url().includes('/machine/')) writes.push(r.url())
+  })
+  await page.route('**/api/machine/ports?epoch=*', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), generation: 'changed' } })
+  })
+  await page.getByRole('button', { name: 'Status prüfen', exact: true }).click()
+  await expect(page.getByRole('alert').first()).toBeVisible()
+  expect((await machine()).connected).toBe(false)
+  expect(writes).toEqual([])
+})
+
+test('One blocked S30 review reports Bluetooth and both power conflicts without changing settings', async ({
+  page,
+  rig,
+}) => {
+  await surveyS30(page)
+  rig.signal('radio-conflict')
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET' && r.url().includes('/machine/'))
+      writes.push(new URL(r.url()).pathname)
+  })
+  const modal = page.getByRole('dialog')
+  await page.getByRole('button', { name: 'USB-Steuerung einrichten' }).click()
+  await modal.getByLabel('Links unten X (mm)').fill('0')
+  await modal.getByLabel('Links unten Y (mm)').fill('0')
+  await modal.getByRole('combobox', { name: /^Separate USB-Tastatur/ }).selectOption({ index: 1 })
+  for (const box of await modal.getByRole('checkbox').all()) await box.check()
+  await modal.getByRole('button', { name: 'Auslesen und lokale Prüfung vorbereiten' }).click()
+  const check = modal.locator('.controller-findings')
+  await expect(check.getByText(/meldet aktiven Funk/)).toBeVisible()
+  await expect(check.getByText('Spindle/PWM/Frequency = 5000.000')).toBeVisible()
+  await expect(check.getByText('Laser/FullPower = 255')).toBeVisible()
+  await expect(check.getByText('$30 = 1000')).toBeVisible()
+  await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toHaveCount(0)
+  await shot(page, 'radio-check')
+  await page.setViewportSize({ width: 375, height: 812 })
+  const save = check.getByRole('button', { name: 'Controllerbericht speichern' })
+  await save.scrollIntoViewIfNeeded()
+  await shot(page, 'radio-check-mobile')
+  await scan(page)
+  const downloading = page.waitForEvent('download')
+  await save.click()
+  const file = await downloading
+  expect(file.suggestedFilename()).toBe('openlaserpi-controller.json')
+  const exported = JSON.parse(await readFile(await file.path(), 'utf8'))
+  expect(exported).toMatchObject({
+    version: 1,
+    firmware: '1.1h.20220925',
+    settings: { 30: 1000, 31: 0, 32: 1 },
+    named: {
+      'Radio/Mode': 'BT',
+      'Radio/State': 'ON',
+      'Laser/FullPower': '255',
+      'Spindle/PWM/Frequency': '5000.000',
+    },
+  })
+  expect(JSON.stringify(exported)).not.toMatch(
+    /dev|ticket|installation|Home|serial|password|port|position/,
+  )
+  expect(writes).toEqual(['/api/machine/usb/enroll'])
+  const m = (await (await page.request.get('/api/status')).json()).machine
+  expect(m.connected).toBe(false)
+})
+
+test('Check the saved S30 directly without entering a GPIO or keyboard setup', async ({
+  page,
+  rig,
+}) => {
+  await surveyS30(page)
+  rig.signal('radio-conflict')
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET' && r.url().includes('/machine/'))
+      writes.push(new URL(r.url()).pathname)
+  })
+  const check = page.getByRole('button', { name: 'Controller prüfen', exact: true })
+  const modal = page.getByRole('dialog')
+  const state = async () => (await (await page.request.get('/api/status')).json()).machine
+  const before = await state()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(check).toBeEnabled()
+  await shot(page, 'quick-controller-de')
+  await check.click()
+  await expect(modal.getByText('1.1h.20220925')).toBeVisible()
+  await expect(modal.getByText('Laser/FullPower = 255')).toBeVisible()
+  await expect(modal.getByText(/meldet aktiven Funk/)).toBeVisible()
+  await expect(modal.getByRole('checkbox')).toHaveCount(0)
+  await shot(page, 'quick-findings-phone-de')
+  await page.setViewportSize({ width: 1250, height: 910 })
+  await shot(page, 'quick-findings-de')
+  await scan(page)
+  await modal.getByRole('button', { name: 'Profilkopie prüfen' }).click()
+  await expect(modal.getByText('Laser/FullPower = 255')).toBeVisible()
+  await expect(
+    modal.getByRole('button', { name: 'Als Kopie speichern', exact: true }),
+  ).toBeVisible()
+  expect(writes).toEqual(['/api/machine/usb/survey'])
+  await page.keyboard.press('Escape')
+  const current = await state()
+  expect(current.profile).toEqual(before.profile)
+  expect(current.connected).toBe(false)
+  expect(writes).toEqual(['/api/machine/usb/survey'])
+  await page.route('**/api/machine/usb/inventory?*', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), generation: 'changed' } })
+  })
+  await check.click()
+  await expect(page.getByRole('alert').first()).toBeVisible()
+  expect(writes).toEqual(['/api/machine/usb/survey'])
+})
+
+test('A commissioned S30 reports a changed radio and PWM on opening, then clears on explicit recovery', async ({
+  page,
+  rig,
+}) => {
+  await surveyS30(page)
+  const modal = page.getByRole('dialog')
+  const go = async (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const state = async () => (await (await page.request.get('/api/status')).json()).machine
+  await go('USB-Steuerung einrichten')
+  await modal.getByLabel('Links unten X (mm)').fill('0')
+  await modal.getByLabel('Links unten Y (mm)').fill('0')
+  await modal.getByRole('combobox', { name: /^Separate USB-Tastatur/ }).selectOption({ index: 1 })
+  for (const box of await modal.getByRole('checkbox').all()) await box.check()
+  await go('Auslesen und lokale Prüfung vorbereiten')
+  await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toBeVisible()
+  rig.signal('approve')
+  await expect(modal.getByText(/Der Pi hat diese Einrichtung bestätigt/)).toBeVisible({
+    timeout: 15000,
+  })
+  rig.signal('radio-conflict')
+  await modal.getByRole('checkbox').check()
+  await go('Verbinden und Controller auslesen')
+  await expect.poll(async () => (await state()).fault).toBe('commissionChanged')
+  await expect(page.getByText(/meldet aktiven Funk/)).toBeVisible()
+  await expect(page.getByText('Spindle/PWM/Frequency = 5000.000 Hz')).toBeVisible()
+  expect((await state()).connected).toBe(false)
+  const fresh = await state()
+  expect(fresh.usb.controllerCheck.named['Radio/State']).toBe('ON')
+  expect(fresh.usb.controllerCheck.named['X/Home/Mpos']).toBeUndefined()
+  await shot(page, 'commission-changed-de')
+  await go('USB-Störung prüfen')
+  await modal.getByRole('checkbox').check()
+  await go('Trennung bestätigen')
+  await expect.poll(async () => (await state()).fault).toBeFalsy()
+  expect((await state()).usb.controllerCheck).toBeNull()
+  expect((await state()).connected).toBe(false)
 })

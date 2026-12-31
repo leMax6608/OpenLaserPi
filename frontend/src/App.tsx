@@ -4,8 +4,7 @@ import { needsSave, parkDrawing, recoveryPath, type StudioMemory } from './featu
 import type { Intake } from './features/studio/intake'
 import type { Preparation } from './features/preparation'
 import { hasFiles } from './features/openFile'
-import { readback } from './features/usb/readback'
-import { replyCode } from './features/usb/diagnostic'
+import { faultText, replyCode } from './features/usb/diagnostic'
 import { useReviewWindow, type ReviewWindow } from './features/useReviewWindow'
 import { machineMode, plan, cancelPlan, type Review } from './features/usb/review'
 import { useLive } from './hooks/useLive'
@@ -312,7 +311,6 @@ function Shell({
       </main>
     )
   const m = status.machine
-  const failedQuery = m.fault === 'badFrame' ? readback(m.usb?.readback) : undefined
   const currentMachine = (
     <>
       {' '}
@@ -525,10 +523,7 @@ function Shell({
             {online && m.fault && (
               <Notice tone="error" alert>
                 {replyCode(m.usb?.incident) && <b>{replyCode(m.usb?.incident)} · </b>}
-                {failedQuery
-                  ? t('usbReadFailed') + ' · ' + t('usbQuery.' + failedQuery.stage) + '.'
-                  : t('error.' + m.fault)}{' '}
-                {m.usb?.uncertain && <>{t('usbUncertain')} </>}
+                {faultText(m.fault, m.usb, t)}{' '}
                 {!m.simulation && admin && page !== 'machine' && (
                   <Button onClick={() => navigate('machine')}>{t('recover')}</Button>
                 )}

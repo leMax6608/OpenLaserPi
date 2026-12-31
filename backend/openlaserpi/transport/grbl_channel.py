@@ -245,9 +245,9 @@ class Channel:
                 check(self._event(raw).kind == "ack", "espReport", 409)
                 self.trace.finish("ok")
                 return value
-            # A survey can discover that the optional pump setting is absent.
+            # A survey may encounter a firmware without the pump or live radio query.
             # Only a single, complete rejection before any value qualifies.
-            if survey and key == "Air" and raw in (b"error:3\n", b"error:3\r\n"):
+            if survey and key in ("Air", "Radio/State") and raw in (b"error:3\n", b"error:3\r\n"):
                 self.trace.incident("error", 3)
                 self._boundary()
                 return None
@@ -393,6 +393,8 @@ class Channel:
             self.readback.answered_query()
         named: dict[str, str] = {}
         for key in extra:
+            if key == "Radio/State" and named.get("Radio/Mode") != "BT":
+                continue
             if key == "Air" and air_setting == "skip":
                 continue
             if time.monotonic() - self.last_poll >= INTERVAL:

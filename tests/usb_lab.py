@@ -332,5 +332,9 @@ def esp32_peer(peer, fields=None):
         "ok",
     ]
     peer.overrides["M2"] = ["ok"]
+    peer.overrides["[Radio/State]"] = ["ON", "ok"]
     for key, value in {**ESP_NAMED, **(fields or {})}.items():
+        if key == "Radio/State":
+            peer.overrides["[Radio/State]"] = [value, "ok"]
+            continue
         peer.overrides[f"[{key}]"] = [f"${key}={value}", "ok"]

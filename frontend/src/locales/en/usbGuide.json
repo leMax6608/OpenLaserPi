@@ -1,7 +1,7 @@
 {
   "usbChooseKeyboard": "Choose the USB keyboard",
   "usbRescanKeyboard": "Refresh USB keyboards",
-  "usbKeyboardMissing": "Connect a separate USB keyboard to the Pi, then refresh the list.",
+  "usbKeyboardMissing": "Connect a dedicated USB keyboard to the Pi. The list refreshes automatically.",
   "usbKeyNothing": "No keyboard found. Check the connection on the Pi.",
   "usbRefreshNote": "Keyboard list updated. Check the device and select it again.",
   "usbMeasureX": "Check the lower left X coordinate",

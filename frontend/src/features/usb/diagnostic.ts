@@ -1,4 +1,5 @@
-import type { UsbIncident } from '../../api/types'
+import { readback } from './readback'
+import type { UsbIncident, UsbStatus } from '../../api/types'
 import type { Translate } from '../../locales'
 
 export function replyCode(info?: Pick<UsbIncident, 'kind' | 'number'> | null) {
@@ -21,4 +22,16 @@ export function replyMeaning(info: UsbIncident, t: Translate) {
     }
   }
   return t('incidentUnknown')
+}
+
+export function faultText(
+  fault: string,
+  usb: Pick<UsbStatus, 'uncertain' | 'readback'> | undefined | null,
+  t: Translate,
+) {
+  const failed = fault === 'badFrame' ? readback(usb?.readback) : undefined
+  const cause = failed
+    ? t('usbReadFailed') + ' · ' + t('usbQuery.' + failed.stage) + '.'
+    : t(fault === 'timeout' && usb?.uncertain ? 'usbTimeoutCause' : 'error.' + fault)
+  return usb?.uncertain ? cause + ' ' + t('usbUncertain') : cause
 }

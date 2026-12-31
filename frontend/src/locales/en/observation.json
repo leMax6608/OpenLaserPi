@@ -15,8 +15,16 @@
   "watchState": "Reported state",
   "watchEnd": "Observation ended on request.",
   "watchShort": "Reading status",
-  "quickConfirm": "By clicking Connect, I confirm that the laser and motors are physically isolated from power throughout the check. USB can reset the controller.",
+  "quickConfirm": "By choosing Check controller or Check status I confirm on site that the laser and motors are physically isolated from power throughout the check. USB can reset the controller.",
   "usbQuickScope": "Status only · up to 30 seconds",
   "quickEnded": "Status check complete. USB disconnected.",
-  "quickMissing": "Saved port unavailable. Check the USB cable and profile port."
+  "quickMissing": "Saved port unavailable. Check the USB cable and profile port.",
+  "usbCheckStatus": "Check status",
+  "usbControlMissing": "Control awaits local approval. You can read settings or check the status.",
+  "usbConnectedLabel": "USB connected",
+  "controllerProbe": "Check controller",
+  "controllerClosed": "Read complete. The USB port is closed. The profile and controller are unchanged.",
+  "controllerEspScope": "Bluetooth and PWM",
+  "controllerScope": "Settings",
+  "controllerCopy": "Review a profile copy"
 }

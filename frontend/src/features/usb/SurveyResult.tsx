@@ -4,7 +4,7 @@ import { Check, ExternalLink } from 'lucide-react'
 import type { Profile } from '../../api/types'
 import { useApp } from '../../components/context'
 import { useLang } from '../../locales'
-import { Button, Field, KeyValue, Notice } from '../../components/ui'
+import { Button, Field, Notice } from '../../components/ui'
 import {
   draftProfile,
   airAvailable,
@@ -17,7 +17,7 @@ import {
   type Survey,
   type Measurements,
 } from './survey'
-import { SettingIssues } from './SettingIssues'
+import { Findings } from './Findings'
 import { ReviewJump } from './ReviewJump'
 
 const blank: Measurements = {
@@ -25,7 +25,9 @@ const blank: Measurements = {
   height: '',
   axes: false,
   limits: false,
-  feedback: false,
+  localEnable: false,
+  emergencyStop: false,
+  door: false,
   air: false,
 }
 
@@ -43,95 +45,6 @@ function SurveyInput({
       <input {...props} id={id} aria-describedby={help ? id + '-help' : undefined} />
       {help && <small id={id + '-help'}>{help}</small>}
     </div>
-  )
-}
-
-function Findings({ report: r }: { report: Survey }) {
-  const { t, number, decimal } = useLang()
-  const s = r.settings
-  const radio = r.named['Radio/Mode']
-  const mode =
-    radio === 'BT'
-      ? 'Bluetooth'
-      : radio === 'STA'
-        ? t('radioStation')
-        : radio === 'AP'
-          ? t('radioAccessPoint')
-          : null
-  const conflicts = (['espScale', 'espFullPower', 'espHoming'] as const).filter(
-    (key) => r.controlIssues?.[key]?.length,
-  )
-  const pair = (a: number, b: number, separator = ' × ') =>
-    [a, b].map((n) => (Number.isFinite(s[n]) ? decimal(s[n]) : '—')).join(separator)
-  return (
-    <>
-      <div className="survey-values">
-        <KeyValue
-          items={[
-            [t('firmware'), r.firmware],
-            [t('surveyTravel'), pair(130, 131) + ' mm'],
-            [t('surveyHoming'), t(s[22] == null ? 'unknown' : s[22] ? 'on' : 'off')],
-            [t('surveyScale'), pair(31, 30, ' … ')],
-          ]}
-        />
-      </div>
-      <details>
-        <summary>{t('usbSettingsLabel')}</summary>
-        <KeyValue
-          items={[
-            ...(r.named['Laser/FullPower'] !== undefined
-              ? [[t('surveyFullPower'), r.named['Laser/FullPower']] as [string, string]]
-              : []),
-            [t('surveyRates'), pair(110, 111, ' / ') + ' mm/min'],
-            ...(r.home
-              ? [
-                  [t('surveyHome'), r.home.map((n) => number(n, '', 3)).join(' · ') + ' mm'] as [
-                    string,
-                    string,
-                  ],
-                ]
-              : []),
-          ]}
-        />
-        <pre>
-          {Object.entries({ ...s, ...r.named })
-            .map(([k, v]) => '$' + k + '=' + v)
-            .join('\n')}
-        </pre>
-      </details>
-      {(mode || conflicts.length > 0) && (
-        <Notice>
-          <strong>{t('surveyReadOnly')}</strong>
-          {mode && <div>{t('surveyRadioMode', { mode })}</div>}
-          {conflicts.map((key) => (
-            <div key={key}>
-              {t(key === 'espScale' ? 'surveyScaleMismatch' : 'error.' + key)}
-              <div>
-                {r.controlIssues?.[key]?.map((field) => (
-                  <div key={field}>
-                    <code>
-                      {field} = {r.named[field] || '—'}
-                    </code>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </Notice>
-      )}
-      {r.issue ? (
-        <Notice tone="error" alert>
-          {t(
-            r.settingIssues && (r.issue === 'usbSettings' || r.issue === 'reportIncomplete')
-              ? 'usbReviewSettings'
-              : 'error.' + r.issue,
-          )}
-          <SettingIssues issues={r.settingIssues} settings={s} />
-        </Notice>
-      ) : !s[22] ? (
-        <Notice>{t('surveyNoHome')}</Notice>
-      ) : null}
-    </>
   )
 }
 
@@ -383,7 +296,6 @@ export function SurveyResult({
                       ['limits', report.settings[22] ? 'surveyVerifyHome' : 'surveyVerifyLimits'],
                       ['axes', 'surveyVerifyAxes'],
                       ['air', 'surveyAir'],
-                      ['feedback', 'surveyFeedback'],
                     ] as const
                   ).map(([field, text]) => {
                     if (field === 'air' && !airAvailable(report))
@@ -413,6 +325,23 @@ export function SurveyResult({
                       </label>
                     )
                   })}
+                  <details>
+                    <summary>
+                      {t('usbHardwareFeedback')} · {t('optional')}
+                    </summary>
+                    <p>{t('usbHardwareFeedbackHint')}</p>
+                    {(['door', 'emergencyStop', 'localEnable'] as const).map((field) => (
+                      <label key={field} className="check">
+                        <input
+                          type="checkbox"
+                          checked={values[field]}
+                          data-survey={field}
+                          onChange={(e) => set({ ...values, [field]: e.target.checked })}
+                        />
+                        {t(field === 'door' ? 'setupPinDoor' : field)}
+                      </label>
+                    ))}
+                  </details>
                 </section>
               </>
             )}

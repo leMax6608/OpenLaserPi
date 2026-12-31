@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import { ApiError, jsonFile } from '../../api/http'
 import { Button, KeyValue, Notice } from '../../components/ui'
 import { describe, useLang } from '../../locales'
+import { ControllerFindings } from './ControllerFindings'
 import { SettingIssues } from './SettingIssues'
 import { readback } from './readback'
 import { replyCode } from './diagnostic'
@@ -11,6 +12,13 @@ import './usb.css'
 export function ReadIssue({ error }: { error: unknown }) {
   const { t } = useLang()
   const summary = readback(error instanceof ApiError ? error.usb : undefined)
+  if (
+    error instanceof ApiError &&
+    ['espRadio', 'espScale', 'espHoming', 'espFullPower'].includes(error.code) &&
+    error.controllerCheck
+  ) {
+    return <ControllerFindings report={error.controllerCheck} failed />
+  }
   const title =
     summary &&
     error instanceof ApiError &&
@@ -90,6 +98,7 @@ function Report({
           </>
         )}
       </Notice>
+      {focus instanceof ApiError && <ControllerFindings report={focus.controllerCheck} />}
       {summary?.answered && (
         <small className="usb-progress">
           {t('usbAnswered')} · {summary.answered.map((step) => t('usbQuery.' + step)).join(' → ')}

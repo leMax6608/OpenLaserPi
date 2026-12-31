@@ -9,7 +9,7 @@ export type Frame = {
   height: number
   url: string
 }
-export type PortChoice = { path: string; description: string; ticket: string }
+export type PortChoice = { saved?: boolean; path: string; description: string; ticket: string }
 export type SurveyProposal = Pick<
   Profile,
   'name' | 'notes' | 'variant' | 'module' | 'watts' | 'width' | 'height' | 'baud' | 'port'
@@ -29,6 +29,7 @@ export type Survey = {
   position: number[]
   home: number[] | null
   issue: string | null
+  powerTargets?: Record<string, string | number>
   controlIssues?: Partial<Record<'espScale' | 'espFullPower' | 'espHoming', string[]>>
   settingIssues?: unknown
 }
@@ -52,7 +53,9 @@ export interface Measurements {
   axes: boolean
   limits: boolean
   air: boolean
-  feedback: boolean
+  localEnable: boolean
+  emergencyStop: boolean
+  door: boolean
 }
 
 export function labelFor(profile: Profile, frame?: Frame): Label {
@@ -150,9 +153,9 @@ export function draftProfile(
       homing,
       limits: checked.limits,
       rotary: false,
-      localEnable: checked.feedback,
-      door: checked.feedback,
-      emergencyStop: checked.feedback,
+      localEnable: checked.localEnable,
+      door: checked.door,
+      emergencyStop: checked.emergencyStop,
     },
   }
   return { profile, valid, notes, area, error: measured ? error : null, needsLimits }
@@ -195,4 +198,20 @@ export function connectionOnly(profile: Profile, report: Survey, port: string, b
   if (!canCompleteFromRead(profile) || report.issue || !port || !report.firmware) return
   if (profile.port === port && profile.baud === baud && profile.firmware === report.firmware) return
   return { ...profile, port, baud, firmware: report.firmware }
+}
+
+export function localInputHint(c: Profile['capabilities'], keyboards: number) {
+  if (c.door && c.emergencyStop && c.localEnable) {
+    if (c.homing && c.limits && !keyboards) return 'usbCheckReportedInputs'
+    return
+  }
+  if (!c.homing) return 'usbPinFeedback'
+  if (!c.limits) return 'usbVerifyLimits'
+  if (!keyboards) return 'usbDedicatedKey'
+}
+
+export function radioStatus(named: Survey['named']) {
+  if (named['Radio/Mode'] !== 'BT') return
+  const live = named['Radio/State']
+  return live === 'OFF' ? 'surveyRadioOff' : live === 'ON' ? 'surveyRadioOn' : 'surveyRadioUnknown'
 }

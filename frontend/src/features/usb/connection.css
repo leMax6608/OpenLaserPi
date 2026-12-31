@@ -1,0 +1,104 @@
+.overview.awaiting-usb .main-bed {
+  grid-area: auto;
+}
+.usb-overview-start {
+  margin-block: auto;
+  padding: 18px 0;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.usb-overview-line,
+.usb-port-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.usb-overview-line {
+  justify-content: space-between;
+}
+.usb-port-summary > svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+}
+.usb-port-summary > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.usb-start {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.usb-start p,
+.usb-overview-start p {
+  margin: 0;
+  line-height: 1.55;
+  max-width: 65ch;
+}
+.usb-start .btn,
+.usb-overview-start .btn {
+  max-width: 100%;
+  white-space: normal;
+  min-height: 42px;
+}
+.usb-overview-start > .btn {
+  justify-self: start;
+}
+@media (max-width: 540px) {
+  .usb-overview-start {
+    gap: 12px;
+  }
+  .usb-start .btn,
+  .usb-overview-start > .btn {
+    width: 100%;
+  }
+}
+.controller-findings,
+.controller-mismatch {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.controller-mismatch {
+  margin-top: 12px;
+}
+.controller-findings code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.controller-findings > button {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(142px, 100%), 1fr));
+  align-items: start;
+  gap: 12px;
+  max-width: 430px;
+}
+.quick-actions > div {
+  display: grid;
+  gap: 6px;
+  justify-items: stretch;
+}
+.quick-actions .btn {
+  min-width: 0;
+  white-space: normal;
+  padding-inline: 8px;
+  min-height: 42px;
+}
+.quick-actions small {
+  text-align: center;
+}

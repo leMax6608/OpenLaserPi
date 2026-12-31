@@ -190,6 +190,7 @@ docs/screenshots/alignment-de.png
 docs/screenshots/batch-de.png
 docs/screenshots/bed-offset.png
 docs/screenshots/camera-check-de.png
+docs/screenshots/controller-check-de.png
 docs/screenshots/controls.png
 docs/screenshots/cut-order-de.png
 docs/screenshots/edit-laser-de.png

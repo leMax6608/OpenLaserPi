@@ -7,6 +7,16 @@
 > [!WARNING]
 > No physical machine has been qualified. A power switch alone cannot establish emergency stop or interlock behavior. Keep the system in simulation until a qualified local person has approved the independent protections and procedures for this exact installation.
 
+## Connecting after local setup
+
+**Dashboard** and **Machine** show whether the Pi detects the saved USB adapter. No port opens when a device appears. If it is missing, verify the cable and socket. If the device changed, review the binding locally. The app will not substitute a different device.
+
+For a previously reviewed installation, check the selected controller and physically isolate the motors and laser from power. Choose **Confirm and connect** only when you are at the machine and these conditions hold. Opening USB can reset a controller. The server verifies the installation and controller before reporting a connection. Switching to Dashboard preserves this session. A connected controller may still require an explicit reference operation. Reopening the browser never initiates a connection.
+
+New setups require a separate confirmation after the Pi accepts the installation. The setup dialog refreshes the list while waiting for a keyboard. It never selects a keyboard for you. Select only independently wired inputs that you have actually verified. A profile flag cannot establish feedback or authorize a command.
+
+Without a matching installation, **Check status** only performs a temporary read. Leaving the view cancels it. It cannot authorize control. See [controller diagnostics](controllers.md).
+
 ## Install on the Pi
 
 Start with a [native systemd host](../installation/linux.md) and leave the machine disconnected. For an update, back up your data and recovery key and select the idle simulator first. From the extracted **server-ubuntu-24.04-arm** development artifact, compare the archive SHA-256 with the independently supplied digest. On a supported online host run the following in a fresh directory containing both files.

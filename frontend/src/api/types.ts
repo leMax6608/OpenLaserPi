@@ -105,6 +105,7 @@ export interface UsbIncident {
 export interface UsbStatus {
   readback?: unknown
   settingIssues?: unknown
+  controllerCheck?: unknown
   incident: UsbIncident | null
   owned: boolean
   sessionSeconds: number | null

@@ -5,6 +5,7 @@ export class ApiError extends Error {
     public line?: number,
     public usb?: unknown,
     public settingIssues?: unknown,
+    public controllerCheck?: unknown,
   ) {
     super(code)
   }
@@ -89,6 +90,7 @@ export async function request(
       detail.line,
       detail.usb,
       detail.settingIssues,
+      detail.controllerCheck,
     )
   }
   return response

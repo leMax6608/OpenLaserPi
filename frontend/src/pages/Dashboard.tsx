@@ -1,3 +1,4 @@
+import { UsbOverview } from '../features/usb/UsbStart'
 import { canRevise } from '../features/machine/profileActions'
 import { Customize } from '../features/DashboardLayout'
 import type { Layout } from '../features/DashboardLayout'
@@ -182,6 +183,8 @@ function LiveBed() {
   const {
     status: { machine: m },
   } = useApp()
+  const { canOperate } = useApp()
+  const { t } = useLang()
   const [report, set] = useState<Preview>()
   const key = m.job?.id
   useEffect(() => {
@@ -196,6 +199,23 @@ function LiveBed() {
       active = false
     }
   }, [key])
+  if (m.usb?.enabled && !m.simulation && m.profile.protocol === 'grbl' && !m.fault && !key) {
+    if (canOperate && !m.usb.active && m.state === 'disconnected') return <UsbOverview />
+    if (m.usb.active && !m.position)
+      return (
+        <p role="status">
+          {t(
+            m.usb.uncertain
+              ? 'usbUncertain'
+              : m.state === 'unreferenced'
+                ? m.usb.reference === 'fixture'
+                  ? 'usbFixtureHint'
+                  : 'usbHomeHint'
+                : m.state,
+          )}
+        </p>
+      )
+  }
   return key && report ? (
     <Toolpath report={report} profile={m.profile} completed={m.job?.executed} compact />
   ) : (
@@ -226,6 +246,14 @@ export default function Dashboard() {
     }
   }, [])
   const accepts = canOperate && online && !m.job
+  const awaitingUsb =
+    accepts &&
+    !m.simulation &&
+    m.profile.protocol === 'grbl' &&
+    m.usb?.enabled &&
+    !m.usb.active &&
+    !m.fault &&
+    m.state === 'disconnected'
   function open(files: File[]) {
     if (!accepts || busy) return
     const first = files[0]
@@ -262,19 +290,42 @@ export default function Dashboard() {
   useEffect(() => {
     void action(async () => setLayout(await api<Layout>('/me/dashboard')))
   }, [action])
+  const bed = (
+    <Panel title={m.profile.name} action={<MachineState />} className="main-bed">
+      {online ? <LiveBed key={m.job?.id} /> : <Bed />}
+      <div className="row between">
+        <small>
+          {t('area')} ·{' '}
+          {m.profile.width && m.profile.height
+            ? m.profile.width + ' × ' + m.profile.height + ' mm'
+            : t('unknown')}
+        </small>
+        <Button variant="ghost" onClick={quickLaser ? chooseLaser : () => navigate('machine')}>
+          {t(quickLaser ? (m.simulation ? 'chooseLaser' : 'profileRevise') : 'control')}
+          <ArrowUpRight />
+        </Button>
+      </div>
+    </Panel>
+  )
   return (
     <>
       <Header
         title={t('dashboard')}
-        subtitle={t(
-          m.simulation
-            ? 'simulationOnly'
-            : m.usb?.enabled && m.profile.protocol === 'grbl'
-              ? m.usb.active
-                ? 'usbSupervised'
-                : 'usbWorkflow'
-              : 'diagnosticsOnly',
-        )}
+        subtitle={
+          awaitingUsb && !m.inspection
+            ? undefined
+            : t(
+                m.simulation
+                  ? 'simulationOnly'
+                  : m.usb?.enabled && m.profile.protocol === 'grbl'
+                    ? m.usb.active
+                      ? 'usbSupervised'
+                      : online && m.observation
+                        ? 'usbQuickScope'
+                        : 'usbWorkflow'
+                    : 'diagnosticsOnly',
+              )
+        }
       >
         {canOperate && (
           <Button
@@ -291,7 +342,8 @@ export default function Dashboard() {
         </Button>
         {layout && <Customize current={layout} change={setLayout} />}
       </Header>
-      <div className="overview" {...drop.handlers}>
+      <div className={awaitingUsb ? 'overview awaiting-usb' : 'overview'} {...drop.handlers}>
+        {awaitingUsb && bed}
         <Panel
           className="start-task"
           title={t(accepts ? 'fileOpenTask' : 'activeJob')}
@@ -331,25 +383,15 @@ export default function Dashboard() {
             </>
           )}
         </Panel>
-        <Panel title={m.profile.name} action={<MachineState />} className="main-bed">
-          {online ? <LiveBed key={m.job?.id} /> : <Bed />}
-          <div className="row between">
-            <small>
-              {t('area')} ·{' '}
-              {m.profile.width && m.profile.height
-                ? m.profile.width + ' × ' + m.profile.height + ' mm'
-                : t('unknown')}
-            </small>
-            <Button variant="ghost" onClick={quickLaser ? chooseLaser : () => navigate('machine')}>
-              {t(quickLaser ? (m.simulation ? 'chooseLaser' : 'profileRevise') : 'control')}
-              <ArrowUpRight />
-            </Button>
-          </div>
-        </Panel>
-        <Panel title={t('position')}>
-          <Position />
-          <Metrics />
-        </Panel>
+        {!awaitingUsb && (
+          <>
+            {bed}
+            <Panel title={t('position')}>
+              <Position />
+              <Metrics />
+            </Panel>
+          </>
+        )}
       </div>
       {layout?.camera && <DashboardCamera />}
       {layout?.recent && <Recent {...recent} />}

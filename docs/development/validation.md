@@ -2,6 +2,26 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## Controller diagnostics through commissioning · 2026-12-31
+
+On macOS arm64 with Python 3.12.16, 338 tests passed across the USB worker, enrollment, readback and HTTP API suites. The production build and all 321 frontend tests passed, including translations and report filtering. ESLint, Prettier on the changed frontend files, Ruff and mypy passed. All 60 documentation checks passed after the new screenshot was added to the 277-path server inventory.
+
+Three additional Chromium cases exercised a saved virtual S30. A single isolated read displayed both Bluetooth and PWM conflicts, and preparing a profile copy reused the result. A failed enrollment produced a limited JSON download with no identity, location or authorization fields. Changing the virtual controller before opening caused a fault, and explicit recovery cleared the report without reconnecting. The desktop and phone views were checked. The [mobile screenshot](../screenshots/controller-check-de.png) deliberately uses incompatible test values.
+
+In one run of the existing supervised job scenario under heavy host load, idle monitoring timed out and dismissed the pending operation. An isolated run passed in 26.7 seconds with the same controller deadlines. The duplicate stop warning was consolidated. This is software-only evidence from private pseudo-terminals. Actual radio state, PWM, the installed module and independent protective measures require local verification before use.
+
+## USB adapter detection and connection · 2026-12-31
+
+On macOS arm64 with Python 3.12.16, the enrollment suite passed 66 tests. Both the survey and translation suites passed (30 tests), along with the production frontend build, focused ESLint, Ruff and backend mypy. All 19 tests in the Chromium USB and inventory suites passed in 2.1 minutes. A private PTY verified one-click reconnection from the dashboard after commissioning, supervised motion and job completion, the S30 fixture, a failed opening query, missing and reattached devices, and changing the USB selection before a read. A keyboard appeared in the setup list without being selected. No physical input device, Pi, laser or safety circuit was tested.
+
+## S30 Bluetooth state and PWM review · 2026-12-30
+
+On macOS, 276 tests passed across the USB worker, enrollment and readback suites. The virtual ESP32 accepted supervised homing with reviewed BT/OFF. A change to ON blocked the next motion before dispatch. Invalid reply order, contradictory state, active radio and incompatible PWM were rejected. The survey, locale and diagnostic suites passed 31 frontend tests. The production build, ESLint on changed files, Ruff and mypy passed. No controller settings changed. No physical qualification or deployment. Pending evidence includes board-specific radio query support, actual PWM fields, independent local protection and supervised commissioning.
+
+## USB control navigation · 2026-12-30
+
+On macOS, both Chromium scenarios in `usb.spec.ts` selected by `One click|Supervised USB via` passed (31.5 s). Private PTYs covered read-only status, commissioned disconnect and reopen, persistence on Dashboard, explicit homing, movement, framing and a supervised job. Seven diagnostic and locale checks passed. TypeScript, Vite and targeted ESLint checks passed. No physical device opened or release deployed. Actual control requires a matching local installation and verified controller settings.
+
 ## Direct USB observation · 2026-12-30
 
 On macOS, the German Chromium test in `usb.spec.ts` passed against a private PTY. It verified no machine POST before Connect, one inspection request, live work coordinates, no control session, explicit stop and readiness to reconnect. Seven locale and diagnostic tests passed. TypeScript, Vite, ESLint and Ruff passed for the relevant changes. The packaged server manifest covered 418 files. Real controller behavior remains untested.

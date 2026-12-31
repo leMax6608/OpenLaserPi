@@ -15,12 +15,17 @@ import type { Stamp } from './review'
 import './usb.css'
 import { SurveyResult } from './SurveyResult'
 
+// Only used to review a copy of the exact result already requested by the user.
+// The ticket has been consumed and is never submitted for a second read.
+export type CompletedSurvey = { report: Survey; inventory: Inventory; ticket: string }
 export function ProfileSurvey({
+  completed,
   proposal,
   close,
   inline = false,
   saved = close,
 }: {
+  completed?: CompletedSurvey
   proposal?: SurveyProposal
   close: () => void
   inline?: boolean
@@ -36,17 +41,17 @@ export function ProfileSurvey({
   const [reply, received] = useState<StatusReply>()
   const [stamp] = useState<Stamp>({ instance, epoch: m.epoch })
   const [savedPort] = useState(proposal?.port ?? m.profile.port)
-  const [inventory, display] = useState<Inventory>()
+  const [inventory, display] = useState<Inventory | undefined>(completed?.inventory)
   const [expired, expire] = useState(false)
   const [changed, markChanged] = useState(false)
   const [unavailable, markUnavailable] = useState(false)
   const portInput = useRef<HTMLSelectElement>(null)
-  const [selected, select] = useState('')
+  const [selected, select] = useState(completed?.ticket ?? '')
   const [baud, choose] = useState(proposal?.baud ?? m.profile.baud)
   const [busy, working] = useState(false)
   const [isolated, isolate] = useState(false)
   const visit = useReviewWindow(isolate)
-  const [result, show] = useState<Survey>()
+  const [result, show] = useState<Survey | undefined>(completed?.report)
   const port = inventory?.ports.find((p) => p.ticket === selected)
   const query = new URLSearchParams({
     instance: stamp.instance,
@@ -81,8 +86,8 @@ export function ProfileSurvey({
     [action, query, savedPort],
   )
   useEffect(() => {
-    void load()
-  }, [load])
+    if (!completed) void load()
+  }, [completed, load])
   // A read consumes a one-shot ticket. Its displayed result must not
   // silently follow a different device, even if a path is reused.
   const returnToPorts = () => load(port, changed, inventory?.generation)

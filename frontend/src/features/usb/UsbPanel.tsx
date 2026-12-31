@@ -1,18 +1,20 @@
-import { QuickConnect } from '../Inspection'
+import { QuickCheck } from './QuickCheck'
 import { useState, useEffect, useCallback } from 'react'
 import { Cable, Check, Home, PowerOff, RefreshCw, SlidersHorizontal, Unplug } from 'lucide-react'
-import { api, ApiError, post } from '../../api/http'
+import { post } from '../../api/http'
 import { useApp } from '../../components/context'
 import { Button, IconButton, KeyValue, Modal, Notice, Panel } from '../../components/ui'
 import { describe, useLang } from '../../locales'
-import { usePortWatch } from './usePortWatch'
-import { Enrollment, utility, type SetupInfo } from './Enrollment'
+import { useUsbSetup, type SetupInfo } from './useUsbSetup'
+import { UsbStart, PortSummary, portIssue } from './UsbStart'
+import { Enrollment, utility } from './Enrollment'
 import { SettingIssues } from './SettingIssues'
 import { FailedRequest } from './ReadIssue'
+import { ControllerFindings } from './ControllerFindings'
 import { ControllerIncident } from './ControllerIncident'
 import { UsbTrace } from './UsbTrace'
 import { ConnectionReport } from './ConnectionReport'
-import { needsProfile } from './survey'
+import { localInputHint } from './survey'
 import { useReviewWindow } from '../useReviewWindow'
 import { ProfileSurvey } from './ProfileSurvey'
 import './usb.css'
@@ -45,6 +47,7 @@ function Begin({
   const [busy, working] = useState(false)
   const fresh =
     online &&
+    !m.inspection &&
     m.epoch === stamp.epoch &&
     stamp.instance === instance &&
     (recover || (!!installation && installation === config?.installation))
@@ -66,6 +69,46 @@ function Begin({
       close()
     else working(false)
   }
+  const content = (
+    <div className="stack">
+      {installed && fresh && <Notice tone="ok">{t('usbLocalConfirmed')}</Notice>}
+      <KeyValue
+        items={[
+          [t('profile'), m.profile.name],
+          [t('port'), m.profile.port],
+          [t('firmware'), m.profile.firmware],
+        ]}
+      />
+      {config?.stage && <strong>{t(config.stage === 'motion' ? 'usbMotion' : 'usbLaser')}</strong>}
+      <Notice>{t(recover ? recoveryText(m.usb?.incident?.phase) : 'usbOpenHint')}</Notice>
+      {!fresh && (
+        <Notice tone="error" alert>
+          {t('error.changedState')}
+        </Notice>
+      )}
+      <label className="check">
+        <input
+          type="checkbox"
+          disabled={busy || !fresh}
+          checked={isolated}
+          onChange={(e) => isolate(e.target.checked)}
+        />
+        {t('usbSetupIsolated')}
+      </label>
+      <div className="row between">
+        <Button onClick={close} disabled={busy}>
+          {t('cancel')}
+        </Button>
+        <Button
+          variant="primary"
+          disabled={!fresh || !isolated || busy}
+          onClick={() => void send()}
+        >
+          {t(recover ? 'usbAcknowledge' : 'usbReadAndOpen')}
+        </Button>
+      </div>
+    </div>
+  )
   return (
     <Modal
       title={t(recover ? 'usbRecover' : 'usbOpen')}
@@ -73,46 +116,7 @@ function Begin({
         if (!busy) close()
       }}
     >
-      <div className="stack">
-        {installed && fresh && <Notice tone="ok">{t('usbLocalConfirmed')}</Notice>}
-        <KeyValue
-          items={[
-            [t('profile'), m.profile.name],
-            [t('port'), m.profile.port],
-            [t('firmware'), m.profile.firmware],
-          ]}
-        />
-        {config?.stage && (
-          <strong>{t(config.stage === 'motion' ? 'usbMotion' : 'usbLaser')}</strong>
-        )}
-        <Notice>{t(recover ? recoveryText(m.usb?.incident?.phase) : 'usbOpenHint')}</Notice>
-        {!fresh && (
-          <Notice tone="error" alert>
-            {t('error.changedState')}
-          </Notice>
-        )}
-        <label className="check">
-          <input
-            type="checkbox"
-            disabled={busy || !fresh}
-            checked={isolated}
-            onChange={(e) => isolate(e.target.checked)}
-          />
-          {t('usbSetupIsolated')}
-        </label>
-        <div className="row between">
-          <Button onClick={close} disabled={busy}>
-            {t('cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!fresh || !isolated || busy}
-            onClick={() => void send()}
-          >
-            {t(recover ? 'usbAcknowledge' : 'usbReadAndOpen')}
-          </Button>
-        </div>
-      </div>
+      {content}
     </Modal>
   )
 }
@@ -231,66 +235,18 @@ export function UsbPanel() {
   } = useApp()
   const { t, language } = useLang()
   const usb = m.usb
-  const [dialog, open] = useState<'recover' | 'open' | 'setup' | 'survey' | 'installed'>()
-  const [result, display] = useState<SetupInfo>()
-  const [loading, scan] = useState(false)
-  const installed = useCallback((info: SetupInfo) => {
-    display(info)
-    open('installed')
-  }, [])
-  const config =
-    result?.instance === instance && result.epoch === m.epoch && result.profileId === m.profileId
-      ? result
-      : undefined
-  const enabled = !!(usb?.enabled && m.profile.protocol === 'grbl')
-  const active = !!usb?.active
-  const incomplete = needsProfile(m.profile)
+  const [dialog, open] = useState<'recover' | 'setup' | 'survey' | 'installed'>()
+  const { config, loading, failure, check, incomplete, enabled, active, display, reload } =
+    useUsbSetup(!!dialog)
   const step = config?.stage ? 2 : incomplete ? 0 : 1
-  const check = online && canOperate && enabled && !active && !m.fault
-  const [request, refresh] = useState(0)
-  const [failure, fail] = useState<unknown>()
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    open(undefined)
-    display(undefined)
-    fail(undefined)
-    scan(check)
-    if (!check) return
-    void api<SetupInfo>('/machine/usb/configuration', 'GET', undefined, signal)
-      .then((state) => {
-        if (signal.aborted) return
-        if (
-          state.instance !== instance ||
-          state.epoch !== m.epoch ||
-          state.profileId !== m.profileId
-        )
-          throw new ApiError('changedState', 409)
-        display(state)
-      })
-      .catch((error: unknown) => {
-        if (!signal.aborted) fail(error)
-      })
-      .finally(() => {
-        if (!signal.aborted) scan(false)
-      })
-    return () => controller.abort()
-  }, [check, m.profileId, m.epoch, instance, request])
-  usePortWatch(
-    check &&
-      admin &&
-      !dialog &&
-      !loading &&
-      !m.inspection &&
-      !!config?.generation &&
-      (!!config.stage || !incomplete),
-    (list) => {
-      if (config?.generation !== list.generation) refresh((n) => n + 1)
+  useEffect(() => open(undefined), [m.profileId, m.epoch, instance, check])
+  // Live status updates must not keep restarting the local receipt timer.
+  const installed = useCallback(
+    (info: SetupInfo) => {
+      display(info)
+      open('installed')
     },
-    (error) => {
-      display(undefined)
-      fail(error)
-    },
+    [display],
   )
   const close = () => open(undefined)
   if (active) return <Active />
@@ -314,11 +270,17 @@ export function UsbPanel() {
         ) : (
           <p>{t('usbAskAdmin')}</p>
         )}
+        {canOperate && usb?.controllerCheck != null && (
+          <ControllerFindings report={usb.controllerCheck} />
+        )}
         {dialog === 'recover' && <Begin recover close={close} />}
       </Panel>
     )
   if (!enabled) return null
-  const quick = admin && config?.custom && !config.stage && !!m.profile.port
+  const quick = admin && config?.custom && !config.stage && !incomplete
+  const portProblem = config && portIssue(config)
+  const inputHint =
+    quick && !incomplete && localInputHint(m.profile.capabilities, config.keys.length)
   const inline =
     !quick && admin && check && step === 0 && config?.custom && m.state === 'disconnected'
   const surveyButton = admin && config && !config.stage && (
@@ -347,7 +309,7 @@ export function UsbPanel() {
           <IconButton
             label={t('usbReload')}
             disabled={loading || m.inspection}
-            onClick={() => refresh((n) => n + 1)}
+            onClick={() => reload()}
           >
             <RefreshCw />
           </IconButton>
@@ -360,7 +322,27 @@ export function UsbPanel() {
         ) : config ? (
           <>
             {quick ? (
-              <QuickConnect key={[instance, m.profileId, m.epoch].join(':')} />
+              <>
+                <PortSummary config={config} />
+                {!portProblem && (
+                  <Notice>
+                    {config.issue && config.issue !== 'physicalLocked'
+                      ? t('error.' + config.issue)
+                      : t('usbControlMissing')}
+                  </Notice>
+                )}
+                {portProblem ? (
+                  <small>{t('usbPathHelp')}</small>
+                ) : (
+                  inputHint && <small>{t(inputHint)}</small>
+                )}
+                {!portProblem && (
+                  <QuickCheck
+                    generation={config.generation}
+                    key={[instance, m.profileId, m.epoch, config.generation].join(':')}
+                  />
+                )}
+              </>
             ) : (
               <ol className="usb-progress" aria-live="polite" aria-label={t('usbCheckSteps')}>
                 {['usbStepRead', 'usbStepReview', 'usbStepConnect'].map((key, i) => (
@@ -420,24 +402,23 @@ export function UsbPanel() {
                     </p>
                   )
                 )}
+                {config.stage && !dialog && (
+                  <UsbStart key={config.installation} config={config} reload={reload} />
+                )}
                 <div className="row">
-                  {config.stage && (
-                    <Button
-                      variant="primary"
-                      disabled={!check || m.inspection || loading}
-                      onClick={() => open('open')}
-                    >
-                      <Cable />
-                      {t('usbOpen')}
-                    </Button>
-                  )}
                   {step === 0 && surveyButton}
                   {admin &&
                     (config.custom ? (
                       <Button
-                        variant={!quick && step === 1 ? 'primary' : 'secondary'}
-                        title={incomplete ? t('usbReadFirst') : t('usbSetupHelp')}
-                        disabled={!check || m.inspection || loading || incomplete}
+                        variant={step === 1 && !portProblem ? 'primary' : 'secondary'}
+                        title={
+                          portProblem
+                            ? t(portProblem)
+                            : incomplete
+                              ? t('usbReadFirst')
+                              : t('usbSetupHelp')
+                        }
+                        disabled={!check || m.inspection || loading || incomplete || !!portProblem}
                         onClick={() => open('setup')}
                       >
                         <SlidersHorizontal />
@@ -449,7 +430,7 @@ export function UsbPanel() {
                         {t('configureCopy')}
                       </Button>
                     ))}
-                  {step !== 0 && surveyButton}
+                  {step !== 0 && (!quick || portProblem) && surveyButton}
                   {!admin && !config.stage && <small>{t('usbAskAdmin')}</small>}
                 </div>
               </>
@@ -468,13 +449,8 @@ export function UsbPanel() {
             {dialog === 'setup' && (
               <Enrollment config={config} close={close} installed={installed} />
             )}
-            {(dialog === 'open' || dialog === 'installed') && (
-              <Begin
-                config={config}
-                recover={false}
-                installed={dialog === 'installed'}
-                close={close}
-              />
+            {dialog === 'installed' && (
+              <Begin config={config} recover={false} installed close={close} />
             )}
             {config.stage && (
               <small className="usb-heading">
@@ -487,7 +463,7 @@ export function UsbPanel() {
           <Notice tone="warning" alert>
             <div className="row wrap">
               {t('usbConfigFailed')} {describe(failure, t)}
-              <Button disabled={!check || m.inspection} onClick={() => refresh((n) => n + 1)}>
+              <Button disabled={!check || m.inspection} onClick={() => reload()}>
                 <RefreshCw /> {t('retry')}
               </Button>
             </div>

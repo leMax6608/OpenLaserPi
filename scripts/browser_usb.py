@@ -25,19 +25,37 @@ class Fixture:
         self.record = None
         self.bad_query = False
         self.conflicts = False
+        self.radio_conflict = False
+        self.attached = True
         self.lab = None
+
+    def inventory(self):
+        return DEVICES if self.attached else []
 
     def installed(self):
         if self.record is None:
             raise Problem("physicalLocked", 403)
         return self.record
 
+    def esp32(self, peer):
+        fields = (
+            {
+                "Radio/Mode": "BT",
+                "Radio/State": "ON",
+                "Spindle/PWM/Frequency": "5000.000",
+                "Laser/FullPower": "255",
+            }
+            if self.radio_conflict
+            else {}
+        )
+        esp32_peer(peer, fields)
+
     def measure(self, profile, expected, *, status_only=False, survey=False):
         assert profile.port == PROFILE.port and expected == DEVICES[0]
         lab = Lab()
         try:
             if profile.model == "S30":
-                esp32_peer(lab.peer)
+                self.esp32(lab.peer)
             else:
                 assert profile == PROFILE
             if self.conflicts:
@@ -81,7 +99,7 @@ class Fixture:
             record.bind(record.profileId, record.revision, profile)
             lab = self.lab = Lab(record)
             if profile.model == "S30":
-                esp32_peer(lab.peer)
+                self.esp32(lab.peer)
             else:
                 assert profile == PROFILE
                 lab.peer.skip = "G1X7Y6F600S300"
@@ -108,6 +126,11 @@ class Fixture:
             )
             candidate.verify()
             self.record = candidate.record
+        elif line in (b"hide-port", b"show-port"):
+            assert self.lab is None
+            self.attached = line == b"show-port"
+        elif line == b"radio-conflict":
+            self.radio_conflict = True
         elif line == b"settings-conflict":
             self.conflicts = True
         elif line == b"confirm":
@@ -144,8 +167,8 @@ def laboratory(root):
     fixture = Fixture(root)
     with (
         patch("openlaserpi.machine.diagnostics.probe", observe),
-        patch("openlaserpi.api.machine.ports", return_value=DEVICES),
-        patch("openlaserpi.api.usb.ports", return_value=DEVICES),
+        patch("openlaserpi.api.machine.ports", side_effect=fixture.inventory),
+        patch("openlaserpi.api.usb.ports", side_effect=fixture.inventory),
         patch("openlaserpi.transport.serial.ports", return_value=[]),
         patch("openlaserpi.transport.local.attach", side_effect=AssertionError),
         patch.object(commission, "installed", fixture.installed),

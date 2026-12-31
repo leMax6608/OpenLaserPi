@@ -247,15 +247,19 @@ async def configuration(who: Operator, request: Request):
     motion = None
     method = None
     generation = None
+    port_state: commission.PortState | None = None
     if svc.cfg.serial_control and m.profile.protocol == "grbl":
         try:
+            # A saved port can be absent even before commissioning. Enumerate
+            # without a ticket so hotplug never grants permission to open it.
+            found = await asyncio.to_thread(ports) if m.profile.port else []
+            port_state, _ = commission.inspect_port(m.profile.port, found)
             if admin:
+                if m.profile.port:
+                    generation = m.diagnostics.inventory(found)
                 keys = await asyncio.to_thread(enrollment.available_keys)
             current = commission.installed()
             current.bind(m.key, m.revision, m.profile)
-            found = await asyncio.to_thread(ports)
-            if admin:
-                generation = m.diagnostics.inventory(found)
             current.device(m.profile, found)
             method = "key" if current.localKey else "gpio"
             if current.localKey:
@@ -279,6 +283,7 @@ async def configuration(who: Operator, request: Request):
     check(selected == (m.epoch, m.key, m.revision), "changedState", 409)
     return {
         "stage": stage,
+        "portState": port_state,
         "generation": generation,
         "installation": receipt,
         "motion": motion,
@@ -386,7 +391,16 @@ async def enroll(data: Enrollment | Promotion, who: Administrator, request: Requ
         settings=evidence["settings"],
         named=evidence.get("named", {}),
     )
-    code = candidate.save(svc.cfg.root)
+    try:
+        code = candidate.save(svc.cfg.root)
+    except Problem as exc:
+        detail = esp32.rejection(
+            exc.code, candidate.profile.firmware, candidate.settings, candidate.named
+        )
+        if detail:
+            exc.context["controllerCheck"] = detail
+        svc.db.audit(who.id, "usb.measure", m.key, exc.code)
+        raise
     svc.db.audit(who.id, "usb.proposal." + data.stage, m.key)
     return {
         "code": code,
@@ -426,6 +440,7 @@ async def inventory(instance: str, epoch: int, who: Administrator, request: Requ
     m = svc.machine
     generation = m.diagnostics.inventory(devices)
     _, _, frames = source(svc.db, m.key)
+    _, selected = commission.inspect_port(m.profile.port, devices)
     eligible = []
     exclusions = {"duplicate": 0, "unsupported": 0, "overflow": max(0, len(devices) - 24)}
     for device in devices[:24]:
@@ -440,6 +455,7 @@ async def inventory(instance: str, epoch: int, who: Administrator, request: Requ
         eligible.append(
             {
                 "path": device["path"],
+                "saved": device is selected,
                 "description": device.get("description", device["device"]),
                 "ticket": m.diagnostics.review(who.key, m.epoch, device, survey=True),
             }
@@ -486,19 +502,20 @@ async def survey(data: Survey, who: Administrator, request: Request):
     issue = None
     setting_issues = None
     home = None
-    control_issues: dict[str, list[str]] = {}
+    extra: esp32.Review = {"controlIssues": {}, "powerTargets": {}}
     try:
         validate_limits(settings)
+    except SettingProblem as exc:
+        issue, setting_issues = exc.code, exc.failures
+    try:
         if found["firmware"] == esp32.BUILD:
-            control_issues = esp32.profile_checks(named, settings)
-            if settings[22] and "espHoming" not in control_issues:
+            extra = esp32.review(settings, named) or extra
+            if not issue and settings[22] and "espHoming" not in extra["controlIssues"]:
                 home = [esp32.travel(settings, named, i)[2] for i in range(2)]
         else:
             check(not named, "espReport", 409)
     except Problem as exc:
-        issue = exc.code
-        if isinstance(exc, SettingProblem):
-            setting_issues = exc.failures
+        issue = issue or exc.code
     return {
         **({"settingIssues": setting_issues} if setting_issues else {}),
         "firmware": found["firmware"],
@@ -508,6 +525,6 @@ async def survey(data: Survey, who: Administrator, request: Request):
         "position": found["position"],
         "origin": found["origin"],
         "issue": issue,
-        "controlIssues": control_issues,
+        **extra,
         "home": home,
     }

@@ -15,8 +15,16 @@
   "watchState": "Gemeldeter Zustand",
   "watchEnd": "Beobachtung auf Anforderung beendet.",
   "watchShort": "Statusabfrage",
-  "quickConfirm": "Mit „Verbinden“ bestätige ich, dass Laser und Motoren für die Abfrage physisch von der Stromversorgung getrennt sind. USB kann den Controller neu starten.",
+  "quickConfirm": "Mit „Controller prüfen“ oder „Status prüfen“ bestätige ich vor Ort, dass Laser und Motoren für die Abfrage physisch vom Strom getrennt sind. USB kann den Controller neu starten.",
   "usbQuickScope": "Nur Status · bis zu 30 Sekunden",
   "quickEnded": "Statusabfrage beendet. USB getrennt.",
-  "quickMissing": "Gespeicherter Anschluss nicht verfügbar. Prüfe das USB-Kabel und den Anschluss im Profil."
+  "quickMissing": "Gespeicherter Anschluss nicht verfügbar. Prüfe das USB-Kabel und den Anschluss im Profil.",
+  "usbCheckStatus": "Status prüfen",
+  "usbControlMissing": "Steuerung noch nicht freigegeben. Du kannst Einstellungen oder Status auslesen.",
+  "usbConnectedLabel": "USB verbunden",
+  "controllerProbe": "Controller prüfen",
+  "controllerClosed": "Abfrage beendet. Der USB-Anschluss ist geschlossen. Profil und Controller bleiben unverändert.",
+  "controllerEspScope": "Bluetooth und PWM",
+  "controllerScope": "Einstellungen",
+  "controllerCopy": "Profilkopie prüfen"
 }

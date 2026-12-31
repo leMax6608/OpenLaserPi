@@ -55,6 +55,20 @@ Erst nach ausdrücklicher lokaler Freigabe und unabhängiger Trennung von Antrie
 
 ![Arbeitsfläche und offene Prüfung an einem virtuellen USB-Gerät](../screenshots/usb-survey-de.png)
 
+### Gespeicherten Laser verbinden
+
+Unter **Übersicht** und **Maschine** siehst du, ob der Pi den gespeicherten USB-Adapter erkennt. Fehlt der Anschluss, prüfe Kabel und Steckplatz. Die Erkennung öffnet keinen Anschluss. Ein anderes Gerät wird nicht automatisch übernommen.
+
+Bei einem vollständig gespeicherten Profil ohne lokale Freigabe kannst du unter **Maschine → Controller prüfen** einmalig Firmware, Funk und PWM auslesen. Dazu brauchst du keine GPIO-Nummern, Tastatur oder Koordinaten. Mit dem Klick bestätigst du, dass du vor Ort bist und Laser sowie Motoren physisch vom Strom getrennt hast. USB kann den Controller neu starten.
+
+Die Abfrage schließt den Anschluss wieder. **Profilkopie prüfen** nutzt das vorhandene Ergebnis. **Controllerbericht speichern** exportiert Firmware, Funkeinstellungen und Leistungswerte als `openlaserpi-controller.json` ohne Gerätekennung. Bei einem Konflikt siehst du die gemeldeten Werte und die vom Treiber unterstützten Werte. Lass Abweichungen anhand der Unterlagen für die tatsächliche Platine und das Lasermodul vor Ort prüfen. Die App schreibt keine Einstellungen.
+
+Bei der unterstützten S30-Firmware ist ein eingestellter Bluetooth-Modus kein Nachweis einer aktiven Verbindung. Der Treiber prüft den aktuellen Funkstatus zusätzlich. Das WLAN des Pi bleibt unabhängig. Das [Bild der mobilen Prüfung](../screenshots/controller-check-de.png) zeigt absichtlich widersprüchliche **Testdaten** eines virtuellen Controllers.
+
+Nach der ersten Einrichtung und Freigabe am Pi bestätigst du das Öffnen einmal in einem eigenen Dialog. Bei späteren Verbindungen genügt **Bestätigen und verbinden**. Prüfe vorher vor Ort den ausgewählten Controller und trenne Motoren und Laser physisch vom Strom. USB kann den Controller neu starten. Beim Seitenwechsel bleibt eine eingerichtete Steuerverbindung bestehen. Die kurze **Statusprüfung** endet dagegen beim Verlassen der Seite.
+
+Erfasse im Profil nur die einzeln geprüften Rückmeldekontakte. Ein gesetztes Häkchen weist keine Verdrahtung nach und gibt die Steuerung nicht frei.
+
 ### Wenn die USB-Prüfung scheitert
 
 Bei belegtem Anschluss prüfe vor Ort, ob CNCjs, LightBurn oder ein anderes Programm das Gerät verwendet. Gib den Anschluss erst nach sicherem Stillstand frei. Bei fehlenden Rechten prüfe das Dienstkonto und seine serielle Gruppe. Bei einem verschwundenen Anschluss überprüfe die Verbindung am Pi und aktualisiere die Liste.
@@ -83,7 +97,7 @@ Mit **Details zur Diagnose → USB-Bericht speichern** erhältst du eine kleine 
 
 ### Tastatur nachträglich anschließen
 
-Falls die separate Tastatur fehlt, schließe sie am Pi an und wähle **Angeschlossene Tastaturen suchen**. Bei einem Wechsel verwendest du das Aktualisieren-Symbol neben dem Gerät. Die Suche liest die Liste der Eingabegeräte. Der serielle Anschluss bleibt geschlossen. Die Koordinaten bleiben im Formular erhalten. Vergleiche den berechneten Bereich beider Achsen mit der Maschine, wähle die Tastatur neu aus und prüfe die Schutzmaßnahmen erneut. Bei einer geänderten Konfiguration musst du die Maske neu öffnen.
+Falls die separate Tastatur fehlt, schließe sie am Pi an. Im geöffneten Formular aktualisiert sich die Liste automatisch, solange sie leer ist. Mit **Angeschlossene Tastaturen suchen** kannst du sie auch sofort aktualisieren. Bei einem Wechsel verwendest du das Aktualisieren-Symbol neben dem Gerät. Die Suche liest die Liste der Eingabegeräte. Der serielle Anschluss bleibt geschlossen. Die Koordinaten bleiben im Formular erhalten. Vergleiche den berechneten Bereich beider Achsen mit der Maschine, wähle die Tastatur neu aus und prüfe die Schutzmaßnahmen erneut. Bei einer geänderten Konfiguration musst du die Maske neu öffnen.
 
 ## 4. Beaufsichtigter Betrieb
 

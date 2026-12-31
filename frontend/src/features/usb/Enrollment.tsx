@@ -12,25 +12,7 @@ import { Field, KeyValue, Modal, Notice, Button } from '../../components/ui'
 import { useLang } from '../../locales'
 import { stamp } from '../../utils/format'
 
-export interface SetupInfo {
-  generation?: string | null
-  stage: 'motion' | 'laser' | null
-  issue: string | null
-  method: 'key' | 'gpio' | null
-  custom: boolean
-  installation: string | null
-  motion: {
-    minX: number
-    minY: number
-    key: string | null
-    pins: Record<string, string | number | null> | null
-  } | null
-  tested: boolean
-  keys: { id: string; name: string; event: string }[]
-  profileId: string
-  epoch: number
-  instance: string
-}
+import type { SetupInfo } from './useUsbSetup'
 
 interface Proposal {
   installation: string
@@ -44,6 +26,18 @@ interface Proposal {
   position: number[]
 }
 export const utility = 'sudo /opt/openlaserpi/current/deployment/raspberry-pi/usb_setup.py'
+
+function sameSetup(a: SetupInfo, b: SetupInfo) {
+  return (
+    a.instance === b.instance &&
+    a.epoch === b.epoch &&
+    a.profileId === b.profileId &&
+    a.stage === b.stage &&
+    a.installation === b.installation &&
+    a.portState === b.portState &&
+    a.generation === b.generation
+  )
+}
 
 export function Enrollment({
   config,
@@ -120,6 +114,47 @@ export function Enrollment({
   useEffect(() => {
     if (issue != null && !pending) issueBox.current?.scrollIntoView({ block: 'nearest' })
   }, [issue, pending])
+  // Enumerate only while the operator is waiting for a keyboard. A fresh
+  // result cannot select a device or accept an earlier confirmation.
+  const waitForKey = allowed && !file && !gpio && !promoting && !keys.length && !issue
+  useEffect(() => {
+    if (!waitForKey) return
+    const controller = new AbortController()
+    const { signal } = controller
+    let timer: number
+    const scan = async () => {
+      if (document.visibilityState === 'visible') {
+        try {
+          const latest = await api<SetupInfo>(
+            '/machine/usb/configuration',
+            'GET',
+            undefined,
+            AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+          )
+          if (signal.aborted) return
+          if (!sameSetup(latest, config)) {
+            invalidate(true)
+            return
+          }
+          if (latest.keys.length) {
+            reset()
+            select('')
+            updateKeys(latest.keys)
+            return
+          }
+        } catch (error) {
+          if (!signal.aborted) fail(error)
+          return
+        }
+      }
+      timer = window.setTimeout(scan, 6500)
+    }
+    timer = window.setTimeout(scan, 6500)
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [waitForKey, config, reset])
   async function refreshKeys() {
     if (!allowed || gpio || promoting) return
     reset()
@@ -129,13 +164,7 @@ export function Enrollment({
     scanning(true)
     try {
       const latest = await api<SetupInfo>('/machine/usb/configuration')
-      if (
-        latest.instance !== config.instance ||
-        latest.epoch !== config.epoch ||
-        latest.profileId !== config.profileId ||
-        latest.stage !== config.stage ||
-        latest.installation !== config.installation
-      ) {
+      if (!sameSetup(latest, config)) {
         invalidate(true)
         return
       }
@@ -190,10 +219,16 @@ export function Enrollment({
     fail(undefined)
     working(true)
     try {
-      const { ticket } = await api<{ ticket: string | null }>('/machine/ports?epoch=' + m.epoch)
+      const { ticket, generation } = await api<{ ticket: string | null; generation: string }>(
+        '/machine/ports?epoch=' + m.epoch,
+      )
       // Do not turn a late, passive inventory response into a controller read
       // after the operator has left, even if they returned to the same URL.
       if (!current()) return
+      if (generation !== config.generation) {
+        invalidate(true)
+        return
+      }
       if (!ticket) throw new ApiError('serialReview')
       const proposal = await post<Proposal>('/machine/usb/enroll', {
         instance,
@@ -239,6 +274,16 @@ export function Enrollment({
           <Notice alert tone="error">
             {t('error.changedState')}
           </Notice>
+        ) : issue instanceof ApiError && issue.controllerCheck ? (
+          <div className="stack small-gap">
+            <ReadIssue error={issue} />
+            <div className="row between">
+              <Button onClick={() => fail(undefined)}>{t('back')}</Button>
+              <Button variant="primary" onClick={close}>
+                {t('close')}
+              </Button>
+            </div>
+          </div>
         ) : file ? (
           <>
             <Notice tone={inTime ? 'ok' : 'warning'}>
@@ -443,7 +488,9 @@ export function Enrollment({
                           {t(found.length ? 'usbRefreshNote' : 'usbKeyNothing')}
                         </small>
                       )}
-                      {!keys.length && <small>{t('usbKeyboardMissing')}</small>}
+                      {!keys.length && !issue && !refreshing && (
+                        <small>{t('usbKeyboardMissing')}</small>
+                      )}
                       <small id="usb-key-privacy">{t('usbKeyPrivacy')}</small>
                       <small>{t('usbNoSensing')}</small>
                     </>

@@ -10,7 +10,7 @@ import serial
 
 from openlaserpi.configuration.profiles import Profile
 from openlaserpi.core import check
-from openlaserpi.safety.commission import Installation, installed
+from openlaserpi.safety.commission import Installation, installed, unique_device
 from openlaserpi.safety.gate import Gate, LocalEnable
 from openlaserpi.safety.inputs import Lines
 from openlaserpi.safety.local_key import Keyboard, LocalKey
@@ -35,11 +35,7 @@ def attach(profile: Profile, expected: dict[str, str]) -> serial.Serial:
     import fcntl
     import termios
 
-    check(
-        expected in ports() and profile.port in (expected["device"], expected["path"]),
-        "serialReview",
-        409,
-    )
+    check(unique_device(profile.port, ports()) == expected, "serialReview", 409)
     path = Path(expected["device"])
     with acquiring_port():
         info = path.lstat()
@@ -64,7 +60,7 @@ def attach(profile: Profile, expected: dict[str, str]) -> serial.Serial:
         check(
             (info.st_dev, info.st_ino, info.st_rdev)
             == (opened.st_dev, opened.st_ino, opened.st_rdev)
-            and expected in ports(),
+            and unique_device(profile.port, ports()) == expected,
             "serialReview",
             409,
         )

@@ -53,6 +53,7 @@ const replies = ['status', 'identity', 'startup', 'settings', 'modes', 'offsets'
 // Only a name already known here can appear in the portable report.
 const channels = new Set([
   'Radio/Mode',
+  'Radio/State',
   'Spindle/Type',
   'Laser/FullPower',
   'Spindle/PWM/Invert',

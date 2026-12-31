@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { UsbIncident } from '../src/api/types'
 import { translations, translator } from '../src/locales'
-import { replyCode, replyMeaning } from '../src/features/usb/diagnostic'
+import { faultText, replyCode, replyMeaning } from '../src/features/usb/diagnostic'
 
 const base: UsbIncident = {
   dialect: 'grbl',
@@ -65,4 +65,13 @@ describe('Controller codes', () => {
       }
     })
   }
+})
+
+it.each(['en', 'de'] as const)('reports an uncertain USB timeout once in %s', (lang) => {
+  const t = translator(lang)
+  expect(faultText('timeout', { uncertain: true }, t)).toBe(
+    t('usbTimeoutCause') + ' ' + t('usbUncertain'),
+  )
+  expect(faultText('timeout', undefined, t)).toBe(t('error.timeout'))
+  expect(faultText('door', { uncertain: true }, t)).toBe(t('error.door') + ' ' + t('usbUncertain'))
 })

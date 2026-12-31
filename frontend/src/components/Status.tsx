@@ -2,7 +2,7 @@ import { Pause, Play, Square } from 'lucide-react'
 import { useApp } from './context'
 import { useLang } from '../locales'
 import { Button, KeyValue, Notice } from './ui'
-import { replyCode } from '../features/usb/diagnostic'
+import { faultText, replyCode } from '../features/usb/diagnostic'
 import { machineMode } from '../features/usb/review'
 import { duration } from '../utils/format'
 
@@ -16,7 +16,19 @@ export function MachineState() {
   return (
     <span className={'state ' + state}>
       <i />
-      {t(online && m.observation ? 'watchShort' : state)}
+      {online &&
+        m.usb?.active &&
+        m.connected &&
+        (state === 'unreferenced' || state === 'idle') &&
+        !m.usb.uncertain &&
+        t('usbConnectedLabel') + ' · '}
+      {t(
+        online && m.observation
+          ? 'watchShort'
+          : online && m.inspection && state === 'disconnected'
+            ? 'controllerReading'
+            : state,
+      )}
     </span>
   )
 }
@@ -80,8 +92,7 @@ export function SurfaceStatus() {
         m.fault && (
           <Notice alert tone="error">
             {replyCode(m.usb?.incident) && <b>{replyCode(m.usb?.incident)} · </b>}
-            {t('error.' + m.fault)}
-            {m.usb?.uncertain && ' ' + t('usbUncertain')}
+            {faultText(m.fault, m.usb, t)}
           </Notice>
         )
       )}

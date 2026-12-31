@@ -429,7 +429,7 @@ def test_inventory_rejects_bad_or_ambiguous_devices_and_expired_selection(statio
     assert not calls
 
 
-@pytest.mark.parametrize("changed", ["radio", "mode", "scale", "combined", "ok"])
+@pytest.mark.parametrize("changed", ["radio", "mode", "scale", "combined", "mixed", "ok"])
 def test_survey_separates_illustrative_dimensions_from_the_controller(
     station, monkeypatch, changed
 ):
@@ -464,10 +464,11 @@ def test_survey_separates_illustrative_dimensions_from_the_controller(
                     "Spindle/Type": "PWM",
                     "Homing/Cycle0": "XYZ",
                 }
-                if changed == "combined"
+                if changed in ("combined", "mixed")
                 else {}
             ),
-            settings=ESP_SETTINGS | {"mode": {32: 0}, "scale": {30: 255}}.get(changed, {}),
+            settings=ESP_SETTINGS
+            | {"mode": {32: 0}, "mixed": {32: 0}, "scale": {30: 255}}.get(changed, {}),
         )
 
     monkeypatch.setattr(enrollment, "measure", read)
@@ -478,16 +479,70 @@ def test_survey_separates_illustrative_dimensions_from_the_controller(
         assert data["named"]["Radio/Mode"] == "BT"
     assert data["settings"]["130"] == 400 and data["settings"]["131"] == 410
     assert data["home"] == ([0.0, 0.0] if changed in ("ok", "radio", "scale") else None)
-    assert data.get("settingIssues") == ({"laser": [32]} if changed == "mode" else None)
-    assert data["issue"] == ("usbSettings" if changed == "mode" else None)
-    if changed == "combined":
+    assert data.get("settingIssues") == ({"laser": [32]} if changed in ("mode", "mixed") else None)
+    assert data["issue"] == ("usbSettings" if changed in ("mode", "mixed") else None)
+    if changed in ("combined", "mixed"):
         assert data["controlIssues"]["espScale"] == ["Spindle/Type", "Spindle/PWM/Frequency"]
         assert "espHoming" in data["controlIssues"]
+        assert data["powerTargets"] == {"Spindle/Type": "LASER", "Spindle/PWM/Frequency": 1000}
     elif changed == "scale":
         assert data["controlIssues"] == {"espFullPower": ["Laser/FullPower"]}
     else:
         assert not data["controlIssues"]
     assert len(calls) == 1 and c.get("/api/status").json()["machine"]["profile"]["width"] is None
+
+
+@pytest.mark.parametrize(
+    ("radio", "minimum", "first"),
+    [("ON", 0, "espRadio"), ("OFF", 0, "espFullPower"), ("ON", 1, "usbSettings")],
+)
+def test_blocked_enrollment_explains_every_power_and_radio_conflict_from_one_read(
+    station, monkeypatch, tmp_path, radio, minimum, first
+):
+    from usb_lab import ESP_NAMED, ESP_PROFILE, ESP_SETTINGS
+
+    client, payload, calls, _ = station
+    pid = client.post("/api/profiles", json=ESP_PROFILE.model_dump()).json()["id"]
+    state = client.post(f"/api/profiles/{pid}/select").json()
+    epoch = state["machine"]["epoch"]
+    ticket = client.get("/api/machine/ports", params={"epoch": epoch}).json()["ticket"]
+    named = ESP_NAMED | {
+        "Radio/Mode": "BT",
+        "Radio/State": radio,
+        "Spindle/PWM/Frequency": "5000.000",
+        "Laser/FullPower": "255",
+    }
+    settings = ESP_SETTINGS | {31: minimum}
+
+    def read(profile, port):
+        assert profile == ESP_PROFILE and port == PORT
+        calls.append(profile)
+        return {
+            "firmware": profile.firmware,
+            "settings": settings,
+            "settingsDigest": commission.settings_digest(settings, named),
+            "usbDigest": commission.usb(port),
+            "named": named,
+        }
+
+    monkeypatch.setattr(enrollment, "measure", read)
+    response = client.post(
+        API + "enroll", json=payload | dict(ticket=ticket, epoch=epoch, minX=0, minY=0)
+    )
+    assert response.status_code == 409
+    body = response.json()
+    assert body["code"] == first
+    check = body["controllerCheck"]
+    assert check["settings"] == {"30": 1000, "31": minimum, "32": 1}
+    assert check["named"]["Radio/State"] == radio
+    assert check["controlIssues"] == {
+        "espScale": ["Spindle/PWM/Frequency"],
+        "espFullPower": ["Laser/FullPower"],
+    }
+    assert check["powerTargets"] == {"Spindle/PWM/Frequency": 1000}
+    assert calls == [ESP_PROFILE] and not (tmp_path / "private" / enrollment.PENDING).exists()
+    assert ticket not in response.text and PORT["path"] not in response.text
+    assert "installation" not in body and KEY not in response.text
 
 
 def test_enrollment_refuses_a_mismatched_firmware_even_after_a_survey(
@@ -669,3 +724,58 @@ def test_installation_receipt_is_local_admin_only_and_never_touches_devices(
     assert result.status_code == 200 and result.json()["motion"] is None
     assert KEY not in result.text
     assert not calls
+
+
+def test_uncommissioned_port_presence_and_replug_are_passive(station, monkeypatch):
+    client, payload, calls, _ = station
+    devices = [PORT]
+    monkeypatch.setattr("openlaserpi.api.usb.ports", lambda: devices.copy())
+
+    def configuration(state):
+        response = client.get(API + "configuration")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["portState"] == state
+        assert data["issue"] == "physicalLocked"
+        assert data["installation"] is data["stage"] is None
+        assert data["generation"] and "ticket" not in data
+        assert PORT["path"] not in response.text
+        return data["generation"]
+
+    first = configuration("detected")
+    devices.clear()
+    missing = configuration("missing")
+    assert first != missing
+    devices.append({**PORT, "path": "/dev/serial/by-id/other", "device": "/dev/ttyUSB7"})
+    configuration("missing")
+    devices.append(PORT)
+    configuration("ambiguous")
+    devices[:] = [{**PORT, "usb": "unknown"}]
+    configuration("unsupported")
+    devices[:] = [PORT]
+    assert configuration("detected") not in (first, missing)
+    assert client.post(API + "enroll", json=payload).json()["code"] == "serialReview"
+    assert not calls
+
+
+def test_installed_config_does_not_authorize_a_different_device_at_the_same_path(
+    station, monkeypatch
+):
+    client, _, calls, key = station
+    reviewed = installation("motion", key=key)
+    monkeypatch.setattr(commission, "installed", lambda: reviewed)
+    monkeypatch.setattr("openlaserpi.api.usb.ports", lambda: [{**PORT, "serial": "replacement"}])
+    state = client.get(API + "configuration").json()
+    assert state["portState"] == "detected"
+    assert state["issue"] == "serialReview" and state["stage"] is None
+    assert state["installation"] is None and not calls
+
+
+def test_passive_port_check_rejects_repeated_paths_and_ambiguous_usb_locations():
+    assert commission.inspect_port("", [PORT]) == ("unselected", None)
+    assert commission.inspect_port(PORT["device"], [PORT]) == ("detected", PORT)
+    same_path = {**PORT, "device": "/dev/ttyACM6", "usb": "123:456:1-9"}
+    for other in (same_path, {**same_path, "path": "/dev/ttyACM6", "usb": PORT["usb"]}):
+        assert commission.inspect_port(PORT["path"], [PORT, other]) == ("ambiguous", None)
+        with pytest.raises(Problem, match="serialReview"):
+            commission.unique_device(PORT["path"], [PORT, other])

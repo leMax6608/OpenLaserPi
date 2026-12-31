@@ -119,16 +119,8 @@ class Installation(Fixed):
         )
 
     def device(self, profile: Profile, ports: list[dict[str, str]]) -> dict[str, str]:
-        selected = [p for p in ports if profile.port in (p["device"], p["path"])]
-        check(len(selected) == 1, "serialReview", 409)
-        chosen = selected[0]
-        check(
-            re.fullmatch(r"/dev/tty(?:ACM|USB)[0-9]{1,4}", chosen["device"])
-            and self.usbDigest == usb(chosen)
-            and sum(p.get("usb") == chosen["usb"] for p in ports) == 1,
-            "serialReview",
-            409,
-        )
+        chosen = unique_device(profile.port, ports)
+        check(self.usbDigest == usb(chosen), "serialReview", 409)
         return chosen
 
     def receipt(self) -> str:
@@ -157,6 +149,35 @@ def usb(device: dict[str, str]) -> str:
         409,
     )
     return digest(compact_json([location, device.get("serial", "")]))
+
+
+PortState = Literal["unselected", "missing", "ambiguous", "unsupported", "detected"]
+
+
+def inspect_port(path: str, ports: list[dict[str, str]]) -> tuple[PortState, dict[str, str] | None]:
+    """Resolve the saved selection without opening a device or choosing a substitute."""
+    if not path:
+        return "unselected", None
+    selected = [p for p in ports if path in (p["device"], p["path"])]
+    if not selected:
+        return "missing", None
+    if len(selected) != 1:
+        return "ambiguous", None
+    chosen = selected[0]
+    try:
+        usb(chosen)
+    except Problem:
+        return "unsupported", None
+    if sum(p.get("usb") == chosen["usb"] for p in ports) != 1:
+        return "ambiguous", None
+    return "detected", chosen
+
+
+def unique_device(path: str, ports: list[dict[str, str]]) -> dict[str, str]:
+    _, device = inspect_port(path, ports)
+    if device is None:
+        raise Problem("serialReview", 409)
+    return device
 
 
 def settings_digest(settings: dict[int, float], named: dict[str, str] | None = None) -> str:
