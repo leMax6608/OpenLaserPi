@@ -1491,6 +1491,7 @@ test('One blocked S30 review reports Bluetooth and both power conflicts without 
   const check = modal.locator('.controller-findings')
   await expect(check.getByText(/meldet aktiven Funk/)).toBeVisible()
   await expect(check.getByText('Spindle/PWM/Frequency = 5000.000')).toBeVisible()
+  await expect(check.getByText(/1000 \/ 3000 Hz/)).toBeVisible()
   await expect(check.getByText('Laser/FullPower = 255')).toBeVisible()
   await expect(check.getByText('$30 = 1000')).toBeVisible()
   await expect(modal.getByLabel('Lokaler Einrichtungsbefehl')).toHaveCount(0)

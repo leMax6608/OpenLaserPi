@@ -82,13 +82,14 @@ def radio_exclusive(fields: dict[str, str]) -> bool:
     return (mode == "NONE" and state is None) or (mode == "BT" and state == "OFF")
 
 
+PWM_FREQUENCIES = (1000, 3000)
 PWM_TARGETS: dict[str, str | int] = {
     "Spindle/Type": "LASER",
     "Spindle/PWM/Invert": "Off",
     "Spindle/PWM/Off": 0,
     "Spindle/PWM/Min": 0,
     "Spindle/PWM/Max": 100,
-    "Spindle/PWM/Frequency": 1000,
+    "Spindle/PWM/Frequency": " / ".join(map(str, PWM_FREQUENCIES)),
 }
 
 
@@ -107,7 +108,11 @@ def profile_checks(fields: dict[str, str], settings: dict[int, float]) -> dict[s
     mismatches = [
         key
         for key, target in PWM_TARGETS.items()
-        if (fields[key] if isinstance(target, str) else float(fields[key])) != target
+        if (
+            float(fields[key]) not in PWM_FREQUENCIES
+            if key == "Spindle/PWM/Frequency"
+            else (fields[key] if isinstance(target, str) else float(fields[key])) != target
+        )
     ]
     if mismatches:
         problems["espScale"] = mismatches

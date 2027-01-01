@@ -4,6 +4,8 @@
 
 ## USB setup · 2027-01-01
 
+- S30 protocol regression on private PTYs covers 1 and 3 kHz PWM, rejection of adjacent values, changed frequency after review and renewed Bluetooth activity before motion. No physical motion or emission tested.
+
 - Browser tests with a private PTY cover first setup without a keyboard even when all three protection flags are present. Verify that GPIO fields require an explicit choice on XY homing profiles, and that blocked browser sessions cannot submit a proposal. No physical hardware tested.
 
 ## Workshop tools and browser workflows · 2026-12-31

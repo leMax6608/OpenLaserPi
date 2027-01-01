@@ -489,7 +489,10 @@ def test_survey_separates_illustrative_dimensions_from_the_controller(
     if changed in ("combined", "mixed"):
         assert data["controlIssues"]["espScale"] == ["Spindle/Type", "Spindle/PWM/Frequency"]
         assert "espHoming" in data["controlIssues"]
-        assert data["powerTargets"] == {"Spindle/Type": "LASER", "Spindle/PWM/Frequency": 1000}
+        assert data["powerTargets"] == {
+            "Spindle/Type": "LASER",
+            "Spindle/PWM/Frequency": "1000 / 3000",
+        }
     elif changed == "scale":
         assert data["controlIssues"] == {"espFullPower": ["Laser/FullPower"]}
     else:
@@ -544,7 +547,7 @@ def test_blocked_enrollment_explains_every_power_and_radio_conflict_from_one_rea
         "espScale": ["Spindle/PWM/Frequency"],
         "espFullPower": ["Laser/FullPower"],
     }
-    assert check["powerTargets"] == {"Spindle/PWM/Frequency": 1000}
+    assert check["powerTargets"] == {"Spindle/PWM/Frequency": "1000 / 3000"}
     assert calls == [ESP_PROFILE] and not (tmp_path / "private" / enrollment.PENDING).exists()
     assert ticket not in response.text and PORT["path"] not in response.text
     assert "installation" not in body and KEY not in response.text

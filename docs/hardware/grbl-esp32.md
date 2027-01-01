@@ -54,6 +54,8 @@ This is a point-in-time check. Independent physical protection, local approval, 
 
 ### Power mismatches
 
+The adapter accepts exactly 1000 or 3000 Hz on the recognized build. The [firmware PWM driver](https://github.com/Sculpfun-design/S30-Series-Software-Firmware/blob/3275a7a939b59818e2109ca3b9a32032b5d30a85/Grbl_Esp32/src/Spindles/PWMSpindle.cpp#L91-L116) derives timer precision from frequency. The exact reading remains part of the installation digest. Changing between these frequencies requires a new review. Protocol compatibility does not qualify optical output.
+
 The survey includes the exact reported fields and the corresponding driver values in `powerTargets` for mismatched spindle and PWM settings. Compare them with the installed module and board documentation before qualification. The S scale alone cannot establish PWM frequency, polarity or the off level. The application does not write these settings. Never copy a target value into a controller solely to pass this check.
 
 ### USB startup

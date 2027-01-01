@@ -16,7 +16,7 @@
   "surveyReadOnly": "Read-only access · Machine control unavailable",
   "surveyScaleMismatch": "The USB driver does not yet support these reported values:",
   "surveyRadioOff": "Bluetooth configured. The controller reports its radio off.",
-  "surveyRadioOn": "Bluetooth configured and the controller reports an active radio. Client connections are unknown.",
+  "surveyRadioOn": "The firmware reports an active radio (Radio/Mode = BT, Radio/State = ON). BT means Bluetooth. Client connections are unknown. USB control requires the controller to report its radio off.",
   "surveyRadioUnknown": "Bluetooth configured. The controller has not confirmed that its radio is off.",
   "surveyDriverValue": "Supported by the driver: {value}",
   "usbDedicatedKey": "USB monitoring and Studio work without a keyboard on the Pi. A power switch alone cannot enable control.",

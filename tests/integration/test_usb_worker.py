@@ -457,6 +457,8 @@ def test_esp32_model_checks_named_settings_and_positive_bed_before_motion(end):
         ("Spindle/PWM/Min", "1.000", "espScale"),
         ("Spindle/PWM/Max", "20.000", "espScale"),
         ("Spindle/PWM/Frequency", "0", "espScale"),
+        ("Spindle/PWM/Frequency", "2999.999", "espScale"),
+        ("Spindle/PWM/Frequency", "3000.001", "espScale"),
         ("Homing/Squared", "X", "espHoming"),
         ("Homing/Cycle2", "Z", "espHoming"),
         ("Homing/Cycle0", "XYA", "espHoming"),
@@ -656,8 +658,17 @@ def test_long_comment_only_gaps_continue_servicing_status_and_allow_abort(monkey
         assert "G1X3Y3F600S0" not in s.peer.events
 
 
-def test_bluetooth_requires_a_fresh_off_reply_before_each_action():
-    with compatibility({"Radio/Mode": "BT", "Radio/State": "OFF"}) as s:
+def test_s30_frequency_change_invalidates_review_even_between_supported_values():
+    with compatibility({"Spindle/PWM/Frequency": "3000.000"}, reviewed={}) as s:
+        s.fault("commissionChanged", stop=False)
+        assert not any(x.startswith(("G", "M", "$H")) for x in s.peer.events)
+
+
+@pytest.mark.parametrize("frequency", ["1000.000", "3000.000"])
+def test_bluetooth_requires_a_fresh_off_reply_before_each_action(frequency):
+    with compatibility(
+        {"Radio/Mode": "BT", "Radio/State": "OFF", "Spindle/PWM/Frequency": frequency}
+    ) as s:
         s.await_state(lambda v: v.phase == "reference")
         assert s.peer.events.count("[Radio/State]") == 1
         s.peer.overrides["[Radio/State]"] = ["ON", "ok"]
@@ -694,8 +705,11 @@ def test_bluetooth_off_does_not_override_power_checks():
         assert "$H" not in s.peer.events
 
 
-def test_verified_bluetooth_off_allows_supervised_motion_on_the_virtual_controller():
-    with compatibility({"Radio/Mode": "BT", "Radio/State": "OFF"}) as s:
+@pytest.mark.parametrize("frequency", ["1000.000", "3000.000"])
+def test_verified_bluetooth_off_allows_supervised_motion_on_the_virtual_controller(frequency):
+    with compatibility(
+        {"Radio/Mode": "BT", "Radio/State": "OFF", "Spindle/PWM/Frequency": frequency}
+    ) as s:
         s.await_state(lambda v: v.phase == "reference")
         assert "$H" not in s.peer.events
         assert s.perform("home").phase == "idle"

@@ -16,7 +16,7 @@
   "surveyReadOnly": "Auslesen möglich · Maschinensteuerung gesperrt",
   "surveyScaleMismatch": "Der USB-Treiber unterstützt diese gemeldeten Werte noch nicht:",
   "surveyRadioOff": "Bluetooth ist eingestellt. Der Controller meldet den Funk als ausgeschaltet.",
-  "surveyRadioOn": "Bluetooth ist eingestellt und der Controller meldet aktiven Funk. Ob ein Gerät verbunden ist, bleibt unbekannt.",
+  "surveyRadioOn": "Die Firmware meldet aktiven Funk (Radio/Mode = BT, Radio/State = ON). BT steht für Bluetooth. Ob ein Gerät verbunden ist, bleibt unbekannt. Für die USB-Steuerung muss der Controller den Funk als aus melden.",
   "surveyRadioUnknown": "Bluetooth ist eingestellt. Der Controller bestätigt nicht, dass der Funk aus ist.",
   "surveyDriverValue": "Vom Treiber unterstützt: {value}",
   "usbDedicatedKey": "USB-Lesen und Studio funktionieren ohne Tastatur am Pi. Ein Ein-/Ausschalter allein gibt die Steuerung nicht frei.",

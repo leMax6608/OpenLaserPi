@@ -132,7 +132,7 @@ def test_incompatible_s30_settings_are_visible_without_granting_control(rig):
     details = ok(c.get(url))
     assert details["firmware"] == "1.1h.20220925" and details["named"]["Radio/State"] == "ON"
     assert details["controlIssues"]["espScale"] == ["Spindle/PWM/Frequency"]
-    assert details["powerTargets"]["Spindle/PWM/Frequency"] == 1000
+    assert details["powerTargets"]["Spindle/PWM/Frequency"] == "1000 / 3000"
     assert current["monitor"]["checks"] == ["bluetooth", "pwm"]
     assert not current["usb"]["active"]
     assert ok(c.get(url)) == details

@@ -67,6 +67,7 @@ export function controllerCheck(input: unknown): Review | undefined {
     const value = targets?.[name]
     if (
       (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1e6) ||
+      (name === 'Spindle/PWM/Frequency' && value === '1000 / 3000') ||
       (typeof value === 'string' && codes[name]?.includes(value))
     )
       powerTargets[name] = value
