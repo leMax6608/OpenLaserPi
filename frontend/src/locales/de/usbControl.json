@@ -83,7 +83,7 @@
   "usbFixtureHint": "Ohne geprüfte Referenzfahrt sind eine separat erfasste XY-Vorrichtung am Maschinennullpunkt und unabhängige GPIO-Rückmeldungen erforderlich. Die Prüfung der Vorrichtung sendet keinen Fahrbefehl.",
   "usbChooseKey": "Tastatur oder GPIO",
   "usbNoKey": "Keine USB-Tastatur",
-  "usbOnlyReads": "Der Controller kann beim Öffnen neu starten. Dieser Schritt liest nur Einstellungen und Status.",
+  "usbOnlyReads": "Beim Öffnen kann der Controller neu starten. OpenLaserPi prüft Status und Einstellungen. Gespeicherte Controllerwerte bleiben unverändert.",
   "usbEnrollmentReview": "Eine Fachkraft hat Maschine, Referenz, Grenzen, unabhängigen Not-Aus und Schutzeinrichtungen geprüft.",
   "usbMeasure": "Einrichtung prüfen",
   "usbReload": "Konfiguration aktualisieren",

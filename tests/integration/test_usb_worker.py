@@ -478,7 +478,9 @@ def test_esp32_never_trusts_a_matching_digest_alone(name, value, code):
     changes = {name: value}
     if name == "Radio/Mode" and value == "BT":
         changes["Radio/State"] = "ON"
-    with compatibility(changes) as s:
+    with compatibility(
+        changes, prepare=lambda p: p.overrides.update({"[Radio/State]OFF": ["error:3"]})
+    ) as s:
         s.fault(code, stop=False)
         assert not any(line.startswith(("G", "M", "$H", "$X")) for line in s.peer.events)
 
@@ -716,3 +718,37 @@ def test_verified_bluetooth_off_allows_supervised_motion_on_the_virtual_controll
         assert s.peer.events.count("[Radio/State]") == 2
         assert s.peer.events.count("$H") == 1
         assert not any("=" in x for x in s.peer.events)
+
+
+def test_s30_open_disables_runtime_radio_and_reidentifies_before_control():
+    def prepare(peer):
+        def shutdown():
+            peer.overrides["[Radio/State]"] = ["OFF", "ok"]
+            return ["[MSG: Radio is Off]", "ok"]
+
+        peer.overrides["[Radio/State]OFF"] = shutdown
+
+    active = {"Radio/Mode": "BT", "Radio/State": "ON", "Spindle/PWM/Frequency": "3000.000"}
+    with compatibility(active, prepare, reviewed={**active, "Radio/State": "OFF"}) as s:
+        s.await_state(lambda v: v.phase == "reference")
+        assert s.peer.events.count("[Radio/State]OFF") == 1
+        assert s.peer.events.count("[Radio/State]") == 2
+        assert s.peer.events.count("$I") == 2
+        assert not any("=" in x or x.startswith(("G", "M", "$H")) for x in s.peer.events)
+        s.peer.overrides["[Radio/State]"] = ["ON", "ok"]
+        s.box.commands.put_nowait(manual("home", s.confirm(), None))
+        s.fault("commissionChanged")
+        assert s.peer.events.count("[Radio/State]OFF") == 1
+        assert "$H" not in s.peer.events
+
+
+@pytest.mark.parametrize("reply", [["ok"], ["error:3"], ["[MSG: Radio is Off]", "ok"]])
+def test_s30_open_rejects_missing_or_ineffective_radio_shutdown(reply):
+    with compatibility(
+        {"Radio/Mode": "BT", "Radio/State": "ON"},
+        prepare=lambda p: p.overrides.update({"[Radio/State]OFF": reply}),
+        reviewed={"Radio/Mode": "BT", "Radio/State": "OFF"},
+    ) as s:
+        s.fault("espRadio", stop=False)
+        assert s.peer.events.count("[Radio/State]OFF") == 1
+        assert not any("=" in x or x.startswith(("G", "M", "$H")) for x in s.peer.events)

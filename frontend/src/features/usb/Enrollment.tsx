@@ -586,6 +586,9 @@ export function Enrollment({
                   )}
                 </>
               )}
+              {!source && m.profile.firmware === '1.1h.20220925' && (
+                <small>{t('usbRadioStop')}</small>
+              )}
               {!source && (
                 <details>
                   <summary>{t('usbReadList')}</summary>

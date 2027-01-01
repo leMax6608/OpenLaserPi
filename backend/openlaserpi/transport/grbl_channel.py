@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from openlaserpi.configuration.profiles import Profile
 from openlaserpi.controllers import esp32
 from openlaserpi.controllers.grbl import (
     DRAIN,
@@ -28,6 +29,7 @@ from openlaserpi.controllers.qualification import (
     Evidence,
     offsets,
     stationary,
+    validate_settings,
     verify_modes,
     version,
 )
@@ -439,6 +441,49 @@ class Channel:
             check(report.offset == origin, "usbModes", 409)
         self.program_end = "[MSG:Program End]" if extra else "[MSG:Pgm End]"
         return Evidence(firmware, settings, origin, report, named)
+
+    def prepare_control(self, found: Evidence, profile: Profile) -> Evidence:
+        """One volatile radio shutdown on explicit setup/open, never on a monitor or action."""
+        check(not self.stoppable, "unsafeState", 409)
+        if not (
+            found.firmware == profile.firmware == esp32.BUILD
+            and found.named.get("Radio/Mode") == "BT"
+            and found.named.get("Radio/State") == "ON"
+        ):
+            return found
+        # Reject incompatible profiles before touching even the runtime switch.
+        validate_settings(found.settings, profile)
+        if esp32.profile_checks(found.named, found.settings):
+            return found
+        self._send("[Radio/State]OFF")
+        deadline = time.monotonic() + 3.0
+        for expected in (b"[MSG: Radio is Off]", b"ok"):
+            while True:
+                self.pulse()
+                raw = self._frame()
+                check(time.monotonic() < deadline, "espRadio", 409)
+                if raw is not None:
+                    check(raw in (expected + b"\n", expected + b"\r\n"), "espRadio", 409)
+                    break
+        self.trace.finish("ok")
+        self._boundary()
+        # A command acknowledgement is not proof of radio state. Repeat the
+        # entire transaction and only retain evidence supplied by the device.
+        fresh = self.identify(
+            settle=0, air_setting="required" if profile.capabilities.air else "skip"
+        )
+        check(fresh.named.get("Radio/State") == "OFF", "espRadio", 409)
+        check(
+            fresh.firmware == found.firmware
+            and fresh.settings == found.settings
+            and fresh.named == {**found.named, "Radio/State": "OFF"}
+            and fresh.origin == found.origin
+            and fresh.report.state == found.report.state
+            and fresh.report.machine == found.report.machine,
+            "commissionChanged",
+            409,
+        )
+        return fresh
 
     def signal(self, value: bytes) -> None:
         check(self.stoppable and value in (HOLD, RESUME), "unsafeState", 409)

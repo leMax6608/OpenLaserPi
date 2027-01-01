@@ -48,7 +48,7 @@ The following observations apply to one published source revision, `3275a7a`. A 
 
 - `NONE` retains the existing no-radio configuration path.
 - `BT` requires exactly one `OFF` reply followed by acknowledgement during local enrollment, session opening and each operation verification. The setting and reply are bound to the reviewed configuration. A rejected query cannot establish an off state.
-- Active or unverified Bluetooth, STA and AP prevent control. The Pi network is independent. No command changes radio settings. Keep other senders disconnected and account for the configured radio mode returning after a reset.
+- Active or unverified Bluetooth, STA and AP prevent control. The Pi network is independent. Read-only diagnostics never change the radio. With a matching build, compatible configuration and BT reporting ON, explicit USB enrollment and opening a control session send the fixed [runtime radio stop](https://github.com/Sculpfun-design/S30-Series-Software-Firmware/blob/3275a7a939b59818e2109ca3b9a32032b5d30a85/Grbl_Esp32/src/WebUI/WebSettings.cpp#L902-L945) once. This can disconnect wireless clients. No persistent setting is written. The driver requires the shutdown message and acknowledgement, re-identifies the controller and requires OFF with unchanged settings, position and origin. It never tries to silence a reactivated radio during an operation. Keep other senders disconnected and account for the configured radio mode returning after a reset.
 
 This is a point-in-time check. Independent physical protection, local approval, reference checks and all power checks remain mandatory. The Bluetooth branch has only been exercised on virtual serial devices.
 

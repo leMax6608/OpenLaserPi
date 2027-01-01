@@ -3,7 +3,7 @@
   "error.espFullPower": "Laser/FullPower and $30 must report the same valid scale. Output could exceed the requested percentage. Have the values checked on site.",
   "usbEspChecked": "For the supported Grbl_ESP32 build the server also reads the radio mode, homing sequence, axis references, spindle type, PWM configuration and air setting.",
   "error.espReport": "The Grbl_ESP32 report is incomplete or does not match the reviewed firmware. Check the exact build and controller documentation.",
-  "error.espRadio": "The controller radio must be verified off. Check the radio status in the USB survey. Pi Wi-Fi is separate.",
+  "error.espRadio": "The controller did not confirm that its radio is off. USB control remains blocked.",
   "error.espScale": "This build’s laser mode or PWM configuration differs from the supported configuration. Have the module and firmware checked locally.",
   "error.espHoming": "The reported homing sequence or position is incompatible with the reviewed XY area. Check the reference, pull-off and switches.",
   "error.espAir": "The reported air pump setting is not supported. Verify the pump independently before using air assist.",
@@ -16,7 +16,7 @@
   "surveyReadOnly": "Read-only access · Machine control unavailable",
   "surveyScaleMismatch": "The USB driver does not yet support these reported values:",
   "surveyRadioOff": "Bluetooth configured. The controller reports its radio off.",
-  "surveyRadioOn": "The firmware reports an active radio (Radio/Mode = BT, Radio/State = ON). BT means Bluetooth. Client connections are unknown. USB control requires the controller to report its radio off.",
+  "surveyRadioOn": "The firmware reports an active radio (Radio/Mode = BT, Radio/State = ON). Client connections are unknown. Read-only mode leaves the radio on. For automatic shutdown, disconnect the read-only session and open Set up USB control.",
   "surveyRadioUnknown": "Bluetooth configured. The controller has not confirmed that its radio is off.",
   "surveyDriverValue": "Supported by the driver: {value}",
   "usbDedicatedKey": "USB monitoring and Studio work without a keyboard on the Pi. A power switch alone cannot enable control.",
@@ -26,5 +26,6 @@
   "controllerExportHint": "This report contains only the firmware version, radio state and power settings. The controller remains unchanged.",
   "controllerNoRadio": "Controller radio mode · Off",
   "controllerFrequency": "PWM frequency",
-  "controllerReading": "Reading USB"
+  "controllerReading": "Reading USB",
+  "usbRadioStop": "During setup and control connection, OpenLaserPi temporarily turns off an active S30 radio in BT mode and verifies the result. This disconnects wireless clients on the controller. Pi Wi-Fi stays on."
 }

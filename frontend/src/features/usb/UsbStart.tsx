@@ -222,6 +222,7 @@ export function UsbStart({
           {t(monitor ? 'usbReadMode' : config.stage === 'motion' ? 'usbMotion' : 'usbLaser')}
         </strong>
         <small>{t(monitor ? 'usbMonitorConsent' : 'usbConnectConsent')}</small>
+        {!monitor && m.profile.firmware === '1.1h.20220925' && <small>{t('usbRadioStop')}</small>}
       </div>
       <div className="row">
         <Button

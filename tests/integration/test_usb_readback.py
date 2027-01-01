@@ -681,3 +681,34 @@ def test_air_query_is_optional_only_for_survey(mode, command, reply, error):
             assert lab.peer.events[-3:] == ["$G", "$#", "?"]
     finally:
         lab.dispose()
+
+
+@pytest.mark.parametrize("survey", [True, False])
+def test_s30_only_explicit_control_setup_stops_radio(monkeypatch, survey):
+    from usb_lab import ESP_PROFILE, Lab, esp32_peer
+
+    lab = Lab()
+    try:
+        fast_open(monkeypatch)
+        monkeypatch.setattr(enrollment.commission, "lease", nullcontext)
+        monkeypatch.setattr(enrollment, "attach", lambda *args: lab.link)
+        monkeypatch.setattr(enrollment, "ports", lambda: [PORT])
+        esp32_peer(
+            lab.peer, {"Radio/Mode": "BT", "Radio/State": "ON", "Spindle/PWM/Frequency": "3000.000"}
+        )
+
+        def shutdown():
+            lab.peer.overrides["[Radio/State]"] = ["OFF", "ok"]
+            return ["[MSG: Radio is Off]", "ok"]
+
+        lab.peer.overrides["[Radio/State]OFF"] = shutdown
+        profile = ESP_PROFILE.model_copy(
+            update={"capabilities": ESP_PROFILE.capabilities.model_copy(update={"air": False})}
+        )
+        result = enrollment.measure(profile, PORT, survey=survey)
+        assert result["named"]["Radio/State"] == ("ON" if survey else "OFF")
+        assert lab.peer.events.count("[Radio/State]OFF") == (0 if survey else 1)
+        assert lab.peer.events.count("$I") == (1 if survey else 2)
+        assert not any("=" in x or x.startswith(("G", "M", "$H")) for x in lab.peer.events)
+    finally:
+        lab.dispose()

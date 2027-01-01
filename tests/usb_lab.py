@@ -134,6 +134,8 @@ class Peer:
         self.events.append(line)
         if line in self.overrides:
             reply = self.overrides[line]
+            if callable(reply):
+                reply = reply()
             if reply:
                 self.send(*reply)
             return

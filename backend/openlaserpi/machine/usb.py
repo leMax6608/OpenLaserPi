@@ -364,7 +364,7 @@ class Controller:
             raise
 
     def open(self, settle: float) -> None:
-        snapshot = self.identify(settle)
+        snapshot = self.wire.prepare_control(self.identify(settle), self.profile)
         self.resolution = self._resolve(snapshot)
         self.origin = snapshot.origin
         self.reference = stationary(snapshot.report, alarm=self.wire.lock_notice)

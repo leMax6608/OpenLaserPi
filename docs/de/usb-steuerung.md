@@ -72,6 +72,8 @@ Die Verbindung bleibt beim Seitenwechsel und Neuladen bestehen, solange die Sitz
 
 Unter **Controllerdetails** findest du die beim Verbinden ausgelesenen Werte. Wähle **Trennen und Profil ergänzen**, um ein unvollständiges Profil zu prüfen. Bei einem vollständigen Profil kannst du stattdessen eine Kopie anlegen. Erst dein Speichern übernimmt die Werte. Die App öffnet den Anschluss dafür kein zweites Mal.
 
+Bei der unterstützten S30-Firmware trennt OpenLaserPi beim Einrichten und Öffnen einer Steuerungsverbindung aktive Funkverbindungen im BT-Modus. Es prüft danach die Antwort OFF und liest den Controller erneut aus. Die gespeicherten Einstellungen und das WLAN des Pi bleiben unverändert. „Nur lesen“ schaltet keinen Funk ab. Trenne bei aktivem Funk die Leseverbindung und wähle **Maschine → USB-Steuerung einrichten**.
+
 Bei der unterstützten S30-Firmware prüft OpenLaserPi neben dem eingestellten Bluetooth-Modus auch den gemeldeten Funkstatus. Das WLAN des Pi bleibt unabhängig. Bei Abweichungen zeigt die App die betroffenen Funk- und PWM-Werte. **Controllerbericht speichern** exportiert eine begrenzte Übersicht als `openlaserpi-controller.json`. Das [Beispiel](../screenshots/controller-check-de.png) zeigt absichtlich widersprüchliche Testdaten. Lass Abweichungen anhand der Unterlagen für die tatsächliche Platine und das Lasermodul vor Ort prüfen. Die App schreibt keine Einstellungen.
 
 Für eine kurze Einzelprüfung stehen unter **Maschine → USB-Diagnose** die Funktionen **Controller prüfen** und **Status prüfen** zur Verfügung. Nur die zeitlich begrenzte Statusprüfung endet beim Verlassen der Seite oder nach spätestens 30 Sekunden.

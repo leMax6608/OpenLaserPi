@@ -83,7 +83,7 @@
   "usbFixtureHint": "Without verified homing, a separately sensed XY fixture at machine zero and independent GPIO feedback are required. The fixture check sends no motion.",
   "usbChooseKey": "Keyboard or GPIO",
   "usbNoKey": "No USB keyboard",
-  "usbOnlyReads": "Opening USB may reset the controller. This step only reads settings and state.",
+  "usbOnlyReads": "Opening USB may reset the controller. OpenLaserPi checks status and settings. Saved controller values remain unchanged.",
   "usbEnrollmentReview": "A qualified person checked this machine, its reference, limits, independent emergency stop and protective equipment.",
   "usbMeasure": "Check setup",
   "usbReload": "Refresh configuration",

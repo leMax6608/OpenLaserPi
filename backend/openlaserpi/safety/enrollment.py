@@ -77,7 +77,7 @@ def available_keys() -> list[dict[str, str]]:
 def measure(
     profile: Profile, expected: dict[str, str], *, status_only: bool = False, survey: bool = False
 ) -> dict[str, Any]:
-    """Strictly bounded identifying queries. Never enable the command channel."""
+    """Surveys are read-only. Control setup can stop the S30 runtime radio."""
     try:
         # Validate a stable USB identity before opening any descriptor.
         fingerprint = commission.usb(expected)
@@ -97,6 +97,8 @@ def measure(
                             if profile.capabilities.air
                             else "skip"
                         )
+                        if not survey:
+                            found = wire.prepare_control(found, profile)
                 except Problem as exc:
                     issue = report.issue(exc, wire.phase)
                     if issue is exc:

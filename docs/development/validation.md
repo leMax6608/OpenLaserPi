@@ -4,6 +4,8 @@
 
 ## USB setup · 2027-01-01
 
+- Private PTY tests cover volatile S30 radio shutdown at enrollment and connection, a fresh OFF report, rejected and ineffective commands, passive surveys and an unexpected return to ON before an action.
+
 - S30 protocol regression on private PTYs covers 1 and 3 kHz PWM, rejection of adjacent values, changed frequency after review and renewed Bluetooth activity before motion. No physical motion or emission tested.
 
 - Browser tests with a private PTY cover first setup without a keyboard even when all three protection flags are present. Verify that GPIO fields require an explicit choice on XY homing profiles, and that blocked browser sessions cannot submit a proposal. No physical hardware tested.
