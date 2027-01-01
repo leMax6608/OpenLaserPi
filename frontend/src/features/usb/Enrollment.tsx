@@ -58,14 +58,19 @@ export function Enrollment({
   } = useApp()
   const { t, language, number, decimal: display } = useLang()
   const [stage, setStage] = useState<'motion' | 'laser'>('motion')
-  const [key, select] = useState(config.prepared?.panel ? 'panel' : '')
+  const useBrowser =
+    config.panelAvailable &&
+    (config.prepared?.panel ||
+      config.method === 'panel' ||
+      (!config.method && !config.keys.length && !!config.prepared))
+  const [key, select] = useState(useBrowser ? 'panel' : '')
   const panel = key === 'panel' && config.panelAvailable
   const fixture = !m.profile.capabilities.homing
   const { door, emergencyStop, localEnable } = m.profile.capabilities
   const reviewedInputs = door && emergencyStop && localEnable
-  const [gpio, setGpio] = useState(fixture || (reviewedInputs && config.method !== 'key' && !panel))
+  const [gpio, setGpio] = useState(fixture || (config.method === 'gpio' && !panel))
   const [showInputs, expand] = useState(
-    !!config.method || !!config.keys.length || reviewedInputs || !!config.prepared,
+    !!config.method || !!config.keys.length || !!config.prepared,
   )
   const [pins, change] = useState(emptyWiring)
   const pinCheck = offsets(pins, fixture)
@@ -313,14 +318,13 @@ export function Enrollment({
         ) : !showInputs ? (
           <>
             <strong>{t('usbSwitchOnly')}</strong>
-            <p>{t('usbWaitForKey')}</p>
-            <small>{t('usbKeySafety')}</small>
-            <UsbStart config={config} reload={close} monitor />
+            <p>{t('usbBrowserSetup')}</p>
             <strong>{t('usbSetupChoose')}</strong>
-            <PanelIssue config={config} />
+            <PanelIssue config={config} close={close} />
             <div className="row wrap">
               {config.panelAvailable && (
                 <Button
+                  variant="primary"
                   onClick={() => {
                     select('panel')
                     expand(true)
@@ -341,6 +345,9 @@ export function Enrollment({
                 {t('usbOpenStudio')}
               </Button>
             </div>
+            <p>{t('usbWaitForKey')}</p>
+            <small>{t('usbKeySafety')}</small>
+            <UsbStart config={config} reload={close} monitor />
           </>
         ) : file ? (
           <>
@@ -540,7 +547,7 @@ export function Enrollment({
                       </Button>
                     )}
                   </div>
-                  <PanelIssue config={config} />
+                  <PanelIssue config={config} close={close} />
                   {panel ? (
                     <Notice tone="warning">
                       <PanelHint stage="motion" />

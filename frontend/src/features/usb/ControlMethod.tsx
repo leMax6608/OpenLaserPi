@@ -1,3 +1,5 @@
+import { useApp } from '../../components/context'
+import { Button } from '../../components/ui'
 import { useLang } from '../../locales'
 import type { SetupInfo } from './useUsbSetup'
 
@@ -39,7 +41,24 @@ export function SetupProgress({ config }: { config: SetupInfo }) {
   )
 }
 
-export function PanelIssue({ config }: { config?: SetupInfo }) {
+export function PanelIssue({ config, close }: { config?: SetupInfo; close?: () => void }) {
   const { t } = useLang()
+  const { user, navigate } = useApp()
+  if (config?.panelIssue === 'usbPanelLocal' && user.nameOnly)
+    return (
+      <div className="stack small-gap">
+        <small>{t('usbBrowserPassword')}</small>
+        {close && (
+          <Button
+            onClick={() => {
+              close()
+              navigate('settings')
+            }}
+          >
+            {t('settings')} → {t('account')}
+          </Button>
+        )}
+      </div>
+    )
   return config?.panelIssue ? <small>{t('error.' + config.panelIssue)}</small> : null
 }

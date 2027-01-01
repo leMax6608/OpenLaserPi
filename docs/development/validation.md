@@ -2,6 +2,10 @@
 
 **Hardware status.** Alpha 1 is limited to simulation and diagnosis. The development build can issue physical commands on a locally reviewed installation. No laser has been qualified. The [hardware checklist](../hardware/validation.md) describes the work required before any machine can be qualified.
 
+## USB setup · 2027-01-01
+
+- Browser tests with a private PTY cover first setup without a keyboard even when all three protection flags are present. Verify that GPIO fields require an explicit choice on XY homing profiles, and that blocked browser sessions cannot submit a proposal. No physical hardware tested.
+
 ## Workshop tools and browser workflows · 2026-12-31
 
 [Workflows](../getting-started/workshop.md) · [API](../api/http.md) · [USB setup](../hardware/usb-control.md) · [Recovery](../installation/recovery.md)

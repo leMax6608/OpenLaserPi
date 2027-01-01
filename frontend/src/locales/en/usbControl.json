@@ -14,6 +14,8 @@
   "usbInput": "Control method",
   "usbKey": "Dedicated USB keyboard",
   "usbGpio": "Safety circuit with GPIO feedback",
+  "usbBrowserSetup": "Direct browser control needs no GPIO settings or keyboard on the Pi.",
+  "usbBrowserPassword": "You signed in with a name only. Choose Change password under Settings → Account, then sign back in as an administrator on the local network.",
   "usbPanel": "Control directly in the browser",
   "usbPanelActive": "Browser control",
   "usbPanelHint": "Signed-in operators and administrators on the isolated workshop network can request the configured operations. Operate only at the machine. The Pi cannot sense presence, guards or emergency stop.",

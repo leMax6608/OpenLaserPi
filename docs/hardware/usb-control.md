@@ -69,7 +69,7 @@ Follow the [physical validation checklist](validation.md) with a qualified local
 
 With only the machine power switch, use **Connect read-only** in the read-only panel. This requires the isolation described above. **Open Studio** keeps the live session on the server. If a previously registered keyboard is unavailable, an administrator can use **Connect read-only** on Dashboard or Machine. Disconnect before switching modes. Plugging in a keyboard never promotes a live session to control.
 
-When the profile lists all three safety inputs, the setup dialog offers the GPIO form first. The GPIO option requires verified independent protection, physical feedback contacts, a local confirmation button and installation approval on the Pi. The browser requests operations and can request **Stop** directly. A software stop cannot confirm that motion or emission has stopped. A manual power switch supplies no status to the Pi.
+On a new XY homing setup without a keyboard, eligible administrators can choose direct browser control immediately. Profile input flags alone do not select GPIO. For wired feedback, open the additional inputs and select GPIO under **Control method**. The GPIO option requires verified independent protection, physical feedback contacts, a local confirmation button and installation approval on the Pi. The browser requests operations and can request **Stop** directly. A software stop cannot confirm that motion or emission has stopped. A manual power switch supplies no status to the Pi.
 
 ### Direct browser control
 

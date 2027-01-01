@@ -14,6 +14,8 @@
   "usbInput": "Steuerungsart",
   "usbKey": "Separate USB-Tastatur",
   "usbGpio": "Schutzschaltung mit GPIO-Rückmeldung",
+  "usbBrowserSetup": "Für die direkte Browsersteuerung brauchst du weder GPIO-Angaben noch eine Tastatur am Pi.",
+  "usbBrowserPassword": "Du bist nur mit Namen angemeldet. Wähle unter Einstellungen → Konto „Passwort ändern“ und melde dich danach im lokalen Netz wieder als Administrator an.",
   "usbPanel": "Direkt im Browser steuern",
   "usbPanelActive": "Browsersteuerung",
   "usbPanelHint": "Angemeldete Bediener und Administratoren im abgeschotteten Werkstattnetz können die eingerichteten Funktionen nutzen. Nur vor Ort bedienen. Der Pi erkennt weder Anwesenheit noch Schutzkontakte oder Not-Aus.",

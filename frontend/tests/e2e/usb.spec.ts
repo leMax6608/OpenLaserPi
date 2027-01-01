@@ -1955,7 +1955,13 @@ test('Independent feedback permits supervised PTY motion and browser stop withou
   const go = (name: string) => page.getByRole('button', { name, exact: true }).click()
   const modal = page.getByRole('dialog')
   await go('USB-Steuerung einrichten')
-  await expect(modal.getByRole('combobox', { name: /^Steuerungsart/ })).toHaveValue('gpio')
+  await expect(modal.getByText(/weder GPIO-Angaben/)).toBeVisible()
+  await expect(modal.locator('[data-survey="chip"]')).toHaveCount(0)
+  await go('Weitere Eingänge')
+  const method = modal.getByRole('combobox', { name: /^Steuerungsart/ })
+  await expect(method).toHaveValue('')
+  await method.selectOption('gpio')
+  await expect(method).toHaveValue('gpio')
   await modal.getByLabel('Links unten X (mm)').fill('-100')
   await modal.getByLabel('Links unten Y (mm)').fill('-100')
   for (const [field, value] of Object.entries({
@@ -2137,4 +2143,26 @@ test('Different operators control USB from fresh browsers without pairing or har
   } finally {
     await replacement.close()
   }
+})
+
+test('Name-only USB setup directs the administrator to account settings without assuming GPIO', async ({
+  page,
+  rig,
+}) => {
+  rig.signal('hide-key')
+  await station(page, 'de', undefined, true)
+  const change = await page.request.post('/api/me/password', {
+    headers,
+    data: { password, nameOnly: true },
+  })
+  expect(change.ok()).toBe(true)
+  await page.reload()
+  await page.getByRole('button', { name: 'USB-Steuerung einrichten' }).click()
+  const modal = page.getByRole('dialog')
+  await expect(modal.getByText(/nur mit Namen angemeldet/)).toBeVisible()
+  await expect(modal.getByLabel('Linux-Chipname')).toHaveCount(0)
+  await expect(modal.getByRole('button', { name: 'Direkt im Browser steuern' })).toHaveCount(0)
+  await expect(modal.getByRole('checkbox')).toHaveCount(0)
+  await modal.getByRole('button', { name: 'Einstellungen → Konto' }).click()
+  await expect(page.getByRole('button', { name: 'Passwort ändern', exact: true })).toBeVisible()
 })

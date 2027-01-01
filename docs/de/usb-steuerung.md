@@ -120,7 +120,7 @@ Falls du ohne bestehende Leseverbindung beginnst, öffne **Maschine → USB-Steu
 
 Hat die Maschine nur einen Ein-/Ausschalter, kannst du im Dialog **Nur ein Ein-/Ausschalter?** direkt **Nur lesend verbinden** wählen. Beachte die oben beschriebene Trennung der Energieversorgung. Über **Studio öffnen** kannst du weiterarbeiten, während die Leseverbindung bestehen bleibt. Fehlt eine bereits eingerichtete Tastatur, können Admins in der Übersicht oder unter Maschine **Nur lesend verbinden** wählen. Vor einem Wechsel der Betriebsart die Verbindung trennen. Eine neu angeschlossene Tastatur schaltet die Steuerung nie automatisch frei.
 
-Sind im Profil alle drei Schutzeingänge angegeben, öffnet sich zuerst das GPIO-Formular. Dieser Weg erfordert eine geprüfte unabhängige Schutzschaltung mit Rückmeldekontakten, einen lokalen Bestätigungstaster und die Einrichtung am Pi. Im Browser kannst du **Stopp** direkt anfordern. Die Anforderung bestätigt keinen Stillstand. Der normale Ein-/Ausschalter liefert dem Pi keine Rückmeldung.
+Ohne Tastatur am Pi bietet die Ersteinrichtung bei geeigneter Maschine und Anmeldung direkt die Browsersteuerung an. Angaben zu Schutzeingängen im Profil wählen bei XY-Referenzfahrt keine GPIO-Schaltung aus. Für eine vorhandene Schaltung wähle **Weitere Eingänge → Steuerungsart → Schutzschaltung mit GPIO-Rückmeldung**. Dieser Weg erfordert eine geprüfte unabhängige Schutzschaltung mit Rückmeldekontakten, einen lokalen Bestätigungstaster und die Einrichtung am Pi. Im Browser kannst du **Stopp** direkt anfordern. Die Anforderung bestätigt keinen Stillstand. Der normale Ein-/Ausschalter liefert dem Pi keine Rückmeldung.
 
 ### Optionale Tastatur nachträglich anschließen
 
